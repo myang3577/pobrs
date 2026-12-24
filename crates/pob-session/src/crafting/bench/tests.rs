@@ -357,3 +357,31 @@ fn chosen_omens_join_the_methods_that_they_can_change() -> TestResult {
     assert_eq!(alchemy.reasons, []);
     Ok(())
 }
+
+#[test]
+fn a_build_item_keeps_its_exact_values() -> TestResult {
+    let bows = [
+        (Game::Poe1, "Thicket Bow", "Adds 35 to 75 Fire Damage"),
+        (Game::Poe2, "Crude Bow", "Adds 35 to 70 Fire Damage"),
+    ];
+    for (game, bow, damage) in bows {
+        let crafting = shipped(game)?;
+        let text =
+            format!("Rarity: RARE\nDoom Horn\n{bow}\nItem Level: 84\nImplicits: 0\n{damage}");
+        let mut bench = CraftingBench::from_text(crafting, &text, 1)?;
+        assert_eq!(bench.unknown_lines(), [""; 0]);
+        assert_eq!(bench.mods()[0].lines, [damage]);
+        assert_eq!(bench.mods()[0].rolls.len(), 2);
+        assert!(bench.item_text()?.ends_with(damage));
+
+        let first = bench.mods()[0].rolls[0];
+        bench.set_roll(0, 1, 1.0)?;
+        let row = &bench.mods()[0];
+        assert_eq!(row.rolls, [first, 1.0]);
+        assert!(row.lines[0].starts_with("Adds 35 to "), "{:?}", row.lines);
+        assert_ne!(row.lines, [damage]);
+        let changed = bench.item_text()?;
+        assert!(changed.contains(&row.lines[0]), "{changed}");
+    }
+    Ok(())
+}

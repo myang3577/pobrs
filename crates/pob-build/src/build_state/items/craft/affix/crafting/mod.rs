@@ -6,9 +6,7 @@ mod tests;
 
 use std::collections::HashSet;
 
-use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_core::mod_scalability::Roll;
 use pob_craft::Crafting;
 use pob_craft::item::{CraftItem, Influence, ItemMod, ModKind, Rarity};
 use pob_craft::pool::{AffixId, Slot, TagId};
@@ -20,7 +18,7 @@ use implicits::TextImplicit;
 use super::identity::with_affix_identity;
 use super::matching::{MatchedAffix, analyze_existing_mods, roll_count};
 use super::pool::{effective_item_tags, parse_item_level, rollable_affix_candidates};
-use super::rolls::{DEFAULT_ROLL, affix_roll_count, rolled_affix_lines};
+use super::rolls::{AffixText, DEFAULT_ROLL, line_with_values, rolled_affix_lines, value_count};
 use crate::build_state::items::craft::identity::resolve_item_base;
 use crate::build_state::items::craft::source::item_sources;
 use crate::build_state::items::craft::text::CraftText;
@@ -36,8 +34,8 @@ const DEFAULT_ITEM_LEVEL: u16 = 100;
 pub struct CraftedItem {
     /// The item without its values.
     pub item: CraftItem,
-    /// The rolls of each modifier of `item` in its tier, from 0 to 1
-    /// ([`super::ItemAffixSlot::ranges`]).
+    /// The rolls of each modifier of `item` in its tier, from 0 to 1: one for each value that
+    /// rolls, as the game rolls them.
     pub rolls: Vec<Vec<f64>>,
     /// Explicit lines that no modifier of the game data has, or whose values are out of its ranges.
     /// The engine does not know them, and they stay on the item.
@@ -81,7 +79,65 @@ struct TextAffixes<'a> {
     extra_tags: HashSet<String>,
 }
 
+impl TextAffixes<'_> {
+    /// The text positions of the modifier `lines`.
+    fn positions(&self, lines: &[usize]) -> Vec<usize> {
+        lines
+            .iter()
+            .filter_map(|&line| self.lines.get(line).map(|line| line.2))
+            .collect()
+    }
+}
+
+/// A prefix or a suffix in the text of an item, as the crafting engine sees it.
+struct TextMod<'a> {
+    item_mod: ItemMod,
+    /// Its rolls ([`CraftedItem::rolls`]).
+    rolls: Vec<f64>,
+    /// Its lines in [`TextAffixes::lines`].
+    lines: &'a [usize],
+}
+
 impl CraftText {
+    fn text_mods<'a>(&self, found: &'a TextAffixes<'_>, game_data: &GameData) -> Vec<TextMod<'a>> {
+        let saved = self.slot_line_rolls();
+        let text_mod = |matched: &'a MatchedAffix<'_>| {
+            let slot = side(matched.affix)?;
+            let affix = affix_id(game_data, matched.affix)?;
+            let positions = found.positions(&matched.lines);
+            let has = |flag| {
+                let mut lines = positions.iter().map(|&at| self.text_at(at));
+                lines.any(|line| parse_mod_line(line).has(flag))
+            };
+            // A method can mark a modifier of any table, so the lines come before the table.
+            let kind = match matched.affix.source {
+                _ if has(LineFlag::Crafted) => ModKind::Crafted,
+                _ if has(LineFlag::Desecrated) => ModKind::Desecrated,
+                AffixSource::Desecrated => ModKind::Desecrated,
+                AffixSource::Master => ModKind::Crafted,
+                _ => ModKind::Rolled,
+            };
+            let item_mod = ItemMod::Known {
+                affix,
+                slot,
+                kind,
+                fractured: matched.fractured || has(LineFlag::Fractured),
+            };
+            let (game, data) = (game_data.game, &game_data.data);
+            let text = AffixText {
+                matched,
+                positions,
+                saved: &saved,
+            };
+            Some(TextMod {
+                item_mod,
+                rolls: self.value_rolls(game, &text, data),
+                lines: &matched.lines,
+            })
+        };
+        found.affixes.iter().filter_map(text_mod).collect()
+    }
+
     fn text_affixes<'a>(
         &self,
         text: &str,
@@ -164,40 +220,11 @@ pub fn read_crafted_item(
     tags.sort_unstable();
     item.extra_tags = tags;
 
-    let saved = editor.slot_line_rolls();
-    let mut rolls = Vec::new();
-    let mut known = HashSet::new();
-    for matched in &found.affixes {
-        let (Some(slot), Some(affix)) = (side(matched.affix), affix_id(game_data, matched.affix))
-        else {
-            continue;
-        };
-        let positions: Vec<usize> = matched
-            .lines
-            .iter()
-            .filter_map(|&line| found.lines.get(line).map(|line| line.2))
-            .collect();
-        known.extend(matched.lines.iter().copied());
-        let has = |flag| {
-            let mut lines = positions.iter().map(|&at| editor.text_at(at));
-            lines.any(|line| parse_mod_line(line).has(flag))
-        };
-        // A method can mark a modifier of any table, so the lines come before the table.
-        let kind = match matched.affix.source {
-            _ if has(LineFlag::Crafted) => ModKind::Crafted,
-            _ if has(LineFlag::Desecrated) => ModKind::Desecrated,
-            AffixSource::Desecrated => ModKind::Desecrated,
-            AffixSource::Master => ModKind::Crafted,
-            _ => ModKind::Rolled,
-        };
-        item.mods.push(ItemMod::Known {
-            affix,
-            slot,
-            kind,
-            fractured: matched.fractured || has(LineFlag::Fractured),
-        });
-        rolls.push(editor.affix_rolls(game, matched, &positions, &saved, &game_data.data));
-    }
+    let mods = editor.text_mods(&found, game_data);
+    let known: HashSet<usize> = mods
+        .iter()
+        .flat_map(|own| own.lines.iter().copied())
+        .collect();
     let unmatched = found
         .lines
         .iter()
@@ -210,6 +237,13 @@ pub fn read_crafted_item(
                 )
         })
         .map(|(_, (_, text, _))| text.clone())
+        .collect();
+    let rolls = mods
+        .into_iter()
+        .map(|own| {
+            item.mods.push(own.item_mod);
+            own.rolls
+        })
         .collect();
     Ok(CraftedItem {
         item,
@@ -246,10 +280,7 @@ fn base_def<'a>(game_data: &'a GameData, item: &CraftItem) -> Result<&'a BaseIte
 /// not have it, or when it has no value that rolls.
 #[must_use]
 pub fn crafted_roll_count(game_data: &GameData, id: AffixId) -> usize {
-    affix_def(game_data, id).map_or(0, |affix| {
-        let rolls = affix.lines.iter().any(|line| roll_count(line) > 0);
-        usize::from(rolls) * affix_roll_count(game_data.game, &affix.lines)
-    })
+    affix_def(game_data, id).map_or(0, |affix| value_count(&affix.lines))
 }
 
 /// The lines of the modifier `id` with the values at `rolls` ([`CraftedItem::rolls`]).
@@ -258,30 +289,23 @@ pub fn crafted_mod_lines(game_data: &GameData, id: AffixId, rolls: &[f64]) -> Ve
     let Ok(affix) = affix_def(game_data, id) else {
         return Vec::new();
     };
-    let first = rolls.first().copied().unwrap_or(DEFAULT_ROLL);
     let mut left = rolls.iter().copied();
     affix
         .lines
         .iter()
         .map(|line| {
-            let own: Vec<f64> = if rolls.len() <= 1 {
-                vec![first; roll_count(line)]
-            } else {
-                left.by_ref().take(roll_count(line)).collect()
-            };
-            let scalability = &game_data.data.mod_scalability;
-            scalability
-                .apply_range(line, Roll::Each(&own), 1.0, 1.0)
-                .unwrap_or_else(|| match game_data.game {
-                    Game::Poe1 => pob_poe1::item::apply_range(line, Roll::Each(&own), 1.0, None),
-                    Game::Poe2 => pob_poe2::item::apply_range(line, first, 1.0),
-                })
+            let own: Vec<f64> = left.by_ref().take(roll_count(line)).collect();
+            line_with_values(game_data.game, line, &own, &game_data.data).unwrap_or_else(|| {
+                let first = own.first().copied().unwrap_or(DEFAULT_ROLL);
+                pob_poe2::item::apply_range(line, first, 1.0)
+            })
         })
         .collect()
 }
 
 /// The item text `text` with the item level, rarity, influences, and modifiers of `crafted`. Its
-/// other lines, such as quality, sockets, and unknown modifiers, stay.
+/// other lines, such as quality, sockets, and unknown modifiers, stay. A modifier of `text` that
+/// `crafted` has with the same rolls keeps its lines as they are.
 ///
 /// # Errors
 ///
@@ -293,7 +317,7 @@ pub fn write_crafted_item(
 ) -> Result<String, BuildError> {
     let game = game_data.game;
     let item = &crafted.item;
-    let bare = without_affixes(game_data, text, item)?;
+    let (bare, kept) = without_changed_mods(game_data, text, crafted)?;
     let mut raw = crafted_item(
         game,
         &bare,
@@ -326,6 +350,9 @@ pub fn write_crafted_item(
         else {
             return Err(invalid("reveal the hidden modifier first"));
         };
+        if kept.contains(item_mod) {
+            continue;
+        }
         let affix = affix_def(game_data, affix)?;
         let flag = match (kind, fractured) {
             (ModKind::Rolled, false) => "",
@@ -336,7 +363,7 @@ pub fn write_crafted_item(
             (ModKind::Desecrated, true) => "{desecrated}{fractured}",
         };
         let rolls = crafted.rolls.get(index).map_or(&[][..], Vec::as_slice);
-        let lines = rolled_affix_lines(affix, flag, rolls, &game_data.data)?;
+        let lines = rolled_affix_lines(game, affix, flag, rolls, &game_data.data)?;
         editor.insert_explicit_lines(None, lines);
     }
     editor.refresh_implicit_header();
@@ -360,34 +387,41 @@ pub fn write_crafted_item(
     Ok(raw.text)
 }
 
-/// The item without the affixes that the crafting engine knows, and without its implicit modifiers
-/// that `item` does not have.
-fn without_affixes(
+/// The item without the modifiers of the crafting engine that `crafted` does not have with the same
+/// rolls, and the prefixes and suffixes that stay.
+fn without_changed_mods(
     game_data: &GameData,
     text: &str,
-    item: &CraftItem,
-) -> Result<RawItem, BuildError> {
+    crafted: &CraftedItem,
+) -> Result<(RawItem, Vec<ItemMod>), BuildError> {
     let game = game_data.game;
+    let item = &crafted.item;
     let raw = new_raw_item(1, text);
     let mut editor = CraftText::new(game, &raw, Some(game_data));
     let found = editor.text_affixes(text, game_data)?;
-    let positions: Vec<usize> = found
-        .affixes
+    let (same, changed): (Vec<_>, Vec<_>) = editor
+        .text_mods(&found, game_data)
+        .into_iter()
+        .partition(|own| {
+            let mut mods = item.mods.iter().zip(&crafted.rolls);
+            mods.any(|(item_mod, rolls)| *item_mod == own.item_mod && *rolls == own.rolls)
+        });
+    let positions: Vec<usize> = changed
         .iter()
-        .flat_map(|matched| &matched.lines)
-        .filter_map(|&line| found.lines.get(line).map(|line| line.2))
+        .flat_map(|own| found.positions(own.lines))
         .collect();
     for lines in &editor.sources_at(&positions) {
         editor.remove_source(lines);
     }
-    let kept = item
+    let implicits = item
         .implicits
         .iter()
         .map(|id| affix_def(game_data, *id))
         .collect::<Result<Vec<_>, _>>()?;
-    editor.keep_implicits(game_data, &found.implicits, &kept)?;
+    editor.keep_implicits(game_data, &found.implicits, &implicits)?;
     editor.refresh_implicit_header();
-    Ok(editor.finish(game, &raw, Some(game_data)))
+    let kept = same.into_iter().map(|own| own.item_mod).collect();
+    Ok((editor.finish(game, &raw, Some(game_data)), kept))
 }
 
 fn identity_patch(game_data: &GameData, raw: &RawItem, item: &CraftItem) -> ItemCraftPatch {
