@@ -1,5 +1,5 @@
-//! GPUI interaction tests of the Gear page: the equipment, the items of the build, the shared
-//! items, the selected item with its upgrades, the editor, and the shortcuts of the page.
+//! GPUI interaction tests of the Gear page: the slots, the items of the build, the shared items,
+//! the selected item with the items that can replace it, the editor, and the shortcuts of the page.
 
 mod crafting;
 mod dialogs;
@@ -281,10 +281,26 @@ impl ItemsShell<'_> {
             .map_or_default(|item| item.raw)
     }
 
-    /// Shows the items of loadout filter `label` in the list of the items of the build.
-    pub(crate) fn choose_pool_filter(&mut self, label: &str) {
+    /// Chooses the entry `label` of the "..." menu of the gear.
+    pub(crate) fn choose_gear(&mut self, label: &str) {
         let tab = self.tab();
-        let menu = tab.update(self.cx, |tab, cx| tab.pool_menu(cx));
+        let menu = tab.update(self.cx, |tab, cx| tab.gear_menu(cx));
+        assert!(choose(&menu, label, self.cx), "the menu has {label}");
+        self.cx.run_until_parked();
+    }
+
+    /// Lists every item of the build, in the order of their names.
+    pub(crate) fn list_build_items(&mut self) {
+        self.choose_gear("Show all items");
+        self.click("upgrade-filters");
+        self.pick("upgrade-sort", "name");
+        self.click("upgrade-filters");
+    }
+
+    /// Chooses the entry `label` of "Add an item".
+    pub(crate) fn add_item(&mut self, label: &str) {
+        let tab = self.tab();
+        let menu = tab.update(self.cx, |_, cx| ItemsTab::add_menu(cx));
         assert!(choose(&menu, label, self.cx), "the menu has {label}");
         self.cx.run_until_parked();
     }

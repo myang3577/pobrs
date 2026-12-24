@@ -216,9 +216,9 @@ impl HeaderView {
     }
 
     /// Shows `subject`. The shell calls it before it draws the header. The popovers belong to the
-    /// open build.
+    /// open build, except the agent popover, whose button is on every page.
     pub(crate) fn set_subject(&mut self, subject: HeaderSubject, cx: &mut Context<Self>) {
-        if subject != HeaderSubject::Build {
+        if subject != HeaderSubject::Build && self.popover != Some(HeaderPopover::Agent) {
             self.close_popover(cx);
         }
         self.subject = subject;

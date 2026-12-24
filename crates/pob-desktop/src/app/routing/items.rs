@@ -8,7 +8,7 @@ use super::tree::forward_to;
 use crate::tabs::TabId;
 use crate::tabs::items::{
     CancelItemEdit, CraftItem, CreateItem, DeleteAllItems, DeleteUnusedItems, EditItemText,
-    ItemsTab, ManageItemSets, SaveItem, SortItems, TradeForItems, TradeForSlot,
+    ItemsTab, ManageGearSets, SaveItem, SortItems, TradeForItems, TradeForSlot,
 };
 
 type ItemsHandler<A> = fn(&mut ItemsTab, &A, &mut Window, &mut Context<ItemsTab>);
@@ -54,7 +54,7 @@ impl DesktopApp {
                 cx,
             ))
             .on_action(forward(
-                |items, _: &ManageItemSets, _, cx| items.manage_item_sets(cx),
+                |items, _: &ManageGearSets, _, cx| items.manage_gear_sets(cx),
                 cx,
             ))
             .on_action(forward(

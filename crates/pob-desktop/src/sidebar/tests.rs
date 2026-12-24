@@ -290,6 +290,24 @@ fn the_list_of_problems_leads_to_their_pages(cx: &mut TestAppContext) {
     );
 }
 
+/// The open list does not follow the user to another page.
+#[gpui::test]
+fn a_page_key_closes_the_list_of_problems(cx: &mut TestAppContext) {
+    let Some((shell, _, _)) = open_sidebar("sidebar_problems_page", cx) else {
+        return;
+    };
+    set_level(&shell.session, 60, shell.cx);
+    let bounds = shell.cx.debug_bounds("sidebar-problems");
+    assert!(bounds.is_some(), "the build has problems");
+    let center = bounds.unwrap_or_default().center();
+    shell.cx.simulate_click(center, Modifiers::default());
+    settle(shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_some());
+
+    press("secondary-2", shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_none());
+}
+
 #[gpui::test]
 fn page_keys_scroll_the_focused_stat_list(cx: &mut TestAppContext) {
     let Some(shell) = open_test_shell("sidebar_stat_page_keys", (1512., 160.), cx) else {

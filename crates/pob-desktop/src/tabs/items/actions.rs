@@ -22,11 +22,11 @@ actions!(
         CraftItem,
         /// Create an item from its text.
         CreateItem,
-        /// Make, rename, and delete item sets.
-        ManageItemSets,
+        /// Make, rename, and delete gear sets.
+        ManageGearSets,
         /// Sort the items of the build by their slot.
         SortItems,
-        /// Delete the items that no item set and no passive tree uses.
+        /// Delete the items that no gear set and no passive tree uses.
         DeleteUnusedItems,
         /// Delete every item of the build.
         DeleteAllItems,

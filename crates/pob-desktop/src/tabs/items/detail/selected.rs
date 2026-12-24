@@ -3,15 +3,15 @@
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, px};
 use pob_build::trade::{TradeSlot, trade_slot_supported};
 use pob_core::Game;
-use pob_session::views::items::pool::NOT_EQUIPPED;
 use pob_session::views::items::slots::{
     has_planner_note, is_toggleable_consumable_slot, parse_gear_socket_slot, weapon_slot_set,
 };
-use rubigo::{Button, Checkbox, IconName, Panel, Theme};
+use rubigo::{Button, Checkbox, IconName, Menu, MenuItem, Panel, Theme};
 
 use super::super::ItemsTab;
-use super::super::hover::HoverPlace;
-use super::super::layout::{PageWidth, gear_hue};
+use super::super::hover::{HoverPlace, tagged};
+use super::super::layout::gear_hue;
+use crate::widgets::context_menu::{mod_key, view_entry};
 use crate::widgets::item_card::{ItemCardView, WideItemCard, socket_radius_attributes};
 
 impl ItemsTab {
@@ -59,7 +59,7 @@ impl ItemsTab {
                     node_name.map_or_else(|| name.clone(), |node| format!("{name}: {node}"));
                 (title, IconName::Gem)
             }
-            HoverPlace::Pool(_) => (NOT_EQUIPPED.to_owned(), IconName::Layers),
+            HoverPlace::Pool(_) => ("Not equipped".to_owned(), IconName::Layers),
             HoverPlace::Shared(_) => ("Shared item".to_owned(), IconName::PackagePlus),
         }
     }
@@ -67,7 +67,12 @@ impl ItemsTab {
     /// The panel title with the note button and the check box of a flask.
     pub(super) fn selection_panel(&self, cx: &mut Context<Self>) -> Panel {
         let (title, icon) = self.selection_title();
-        let panel = Panel::new(title).icon(icon, gear_hue());
+        let theme = Theme::get(cx);
+        // The title row is as high as that of the "Gear" panel, which has buttons.
+        let button = theme.text.size * theme.text.line_height + theme.space.button_y * 2.;
+        let panel = Panel::new(title)
+            .icon(icon, gear_hue())
+            .action(div().h(button));
         let HoverPlace::Slot(slot) = &self.selection else {
             return panel;
         };
@@ -110,7 +115,7 @@ impl ItemsTab {
             let text = if self.build(cx).is_none() {
                 "Open a build to equip items."
             } else {
-                "This slot is empty. Equip an item from the list, or make a new one."
+                "This slot is empty. Equip an item from the list, or add one."
             };
             return div()
                 .text_color(Theme::get(cx).colors.text_muted)
@@ -203,19 +208,21 @@ impl ItemsTab {
         }
     }
 
-    /// "Find on trade", "Craft an item", "Paste an item", and "Create custom". A compact page has
-    /// short labels, so that the buttons stay in one row.
-    pub(super) fn render_footer(&self, width: PageWidth, cx: &mut Context<Self>) -> Div {
+    /// "Find on trade" and "Add an item".
+    pub(super) fn render_footer(&self, cx: &mut Context<Self>) -> Div {
         let no_build = self.build(cx).is_none();
         let game = self.session.read(cx).active_game();
         let on_trade = self.selected_slot(cx).is_some_and(|slot| match slot {
             TradeSlot::Slot(slot) => trade_slot_supported(game, &slot),
             TradeSlot::Socket(_) => true,
         });
-        let (craft, paste) = match width {
-            PageWidth::Compact => ("Craft", "Paste"),
-            PageWidth::Stacked | PageWidth::Wide => ("Craft an item", "Paste an item"),
-        };
+        let tab = cx.entity().downgrade();
+        let add = Menu::new("add-item", "Add an item", move |_, cx| {
+            tab.update(cx, |_, cx| Self::add_menu(cx))
+                .unwrap_or_default()
+        })
+        .icon(IconName::Plus)
+        .disabled(no_build);
         div()
             .flex()
             .flex_wrap()
@@ -229,23 +236,33 @@ impl ItemsTab {
                         tab.open_slot_trade_search(window, cx);
                     })),
             )
-            .child(
-                Button::new("display-craft", craft)
-                    .icon(IconName::Hammer)
-                    .disabled(no_build)
-                    .on_click(cx.listener(|tab, _, window, cx| tab.open_craft(window, cx))),
+            .child(tagged("add-item".to_owned(), add))
+    }
+
+    /// The menu of "Add an item": the ways to make an item that no source has.
+    #[must_use]
+    pub fn add_menu(cx: &Context<Self>) -> Vec<MenuItem> {
+        let tab = cx.entity().downgrade();
+        vec![
+            view_entry(
+                "Paste an item",
+                IconName::ClipboardPaste,
+                &tab,
+                |tab, _, cx| tab.paste_clipboard(cx),
             )
-            .child(
-                Button::new("display-paste", paste)
-                    .icon(IconName::ClipboardPaste)
-                    .disabled(no_build)
-                    .on_click(cx.listener(|tab, _, _, cx| tab.paste_clipboard(cx))),
-            )
-            .child(
-                Button::new("display-create", "Create custom")
-                    .icon(IconName::Plus)
-                    .disabled(no_build)
-                    .on_click(cx.listener(|tab, _, window, cx| tab.open_create(window, cx))),
-            )
+            .shortcut(mod_key("V")),
+            view_entry(
+                "Make one from a base",
+                IconName::Hammer,
+                &tab,
+                Self::open_craft,
+            ),
+            view_entry(
+                "Write one by hand",
+                IconName::Pencil,
+                &tab,
+                Self::open_create,
+            ),
+        ]
     }
 }

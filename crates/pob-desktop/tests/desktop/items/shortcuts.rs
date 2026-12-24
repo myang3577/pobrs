@@ -12,11 +12,12 @@ fn clipboard_status(tab: &Entity<ItemsTab>, cx: &mut VisualTestContext) -> Optio
 }
 
 #[gpui::test]
-fn mod_c_copies_the_hovered_pool_item(cx: &mut TestAppContext) {
+fn mod_c_copies_the_hovered_item(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_copy", ITEMS_XML, cx) else {
         return;
     };
-    shell.hover("pool-row-3");
+    shell.click("slot-Ring 1");
+    shell.hover("upgrade-row-Gale Coil, Iron Ring");
     shell.keys("secondary-c");
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert!(copied.is_some_and(|text| text.contains("Gale Coil")));

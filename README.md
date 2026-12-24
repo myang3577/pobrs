@@ -23,7 +23,7 @@ and Windows, with instant in-place game switching.
   jewel radius rings, and masteries. Includes a node power heatmap (DPS, Life, ES, or EHP delta
   for each reachable notable and keystone), anoint and timeless jewel annotations, and keyboard
   pan, zoom, and search.
-- Gear page with a picture of the equipment, PoB-style item cards, an item editor, and a list of
+- Gear page with the inventory grid of the game, PoB-style item cards, an item editor, and a list of
   upgrades for each slot with the change of damage and hit pool that each item makes.
 - Skills, Calcs (with full stat breakdowns), Config, and Notes pages, plus item, skill, and config
   sets.

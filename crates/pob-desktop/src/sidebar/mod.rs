@@ -108,6 +108,13 @@ impl SidebarPanel {
         view
     }
 
+    /// Closes the list of problems, for another page or a dialog.
+    pub(crate) fn close_problems(&mut self, cx: &mut Context<Self>) {
+        if self.problem_list.close() {
+            cx.notify();
+        }
+    }
+
     /// Closes the list of problems and unpins an open stat breakdown (for example on Escape).
     pub fn dismiss_popover(&mut self, cx: &mut Context<Self>) -> bool {
         if self.problem_list.close() | self.breakdown.unpin() {
@@ -185,6 +192,10 @@ impl SidebarPanel {
             });
         self.main_skill.sync(build.as_ref(), revision, cx);
         self.problems = build.as_ref().map_or_default(problems);
+        // The list of a later problem must not open without a click.
+        if self.problems.is_empty() {
+            let _ = self.problem_list.close();
+        }
         if let Some(build) = &build {
             // Each game keeps its open build, and so its pin.
             if self

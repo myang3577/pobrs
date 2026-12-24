@@ -1,4 +1,4 @@
-//! The editor: Create custom, Edit text, Add to build or Save, and Cancel.
+//! The editor: an item written by hand, Edit text, Add to build or Save, and Cancel.
 
 use gpui::{Entity, TestAppContext, px, size};
 use pob_desktop::tabs::items::dialogs::ItemTextDialog;
@@ -47,11 +47,11 @@ fn painted(shell: &mut ItemsShell<'_>, selector: &'static str) -> bool {
 }
 
 #[gpui::test]
-fn the_page_of_a_slot_offers_create_custom_and_the_upgrades(cx: &mut TestAppContext) {
+fn the_page_of_a_slot_offers_a_new_item_and_the_upgrades(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_display_empty", ITEMS_XML, cx) else {
         return;
     };
-    assert!(painted(&mut shell, "display-create"));
+    assert!(painted(&mut shell, "add-item"));
     assert!(painted(&mut shell, "upgrade-search"));
     assert!(!painted(&mut shell, "display-save"));
 }
@@ -61,7 +61,7 @@ fn a_created_item_joins_the_build_only_with_add_to_build(cx: &mut TestAppContext
     let Some(mut shell) = open_items("items_display_create", ITEMS_XML, cx) else {
         return;
     };
-    shell.click("display-create");
+    shell.add_item("Write one by hand");
     set_text(&mut shell, "Storm Loop\nCoral Ring\n+30 to maximum Life");
     shell.click("item-text-submit");
     let display = shell.build().and_then(|build| build.display_item);
@@ -134,7 +134,7 @@ fn cancel_and_escape_close_the_item_text_dialog_without_a_change(cx: &mut TestAp
     let Some(mut shell) = open_items("items_display_cancel", ITEMS_XML, cx) else {
         return;
     };
-    shell.click("display-create");
+    shell.add_item("Write one by hand");
     assert!(text_area(&mut shell).is_some());
     set_text(&mut shell, "  ");
     shell.click("item-text-submit");
@@ -142,7 +142,7 @@ fn cancel_and_escape_close_the_item_text_dialog_without_a_change(cx: &mut TestAp
     shell.click("item-text-cancel");
     assert!(text_area(&mut shell).is_none());
 
-    shell.click("display-create");
+    shell.add_item("Write one by hand");
     shell.keys("escape");
     assert!(text_area(&mut shell).is_none());
     assert!(display_raw(&mut shell).is_none());
@@ -155,7 +155,8 @@ fn the_editor_keeps_its_buttons_in_reach(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_editor_buttons", ITEMS_XML, cx) else {
         return;
     };
-    shell.double_click("pool-row-3");
+    shell.click("slot-Ring 1");
+    shell.double_click("upgrade-row-Gale Coil, Iron Ring");
     for (width, height) in [(1920., 700.), (1280., 600.), (900., 500.)] {
         shell.cx.simulate_resize(size(px(width), px(height)));
         shell.cx.run_until_parked();
@@ -170,5 +171,5 @@ fn the_editor_keeps_its_buttons_in_reach(cx: &mut TestAppContext) {
     }
     shell.click("display-cancel");
     assert_eq!(display_raw(&mut shell), None);
-    assert!(painted(&mut shell, "display-craft"));
+    assert!(painted(&mut shell, "add-item"));
 }

@@ -60,8 +60,40 @@ fn a_jewel_fits_tree_sockets_and_the_sockets_of_items() {
 #[test]
 fn only_poe1_lists_viscera() {
     let viscera = UpgradeSource::Database(DatabaseKind::Viscera);
-    assert!(UpgradeSource::for_game(Game::Poe1).contains(&viscera));
-    assert!(!UpgradeSource::for_game(Game::Poe2).contains(&viscera));
+    assert!(UpgradeSource::lists(Game::Poe1).contains(&viscera));
+    assert!(!UpgradeSource::lists(Game::Poe2).contains(&viscera));
+}
+
+#[test]
+fn the_choices_are_every_source_the_build_the_databases_and_the_trade_site() {
+    assert_eq!(
+        UpgradeSource::CHOICES.map(UpgradeSource::label),
+        [
+            "All sources",
+            "In this build",
+            "Uniques",
+            "Rare templates",
+            "Trade"
+        ]
+    );
+}
+
+#[test]
+fn a_trade_result_fits_the_place_of_its_search_and_shows_its_price() {
+    let known = database_item("Rarity: UNIQUE\nAndvarius\nGold Ring", "Ring").item;
+    let trade = |raw: &str, place: &TradeSlot| {
+        UpgradeItem::of_trade(raw, "3 divine".to_owned(), place, [&known])
+    };
+    let ring = trade("Rarity: RARE\nDoom Bite\nGold Ring", &slot("Ring 2"));
+    assert_eq!(ring.origin_text(), "trade, 3 divine");
+    assert_eq!(ring.item.item_type, "Ring");
+    assert!(ring.fits(Game::Poe1, &slot("Ring 2")));
+    assert!(!ring.fits(Game::Poe1, &slot("Ring 1")));
+
+    let socket = TradeSlot::Socket(7);
+    let jewel = trade("Rarity: RARE\nEye\nCobalt Jewel", &socket);
+    assert!(jewel.fits(Game::Poe1, &socket));
+    assert!(!jewel.fits(Game::Poe1, &slot("Ring 2")));
 }
 
 #[test]

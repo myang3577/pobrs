@@ -9,6 +9,7 @@ use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
 use crate::rail::{Page, RailState, ToolId, render_rail};
+use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::widgets::input::key_repeat;
 
@@ -26,12 +27,18 @@ impl DesktopApp {
     /// Opens `page`. The Atlas page returns to the open atlas tree or to its home page, as the
     /// user left it.
     pub fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        self.header.update(cx, HeaderView::close_popover);
+        self.close_popovers(cx);
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
             Page::Tab(tab) => self.select_tab(tab, cx),
         }
+    }
+
+    /// Closes the popover of the header and the list of problems, which belong to the page.
+    fn close_popovers(&self, cx: &mut Context<Self>) {
+        self.header.update(cx, HeaderView::close_popover);
+        self.sidebar.update(cx, SidebarPanel::close_problems);
     }
 
     /// Goes to `target`, or runs it: a row of the quick switcher.
@@ -81,12 +88,13 @@ impl DesktopApp {
     }
 
     /// Handles a click on `tool` on the rail. A click on the other tool shows it as the user left
-    /// it. A click on the open tool goes between its library and its open document.
+    /// it. A click on the open tool closes the library of builds, or goes between the library of
+    /// atlas trees and the open one.
     pub fn click_rail_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_open_modal(cx) {
             return;
         }
-        self.header.update(cx, HeaderView::close_popover);
+        self.close_popovers(cx);
         if self.active_tool != tool {
             self.select_tool(tool, window, cx);
             return;
@@ -129,8 +137,8 @@ impl DesktopApp {
         render_rail(&state, &cx.entity().downgrade(), cx)
     }
 
-    /// Shows the document of the active page in the header. A dialog closes the popover of the
-    /// header, which would draw over it.
+    /// Shows the document of the active page in the header. A dialog closes the popovers,
+    /// which would draw over it.
     pub(in crate::app) fn sync_header_subject(&self, cx: &mut Context<Self>) {
         let subject = if self.is_tool_home_open(self.active_tool) {
             HeaderSubject::Library(self.active_tool)
@@ -141,12 +149,11 @@ impl DesktopApp {
             }
         };
         let has_dialog = self.has_open_modal(cx);
-        self.header.update(cx, |header, cx| {
-            header.set_subject(subject, cx);
-            if has_dialog {
-                header.close_popover(cx);
-            }
-        });
+        self.header
+            .update(cx, |header, cx| header.set_subject(subject, cx));
+        if has_dialog {
+            self.close_popovers(cx);
+        }
     }
 
     fn atlas_subject(&self, cx: &Context<Self>) -> HeaderSubject {

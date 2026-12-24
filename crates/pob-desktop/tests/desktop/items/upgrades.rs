@@ -112,12 +112,34 @@ fn the_list_has_the_items_that_fit_the_selected_slot(cx: &mut TestAppContext) {
     shell.hover("slot-Body Armour");
     shell.click("slot-Body Armour");
     assert_eq!(rows(&mut shell, UNIQUES), ["Kaom's Heart"]);
-    shell.click("upgrades-Build");
+    shell.pick("upgrade-from", "in");
     assert_eq!(rows(&mut shell, UNIQUES), [] as [String; 0]);
     shell.hover("slot-Ring 1");
     shell.click("slot-Ring 1");
     assert_eq!(rows(&mut shell, UNIQUES), [] as [String; 0]);
     assert!(rows(&mut shell, UpgradeSource::Build).contains(&"Gale Coil".to_owned()));
+}
+
+/// One source shows only its own items, and the others stay hidden for each slot.
+#[gpui::test]
+fn the_source_shows_only_its_items(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with("items_upgrade_from", ITEMS_XML, with_uniques, cx) else {
+        return;
+    };
+    shell.click("slot-Ring 1");
+    let all = rows(&mut shell, UpgradeSource::All).len();
+    for (typed, source) in [
+        ("in", UpgradeSource::Build),
+        ("uni", UNIQUES),
+        ("rare", UpgradeSource::Database(DatabaseKind::Rare)),
+        ("trade", UpgradeSource::Trade),
+    ] {
+        shell.pick("upgrade-from", typed);
+        let shown = rows(&mut shell, UpgradeSource::All);
+        assert_eq!(shown, rows(&mut shell, source), "{source:?}");
+    }
+    shell.pick("upgrade-from", "all");
+    assert_eq!(rows(&mut shell, UpgradeSource::All).len(), all);
 }
 
 #[gpui::test]
@@ -289,6 +311,7 @@ fn a_new_build_sorts_the_upgrades_by_damage(cx: &mut TestAppContext) {
     };
     assert_eq!(sort(&mut shell), UpgradeSort::default());
     shell.click("slot-Ring 1");
+    shell.click("upgrade-filters");
     shell.pick("upgrade-sort", "name");
     assert_eq!(sort(&mut shell), UpgradeSort::Name);
     assert_eq!(rows(&mut shell, UNIQUES), ["Andvarius", "The Taming"]);

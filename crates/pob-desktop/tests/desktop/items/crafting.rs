@@ -152,8 +152,8 @@ fn craft_item_creates_a_rare_with_affix_slots_and_keeps_the_choice(cx: &mut Test
     let Some(mut shell) = open("items_craft_rare", cx) else {
         return;
     };
-    assert!(painted(&mut shell, "display-create"));
-    shell.click("display-craft");
+    assert!(painted(&mut shell, "add-item"));
+    shell.add_item("Make one from a base");
     assert!(dialog_is::<CraftItemDialog>(&mut shell));
     assert!(painted(&mut shell, "craft-name"), "a rare item has a name");
     shell.pick("craft-type", "r");
@@ -190,7 +190,7 @@ fn craft_item_creates_a_rare_with_affix_slots_and_keeps_the_choice(cx: &mut Test
     }));
 
     shell.click("display-cancel");
-    shell.click("display-craft");
+    shell.add_item("Make one from a base");
     let tab = shell.tab();
     let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
     let kept = dialog
@@ -206,7 +206,7 @@ fn an_affix_option_shows_the_lines_of_its_modifier(cx: &mut TestAppContext) {
     let Some(mut shell) = open("items_affix_option_tooltip", cx) else {
         return;
     };
-    shell.click("display-craft");
+    shell.add_item("Make one from a base");
     shell.pick("craft-type", "r");
     shell.click("craft-create");
     assert!(!painted(&mut shell, "option-modifier-tooltip"));
@@ -220,7 +220,7 @@ fn a_new_unique_opens_its_text_for_an_edit(cx: &mut TestAppContext) {
     let Some(mut shell) = open("items_craft_unique", cx) else {
         return;
     };
-    shell.click("display-craft");
+    shell.add_item("Make one from a base");
     shell.pick("craft-rarity", "u");
     shell.click("craft-create");
     assert!(
