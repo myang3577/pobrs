@@ -31,10 +31,10 @@ pub struct SimulatorView {
     pub steps: Vec<StepRow>,
     /// What the items used, on average for each finished item.
     pub used: Vec<ReportRow>,
-    /// How the items ended.
-    pub ends: Vec<ShareRow>,
-    /// The modifiers of the finished items, the most frequent first.
-    pub modifiers: Vec<ShareRow>,
+    /// How the items ended, with their share.
+    pub ends: Vec<ReportRow>,
+    /// The modifiers of the finished items with their share, the most frequent first.
+    pub modifiers: Vec<ReportRow>,
     /// The modifiers of some finished items.
     pub examples: Vec<Vec<String>>,
     /// Names of the used items without a price.
@@ -43,25 +43,14 @@ pub struct SimulatorView {
     pub reasons: Vec<EstimateReason>,
 }
 
-/// The amount of an item that the plan used.
+/// A name with a number.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportRow {
-    /// `BaseItemTypes.Id` of the item.
-    pub base_id: String,
+    /// `BaseItemTypes.Id` of the item whose art stands for the row.
+    pub art: Option<String>,
     /// Name.
     pub name: String,
     /// Number.
-    pub value: String,
-}
-
-/// How many of the items something is true for.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ShareRow {
-    /// What is true for them.
-    pub name: String,
-    /// The share from 0 to 1.
-    pub share: f64,
-    /// The share as text.
     pub value: String,
 }
 
@@ -117,7 +106,6 @@ pub const fn end_text(end: End) -> &'static str {
 #[must_use]
 pub fn go_text(go: Go) -> String {
     match go {
-        Go::Next => "Go to the next step".to_owned(),
         Go::Step(step) => format!("Go to step {}", step + 1),
         Go::Restart => "Start again with a new item".to_owned(),
         Go::Finish => "Accept item".to_owned(),
@@ -143,7 +131,7 @@ impl SimulatorView {
         let unit = query.prices.unit;
         let used = used_items(game, query, report);
         let start = game.price_id(&query.plan.start);
-        let unknown_start = !is_plain(game, &query.plan.start) && used.contains_key(&start);
+        let unknown_start = !is_plain(&query.plan.start) && used.contains_key(&start);
         let price = |base_id: &String| {
             let known = !unknown_start || *base_id != start;
             query.prices.price(base_id).filter(|_| known)
@@ -179,7 +167,7 @@ impl SimulatorView {
             used: used
                 .iter()
                 .map(|(base_id, &all)| ReportRow {
-                    base_id: base_id.clone(),
+                    art: Some(base_id.clone()),
                     name: game.item_name(base_id).to_owned(),
                     value: if finished == 0 {
                         "∞".to_owned()
@@ -219,12 +207,11 @@ impl SimulatorView {
     }
 }
 
-fn share_row(name: String, count: u64, of: u64) -> ShareRow {
-    let share = ratio(count, of);
-    ShareRow {
+fn share_row(name: String, count: u64, of: u64) -> ReportRow {
+    ReportRow {
+        art: None,
         name,
-        share,
-        value: text::percent(share),
+        value: text::percent(ratio(count, of)),
     }
 }
 

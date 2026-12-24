@@ -37,7 +37,6 @@ fn plan(game: &CraftingGame) -> Result<CraftPlan, String> {
             method: Method::Poe1(poe1::Method::Bench(bench.affix_id.clone())),
             repeat_until: Some(Condition::Not(Box::new(Condition::Has(blocked)))),
             branches: Vec::new(),
-            blocked: None,
         }],
         goal: Condition::All(vec![Condition::Has(goal)]),
         limit: PlanLimit(100),

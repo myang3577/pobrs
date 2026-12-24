@@ -116,7 +116,6 @@ const fn step(method: TestMethod, branches: Vec<Branch>) -> PlanStep<TestMethod>
         method,
         repeat_until: None,
         branches,
-        blocked: None,
     }
 }
 
@@ -305,8 +304,6 @@ fn the_first_branch_that_applies_counts() -> TestResult {
     let give_up_first = vec![branch(magic(), Go::GiveUp), branch(magic(), Go::Finish)];
     assert_eq!(end_of(give_up_first)?, [End::GaveUp]);
     assert_eq!(end_of(vec![branch(never(), Go::Finish)])?, [End::LastStep]);
-    let next_first = vec![branch(magic(), Go::Next), branch(magic(), Go::Finish)];
-    assert_eq!(end_of(next_first)?, [End::LastStep]);
     // A branch passes over the step between.
     let steps = vec![
         step(TestMethod::Reforge, vec![branch(always(), Go::Step(2))]),
@@ -376,54 +373,12 @@ fn a_method_that_the_item_cannot_take_is_skipped() -> TestResult {
 #[test]
 fn a_plan_that_uses_no_method_ends() -> TestResult {
     for go in [Go::Step(0), Go::Restart] {
-        let branch = step(TestMethod::Add, vec![Branch { when: always(), go }]);
-        let blocked = PlanStep {
-            blocked: Some(go),
-            ..step(TestMethod::Add, Vec::new())
-        };
-        for only in [branch, blocked] {
-            let report = run(plan(vec![only], never()), &all_prices(), 10)?;
-            assert_eq!(report.ends, BTreeMap::from([(End::Stuck, 10)]));
-            assert_eq!(report.uses(), None);
-        }
+        let back = Branch { when: always(), go };
+        let steps = vec![step(TestMethod::Add, vec![back])];
+        let report = run(plan(steps, never()), &all_prices(), 10)?;
+        assert_eq!(report.ends, BTreeMap::from([(End::Stuck, 10)]));
+        assert_eq!(report.uses(), None);
     }
-    Ok(())
-}
-
-#[test]
-fn a_method_that_the_item_cannot_take_has_its_own_way_on() -> TestResult {
-    let accept = Branch {
-        when: always(),
-        go: Go::Finish,
-    };
-    // The normal item cannot take the first step. After the second step, it can.
-    let steps = |blocked| {
-        let first = PlanStep {
-            blocked,
-            ..step(TestMethod::Add, vec![accept.clone()])
-        };
-        let back = Branch {
-            when: always(),
-            go: Go::Step(0),
-        };
-        vec![first, step(TestMethod::Reforge, vec![back])]
-    };
-    let report = run(plan(steps(Some(Go::Step(1))), never()), &all_prices(), 10)?;
-    assert_eq!(report.finished(), 10);
-    assert_eq!((report.steps[0].uses, report.steps[1].uses), (10, 10));
-
-    let report = run(plan(steps(None), never()), &all_prices(), 10)?;
-    assert_eq!(report.finished(), 10, "the branch counts without a way");
-    assert_eq!((report.steps[0].uses, report.steps[1].uses), (0, 0));
-
-    let crafting = crafting()?;
-    let missing = simulate(
-        &crafting,
-        plan(steps(Some(Go::Step(2))), never()),
-        &all_prices(),
-        1,
-    );
-    assert_eq!(missing.err(), Some(PlanError::UnknownStep(2)));
     Ok(())
 }
 

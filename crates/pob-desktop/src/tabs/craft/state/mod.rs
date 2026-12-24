@@ -345,12 +345,6 @@ impl CraftState {
         }
     }
 
-    /// Shows `error` in the item header until the next change.
-    pub(super) fn show_error(&mut self, error: String, cx: &mut Context<Self>) {
-        self.error = Some(error.into());
-        cx.notify();
-    }
-
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.revision += 1;
         cx.notify();

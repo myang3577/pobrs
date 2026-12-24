@@ -186,7 +186,7 @@ fn method_odds(
         Retry::SameItem => 0.0,
         Retry::NewItem => attempts - 1.0,
     };
-    let (cost, missing) = if new_items > 0.0 && !is_plain(game, &query.item) {
+    let (cost, missing) = if new_items > 0.0 && !is_plain(&query.item) {
         reasons.push(EstimateReason::StartItemPrice);
         let (_, missing) = average_cost(game, query, method, attempts, 0.0);
         (None, missing)

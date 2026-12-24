@@ -287,22 +287,21 @@ flowchart TD
     and the page calculates it on first use. It shows until the user adds a build, and it is not in
     the undo history. The Stats view puts the changes since the pin, or the differences, in the
     groups of the stats list.
-  - The Crafting page (`tabs/craft/`) has the item header beside a part of the page. The page loads
-    the crafting data of the game on the background executor when the user opens it, and each game
-    keeps its item. `CraftState` (`state/`) has what the parts share: the item with its history
+  - The Crafting page (`tabs/craft/`) is the view of the Crafting tool, so it shows without the
+    stats list of the build. It has the item header beside a part of the page. The page loads the
+    crafting data of the game on the background executor when the user opens it, and each game keeps
+    its item. `CraftState` (`state/`) has what the parts share: the item with its history
     (`CraftingBench`), the prices, the odds, and the open dialog. `shared/` has their common
     controls. A part is a folder with a view that implements `CraftPart`, and one line in
     `parts.rs`. "Step by step" (`steps/`) uses a method of `methods/` on the item and shows the
     options of a reveal and the history. "Modifiers" (`modifiers/`) lists the chance of each
     modifier and tier for a random roll or for one method. "Calculator" (`calculator/`) compares the
-    methods by the chance, the average attempts, and the average cost of the wanted modifiers.
-    "Simulator" (`simulator/`) edits a plan of steps, plays it on many items on the background
-    executor, and shows the chance, the costs, and the finished items. The Prices dialog (`prices/`)
-    changes the saved prices and assumptions, and it reads the currency exchange only on a click.
-    `state/saved.rs` writes the prices, assumptions, and plans to the settings. "Open in Crafting"
-    in the menu of an item on the Gear page puts a copy of the item on the page, and "Send to build"
-    adds it to the build or replaces the item that it came from. Undo and Redo in the Crafting tool
-    act on the history of the item, and not on the build.
+    methods by the chance, the average attempts, and the average cost of the wanted modifiers. The
+    Prices dialog (`prices/`) changes the saved prices and assumptions, and it reads the currency
+    exchange only on a click. "Open in Crafting" in the menu of an item on the Gear page puts a copy
+    of the item on the page, and "Send to build" adds it to the build or replaces the item that it
+    came from. Undo and Redo in the Crafting tool act on the history of the item, and not on the
+    build.
   - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.

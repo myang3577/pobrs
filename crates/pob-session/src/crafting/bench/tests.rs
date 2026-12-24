@@ -70,26 +70,6 @@ fn undo_and_redo_show_the_same_result() -> TestResult {
 }
 
 #[test]
-fn the_last_methods_start_after_the_last_edit() -> TestResult {
-    let mut bench = bench(Game::Poe1, "Vaal Regalia")?;
-    assert_eq!(bench.last_methods(), (0, Vec::new()));
-    apply(&mut bench, "Orb of Alchemy")?;
-    bench.set_item_level(84)?;
-    assert_eq!(bench.last_methods(), (2, Vec::new()));
-    apply(&mut bench, "Chaos Orb")?;
-    bench.reroll_values()?;
-    apply(&mut bench, "Orb of Annulment")?;
-    bench.undo();
-    let names = ["Chaos Orb", "Orb of Annulment"].map(|name| {
-        let game = bench.game();
-        method(game, bench.item(), name)
-    });
-    let methods = names.into_iter().collect::<Result<Vec<_>, _>>()?;
-    assert_eq!(bench.last_methods(), (2, methods));
-    Ok(())
-}
-
-#[test]
 fn a_new_action_after_an_undo_has_a_new_result() -> TestResult {
     let mut bench = bench(Game::Poe1, "Vaal Regalia")?;
     apply(&mut bench, "Orb of Alchemy")?;

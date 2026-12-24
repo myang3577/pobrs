@@ -1,7 +1,5 @@
 //! Tests of the simulator on the committed game data.
 
-use std::sync::Arc;
-
 use pob_build::{CancelToken, WorkProgress};
 use pob_core::Game;
 use pob_craft::item::{CraftItem, Rarity};
@@ -9,7 +7,6 @@ use pob_craft::plan::{Condition, CraftPlan, End, Go, PlanError, PlanLimit, PlanS
 use pob_craft::target::{Requirement, Target};
 
 use super::{SimulatorQuery, SimulatorView, end_text, go_text, simulate};
-use crate::crafting::bench::CraftingBench;
 use crate::crafting::prices::{PriceTable, PriceUnit, UserPrice};
 use crate::crafting::tests::{TestResult, affix, base, method, shipped};
 use crate::crafting::{CraftingGame, EstimateReason};
@@ -37,7 +34,6 @@ fn query(game: &CraftingGame) -> Result<SimulatorQuery, String> {
                 method: alteration,
                 repeat_until: Some(goal.clone()),
                 branches: Vec::new(),
-                blocked: None,
             }],
             goal,
             limit: PlanLimit(10_000),
@@ -69,17 +65,7 @@ fn a_simulation_repeats_with_its_seed_and_prices_its_uses() -> TestResult {
     assert_eq!(view.cost_per_success, cost.mean);
     assert_eq!(view.used[0].name, "Orb of Alteration");
     assert_eq!(view.used[0].value, uses.mean);
-    assert_eq!(
-        view.used[0].base_id,
-        "Metadata/Items/Currency/CurrencyRerollMagic"
-    );
     assert_eq!(view.ends[0].name, "Finished");
-    assert_eq!(
-        (view.ends[0].share, view.ends[0].value.as_str()),
-        (1.0, "100%")
-    );
-    let shares: Vec<f64> = view.modifiers.iter().map(|row| row.share).collect();
-    assert!(shares.is_sorted_by(|a, b| a >= b) && shares.iter().all(|share| *share <= 1.0));
     assert!(view.modifiers[0].name.contains("maximum Life"));
     assert_eq!(view.reasons, [EstimateReason::ModCounts]);
     assert_eq!(view.missing_prices, [""; 0]);
@@ -123,7 +109,6 @@ fn a_plan_with_a_vaal_orb_counts_one_outcome() -> TestResult {
         method: orb,
         repeat_until: None,
         branches: Vec::new(),
-        blocked: None,
     });
     let report = simulate(&game, &query, &CancelToken::new(), &WorkProgress::new())?;
     let view = SimulatorView::new(&game, &query, &report);
@@ -160,7 +145,6 @@ fn failed_items_need_new_start_items() -> TestResult {
             method: method(&game, &query.plan.start, "Orb of Transmutation")?,
             repeat_until: None,
             branches: Vec::new(),
-            blocked: None,
         },
     );
     for line in game.engine().cost(&query.plan.steps[0].method) {
@@ -175,44 +159,5 @@ fn failed_items_need_new_start_items() -> TestResult {
     let text = query.prices.unit.text(Some(expected));
     assert_eq!(view.cost_per_success, text);
     assert!(!view.reasons.contains(&EstimateReason::StartItemPrice));
-    Ok(())
-}
-
-#[test]
-fn a_normal_item_whose_base_gives_it_tags_has_the_price_of_its_base() -> TestResult {
-    let game = shipped(Game::Poe2)?;
-    let index = base(&game, "Runeforged Vile Robe")?;
-    let bench = CraftingBench::from_base(Arc::clone(&game), index, 86, 1)?;
-    let start = bench.item().clone();
-    assert_ne!(start.extra_tags, []);
-    let mut query = SimulatorQuery {
-        plan: CraftPlan {
-            steps: vec![PlanStep::once(method(&game, &start, "Orb of Alchemy")?)],
-            start,
-            goal: Condition::Any(Vec::new()),
-            limit: PlanLimit(1),
-        },
-        assumptions: game.engine().equal_assumptions(),
-        prices: PriceTable::default(),
-        items: 1,
-        seed: 1,
-    };
-    let run = |query: &SimulatorQuery| {
-        let report = simulate(&game, query, &CancelToken::new(), &WorkProgress::new())?;
-        Ok::<_, PlanError>(SimulatorView::new(&game, query, &report))
-    };
-    let view = run(&query)?;
-    assert!(!view.reasons.contains(&EstimateReason::StartItemPrice));
-    assert!(
-        view.missing_prices
-            .contains(&"Runeforged Vile Robe".to_owned())
-    );
-
-    query.plan.start.rarity = Rarity::Rare;
-    assert!(
-        run(&query)?
-            .reasons
-            .contains(&EstimateReason::StartItemPrice)
-    );
     Ok(())
 }

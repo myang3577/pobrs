@@ -27,8 +27,7 @@ and Windows, with instant in-place game switching.
   upgrades for each slot with the change of damage and hit pool that each item makes.
 - Crafting tool that uses the crafting methods of the game on an item step by step, with a history
   of the changes and costs, lists the chance of each modifier and tier, and compares the methods by
-  chance and cost. It takes items from the open build and sends them back. Its simulator plays a
-  plan of crafting steps on many items and shows the success chance and the costs.
+  chance and cost. It takes items from the open build and sends them back.
 - Skills, Calcs (with full stat breakdowns), Config, and Notes pages, plus item, skill, and config
   sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.

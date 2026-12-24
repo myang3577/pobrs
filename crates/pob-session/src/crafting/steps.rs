@@ -9,8 +9,6 @@ use pob_craft::pool::{AffixId, PoolRule, Slot};
 use pob_craft::sampler::Sampler;
 use pob_craft::step::Step;
 
-use super::CraftingGame;
-
 /// Whether the result of `step` is not random.
 const fn is_certain(step: &Step) -> bool {
     matches!(
@@ -30,9 +28,8 @@ pub(super) fn before_random(engine: &Crafting, item: &CraftItem, steps: &[Step])
 }
 
 /// Whether `item` is a normal item as the base price means it.
-pub(super) fn is_plain(game: &CraftingGame, item: &CraftItem) -> bool {
-    let new = CraftItem::new(item.base, item.item_level);
-    *item == new || game.plain_item(item.base, item.item_level).as_ref() == Some(item)
+pub(super) fn is_plain(item: &CraftItem) -> bool {
+    *item == CraftItem::new(item.base, item.item_level)
 }
 
 /// `item` without modifiers in each rarity, and as a rare item with an unrevealed modifier on each

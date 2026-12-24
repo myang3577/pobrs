@@ -5,7 +5,6 @@ mod calculator;
 mod header;
 mod modifiers;
 mod prices;
-mod simulator;
 mod steps;
 mod tool;
 mod transfer;
