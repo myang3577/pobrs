@@ -16,8 +16,8 @@ use rubigo::{Button, Checkbox, Theme};
 use super::GroupHeaderControls;
 use super::slot_tooltip::SOCKETED_IN_HELP;
 use crate::tabs::skills::sockets::socket_dots;
+use crate::tabs::skills::text_tooltip;
 use crate::widgets::colors;
-use rubigo::TextTooltip;
 
 pub(super) fn labeled_field(label: &'static str, control: impl IntoElement, theme: &Theme) -> Div {
     div()
@@ -83,12 +83,7 @@ impl GroupHeaderControls {
             row = row.child(
                 div()
                     .id(SharedString::from(format!("skill-ws-wrap-{gi}-{set_num}")))
-                    .when_some(tooltip, |el, tip| {
-                        el.tooltip(move |_, cx| {
-                            let text = tip.clone();
-                            cx.new(|_| TextTooltip(SharedString::from(text))).into()
-                        })
-                    })
+                    .when_some(tooltip, |el, tip| el.tooltip(text_tooltip(tip)))
                     .child(check),
             );
         }
@@ -167,12 +162,7 @@ impl GroupHeaderControls {
                 row.child(
                     div()
                         .id(SharedString::from(format!("group-slot-wrap-{gi}")))
-                        .when(!slot_open, |el| {
-                            el.tooltip(|_, cx| {
-                                cx.new(|_| TextTooltip(SharedString::from(SOCKETED_IN_HELP)))
-                                    .into()
-                            })
-                        })
+                        .when(!slot_open, |el| el.tooltip(text_tooltip(SOCKETED_IN_HELP)))
                         .child(labeled_field(
                             "Socketed in",
                             div()
@@ -248,7 +238,6 @@ impl GroupHeaderControls {
         let row = match group.item_sockets.as_ref()? {
             ItemSockets::CannotHaveSockets => row.child("This item cannot have sockets"),
             ItemSockets::Sockets { line } => {
-                let tooltip = SharedString::from(format!("Item sockets: {line}"));
                 let links = socket_links(line);
                 row.child("Item sockets").child(
                     div()
@@ -256,7 +245,7 @@ impl GroupHeaderControls {
                         .debug_selector(|| "skills-item-sockets".to_owned())
                         .flex()
                         .gap(px(8.))
-                        .tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip.clone())).into())
+                        .tooltip(text_tooltip(format!("Item sockets: {line}")))
                         .children(links.into_iter().map(|link| socket_dots(link, cx))),
                 )
             }

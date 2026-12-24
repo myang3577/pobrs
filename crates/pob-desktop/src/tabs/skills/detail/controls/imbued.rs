@@ -13,7 +13,7 @@ use rubigo::{Button, IconName, TextInput, TextInputEvent, Theme};
 use super::super::gem_icon::{LIST_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::bounds_probe;
 use super::GroupHeaderControls;
-use rubigo::TextTooltip;
+use crate::tabs::skills::text_tooltip;
 
 const IMBUED_WIDTH_PX: f32 = 230.0;
 
@@ -162,15 +162,10 @@ impl GroupHeaderControls {
             .flex()
             .items_end()
             .gap(px(4.))
-            .tooltip(|_, cx| {
-                cx.new(|_| {
-                    TextTooltip(SharedString::from(
-                        "\"Socketed in\" item must be set in order to add an imbued support.\n\
-                         Only one imbued support is allowed per item.",
-                    ))
-                })
-                .into()
-            })
+            .tooltip(text_tooltip(
+                "\"Socketed in\" item must be set in order to add an imbued support.\n\
+                 Only one imbued support is allowed per item.",
+            ))
             .child(super::render::labeled_field(
                 "Imbued support",
                 div()

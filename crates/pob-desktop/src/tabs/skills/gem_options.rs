@@ -2,8 +2,8 @@
 //! gem lists, and the level and quality of a new gem.
 
 use gpui::{
-    App, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, div, prelude::*, px,
+    App, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window,
+    div, prelude::*, px,
 };
 use pob_core::Game;
 use pob_core::build_xml::{GemOptions, MAX_DEFAULT_GEM_QUALITY};
@@ -12,9 +12,10 @@ use pob_session::views::skill_views::options::{
 };
 use rubigo::{
     Checkbox, IconName, NumberField, NumberFieldEvent, Panel, Select, SelectEntry, SelectEvent,
-    SelectOption, TextTooltip, Theme,
+    SelectOption, Theme,
 };
 
+use super::text_tooltip;
 use crate::session::SessionController;
 
 const LABEL_COL_WIDTH_PX: f32 = 148.0;
@@ -234,11 +235,7 @@ impl Render for GemOptionsPanel {
                 div()
                     .id("gem-options-default-level-wrap")
                     .w_full()
-                    .when_some(level_tip, |el, tip| {
-                        el.tooltip(move |_, cx| {
-                            cx.new(|_| TextTooltip(SharedString::from(tip))).into()
-                        })
-                    })
+                    .when_some(level_tip, |el, tip| el.tooltip(text_tooltip(tip)))
                     .child(self.default_level_select.clone()),
                 cx,
             ))

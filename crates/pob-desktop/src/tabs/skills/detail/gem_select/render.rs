@@ -12,11 +12,12 @@ use pob_build::GemOption;
 use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
-use rubigo::{Icon, IconName, Scrollbar, TextTooltip, Theme};
+use rubigo::{Icon, IconName, Scrollbar, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, ROW_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::{LoadedGemTooltip, bounds_probe, tooltip_beside};
 use super::{GemSelect, GemSelectEvent, LockedGemTooltip};
+use crate::tabs::skills::text_tooltip;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
 use crate::widgets::keywords::LockStep;
@@ -417,7 +418,7 @@ fn kind_button(
         .debug_selector(move || format!("gem-kind-{label}-slot-{gem_index}"))
         .role(Role::Button)
         .aria_label(title)
-        .tooltip(move |_, cx| cx.new(|_| TextTooltip(title.into())).into())
+        .tooltip(text_tooltip(title))
         .w(px(16.))
         .h_full()
         .flex()

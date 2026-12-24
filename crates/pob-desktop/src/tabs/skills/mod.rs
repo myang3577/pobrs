@@ -12,14 +12,14 @@ mod sockets;
 mod tests;
 
 use gpui::{
-    AnyElement, App, Context, Entity, Hsla, IntoElement, ScrollHandle, Subscription, WeakEntity,
-    Window, prelude::*, rgb,
+    AnyElement, AnyView, App, Context, Entity, Hsla, IntoElement, ScrollHandle, SharedString,
+    Subscription, WeakEntity, Window, prelude::*, rgb,
 };
 use pob_build::{PlannerNoteTarget, SetKind};
 use pob_core::Game;
 use pob_session::views::skill_views::clipboard::{format_skill_group, parse_skill_group_text};
 use pob_session::views::skill_views::display::socket_group_display_label;
-use rubigo::MenuItem;
+use rubigo::{MenuItem, TextTooltip};
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
@@ -33,6 +33,12 @@ use crate::widgets::sets::BuildSetSelector;
 /// The icon color of the Skills page.
 fn accent() -> Hsla {
     rgb(0x5f_d0_cf).into()
+}
+
+/// Builds the tooltip `text` for `tooltip`.
+fn text_tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| TextTooltip(text.clone())).into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
