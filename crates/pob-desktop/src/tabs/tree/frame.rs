@@ -41,7 +41,10 @@ impl TreeTab {
         self.view.resize(view, &graph);
         let placed = Some(PlacedBuild {
             generation: self.session.read(cx).build_generation(),
-            compared: self.compared_key(cx),
+            compared: self
+                .role
+                .compared_build()
+                .and_then(|builds| Some(builds.read(cx).active_row()?.id)),
         });
         if self.placed != placed && !view.is_empty() {
             self.placed = placed;
@@ -69,7 +72,9 @@ impl TreeTab {
             self.apply_focus_node(node_id, cx);
         }
         self.apply_pending_center(cx);
-        self.keep_camera(cx);
+        if !view.is_empty() {
+            self.keep_camera(cx);
+        }
         let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) else {
             return frame;
         };
@@ -120,12 +125,6 @@ impl TreeTab {
         }
         let build = self.session.read(cx).build()?;
         Some((build.game, build.session.open_build_id))
-    }
-
-    /// The compared build that the tree shows, by its position and its name.
-    fn compared_key(&self, cx: &Context<Self>) -> Option<(usize, String)> {
-        let compared = self.role.compared_build()?.read(cx);
-        Some((compared.active()?, compared.active_label()?.to_owned()))
     }
 
     /// Decodes the art that the tree of the build draws in the background, so that the first

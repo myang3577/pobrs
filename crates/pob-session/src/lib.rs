@@ -219,6 +219,33 @@ impl BuildSession {
         )
     }
 
+    /// Imports a build like [`Self::import_build`], if the active build is still at the version
+    /// `expected`. The check and the import run under one session lock, so an edit that the caller
+    /// did not see cannot be lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionError::BuildChanged`] if the build is not at `expected`, or an error of
+    /// [`Self::import_build`].
+    pub fn import_build_at(
+        &self,
+        input: &str,
+        expected: BuildRevision,
+    ) -> Result<BuildImportSummary, SessionError> {
+        let mut state = self.lock()?;
+        let current = BuildRevision::of(&state);
+        if current != expected {
+            return Err(SessionError::BuildChanged { expected, current });
+        }
+        self.import_locked(
+            &mut state,
+            input,
+            pob_build::ImportTarget::New,
+            None,
+            pob_build::OldVersion::Convert,
+        )
+    }
+
     /// Builds the UI view of the active build using an already-calculated output. `state` is
     /// the locked session of `self`.
     pub(crate) fn view_with_output(

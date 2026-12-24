@@ -1,7 +1,8 @@
 //! The tools that undo and redo edits, import a build, and save a build.
 
 use pob_build::{BuildInputKind, build_input_game};
-use pob_session::{BuildSession, SessionKind};
+use pob_core::Game;
+use pob_session::{BuildSession, SessionError, SessionId, SessionKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -66,7 +67,7 @@ impl Tools {
         &self,
         id: &str,
         label: &str,
-        step: impl FnOnce(&BuildSession) -> Result<T, pob_session::SessionError>,
+        step: impl FnOnce(&BuildSession) -> Result<T, SessionError>,
     ) -> ToolResult<SessionRead<History>> {
         let (id, session) = self.session(id)?;
         let before = session.evaluate_active_output().ok().flatten();
@@ -96,35 +97,16 @@ impl Tools {
             BuildText::Xml(xml) => (xml.as_str(), BuildInputKind::Xml),
         };
         validate_build_input(&session, input, &expected)?;
-        // The handle fails when another build becomes active after the check.
-        let session = session.for_generation(session.revision()?.generation);
+        // The import fails when the build changes after the check.
+        let checked = session.revision()?;
         if id.kind() == SessionKind::Window
             && let Some(game) = build_input_game(input)
         {
-            let status = session.status()?.session_status;
-            let is_shown = game == session.active_game();
-            let has_unsaved_work = if is_shown {
-                !params.replace_unsaved && (session.is_dirty() || status.is_unsaved_import)
-            } else {
-                let kept = status.kept_build;
-                kept.is_some_and(|kept| kept.game == game && kept.has_unsaved_work)
-            };
-            if has_unsaved_work {
-                let (which, choice) = if is_shown {
-                    (
-                        "",
-                        ", set `replace_unsaved` if the user agrees to lose the changes,",
-                    )
-                } else {
-                    (" that it does not show", "")
-                };
-                return Err(ToolError::Invalid(format!(
-                    "session `{id}` has an unsaved {game} build{which}. Ask the user to save \
-                     it{choice} or open a new session with `open_session`"
-                )));
-            }
+            refuse_unsaved_work(id, &session, game, params.replace_unsaved)?;
         }
-        session.import_build(input)?;
+        session
+            .import_build_at(input, checked)
+            .map_err(|error| ToolError::of_edit(id, error))?;
         agent_changed(&session, "import_build", Vec::new());
         self.entry(id)
     }
@@ -148,4 +130,35 @@ impl Tools {
         agent_changed(&session, "save_build", Vec::new());
         self.entry(id)
     }
+}
+
+/// Fails when an import of a build of `game` would lose the unsaved work of the window `id`.
+fn refuse_unsaved_work(
+    id: SessionId,
+    session: &BuildSession,
+    game: Game,
+    replace_unsaved: bool,
+) -> ToolResult<()> {
+    let status = session.status()?.session_status;
+    let (is_lost, which, choice) = if game == session.active_game() {
+        (
+            !replace_unsaved && (session.is_dirty() || status.is_unsaved_import),
+            "",
+            ", set `replace_unsaved` if the user agrees to lose the changes,",
+        )
+    } else {
+        let kept = status.kept_build;
+        (
+            kept.is_some_and(|kept| kept.game == game && kept.has_unsaved_work),
+            " that it does not show",
+            "",
+        )
+    };
+    if is_lost {
+        return Err(ToolError::Invalid(format!(
+            "session `{id}` has an unsaved {game} build{which}. Ask the user to save it{choice} or \
+             open a new session with `open_session`"
+        )));
+    }
+    Ok(())
 }

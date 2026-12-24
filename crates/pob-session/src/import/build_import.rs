@@ -3,7 +3,7 @@
 
 use crate::SessionError;
 
-use pob_build::{BuildInputKind, ImportTarget, OldVersion};
+use pob_build::{BuildInputKind, BuildState, ImportTarget, OldVersion};
 
 use super::BuildImportSummary;
 use crate::BuildSession;
@@ -22,9 +22,20 @@ impl BuildSession {
         import_link: Option<&str>,
         old: OldVersion,
     ) -> Result<BuildImportSummary, SessionError> {
-        let mut state = self.lock()?;
+        self.import_locked(&mut *self.lock()?, input, target, import_link, old)
+    }
+
+    /// Imports a build to `state`, the locked session of `self`.
+    pub(crate) fn import_locked(
+        &self,
+        state: &mut BuildState,
+        input: &str,
+        target: ImportTarget,
+        import_link: Option<&str>,
+        old: OldVersion,
+    ) -> Result<BuildImportSummary, SessionError> {
         let import = state.import_build_to(input, target, import_link, old)?;
-        self.remember_last_build(&state);
+        self.remember_last_build(state);
         Ok(import.into())
     }
 
@@ -41,6 +52,7 @@ impl BuildSession {
 
 #[cfg(test)]
 mod tests {
+    use crate::SessionError;
     use crate::tests::{POE1_XML, test_state};
     use pob_build::{BuildInputKind, ImportTarget, OldVersion};
 
@@ -62,6 +74,23 @@ mod tests {
                 )
                 .is_ok()
         );
+    }
+
+    #[test]
+    fn an_import_at_a_version_keeps_a_newer_edit() -> Result<(), Box<dyn std::error::Error>> {
+        let state = test_state();
+        state.import_build(POE1_XML)?;
+        let checked = state.revision()?;
+        state.update_notes("newer".to_owned())?;
+        let edited = state.revision()?;
+        assert!(matches!(
+            state.import_build_at(POE1_XML, checked),
+            Err(SessionError::BuildChanged { current, .. }) if current == edited
+        ));
+        assert_eq!(state.revision()?, edited);
+        state.import_build_at(POE1_XML, edited)?;
+        assert!(state.revision()?.generation > edited.generation);
+        Ok(())
     }
 
     #[test]

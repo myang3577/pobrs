@@ -233,12 +233,6 @@ impl CalcsTab {
         }
     }
 
-    /// Shows the options that the user chose and keeps them in the build.
-    fn choose_options(&mut self, options: CalcsOptions, cx: &mut Context<Self>) {
-        self.set_options(options, cx);
-        self.save_skill(cx);
-    }
-
     /// Takes a new build: its main group and saved options, and no open breakdown.
     fn reset_for_build(&mut self, cx: &mut Context<Self>) {
         let Some(build) = self.session.read(cx).build() else {
@@ -251,21 +245,15 @@ impl CalcsTab {
         self.popup.update(cx, BreakdownPopup::dismiss);
     }
 
-    /// Keeps the group and the options that the user chose in the build, so that a save writes
-    /// them. A look at another stat or group never changes the build.
-    fn save_skill(&self, cx: &mut Context<Self>) {
-        let group_index = self.group_index(cx);
-        let build = self.session.read(cx).build();
-        let Some((group_index, build)) = group_index.zip(build) else {
+    /// Keeps a choice of the user in the build, so that a save writes it. `choose` sets only that
+    /// choice: the tab can show another group or option than the build has.
+    fn save_choice(&self, choose: impl FnOnce(&mut CalcsSkillView), cx: &mut Context<Self>) {
+        let Some(build) = self.session.read(cx).build() else {
             return;
         };
         let saved = &build.view_state.calcs;
-        let next = CalcsSkillView {
-            skill_number: u32::try_from(group_index + 1).unwrap_or(1),
-            buff_mode: self.options.mode,
-            show_minion: self.options.show_minion,
-            skill_select_collapsed: saved.skill_select_collapsed,
-        };
+        let mut next = saved.clone();
+        choose(&mut next);
         if next != *saved {
             self.session.update(cx, |session, cx| {
                 session.set_view_state(ViewStateChange::CalcsSkill(next), cx);

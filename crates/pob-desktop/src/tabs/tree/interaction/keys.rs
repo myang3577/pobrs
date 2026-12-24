@@ -207,15 +207,10 @@ impl TreeTab {
     }
 
     /// Focuses `node_id` as upstream `PassiveTreeView:Focus` (zoom level 12, search set to the
-    /// node ID). Defers camera placement until the tree and viewport are ready.
+    /// node ID). The next frame places the camera, after it places the camera of a new build.
     pub fn focus_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
-        if self.tree.is_some() && !self.view.size.is_empty() {
-            self.pending_focus = None;
-            self.apply_focus_node(node_id, cx);
-        } else {
-            self.pending_focus = Some(node_id);
-            cx.notify();
-        }
+        self.pending_focus = Some(node_id);
+        cx.notify();
     }
 
     pub(crate) fn apply_focus_node(&mut self, node_id: u32, cx: &mut Context<Self>) {

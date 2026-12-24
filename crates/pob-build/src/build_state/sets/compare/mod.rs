@@ -32,6 +32,7 @@ const PINNED_LABEL: &str = "Pinned build";
 /// A compared build and its name in the "Compare with" list.
 #[derive(Debug)]
 struct CompareEntry {
+    id: u64,
     label: String,
     state: BuildState,
     /// The document of the pinned build. `None` for a build that the user added.
@@ -44,6 +45,8 @@ pub(in crate::build_state) struct ComparedBuilds {
     entries: Vec<CompareEntry>,
     /// Position of the shown build in `entries`. It is 0 when there is no build.
     active: usize,
+    /// The ID of the next entry.
+    next_id: u64,
 }
 
 impl ComparedBuilds {
@@ -51,13 +54,23 @@ impl ComparedBuilds {
         Self {
             entries: Vec::new(),
             active: 0,
+            next_id: 0,
         }
+    }
+
+    const fn take_id(&mut self) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
     }
 }
 
 /// A compared build in the "Compare with" list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComparedBuildRow {
+    /// Identifies the build among the compared builds of the active build, also after a removal of
+    /// another one. A new pinned build keeps the ID of the one before it.
+    pub id: u64,
     /// Name of the build.
     pub label: String,
     /// Whether this is the pinned build and not a build that the user added.
@@ -133,7 +146,9 @@ impl BuildState {
         } else {
             label.to_owned()
         };
+        let id = self.open.compared.take_id();
         self.open.compared.entries.push(CompareEntry {
+            id,
             label,
             state,
             pin: None,
@@ -161,14 +176,21 @@ impl BuildState {
         let place = place.unwrap_or(self.open.compared.entries.len());
         if !is_current {
             let game_data = self.comparison_data(pin)?;
+            let state = Self::compared_session(BuildDocument::clone(pin), game_data)?;
+            let compared = &mut self.open.compared;
+            let id = match compared.entries.get(place) {
+                Some(shown) => shown.id,
+                None => compared.take_id(),
+            };
             let entry = CompareEntry {
+                id,
                 label: PINNED_LABEL.to_owned(),
-                state: Self::compared_session(BuildDocument::clone(pin), game_data)?,
+                state,
                 pin: Some(Arc::clone(pin)),
             };
-            match self.open.compared.entries.get_mut(place) {
+            match compared.entries.get_mut(place) {
                 Some(shown) => *shown = entry,
-                None => self.open.compared.entries.push(entry),
+                None => compared.entries.push(entry),
             }
         }
         self.open.compared.active = place;
@@ -248,6 +270,7 @@ impl BuildState {
             .map(|entry| {
                 let doc = entry.state.active_build_ref()?;
                 Ok(ComparedBuildRow {
+                    id: entry.id,
                     label: entry.label.clone(),
                     is_pinned: entry.pin.is_some(),
                     summary: BuildSummary::from_document(doc),

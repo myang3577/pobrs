@@ -135,12 +135,12 @@ pub struct TreeTab {
 }
 
 /// The builds of a frame. The camera is placed again when another build opens.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct PlacedBuild {
     /// The generation of the active build.
     generation: u64,
-    /// The position and the name of the compared build that the tree shows.
-    compared: Option<(usize, String)>,
+    /// The ID of the compared build that the tree shows.
+    compared: Option<u64>,
 }
 
 impl EventEmitter<TreeTabEvent> for TreeTab {}

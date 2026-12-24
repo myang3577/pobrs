@@ -99,6 +99,30 @@ fn check_a_build_opens_on_its_passives_and_keeps_its_camera(cx: &mut TestAppCont
     Ok(())
 }
 
+#[gpui::test]
+fn a_jump_to_a_passive_of_a_new_build_shows_that_passive(cx: &mut TestAppContext) {
+    let result = check_a_jump_to_a_passive_of_a_new_build(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_a_jump_to_a_passive_of_a_new_build(cx: &mut TestAppContext) -> TestResult {
+    let mut opened = open_rich(Game::Poe1, cx)?;
+    show_tree(&mut opened);
+    opened.session.update(opened.cx, |session, cx| {
+        session.import_build(FAR_CAMERA_XML.to_owned(), ImportTarget::New, None, cx);
+    });
+    settle(opened.cx);
+    opened
+        .tab
+        .update(opened.cx, |tab, cx| tab.focus_node(2, cx));
+    show_tree(&mut opened);
+    let query = opened
+        .tab
+        .read_with(opened.cx, |tab, _| tab.search.query().to_owned());
+    assert_eq!(query, "2", "the new build does not reset the jump");
+    Ok(())
+}
+
 fn show_tree(opened: &mut Opened<'_>) {
     opened.app.update(opened.cx, |app, cx| {
         app.select_tab(crate::tabs::TabId::Tree, cx);

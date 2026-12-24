@@ -1,8 +1,8 @@
 //! The tools that calculate and apply build edits.
 
 use pob_build::PreviewStatDelta;
+use pob_session::BuildRevision;
 use pob_session::edit::build_edits::BuildEdit;
-use pob_session::{BuildRevision, SessionError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -115,10 +115,7 @@ impl Tools {
         let (id, session) = self.session(&params.session)?;
         let applied = session
             .apply_edits(&params.edits, params.expected.into())
-            .map_err(|error| match error {
-                SessionError::BuildChanged { current, .. } => ToolError::Conflict(id, current),
-                error => error.into(),
-            })?;
+            .map_err(|error| ToolError::of_edit(id, error))?;
         agent_changed(&session, &params.label, applied.changes.clone());
         Ok(session_read(
             id,

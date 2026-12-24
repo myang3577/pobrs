@@ -120,10 +120,16 @@ fn calcs_opens_on_the_main_group_and_a_stat_jump_keeps_the_build_saved(cx: &mut 
         shell.settle();
         assert_eq!(state(&shell), (Some(2), false), "a look changes nothing");
 
+        let mode = calcs.read_with(shell.visual, |tab, _| tab.calc_mode().clone());
+        mode.update_in(shell.visual, rubigo::Select::open);
+        shell.settle();
+        shell.visual.simulate_keystrokes("home enter");
+        shell.settle();
+        assert_eq!(selected(&shell), Some(0));
+        assert_eq!(state(&shell), (Some(2), true), "only the mode is saved");
+
         shell.pick(&group, 1);
         assert_eq!(selected(&shell), Some(1));
-        shell.pick(&group, 0);
-        assert_eq!(state(&shell), (Some(2), false), "the build has this group");
         Ok(())
     })());
 }
