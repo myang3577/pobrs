@@ -104,18 +104,6 @@ impl UpgradeSource {
             Self::Shared => "Shared",
         }
     }
-
-    /// Whether the choice shows the items of `origin`.
-    #[must_use]
-    pub fn shows(self, origin: UpgradeOrigin) -> bool {
-        match (self, origin) {
-            (Self::All, _)
-            | (Self::Build, UpgradeOrigin::Build(_))
-            | (Self::Shared, UpgradeOrigin::Shared(_)) => true,
-            (Self::Database(shown), UpgradeOrigin::Database(kind)) => shown == kind,
-            _ => false,
-        }
-    }
 }
 
 /// An item of the list.

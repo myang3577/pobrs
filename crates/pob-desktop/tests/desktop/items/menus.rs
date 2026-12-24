@@ -65,7 +65,7 @@ fn the_menu_of_a_pool_item_equips_copies_duplicates_and_deletes(cx: &mut TestApp
     };
     let items = menu(&mut shell, &HoverPlace::Pool(3));
     let mut entries = ITEM_ENTRIES;
-    entries[1] = "Equip";
+    entries[1] = "Equip in Weapon 1";
     assert_eq!(labels(&items), entries);
     assert!(
         items[1]
@@ -73,7 +73,7 @@ fn the_menu_of_a_pool_item_equips_copies_duplicates_and_deletes(cx: &mut TestApp
             .is_some_and(|key| key.ends_with("Click"))
     );
 
-    assert!(choose(&items, "Equip", shell.cx));
+    assert!(choose(&items, "Equip in Weapon 1", shell.cx));
     let equipped = |shell: &mut ItemsShell<'_>| {
         shell.build().and_then(|build| {
             let item = build.all_items.iter().find(|item| item.id == 3)?;
@@ -176,7 +176,7 @@ fn the_menu_of_an_upgrade_adds_equips_and_opens_the_wiki(cx: &mut TestAppContext
         [
             "Edit",
             "Add to build",
-            "Equip",
+            "Equip in Ring 2",
             "|",
             "Copy",
             "|",
@@ -188,12 +188,12 @@ fn the_menu_of_an_upgrade_adds_equips_and_opens_the_wiki(cx: &mut TestAppContext
         shell.cx.opened_url().as_deref(),
         Some("https://www.poewiki.net/wiki/The_Taming")
     );
-    assert!(choose(&items, "Equip", shell.cx));
+    assert!(choose(&items, "Equip in Ring 2", shell.cx));
     assert!(shell.build().is_some_and(|build| {
         build
             .items
             .iter()
-            .any(|item| item.title.starts_with("The Taming"))
+            .any(|item| item.slot == "Ring 2" && item.title.starts_with("The Taming"))
     }));
 
     // A right click opens the menu, whose second entry adds the item to the build.
