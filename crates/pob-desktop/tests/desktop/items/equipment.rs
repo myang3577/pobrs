@@ -6,11 +6,12 @@ use std::rc::Rc;
 
 use gpui::{Modifiers, MouseButton, TestAppContext, px, size};
 use pob_build::PlannerNoteTarget;
+use pob_core::Game;
 use pob_desktop::tabs::items::HoverPlace;
 use pob_fixtures::{DesktopFixture, item_base};
 use serde_json::json;
 
-use super::{ITEMS_XML, ItemsShell, open_items, open_items_with, write_poe1_data};
+use super::{ITEMS_XML, ItemsShell, open_items, open_items_with, write_tables};
 
 #[gpui::test]
 fn a_selected_slot_equips_an_item_of_the_build_and_unequip_empties_it(cx: &mut TestAppContext) {
@@ -51,7 +52,8 @@ fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
     // An item with an unknown base fits each slot, so the rings need their bases.
     let rings =
         ["Steel Ring", "Iron Ring"].map(|name| item_base(name, "Ring", &["ring", "default"]));
-    let data = |fixture: &DesktopFixture| write_poe1_data(fixture, json!({ "bases": rings }));
+    let data =
+        |fixture: &DesktopFixture| write_tables(fixture, Game::Poe1, json!({ "bases": rings }));
     let Some(mut shell) = open_items_with("items_slot_select", ITEMS_XML, data, cx) else {
         return;
     };

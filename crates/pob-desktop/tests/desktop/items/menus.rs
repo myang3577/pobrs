@@ -22,8 +22,9 @@ fn item_count(shell: &mut ItemsShell<'_>) -> usize {
     shell.build().map_or(0, |build| build.all_items.len())
 }
 
-const ITEM_ENTRIES: [&str; 11] = [
+const ITEM_ENTRIES: [&str; 12] = [
     "Edit",
+    "Open in Crafting",
     "Unequip",
     "|",
     "Copy",
@@ -45,7 +46,7 @@ fn the_menu_of_a_slot_edits_unequips_and_opens_the_wiki(cx: &mut TestAppContext)
     let items = menu(&mut shell, &HoverPlace::Slot("Ring 1".to_owned()));
     assert_eq!(labels(&items), ITEM_ENTRIES);
     assert_eq!(items[0].shortcut_label(), Some("E"));
-    assert!(items[10].is_danger());
+    assert!(items[11].is_danger());
 
     assert!(choose(&items, "Open wiki page", shell.cx));
     assert_eq!(
@@ -65,10 +66,10 @@ fn the_menu_of_a_pool_item_equips_copies_duplicates_and_deletes(cx: &mut TestApp
     };
     let items = menu(&mut shell, &HoverPlace::Pool(3));
     let mut entries = ITEM_ENTRIES;
-    entries[1] = "Equip in Weapon 1";
+    entries[2] = "Equip in Weapon 1";
     assert_eq!(labels(&items), entries);
     assert!(
-        items[1]
+        items[2]
             .shortcut_label()
             .is_some_and(|key| key.ends_with("Click"))
     );
@@ -82,7 +83,7 @@ fn the_menu_of_a_pool_item_equips_copies_duplicates_and_deletes(cx: &mut TestApp
     };
     assert!(equipped(&mut shell).is_some());
     let items = menu(&mut shell, &HoverPlace::Pool(3));
-    assert_eq!(items[1].label(), Some("Unequip"));
+    assert_eq!(items[2].label(), Some("Unequip"));
     assert!(choose(&items, "Unequip", shell.cx));
     assert_eq!(equipped(&mut shell), None);
 

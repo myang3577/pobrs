@@ -13,6 +13,7 @@ use super::{DesktopApp, status};
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::game_metadata::GAMES;
 use crate::rail::{ToolId, menu::recent_paths};
+use crate::tabs::craft::ChooseBase;
 use crate::windows::quit::QuitRevision;
 
 impl DesktopApp {
@@ -28,6 +29,7 @@ impl DesktopApp {
         match tool {
             ToolId::Builds => self.is_builds_home_open(),
             ToolId::Atlas => self.atlas.is_home_open(),
+            ToolId::Crafting => false,
         }
     }
 
@@ -37,6 +39,7 @@ impl DesktopApp {
         match tool {
             ToolId::Builds => self.session.read(cx).has_unsaved_work(),
             ToolId::Atlas => self.atlas.is_dirty(cx),
+            ToolId::Crafting => false,
         }
     }
 
@@ -71,8 +74,10 @@ impl DesktopApp {
         game: Game,
         cx: &App,
     ) -> Option<DirtyDocument> {
-        if tool == ToolId::Atlas {
-            return self.atlas.dirty_document(game, cx);
+        match tool {
+            ToolId::Builds => {}
+            ToolId::Atlas => return self.atlas.dirty_document(game, cx),
+            ToolId::Crafting => return None,
         }
         let session = self.session.read(cx);
         let name = if session.active_game() == game {
@@ -94,7 +99,7 @@ impl DesktopApp {
     /// Switches to `tool`, preserving every tool's open document, undo history, and home state.
     pub fn select_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_tool != tool {
-            self.active_tool = tool;
+            self.set_tool(tool, cx);
             if tool == ToolId::Atlas {
                 self.reload_atlas_home(cx);
             }
@@ -108,11 +113,17 @@ impl DesktopApp {
         }
     }
 
-    /// Switches to `tool` and opens its home page.
+    /// Switches to `tool` and opens its home page. The Crafting tool has none and opens the base
+    /// picker.
     pub fn open_tool_home(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         match tool {
             ToolId::Builds => self.open_builds_home(None, window, cx),
             ToolId::Atlas => self.open_atlas_home(None, window, cx),
+            ToolId::Crafting => {
+                self.select_tool(ToolId::Crafting, window, cx);
+                self.craft
+                    .update(cx, |craft, cx| craft.choose_base(&ChooseBase, window, cx));
+            }
         }
     }
 
@@ -138,6 +149,7 @@ impl DesktopApp {
                 self.select_tool(ToolId::Atlas, window, cx);
                 self.request_new_atlas_tree(window, cx);
             }
+            ToolId::Crafting => self.open_tool_home(ToolId::Crafting, window, cx),
         }
     }
 
@@ -211,6 +223,15 @@ impl DesktopApp {
                 })
                 .into_any_element(),
             ToolId::Atlas => self.render_atlas_tool(cx),
+            ToolId::Crafting => div()
+                .flex()
+                .flex_1()
+                .flex_col()
+                .min_w_0()
+                .min_h_0()
+                .child(status::render_banners(&self.session, cx))
+                .child(div().flex_1().min_h_0().child(self.craft.clone()))
+                .into_any_element(),
         }
     }
 }

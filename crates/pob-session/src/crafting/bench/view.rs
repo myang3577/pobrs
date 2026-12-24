@@ -2,13 +2,14 @@
 
 use pob_build::crafted_mod_lines;
 use pob_craft::item::{CraftItem, ItemMod, ModKind};
-use pob_craft::method::{Cost, MethodInfo};
+use pob_craft::method::{Cost, Method, MethodInfo};
+use pob_craft::odds::Basis;
 use pob_craft::pool::{AffixId, Slot};
 
 use super::state::State;
 use super::{Action, CraftingBench, DIVINE_ORB};
-use crate::crafting::CraftingGame;
 use crate::crafting::pool::BaseTiers;
+use crate::crafting::{CraftingGame, EstimateReason};
 
 /// A modifier of the item.
 #[derive(Debug, Clone, PartialEq)]
@@ -62,10 +63,12 @@ pub struct ChoiceOption {
 pub struct MethodRow {
     /// The method, its group, its art, and why the item cannot take it.
     pub info: MethodInfo,
-    /// The name to show.
+    /// The name to show, without the omens of the method.
     pub name: String,
     /// What one use costs.
     pub cost: Vec<Cost>,
+    /// Why its random result is an estimate. Empty when the item cannot take it.
+    pub reasons: Vec<EstimateReason>,
 }
 
 /// What an action changed.
@@ -160,21 +163,34 @@ impl CraftingBench {
         })
     }
 
-    /// Every method for the class of the item. It does not list the Divine Orb
-    /// ([`CraftingBench::reroll_values`]), and it lists fossils and `PoE` 2 methods alone: join
-    /// them with [`pob_craft::poe1::Method::fossils`] and
-    /// [`pob_craft::poe2::Method::possible_omens`].
+    /// Every method for the class of the item. A `PoE` 2 method has the omens of `omens` that can
+    /// change it ([`pob_craft::poe2::Method::possible_omens`]). It does not list the Divine Orb
+    /// ([`CraftingBench::reroll_values`]), and it lists fossils alone: join them with
+    /// [`pob_craft::poe1::Method::fossils`]. It reads the steps of each method, so call it on a
+    /// background thread.
     #[must_use]
-    pub fn methods(&self) -> Vec<MethodRow> {
+    pub fn methods(&self, omens: &[String]) -> Vec<MethodRow> {
+        let methods = self.game.engine().methods(self.item()).into_iter();
+        methods.map(|info| self.method_row(info, omens)).collect()
+    }
+
+    fn method_row(&self, mut info: MethodInfo, omens: &[String]) -> MethodRow {
         let engine = self.game.engine();
-        let methods = engine.methods(self.item()).into_iter();
-        methods
-            .map(|info| MethodRow {
-                name: self.game.method_name(&info.method).unwrap_or_default(),
-                cost: engine.cost(&info.method),
-                info,
-            })
-            .collect()
+        let name = self.game.method_name(&info.method).unwrap_or_default();
+        if let Method::Poe2(method) = info.method {
+            info.method = Method::Poe2(method.with_omens(engine, omens));
+        }
+        let steps = engine.steps(self.item(), &info.method, &self.assumptions);
+        info.blocked = steps.as_ref().err().copied();
+        MethodRow {
+            name,
+            cost: engine.cost(&info.method),
+            reasons: steps.map_or_else(
+                |_| Vec::new(),
+                |steps| EstimateReason::of(&self.game, &steps, Basis::Exact),
+            ),
+            info,
+        }
     }
 
     /// The history, the oldest action first.

@@ -36,14 +36,15 @@ use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
 use crate::home::builds::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
-use crate::rail::ToolId;
+use crate::rail::{Page, ToolId};
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, JumpToNode, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
-use crate::tabs::items::ItemsTab;
+use crate::tabs::craft::CraftTab;
+use crate::tabs::items::{ItemsTab, OpenInCraft};
 use crate::tabs::notes::NotesTab;
 use crate::tabs::overview::OverviewTab;
 use crate::tabs::party::PartyTab;
@@ -66,6 +67,7 @@ pub struct DesktopApp {
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
+    craft: Entity<CraftTab>,
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
@@ -80,6 +82,8 @@ pub struct DesktopApp {
     /// The page of the other game.
     other_page: GamePage,
     active_tab: Option<TabId>,
+    /// The page that was last told that it is open.
+    open_page: Option<Page>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
     alloc_mode: u32,
@@ -117,6 +121,7 @@ impl DesktopApp {
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
         let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
+        let craft = cx.new(|cx| CraftTab::new(session.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
@@ -142,9 +147,18 @@ impl DesktopApp {
                 this.on_overview_event(event, window, cx);
             }),
         );
+        subscriptions.push(cx.subscribe_in(
+            &items,
+            window,
+            |this, _, event: &OpenInCraft, window, cx| {
+                this.select_tool(ToolId::Crafting, window, cx);
+                this.craft
+                    .update(cx, |craft, cx| craft.take_build_item(event.0, cx));
+            },
+        ));
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
-            &config, &skills, &items, &compare, cx,
+            &config, &skills, &items, &craft, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
@@ -163,6 +177,7 @@ impl DesktopApp {
             tree,
             skills,
             items,
+            craft,
             notes,
             config,
             calcs,
@@ -175,6 +190,7 @@ impl DesktopApp {
             page_game,
             other_page: GamePage::new(),
             active_tab: None,
+            open_page: None,
             tab_focus: None,
             alloc_mode: 0,
             about_open: false,
@@ -267,13 +283,15 @@ impl DesktopApp {
         config: &Entity<ConfigTab>,
         skills: &Entity<SkillsTab>,
         items: &Entity<ItemsTab>,
+        craft: &Entity<CraftTab>,
         compare: &Entity<CompareTab>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 6] {
+    ) -> [Subscription; 7] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
             cx.observe(skills, |_, _, cx| cx.notify()),
             cx.observe(items, |_, _, cx| cx.notify()),
+            cx.observe(craft, |_, _, cx| cx.notify()),
             cx.observe(compare, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
             Self::observe_updates(cx),
@@ -330,6 +348,7 @@ impl DesktopApp {
                 .home
                 .as_ref()
                 .map(|(home, _)| home.focus_handle(cx)),
+            ToolId::Crafting => None,
         };
         home.unwrap_or_else(|| self.focus_handle.clone())
     }
@@ -439,6 +458,7 @@ impl DesktopApp {
             || self.config.read(cx).has_open_modal(cx)
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
+            || self.craft.read(cx).has_open_modal(cx)
             || self.header.read(cx).share().read(cx).has_dialog(cx)
             || self.is_confirming_import(cx)
             || self.compare.read(cx).has_open_modal(cx)
@@ -484,13 +504,15 @@ impl Render for DesktopApp {
             .font_features(theme.text.features.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-            .on_action(cx.listener(Self::handle_focus_search))
-            .on_action(cx.listener(Self::handle_copy_object))
             .on_action(cx.listener(Self::handle_paste_object))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
-            .on_action(cx.listener(Self::handle_save))
-            .on_action(cx.listener(Self::handle_save_as))
+            .when(self.active_tool != ToolId::Crafting, |root| {
+                root.on_action(cx.listener(Self::handle_focus_search))
+                    .on_action(cx.listener(Self::handle_copy_object))
+                    .on_action(cx.listener(Self::handle_save))
+                    .on_action(cx.listener(Self::handle_save_as))
+            })
             .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_select_page))
             .on_action(cx.listener(Self::handle_toggle_page_rail))

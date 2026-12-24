@@ -11,7 +11,7 @@ use serde_json::{Value, from_value, json};
 
 use crate::build_state::items::craft::tests::affix::{load_affix_data, poe1_affixes, poe1_bases};
 use crate::build_state::items::craft::tests::sources::{affix, base, weights};
-use crate::build_state::items::craft::tests::{TestResult, craft_build};
+use crate::build_state::items::craft::tests::{TestResult, craft_build, set_bundle_fields};
 use crate::{
     BuildState, GameData, crafted_mod_lines, crafted_roll_count, read_crafted_item,
     write_crafted_item,
@@ -82,6 +82,24 @@ fn an_item_keeps_its_affixes_and_rolls() -> TestResult {
     assert!(text.contains("Quality: 20"), "{text}");
     assert!(text.contains("Doom Loop"), "{text}");
     assert_eq!(read_crafted_item(&crafting, game_data, &text)?, read);
+    Ok(())
+}
+
+#[test]
+fn a_line_with_a_value_out_of_its_range_stays_as_it_is() -> TestResult {
+    let state = state()?;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
+    let crafting = crafting(game_data)?;
+    let text = RING.replace("{range:1}+(13-17) to Strength", "+99 to Strength");
+    let read = read_crafted_item(&crafting, game_data, &text)?;
+    assert_eq!(read.item.mods.len(), 1);
+    assert_eq!(
+        read.unmatched,
+        ["+99 to Strength", "5% increased Quantity of Gold"]
+    );
+    let written = write_crafted_item(game_data, &text, &read)?;
+    assert!(written.contains("\n+99 to Strength"), "{written}");
+    assert_eq!(read_crafted_item(&crafting, game_data, &written)?, read);
     Ok(())
 }
 
@@ -291,5 +309,63 @@ fn a_normal_item_loses_what_its_affixes_gave() -> TestResult {
     // The base needs level 20.
     assert!(normal.contains("LevelReq: 20\n"), "{normal}");
     assert_eq!(read_crafted_item(&crafting, game_data, &normal)?, read);
+    Ok(())
+}
+
+#[test]
+fn an_unchanged_modifier_keeps_its_lines() -> TestResult {
+    let bow = base("Thicket Bow", "Bow", None, &["bow", "default"]);
+    let rows = [
+        [
+            "Damage",
+            "explicit",
+            "prefix",
+            "Adds (34-47) to (72-84) Physical Damage",
+        ],
+        ["Dex", "explicit", "suffix", "+(13-17) to Dexterity"],
+    ];
+    let damage = "{crafted}{tags:physical}Adds 35 to 77 Physical Damage";
+    let text = format!(
+        "Rarity: RARE\nDoom Horn\nThicket Bow\nItem Level: 84\nImplicits: 0\n{damage}\n\
+         +15 to Dexterity"
+    );
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut state = one_base(game, &text, (bow.clone(), "bow"), &rows)?;
+        let value = json!({"scalable": true, "formats": []});
+        set_bundle_fields(
+            &mut state,
+            game,
+            &json!({"mod_scalability": {"Adds # to # Physical Damage": [value, value],
+                "+# to Dexterity": [value]}}),
+        )?;
+        let game_data = state.game_data(game).ok_or("no game data")?;
+        let crafting = crafting(game_data)?;
+        let mut read = read_crafted_item(&crafting, game_data, &text)?;
+        let id = read.item.mods[0].affix().ok_or("no modifier")?;
+        assert_eq!(crafted_roll_count(game_data, id), 2);
+        assert_eq!(
+            crafted_mod_lines(game_data, id, &read.rolls[0]),
+            ["Adds 35 to 77 Physical Damage"]
+        );
+        let same = write_crafted_item(game_data, &text, &read)?;
+        assert!(same.contains(&format!("\n{damage}\n+15 to")), "{same}");
+
+        // Only the modifier with the new value gets a new line.
+        read.rolls[1] = vec![1.0];
+        let other = write_crafted_item(game_data, &text, &read)?;
+        assert!(other.contains(&format!("\n{damage}\n")), "{other}");
+        assert!(other.contains("{range:1}+(13-17) to Dex"), "{other}");
+        assert!(!other.contains("+15 to"), "{other}");
+        read.rolls[0][1] = 1.0;
+        let changed = write_crafted_item(game_data, &text, &read)?;
+        assert!(
+            changed.contains("Adds 35 to 84 Physical Damage"),
+            "{changed}"
+        );
+        assert_eq!(
+            read_crafted_item(&crafting, game_data, &changed)?.item,
+            read.item
+        );
+    }
     Ok(())
 }

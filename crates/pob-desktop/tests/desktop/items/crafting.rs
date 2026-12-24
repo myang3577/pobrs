@@ -18,7 +18,7 @@ use pob_desktop::tabs::items::dialogs::{AddModifierDialog, CraftItemDialog, Item
 use pob_fixtures::DesktopFixture;
 use serde_json::{Value, json};
 
-use super::{ItemsShell, open_items_with, write_poe1_data};
+use super::{ItemsShell, open_items_with, write_tables};
 
 /// A rare ring with a crafted and a custom modifier, a unique ring with variants and a roll, and a
 /// rare amulet.
@@ -55,7 +55,8 @@ Implicits: 0
   </Items>
 </PathOfBuilding>"#;
 
-fn item_build(game: Game, slot: &str, raw: &str) -> String {
+/// A build with the item `raw` in `slot`.
+pub(crate) fn item_build(game: Game, slot: &str, raw: &str) -> String {
     let tree = pob_data_gen::default_tree_version(game);
     let (root, class, target) = match game {
         Game::Poe1 => ("PathOfBuilding", "Marauder", "3_0"),
@@ -73,7 +74,8 @@ fn item_build(game: Game, slot: &str, raw: &str) -> String {
     )
 }
 
-fn base(name: &str, item_type: &str, tag: &str) -> Value {
+/// A base of the game data.
+pub(crate) fn base(name: &str, item_type: &str, tag: &str) -> Value {
     json!({
         "name": name, "item_type": item_type, "sub_type": null,
         "tags": [tag, "default"], "implicit_mod_types": [],
@@ -82,7 +84,8 @@ fn base(name: &str, item_type: &str, tag: &str) -> Value {
     })
 }
 
-fn affix(id: &str, kind: (&str, &str), line: &str, group: &str, level: u32) -> Value {
+/// A modifier that rings and amulets roll.
+pub(crate) fn affix(id: &str, kind: (&str, &str), line: &str, group: &str, level: u32) -> Value {
     json!({
         "id": id, "affix_type": kind.0, "source": kind.1, "affix_name": id, "lines": [line],
         "level": level, "group": group, "mod_tags": [], "stat_order": [100.0],
@@ -93,8 +96,9 @@ fn affix(id: &str, kind: (&str, &str), line: &str, group: &str, level: u32) -> V
 /// `PoE` 1 game data with ring and amulet bases, life prefixes, a strength suffix, and a bench
 /// craft.
 fn craft_data(fixture: &DesktopFixture) -> PathBuf {
-    write_poe1_data(
+    write_tables(
         fixture,
+        Game::Poe1,
         json!({
             "bases": [base("Steel Ring", "Ring", "ring"), base("Onyx Amulet", "Amulet", "amulet")],
         "item_affixes": [

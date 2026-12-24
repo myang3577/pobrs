@@ -2,6 +2,7 @@
 
 mod calcs;
 mod config;
+mod craft;
 mod import;
 mod items;
 mod notes;

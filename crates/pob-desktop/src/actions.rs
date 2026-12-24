@@ -40,15 +40,15 @@ pub fn in_text_control(window: &Window) -> bool {
 actions!(
     pob_desktop,
     [
-        /// Undo the last build edit.
+        /// Undo the last edit in the open tool.
         Undo,
-        /// Redo the last undone build edit.
+        /// Redo the last undone edit in the open tool.
         Redo,
-        /// Save the active build.
+        /// Save the open document.
         Save,
         /// Save the active document with a new name.
         SaveAs,
-        /// Open the active tool's home page.
+        /// Open the home page of the open tool, or the base picker in the Crafting tool.
         OpenBuildList,
         /// Expand the page rail to a side panel with names and counts, or collapse it.
         TogglePageRail,

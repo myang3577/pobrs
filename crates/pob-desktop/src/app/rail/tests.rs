@@ -57,8 +57,8 @@ fn rail_tooltips_show_platform_shortcut() {
     };
     assert_eq!(Page::Builds.tooltip(), format!("Builds {mod_key}1"));
     assert_eq!(Page::Atlas.tooltip(), format!("Atlas {mod_key}2"));
-    assert_eq!(Page::at(2), Some(Page::Tab(TabId::Overview)));
-    assert_eq!(Page::at(3), Some(Page::Tab(TabId::Tree)));
+    assert_eq!(Page::at(3), Some(Page::Tab(TabId::Overview)));
+    assert_eq!(Page::at(4), Some(Page::Tab(TabId::Tree)));
     let ninth = Page::at(8).and_then(Page::keystroke);
     assert!(ninth.is_some_and(|keys| keys.ends_with("-9")));
     assert_eq!(Page::at(9).and_then(Page::keystroke), None);
@@ -366,6 +366,18 @@ fn rail_context_menu_lists_new_home_recent_and_new_window(cx: &mut TestAppContex
         vec!["New atlas tree", "Atlas home", "|", "Open in new window"]
     );
     assert!(entry(&atlas_menu, "New atlas tree").is_ok_and(|item| !item.is_disabled()));
+
+    // An item has no file, so the Crafting menu lists no documents.
+    let crafting = visual.update(|_, cx| rail_item_menu(ToolId::Crafting, &app.downgrade(), cx));
+    assert_eq!(
+        labels(&crafting),
+        vec!["Choose a base", "|", "Open in new window"]
+    );
+    assert!(run(&crafting, "Choose a base", visual).is_ok());
+    assert_eq!(
+        app.read_with(visual, |app, _| app.active_page()),
+        Some(Page::Crafting)
+    );
 }
 
 #[gpui::test]
