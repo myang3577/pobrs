@@ -6,16 +6,16 @@ use pob_core::Game;
 use pob_data_gen::crafting::ModLimits;
 use serde::{Deserialize, Serialize};
 
+use crate::Crafting;
 use crate::item::{CraftItem, Rarity};
 use crate::step::{CountChances, Step};
-use crate::{Crafting, poe1};
 
 /// One way to change an item.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "game", content = "method")]
 pub enum Method {
     /// A method of `PoE` 1.
-    Poe1(poe1::Method),
+    Poe1(NoMethod),
     /// A method of `PoE` 2.
     Poe2(NoMethod),
 }
@@ -215,10 +215,7 @@ impl Crafting {
     /// Every method for the class of `item`, with the reason when the item cannot take it now.
     #[must_use]
     pub fn methods(&self, item: &CraftItem) -> Vec<MethodInfo> {
-        match self.game {
-            Game::Poe1 => poe1::Method::list(self, item),
-            Game::Poe2 => NoMethod::list(self, item),
-        }
+        NoMethod::list(self, item)
     }
 
     /// The steps of `method` for `item` in its present state.
@@ -233,8 +230,9 @@ impl Crafting {
         assumptions: &Assumptions,
     ) -> Result<Vec<Step>, NotUsable> {
         match (self.game, method) {
-            (Game::Poe1, Method::Poe1(method)) => method.steps(self, item, assumptions),
-            (Game::Poe2, Method::Poe2(method)) => method.steps(self, item, assumptions),
+            (Game::Poe1, Method::Poe1(method)) | (Game::Poe2, Method::Poe2(method)) => {
+                method.steps(self, item, assumptions)
+            }
             _ => Err(NotUsable::Unknown),
         }
     }
@@ -243,8 +241,7 @@ impl Crafting {
     #[must_use]
     pub fn cost(&self, method: &Method) -> Vec<Cost> {
         match method {
-            Method::Poe1(method) => method.cost(self),
-            Method::Poe2(method) => method.cost(self),
+            Method::Poe1(method) | Method::Poe2(method) => method.cost(self),
         }
     }
 }
