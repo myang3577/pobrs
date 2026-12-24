@@ -418,17 +418,18 @@ impl GroupHeaderControls {
     }
 
     pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        let should_query = self.session.read(cx).active_game() == Game::Poe2;
-        let edit = SkillEditPreview::ToggleGroup {
-            group_index: self.group_index,
-        };
+        let session = self.session.clone();
+        let edit = (session.read(cx).active_game() == Game::Poe2).then_some(
+            SkillEditPreview::ToggleGroup {
+                group_index: self.group_index,
+            },
+        );
         HoverDiffState::set_hovered(
             self,
             hovered,
-            should_query,
             edit,
+            session,
             |ctrl| &mut ctrl.enabled_hover,
-            |ctrl| &ctrl.session,
             cx,
         );
     }

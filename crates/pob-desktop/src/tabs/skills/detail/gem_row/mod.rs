@@ -410,18 +410,17 @@ impl GemRowControls {
     }
 
     pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        let should_query = self.gem.is_some();
-        let edit = SkillEditPreview::ToggleGem {
+        let edit = self.gem.is_some().then_some(SkillEditPreview::ToggleGem {
             group_index: self.group_index,
             gem_index: self.gem_index,
-        };
+        });
+        let session = self.session.clone();
         HoverDiffState::set_hovered(
             self,
             hovered,
-            should_query,
             edit,
+            session,
             |row| &mut row.enabled_hover,
-            |row| &row.session,
             cx,
         );
     }

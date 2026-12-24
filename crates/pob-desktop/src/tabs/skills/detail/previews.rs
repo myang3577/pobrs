@@ -167,21 +167,6 @@ pub(super) fn query_skill_edit_preview(
     cx.background_spawn(async move { task.await.unwrap_or_default() })
 }
 
-/// Starts a diff preview task if `should_query`, returning the current build revision alongside
-/// the background task.
-pub(super) fn start_diff_preview(
-    session: &SessionController,
-    should_query: bool,
-    edit: SkillEditPreview,
-    cx: &App,
-) -> Option<(u64, Task<Vec<PreviewStatDelta>>)> {
-    if !should_query {
-        return None;
-    }
-    let revision = session.build_revision();
-    Some((revision, query_skill_edit_preview(session, edit, cx)))
-}
-
 /// Frozen stat-diff hover tooltip payload and anchor while Alt locks it in place.
 #[derive(Clone)]
 struct LockedDiffTooltip {
@@ -263,32 +248,34 @@ impl HoverDiffState {
             .map(|card| tooltip_below(self.bounds.get(), card))
     }
 
+    /// Shows or hides the preview of the view `this`, and loads the deltas of `edit`. Without an
+    /// edit, the preview has no deltas.
     pub(super) fn set_hovered<T: 'static>(
         this: &mut T,
         hovered: bool,
-        should_query: bool,
-        edit: SkillEditPreview,
+        edit: Option<SkillEditPreview>,
+        session: Entity<SessionController>,
         field: fn(&mut T) -> &mut Self,
-        entity_session: fn(&T) -> &Entity<SessionController>,
         cx: &mut Context<T>,
     ) {
-        field(this).hovered = hovered;
+        let state = field(this);
+        state.hovered = hovered;
+        state.task = None;
         if !hovered {
-            field(this).task = None;
             cx.notify();
             return;
         }
-        let session_ref = entity_session(this).read(cx);
-        let Some((revision, task)) = start_diff_preview(session_ref, should_query, edit, cx) else {
-            field(this).deltas.clear();
-            field(this).task = None;
+        let Some(edit) = edit else {
+            state.deltas.clear();
             cx.notify();
             return;
         };
-        field(this).task = Some(cx.spawn(async move |weak, cx| {
+        let revision = session.read(cx).build_revision();
+        let task = query_skill_edit_preview(session.read(cx), edit, cx);
+        state.task = Some(cx.spawn(async move |weak, cx| {
             let deltas = task.await;
             let _ = weak.update(cx, |view, cx| {
-                if entity_session(view).read(cx).build_revision() == revision {
+                if session.read(cx).build_revision() == revision {
                     field(view).deltas = deltas;
                     cx.notify();
                 }
