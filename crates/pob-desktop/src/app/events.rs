@@ -7,9 +7,8 @@ use super::DesktopApp;
 use crate::atlas::controller::AtlasController;
 use crate::header::{HeaderEvent, HeaderView};
 use crate::session::{OpenedBuild, SessionEvent};
-use crate::sidebar::SidebarEvent;
+use crate::sidebar::{ProblemFix, SidebarEvent};
 use crate::tabs::TabId;
-use crate::tabs::overview::OverviewEvent;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::widgets::document_list::ListBanner;
 
@@ -52,9 +51,8 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// Shows the page that an opened build starts on. An empty build starts on the tree, as an
-    /// overview of it has nothing to show. An import without game data shows the Builds page, where
-    /// the user sees why the data did not load.
+    /// Shows the page that an opened build starts on, which is the tree. An import without game
+    /// data shows the Builds page, where the user sees why the data did not load.
     fn show_opened_build(
         &mut self,
         opened: OpenedBuild,
@@ -65,27 +63,12 @@ impl DesktopApp {
             // The Builds page stays open when Close Build starts the empty build.
             OpenedBuild::New => self.set_build_tab(TabId::Tree, cx),
             OpenedBuild::Saved | OpenedBuild::Imported { evaluated: true } => {
-                self.select_tab(TabId::Overview, cx);
+                self.select_tab(TabId::Tree, cx);
             }
             OpenedBuild::Imported { evaluated: false } => {
                 if !self.is_builds_home_open() {
                     self.open_builds_home(None, window, cx);
                 }
-            }
-        }
-    }
-
-    pub(super) fn on_overview_event(
-        &mut self,
-        event: &OverviewEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match event {
-            OverviewEvent::Open(target) => self.open_target(target.clone(), window, cx),
-            OverviewEvent::ConvertTree => {
-                self.select_tab(TabId::Tree, cx);
-                self.tree.update(cx, TreeTab::convert_to_target);
             }
         }
     }
@@ -103,6 +86,7 @@ impl DesktopApp {
             HeaderEvent::Save => self.save_document(window, cx),
             HeaderEvent::OpenSaveAs => self.save_document_as(window, cx),
             HeaderEvent::OpenLibrary => self.open_active_tool_home(window, cx),
+            HeaderEvent::OpenBuild(path) => self.open_recent_build(path.clone(), window, cx),
             HeaderEvent::OpenQuickSwitcher => self.toggle_quick_switcher(window, cx),
             HeaderEvent::ShowDataStatus => self.open_builds_home(None, window, cx),
             HeaderEvent::CycleAllocMode => self.cycle_alloc_mode(cx),
@@ -127,6 +111,11 @@ impl DesktopApp {
                 self.open_monster_library(library, window, cx);
             }
             SidebarEvent::ShowInCalcs(key) => self.show_stat_in_calcs(&key, cx),
+            SidebarEvent::Fix(ProblemFix::Open(page)) => self.open_page(page, window, cx),
+            SidebarEvent::Fix(ProblemFix::UpdateTree) => {
+                self.select_tab(TabId::Tree, cx);
+                self.tree.update(cx, TreeTab::convert_to_target);
+            }
         }
     }
 

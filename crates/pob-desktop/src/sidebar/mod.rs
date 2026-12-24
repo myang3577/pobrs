@@ -1,16 +1,16 @@
 //! The stats list at the left of the build pages: main skill selectors, scrolling stats with
-//! breakdown popover and their changes since the pin, and build warnings.
+//! breakdown popover and their changes since the pin, and what the user has to fix.
 
 mod baseline;
 mod breakdown_popover;
 pub mod group_tooltip;
 pub(crate) mod groups;
 pub(crate) mod main_skill;
+mod problems;
 mod skill_messages;
 mod stats;
 #[cfg(test)]
 mod tests;
-mod warnings;
 
 use std::sync::Arc;
 
@@ -23,15 +23,14 @@ use pob_core::build_xml::BuildDocument;
 use rubigo::{Button, Icon, IconName, Theme};
 
 use baseline::StatBaseline;
-#[cfg(test)]
-pub(crate) use baseline::tests::row as test_row;
 use breakdown_popover::SidebarBreakdownState;
-pub(crate) use groups::MainDamage;
 use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
-use warnings::render_warnings;
+pub use problems::ProblemFix;
+use problems::list::ProblemList;
+use problems::{Problem, problems};
 
 use crate::session::SessionController;
-use crate::widgets::input::focus_within::{FocusTargets, FocusWithin};
+use crate::widgets::input::focus_within::FocusTargets;
 
 /// Fixed width of the stats list.
 pub const SIDEBAR_WIDTH_PX: f32 = 284.0;
@@ -43,6 +42,8 @@ pub enum SidebarEvent {
     OpenMonsterLibrary(MonsterLibrary),
     /// Show the stat with the breakdown key on the Calcs page.
     ShowInCalcs(String),
+    /// Go to the fix of a problem.
+    Fix(ProblemFix),
 }
 
 /// Left panel of the desktop window.
@@ -59,9 +60,9 @@ pub struct SidebarPanel {
     stats_pane_focus: FocusHandle,
     /// The stat rows with a breakdown, whose keyboard focus shows it, by breakdown key.
     stat_focus: FocusTargets<String>,
-    warnings_open: bool,
-    /// The keyboard focus of the warnings line, which shows the warnings as a hover does.
-    warnings_focus: FocusWithin,
+    /// What the user has to fix in the open build.
+    problems: Vec<Problem>,
+    problem_list: ProblemList,
     _subscriptions: [Subscription; 2],
 }
 
@@ -99,21 +100,17 @@ impl SidebarPanel {
             stats_scroll: ScrollHandle::new(),
             stats_pane_focus: cx.focus_handle(),
             stat_focus: FocusTargets::default(),
-            warnings_open: false,
-            warnings_focus: FocusWithin::new(window, cx, |view: &mut Self, focused, cx| {
-                view.warnings_open = focused;
-                cx.notify();
-            })
-            .tab_stop(true),
+            problems: Vec::new(),
+            problem_list: ProblemList::default(),
             _subscriptions: subscriptions,
         };
         view.sync_from_session(cx);
         view
     }
 
-    /// Unpins any open stat breakdown popover (for example on Escape).
+    /// Closes the list of problems and unpins an open stat breakdown (for example on Escape).
     pub fn dismiss_popover(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.breakdown.unpin() {
+        if self.problem_list.close() | self.breakdown.unpin() {
             cx.notify();
             true
         } else {
@@ -187,6 +184,7 @@ impl SidebarPanel {
                 &mut v.breakdown
             });
         self.main_skill.sync(build.as_ref(), revision, cx);
+        self.problems = build.as_ref().map_or_default(problems);
         if let Some(build) = &build {
             // Each game keeps its open build, and so its pin.
             if self
@@ -205,9 +203,8 @@ impl SidebarPanel {
 }
 
 impl SidebarPanel {
-    fn render_pin(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn render_pin(cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let has_changes = self.has_stat_changes(cx);
         div()
             .debug_selector(|| "sidebar-pin-bar".to_owned())
             .flex()
@@ -221,15 +218,10 @@ impl SidebarPanel {
             .text_size(theme.text.compact)
             .text_color(theme.colors.text_muted)
             .child(Icon::new(IconName::Pin).color(theme.colors.text_muted))
-            .child(div().flex_1().child(if has_changes {
-                "Changes since the pin"
-            } else {
-                "No changes since the pin"
-            }))
+            .child(div().flex_1().child("Changes since the pin"))
             .child(
                 Button::new("sidebar-pin", "Pin")
                     .compact()
-                    .disabled(!has_changes)
                     .tooltip("Compare the stats with the build as it is now")
                     .on_click(cx.listener(|view, _, _, cx| view.pin_stats(cx))),
             )
@@ -240,9 +232,6 @@ impl Render for SidebarPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let session = self.session.read(cx);
         let (game, build) = (session.active_game(), session.build().cloned());
-        let warnings_list = build
-            .as_ref()
-            .map_or(&[][..], |b| b.sidebar.warnings.as_slice());
 
         self.sync_stat_focus(build.as_ref(), window, cx);
         let theme = Theme::get(cx);
@@ -287,21 +276,9 @@ impl Render for SidebarPanel {
                 )
             })
             .child(self.render_stats_area(game, build.as_ref(), cx))
-            .when_some(
-                render_warnings(
-                    warnings_list,
-                    self.warnings_open,
-                    &self.warnings_focus.handle,
-                    cx.listener(|view, hovered, _, cx| {
-                        view.warnings_open = *hovered;
-                        cx.notify();
-                    }),
-                    cx,
-                ),
-                |sidebar, warnings_el| sidebar.child(warnings_el),
-            )
-            .when(build.is_some(), |sidebar| {
-                sidebar.child(self.render_pin(cx))
+            .children(self.render_problem_line(&self.problems, window, cx))
+            .when(self.has_stat_changes(cx), |sidebar| {
+                sidebar.child(Self::render_pin(cx))
             })
             .when_some(popover, ParentElement::child)
     }

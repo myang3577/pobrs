@@ -8,16 +8,10 @@ use crate::rail::{Page, ToolId};
 use crate::session::ImportRequest;
 use crate::tabs::{
     TabId, calcs::CalcsTab, compare::CompareTab, config::ConfigTab, items::ItemsTab,
-    notes::NotesTab, overview::OverviewTab, party::PartyTab, skills::SkillsTab,
+    notes::NotesTab, party::PartyTab, skills::SkillsTab,
 };
 
 impl DesktopApp {
-    /// The Overview tab.
-    #[must_use]
-    pub const fn overview_tab(&self) -> &Entity<OverviewTab> {
-        &self.overview
-    }
-
     /// The Items tab.
     #[must_use]
     pub const fn items_tab(&self) -> &Entity<ItemsTab> {
@@ -94,24 +88,15 @@ impl DesktopApp {
                 .is_none_or(|kept| kept.is_empty)
     }
 
-    /// Opens the first page of a game that has none yet: the overview of the last build, the tree
-    /// of an empty build, or the Builds page with the error when the data of the game did not
-    /// load.
+    /// Opens the first page of a game that has none yet: the tree, or the Builds page with the
+    /// error when the data of the game did not load.
     pub(super) fn sync_startup_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
         if self.active_tab.is_some() || session.is_loading_startup() || session.status().is_none() {
             return;
         }
         let is_loaded = session.is_data_loaded(session.active_game());
-        let is_saved = session
-            .build()
-            .is_some_and(|build| build.session.active_build_name.is_some());
-        let tab = if is_saved {
-            TabId::Overview
-        } else {
-            TabId::Tree
-        };
-        self.open_tab(tab, false, cx);
+        self.open_tab(TabId::Tree, false, cx);
         if !is_loaded {
             self.open_builds_home(None, window, cx);
         }
@@ -139,8 +124,7 @@ impl DesktopApp {
         if !was_shown && !self.is_builds_home_open() {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
-                TabId::Overview
-                | TabId::Tree
+                TabId::Tree
                 | TabId::Skills
                 | TabId::Items
                 | TabId::Calcs
@@ -174,7 +158,6 @@ impl DesktopApp {
 
     pub(super) fn render_active_tab(&self, cx: &Context<Self>) -> AnyElement {
         match self.active_tab {
-            Some(TabId::Overview) => self.overview.clone().into_any_element(),
             Some(TabId::Tree) => self.tree.clone().into_any_element(),
             Some(TabId::Skills) => self.skills.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),

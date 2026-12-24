@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use pob_build::{SidebarBlocks, SidebarRow, SidebarView};
+use pob_build::{SidebarBlocks, SidebarRow};
 use rubigo::IconName;
 
 /// The main damage number, which the first of these that the build has shows large.
@@ -146,54 +146,6 @@ pub(super) struct GroupRows<'a> {
     pub(super) rows: Vec<&'a SidebarRow>,
     /// The rows that the build had at the pin and lost.
     pub(super) lost: Vec<&'a SidebarRow>,
-}
-
-/// The first damage number of the stats list, with the rows of its actor.
-pub(crate) struct MainDamage<'a> {
-    pub(crate) row: &'a SidebarRow,
-    /// Whether the damage is of the minion, whose stats come first.
-    pub(crate) is_minion: bool,
-    rows: Vec<&'a SidebarRow>,
-}
-
-impl<'a> MainDamage<'a> {
-    /// `None` when no actor of `sidebar` deals damage.
-    pub(crate) fn of(sidebar: &'a SidebarView) -> Option<Self> {
-        let minion = sidebar.minion.iter().map(|blocks| (true, blocks));
-        minion
-            .chain([(false, &sidebar.player)])
-            .find_map(|(is_minion, blocks)| {
-                let rows: Vec<_> = blocks.iter().flatten().collect();
-                let keys: Vec<_> = rows.iter().map(|row| row.key.as_str()).collect();
-                let row = rows[StatGroup::Damage.main_position(&keys)?];
-                Some(Self {
-                    row,
-                    is_minion,
-                    rows,
-                })
-            })
-    }
-
-    /// The name of the main output, such as `CombinedDPS`.
-    pub(crate) fn output(&self) -> &'a str {
-        output_name(&self.row.key)
-    }
-
-    /// The first row of the output `name` of the actor.
-    pub(crate) fn find(&self, name: &str) -> Option<&'a SidebarRow> {
-        self.rows
-            .iter()
-            .copied()
-            .find(|row| output_name(&row.key) == name)
-    }
-
-    /// The parts of Full DPS, with the strongest first.
-    pub(crate) fn skills(&self) -> impl Iterator<Item = &'a SidebarRow> {
-        self.rows
-            .iter()
-            .copied()
-            .filter(|row| row.key.starts_with("SkillDPS:"))
-    }
 }
 
 /// The rows of `blocks` by group, in the order of `blocks`, with the rows of `pinned` that

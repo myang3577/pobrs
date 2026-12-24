@@ -50,8 +50,6 @@ actions!(
         SaveAs,
         /// Open the active tool's home page.
         OpenBuildList,
-        /// Expand the page rail to a side panel with names and counts, or collapse it.
-        TogglePageRail,
         /// Compare the stats with the build as it is now.
         PinStats,
         /// Import a build code, a link, or a file.
@@ -151,7 +149,6 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-s", Save, shell),
             KeyBinding::new("cmd-shift-s", SaveAs, shell),
             KeyBinding::new("cmd-o", OpenBuildList, shell),
-            KeyBinding::new("cmd-b", TogglePageRail, shell),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("cmd-f", FocusSearch, view),
@@ -167,7 +164,6 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("ctrl-s", Save, shell),
             KeyBinding::new("ctrl-shift-s", SaveAs, shell),
             KeyBinding::new("ctrl-o", OpenBuildList, shell),
-            KeyBinding::new("ctrl-b", TogglePageRail, shell),
             KeyBinding::new("ctrl-q", Quit, None),
             KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("ctrl-f", FocusSearch, view),

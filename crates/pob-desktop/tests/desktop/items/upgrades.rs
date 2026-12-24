@@ -273,7 +273,7 @@ fn the_ranking_runs_only_while_the_upgrades_show(cx: &mut TestAppContext) {
 
     shell.click("rail-item-atlas");
     assert!(!is_ranking(&mut shell), "the Atlas tool hides them too");
-    shell.click("rail-item-gear");
+    shell.click("rail-item-build");
     assert!(is_ranking(&mut shell));
 
     shell.double_click("slot-Ring 1");

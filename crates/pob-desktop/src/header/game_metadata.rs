@@ -1,7 +1,12 @@
-//! Display labels and colors of `PoE` 1 and `PoE` 2.
+//! Display labels, colors, and emblems of `PoE` 1 and `PoE` 2.
 
-use gpui::{Hsla, rgb};
+use gpui::{Hsla, Img, SharedString, img, prelude::*, px, rgb};
 use pob_core::Game;
+
+use crate::assets::asset_path;
+
+/// The Divine Orb. It is gold in `PoE` 1 and silver in `PoE` 2, so it tells the games apart.
+const EMBLEM: &str = "items/Currency/CurrencyModValues.webp";
 
 /// Display label of a game (`"PoE 1"` or `"PoE 2"`).
 #[must_use]
@@ -20,6 +25,14 @@ pub fn game_color(game: Game) -> Hsla {
         Game::Poe2 => 0x0074_bfe0,
     })
     .into()
+}
+
+/// The picture of a game, `side` pixels wide.
+#[must_use]
+pub fn game_emblem(game: Game, side: f32) -> Img {
+    img(SharedString::from(asset_path(game, EMBLEM)))
+        .size(px(side))
+        .flex_none()
 }
 
 /// Supported games in switcher order.

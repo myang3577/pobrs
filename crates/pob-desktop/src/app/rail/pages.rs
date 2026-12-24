@@ -1,199 +1,111 @@
-//! The page rail: the pages of the open game, and the button that expands it to a side panel.
+//! The pages on the rail: Build with the pages of the open build, and Atlas. The app buttons are
+//! under them.
 
-use gpui::{App, FontWeight, IntoElement, Role, SharedString, WeakEntity, div, prelude::*, px};
-use pob_session::BuildView;
+use gpui::{AnyElement, Div, FontWeight, IntoElement, Role, Stateful, WeakEntity, div};
+use gpui::{prelude::*, px};
 use rubigo::{Button, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
-use super::{EXPANDED_PAGE_RAIL_WIDTH_PX, PAGE_RAIL_WIDTH_PX, Page, dirty_dot, menu};
+use super::{Page, RailState, ToolId, UpdateButton, dirty_dot, menu};
 use crate::app::DesktopApp;
-use crate::tabs::TabId;
-use crate::widgets::context_menu::{mod_key, object_menu};
+use crate::widgets::context_menu::object_menu;
 
-/// What the page rail shows.
-pub(in crate::app) struct PageRailState<'a> {
-    /// The open page. An open page that is not on the rail selects none.
-    pub active: Option<Page>,
-    /// Whether the rail shows as a side panel with names and counts in rows.
-    pub expanded: bool,
-    /// Whether the open build has unsaved changes.
-    pub builds_dirty: bool,
-    /// Whether the open atlas tree has unsaved changes.
-    pub atlas_dirty: bool,
-    /// The open build, for the counts of the side panel.
-    pub build: Option<&'a BuildView>,
-}
+/// The space before a page of the build, which shows that it is a part of Build.
+const PAGE_INDENT_PX: f32 = 12.;
 
-impl PageRailState<'_> {
-    const fn dirty_dot_of(&self, page: Page) -> Option<&'static str> {
-        match page {
-            Page::Builds if self.builds_dirty => Some("rail-dirty-builds"),
-            Page::Atlas if self.atlas_dirty => Some("rail-dirty-atlas"),
-            Page::Builds | Page::Atlas | Page::Tab(_) => None,
-        }
-    }
-
-    /// The count of `page` in the side panel.
-    fn count(&self, page: Page) -> Option<String> {
-        let build = self.build?;
-        let count = match page {
-            Page::Tab(TabId::Tree) => {
-                let counts = build.allocation_counts.as_ref()?;
-                return Some(format!("{}/{}", counts.budget_points, counts.max_points));
-            }
-            Page::Tab(TabId::Items) => build.items.len(),
-            Page::Tab(TabId::Skills) => build.skills.len(),
-            Page::Tab(TabId::Configuration) => build.config.len(),
-            Page::Builds | Page::Atlas | Page::Tab(_) => return None,
-        };
-        (count > 0).then(|| count.to_string())
-    }
-}
-
-/// Renders the page rail.
-pub(in crate::app) fn render_page_rail(
-    state: &PageRailState<'_>,
+/// Renders the two tools, with the pages of the build under the open Build tool.
+pub(super) fn render_pages(
+    state: &RailState<'_>,
     app: &WeakEntity<DesktopApp>,
-    cx: &App,
-) -> impl IntoElement + use<> {
-    let theme = Theme::get(cx);
-    let mut rail = div()
-        .id("page-rail")
-        .debug_selector(|| "page-rail".to_owned())
-        .role(Role::Navigation)
-        .aria_label("Pages")
-        .flex()
-        .flex_none()
-        .flex_col()
-        .h_full()
-        .w(px(if state.expanded {
-            EXPANDED_PAGE_RAIL_WIDTH_PX
-        } else {
-            PAGE_RAIL_WIDTH_PX
-        }))
-        .px(px(6.))
-        .py(px(8.))
-        .gap(px(2.))
-        .overflow_y_scroll()
-        .bg(theme.colors.surface)
-        .border_r_1()
-        .border_color(theme.colors.hairline);
-    for (index, group) in Page::GROUPS.into_iter().enumerate() {
-        if index > 0 {
-            rail = rail.child(
+    theme: &Theme,
+) -> Vec<AnyElement> {
+    let mut rows = vec![render_tool(ToolId::Builds, state, app, theme)];
+    if state.tool == ToolId::Builds {
+        rows.push(render_page(Page::Builds, state, app, theme).into_any_element());
+        for group in Page::BUILD_GROUPS {
+            rows.push(
                 div()
                     .flex_none()
                     .h(px(1.))
-                    .my(px(6.))
-                    .mx(px(if state.expanded { 0. } else { 13. }))
-                    .bg(theme.colors.hairline),
+                    .my(px(5.))
+                    .ml(px(PAGE_INDENT_PX))
+                    .bg(theme.colors.hairline)
+                    .into_any_element(),
+            );
+            rows.extend(
+                group
+                    .iter()
+                    .map(|&page| render_page(page, state, app, theme).into_any_element()),
             );
         }
-        rail = rail.children(
-            group
-                .iter()
-                .map(|&page| render_page(page, state, app, theme)),
-        );
     }
-    rail.child(div().flex_1())
-        .child(render_expand_button(state.expanded, app))
+    rows.push(render_tool(ToolId::Atlas, state, app, theme));
+    rows
 }
 
-fn render_expand_button(expanded: bool, app: &WeakEntity<DesktopApp>) -> impl IntoElement {
-    let (label, icon) = if expanded {
-        ("Collapse the page rail", IconName::PanelLeftClose)
-    } else {
-        ("Expand the page rail", IconName::PanelLeftOpen)
-    };
-    let app = app.clone();
-    div()
-        .flex()
-        .flex_none()
-        .pt(px(6.))
-        .when(!expanded, Styled::justify_center)
-        .child(
-            Button::new("rail-expand", label)
-                .icon_only(icon)
-                .tooltip(format!("{label} ({})", mod_key("B")))
-                .on_click(move |_, _, cx| {
-                    let _ = app.update(cx, DesktopApp::toggle_page_rail);
-                }),
-        )
-}
-
-fn render_page(
-    page: Page,
-    state: &PageRailState<'_>,
-    app: &WeakEntity<DesktopApp>,
+/// A row of the rail with an icon and a label.
+fn row(
+    id: &'static str,
+    label: &'static str,
+    icon: impl IntoElement,
+    selected: bool,
     theme: &Theme,
-) -> impl IntoElement {
-    let active = state.active == Some(page);
-    let expanded = state.expanded;
-    let tooltip = page.tooltip();
-    let click_app = app.clone();
-    let icon = div()
-        .relative()
-        .child(
-            Icon::new(page.icon())
-                .size(px(if expanded { 18. } else { 21. }))
-                .color(page.hue()),
-        )
-        .children(state.dirty_dot_of(page).map(dirty_dot));
-    let count = expanded.then(|| state.count(page)).flatten();
-    let entry = div()
-        .id(page.debug_id())
-        .debug_selector(move || page.debug_id().to_owned())
-        .role(Role::Link)
-        .aria_label(page.label())
-        .aria_selected(active)
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .aria_label(label)
         .focusable_row(theme)
         .flex()
         .flex_none()
         .items_center()
+        .gap(px(10.))
+        .h(px(34.))
+        .px(px(10.))
         .rounded(theme.border.radius)
         .whitespace_nowrap()
         .cursor_pointer()
-        .text_color(if active {
+        .text_color(if selected {
             theme.colors.text
         } else {
             theme.colors.text_muted
         })
-        .when(active, |entry| {
-            entry
-                .bg(theme.colors.raised)
-                .font_weight(FontWeight::SEMIBOLD)
-        })
         .hover(|style| style.bg(theme.colors.raised).text_color(theme.colors.text))
-        .tooltip(move |_, cx| {
-            let text = tooltip.clone();
-            cx.new(|_| TextTooltip(text)).into()
+        .child(icon)
+        .child(label)
+}
+
+fn render_tool(
+    tool: ToolId,
+    state: &RailState<'_>,
+    app: &WeakEntity<DesktopApp>,
+    theme: &Theme,
+) -> AnyElement {
+    let is_open = state.tool == tool;
+    let (is_dirty, icon) = match tool {
+        ToolId::Builds => (state.builds_dirty, IconName::Swords),
+        ToolId::Atlas => (state.atlas_dirty, Page::Atlas.icon()),
+    };
+    let icon = div()
+        .relative()
+        .child(Icon::new(icon).size(px(18.)).color(if is_open {
+            theme.colors.text
+        } else {
+            theme.colors.text_muted
+        }))
+        .when(is_dirty, |icon| {
+            icon.child(dirty_dot(tool.dirty_debug_id()))
+        });
+    let click_app = app.clone();
+    let entry = row(tool.rail_id(), tool.label(), icon, is_open, theme)
+        .role(Role::Link)
+        .aria_selected(is_open)
+        .font_weight(FontWeight::SEMIBOLD)
+        .when(tool == ToolId::Atlas && is_open, |entry| {
+            entry.bg(theme.colors.raised)
         })
         .on_click(move |_, window, cx| {
-            let _ = click_app.update(cx, |app, cx| app.click_rail_page(page, window, cx));
-        })
-        .child(icon)
-        .map(|entry| {
-            if expanded {
-                entry
-                    .gap(px(10.))
-                    .px(px(10.))
-                    .py(px(8.))
-                    .text_size(px(14.))
-                    .child(page.label())
-                    .children(count.map(|count| render_count(page, count, theme)))
-            } else {
-                entry
-                    .flex_col()
-                    .gap(px(4.))
-                    .pt(px(7.))
-                    .pb(px(5.))
-                    .text_size(px(13.))
-                    .line_height(px(15.))
-                    .child(page.label())
-            }
+            let _ = click_app.update(cx, |app, cx| app.click_rail_tool(tool, window, cx));
         });
-    let Some(tool) = page.tool() else {
-        return entry.into_any_element();
-    };
     let menu_app = app.clone();
     object_menu(tool.menu_id(), entry, move |_, cx| {
         menu::rail_item_menu(tool, &menu_app, cx)
@@ -201,12 +113,79 @@ fn render_page(
     .into_any_element()
 }
 
-fn render_count(page: Page, count: String, theme: &Theme) -> impl IntoElement {
+fn render_page(
+    page: Page,
+    state: &RailState<'_>,
+    app: &WeakEntity<DesktopApp>,
+    theme: &Theme,
+) -> impl IntoElement {
+    let active = state.active == Some(page);
+    let tooltip = page.tooltip();
+    let app = app.clone();
+    let icon = Icon::new(page.icon()).size(px(18.)).color(page.hue());
+    row(page.debug_id(), page.label(), icon, active, theme)
+        .role(Role::Link)
+        .aria_selected(active)
+        .ml(px(PAGE_INDENT_PX))
+        .when(active, |entry| {
+            entry
+                .bg(theme.colors.raised)
+                .font_weight(FontWeight::SEMIBOLD)
+        })
+        .tooltip(move |_, cx| {
+            let text = tooltip.clone();
+            cx.new(|_| TextTooltip(text)).into()
+        })
+        .on_click(move |_, window, cx| {
+            let _ = app.update(cx, |app, cx| {
+                if !app.has_open_modal(cx) {
+                    app.open_page(page, window, cx);
+                }
+            });
+        })
+}
+
+/// The update button while an update waits, then Agent and About.
+pub(super) fn render_app_buttons(
+    update: Option<&UpdateButton>,
+    app: &WeakEntity<DesktopApp>,
+    theme: &Theme,
+) -> Div {
+    let agent = app.clone();
+    let about = app.clone();
+    let icon = Icon::new(IconName::Bot)
+        .size(px(18.))
+        .color(theme.colors.text_muted);
     div()
-        .debug_selector(move || format!("{}-count", page.debug_id()))
-        .ml_auto()
-        .text_size(px(13.))
-        .font_weight(FontWeight::NORMAL)
-        .text_color(theme.colors.text_muted)
-        .child(SharedString::from(count))
+        .flex()
+        .flex_none()
+        .flex_col()
+        .gap(px(6.))
+        .pt(px(8.))
+        .children(update.map(UpdateButton::render))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    row("rail-agent", "Agent", icon, false, theme)
+                        .role(Role::Button)
+                        .flex_1()
+                        .tooltip(|_, cx| {
+                            let text = "Connect an agent and see its changes";
+                            cx.new(|_| TextTooltip(text.into())).into()
+                        })
+                        .on_click(move |_, window, cx| {
+                            let _ = agent.update(cx, |app, cx| app.open_agent(window, cx));
+                        }),
+                )
+                .child(
+                    Button::new("rail-about", "About pobrs")
+                        .icon_only(IconName::Info)
+                        .on_click(move |_, _, cx| {
+                            let _ = about.update(cx, DesktopApp::toggle_about);
+                        }),
+                ),
+        )
 }

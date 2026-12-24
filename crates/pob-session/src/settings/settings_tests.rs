@@ -40,7 +40,6 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "last_build": "Beta",
             "build_sort": "name",
             "auto_update": true,
-            "page_rail_expanded": false,
             "tree_panel_open": true
         })
     );
@@ -109,16 +108,6 @@ fn an_unreadable_settings_file_is_reported_and_never_replaced() -> TestResult {
         SettingsStore::open(dir.root().join("missing.json")).error(),
         None
     );
-    Ok(())
-}
-
-#[test]
-fn the_width_of_the_page_rail_is_remembered() -> TestResult {
-    let dir = DesktopFixture::new("page_rail")?;
-    let state = session(&dir);
-    assert!(!state.page_rail_expanded());
-    state.remember_page_rail_expanded(true)?;
-    assert!(session(&dir).page_rail_expanded());
     Ok(())
 }
 

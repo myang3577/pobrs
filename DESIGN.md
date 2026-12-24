@@ -147,12 +147,12 @@ The main number of a group in the stats list is 20px.
 
 ## Layout
 
-From left to right: the game rail (58px), the page rail (78px, or 190px as a side panel), the stats
-list (284px), and the page. The header (56px) is above the stats list and the page.
+From left to right: the rail (172px), the stats list (284px), and the page. The header (56px) is
+above the stats list and the page.
 
 - The library pages (Builds and Atlas trees) have a centered column of at most 1112px.
 - The other pages fill the width. They change their column count by the width of the page, and not
-  of the window. The Overview page has two columns from 760px and three from 1500px.
+  of the window.
 - Content that belongs to one subject is in one panel.
 
 ## Elevation & Depth
@@ -172,7 +172,9 @@ shape.
 - **Panel:** a title with a colored icon, and actions at the right side of the title.
 - **Chip:** a count, a folder, or a changed option.
 - **Segmented control:** two or more views of the same content.
-- **Rail entry:** an icon in the hue of the page with its name below. A dot means unsaved work.
+- **Rail entry:** an icon in the hue of the page before its name. A dot means unsaved work.
+- **Game:** its Divine Orb, gold for PoE 1 and silver for PoE 2, before its name.
+- **Notice:** a toast for five seconds. An error stays above the page until the user dismisses it.
 - **Stats row:** the name, the value, and the change since the pin. A click opens the breakdown,
   and Mod+click opens the stat in Calcs.
 - **Focus:** a 2px accent ring on each control that has the keyboard focus.

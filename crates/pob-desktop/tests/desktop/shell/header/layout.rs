@@ -6,12 +6,11 @@ use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
 /// The header controls, from left to right.
-const CONTROLS: [&str; 7] = [
+const CONTROLS: [&str; 6] = [
     "header-build-name",
     "header-undo",
     "header-redo",
     "header-find",
-    "header-agent",
     "header-share",
     "header-save",
 ];
@@ -42,6 +41,6 @@ fn the_header_fits_in_every_window_width(cx: &mut TestAppContext) {
             );
         }
         assert!(controls[0].left() >= row.left(), "at {width}");
-        assert!(controls[6].right() <= row.right(), "at {width}");
+        assert!(controls[5].right() <= row.right(), "at {width}");
     }
 }

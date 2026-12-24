@@ -14,13 +14,16 @@ use crate::session::GameDataLoad;
 use crate::tabs::test_support::{new_fixture, write_atlas_data, write_both_games};
 use crate::{DesktopApp, SessionController, StartupBuild};
 
+/// The position of the Atlas page.
+const ATLAS: usize = 8;
+
 #[gpui::test]
 fn a_new_window_opens_the_atlas_tool_on_an_unsaved_tree(cx: &mut TestAppContext) {
     let Some(shell) = open_atlas_shell("atlas_window_new_window", cx) else {
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    visual.dispatch_action(SelectPage(1));
+    visual.dispatch_action(SelectPage(ATLAS));
     settle(visual);
     assert!(visual.debug_bounds("atlas-workspace").is_some());
     assert!(visual.debug_bounds("atlas-loading").is_none());

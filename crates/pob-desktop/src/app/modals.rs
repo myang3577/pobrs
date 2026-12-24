@@ -14,7 +14,7 @@ use crate::dialogs::unsaved_changes::{
 use crate::windows::updates::AppUpdates;
 
 impl DesktopApp {
-    /// Draws the update button of the game rail and the About dialog again when the updates change.
+    /// Draws the update button of the rail and the About dialog again when the updates change.
     /// A download changes them many times, so the window draws again only for a change that shows.
     pub(super) fn observe_updates(cx: &mut Context<Self>) -> Subscription {
         cx.observe_global::<AppUpdates>(|this: &mut Self, cx| {

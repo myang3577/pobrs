@@ -199,7 +199,7 @@ impl DesktopApp {
                         .flex_col()
                         .min_w_0()
                         .min_h_0()
-                        .child(status::render_banners(&self.session, cx))
+                        .children(status::render_error(&self.session, cx))
                         .child(home.clone())
                         .into_any_element()
                 } else {
@@ -215,7 +215,7 @@ impl DesktopApp {
                                 .flex_col()
                                 .min_w_0()
                                 .min_h_0()
-                                .child(status::render_banners(&self.session, cx))
+                                .children(status::render_error(&self.session, cx))
                                 .child(self.render_active_tab(cx)),
                         )
                         .into_any_element()

@@ -13,8 +13,7 @@ and Windows, with instant in-place game switching.
 - Import and export builds (share codes, build-site and Mobalytics links, XML, and PoE 2 `.build`
   planner files), with undo/redo and folder-organized saved builds. Clicking **Share** uploads a
   build code to pobb.in and copies the link.
-- **Overview** page with the main damage number, the largest hits that the character survives, and
-  the problems to fix, each with a button to the place that fixes it.
+- A list of the things to fix in the build, each with a button to the place that fixes it.
 - One open build and one open Atlas tree for each game in each window.
 - Side-by-side **Compare** page for multiple builds, and for your build before your changes:
   stat diffs, power reports, passive trees with jewel and mastery diffs, skills, items, Calcs,

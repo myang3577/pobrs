@@ -6,6 +6,7 @@ mod folders;
 mod game_version;
 mod keys;
 mod menus;
+mod opened_page;
 mod reopen;
 mod similar;
 mod user_folder;
@@ -266,7 +267,7 @@ fn builds_home_escape_and_import_panel_work(cx: &mut TestAppContext) {
     );
     assert_eq!(
         app.read_with(visual, |a, _| a.active_tab()),
-        Some(TabId::Overview)
+        Some(TabId::Tree)
     );
 
     // Importing again while the imported build is still unsaved asks before replacing it.

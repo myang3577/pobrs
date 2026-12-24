@@ -1,4 +1,4 @@
-//! Unit and GPUI tests for the rails, the recent-builds context menu, and multi-tool close/quit
+//! Unit and GPUI tests for the rail, the recent-builds context menu, and multi-tool close/quit
 //! prompts.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -55,41 +55,9 @@ fn rail_tooltips_show_platform_shortcut() {
     } else {
         "Ctrl+"
     };
-    assert_eq!(Page::Builds.tooltip(), format!("Builds {mod_key}1"));
-    assert_eq!(Page::Atlas.tooltip(), format!("Atlas {mod_key}2"));
-    assert_eq!(Page::at(2), Some(Page::Tab(TabId::Overview)));
-    assert_eq!(Page::at(3), Some(Page::Tab(TabId::Tree)));
-    let ninth = Page::at(8).and_then(Page::keystroke);
-    assert!(ninth.is_some_and(|keys| keys.ends_with("-9")));
-    assert_eq!(Page::at(9).and_then(Page::keystroke), None);
-}
-
-/// The rail expands to a side panel with the counts of the build, and the next window remembers
-/// it.
-#[gpui::test]
-fn the_page_rail_expands_to_a_side_panel_and_stays_expanded(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, session, mut visual), _)) = open_two_windows("rail_expand", cx)
-    else {
-        return;
-    };
-    let visual = &mut visual;
-    let width = |visual: &mut VisualTestContext| {
-        settle(visual);
-        visual
-            .debug_bounds("page-rail")
-            .map(|bounds| f32::from(bounds.size.width))
-    };
-    assert_eq!(width(visual), Some(super::PAGE_RAIL_WIDTH_PX));
-    assert!(visual.debug_bounds("rail-item-tree-count").is_none());
-
-    click(visual, "rail-expand");
-    assert_eq!(width(visual), Some(super::EXPANDED_PAGE_RAIL_WIDTH_PX));
-    assert!(visual.debug_bounds("rail-item-tree-count").is_some());
-    assert!(session.read_with(visual, |s, _| s.build_session().page_rail_expanded()));
-
-    visual.simulate_keystrokes("secondary-b");
-    assert_eq!(width(visual), Some(super::PAGE_RAIL_WIDTH_PX));
-    assert!(!app.read_with(visual, |app, _| app.is_page_rail_expanded()));
+    assert_eq!(Page::Tab(TabId::Tree).tooltip(), format!("Tree {mod_key}1"));
+    assert_eq!(Page::Atlas.tooltip(), format!("Atlas {mod_key}9"));
+    assert_eq!(Page::Builds.tooltip(), "All builds");
 }
 
 #[gpui::test]
@@ -333,7 +301,7 @@ fn rail_context_menu_lists_new_home_recent_and_new_window(cx: &mut TestAppContex
     let builds_menu = visual.update(|_, cx| rail_item_menu(ToolId::Builds, &app.downgrade(), cx));
     let builds_labels = labels(&builds_menu);
     assert_eq!(builds_labels[0], "New build");
-    assert_eq!(builds_labels[1], "Builds home");
+    assert_eq!(builds_labels[1], "All builds");
     assert_eq!(builds_labels[2], "|");
     assert_eq!(builds_labels[3], "Recent");
     assert!(entry(&builds_menu, "Recent").is_ok_and(rubigo::MenuItem::is_disabled));
@@ -345,8 +313,8 @@ fn rail_context_menu_lists_new_home_recent_and_new_window(cx: &mut TestAppContex
     assert_eq!(builds_labels[7], "|");
     assert_eq!(builds_labels[8], "Open in new window");
 
-    // Clicking "Builds home" opens Builds home.
-    assert!(run(&builds_menu, "Builds home", visual).is_ok());
+    // Clicking "All builds" opens Builds home.
+    assert!(run(&builds_menu, "All builds", visual).is_ok());
     assert!(app.read_with(visual, |app, _| app.is_builds_home_open()));
 
     // Clicking a recent build loads it and closes Builds home.
@@ -363,7 +331,12 @@ fn rail_context_menu_lists_new_home_recent_and_new_window(cx: &mut TestAppContex
     let atlas_menu = visual.update(|_, cx| rail_item_menu(ToolId::Atlas, &app.downgrade(), cx));
     assert_eq!(
         labels(&atlas_menu),
-        vec!["New atlas tree", "Atlas home", "|", "Open in new window"]
+        vec![
+            "New atlas tree",
+            "All atlas trees",
+            "|",
+            "Open in new window"
+        ]
     );
     assert!(entry(&atlas_menu, "New atlas tree").is_ok_and(|item| !item.is_disabled()));
 }
@@ -389,7 +362,7 @@ fn atlas_rail_menu_starts_new_trees_and_opens_recent_ones(cx: &mut TestAppContex
         labels(&menu),
         vec![
             "New atlas tree",
-            "Atlas home",
+            "All atlas trees",
             "|",
             "Recent",
             "Ritual",

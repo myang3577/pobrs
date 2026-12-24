@@ -1,7 +1,6 @@
 //! Root desktop shell view: rails, header, sidebar, active workspace area, shortcuts, and close
 //! guard.
 
-mod agent;
 mod crash;
 mod dialogs;
 mod events;
@@ -14,6 +13,7 @@ mod save_tests;
 mod status;
 mod tabs;
 mod title;
+mod toasts;
 mod tools;
 
 use std::collections::VecDeque;
@@ -45,7 +45,6 @@ use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
-use crate::tabs::overview::OverviewTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::TreeTab;
@@ -62,7 +61,6 @@ pub struct DesktopApp {
     window_tabs: Entity<WindowTabBar>,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarPanel>,
-    overview: Entity<OverviewTab>,
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
@@ -84,9 +82,7 @@ pub struct DesktopApp {
     tab_focus: Option<FocusHandle>,
     alloc_mode: u32,
     about_open: bool,
-    /// Whether the page rail shows as a side panel.
-    page_rail_expanded: bool,
-    /// The update button of the game rail.
+    /// The update button of the rail.
     update_button: Option<UpdateButton>,
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
@@ -97,8 +93,8 @@ pub struct DesktopApp {
     close_guard: CloseGuard,
     /// The title of the window, which names the build and the session.
     window_title: String,
-    /// Active agent change toast and its auto-dismiss timer for this window.
-    agent_toast: Option<(ToastId, Task<()>)>,
+    /// The toast of the last notice or agent change of this window, and its auto-dismiss timer.
+    toast: Option<(ToastId, Task<()>)>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -113,7 +109,6 @@ impl DesktopApp {
         let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
         let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
-        let overview = cx.new(|cx| OverviewTab::new(session.clone(), cx));
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
         let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
@@ -137,11 +132,6 @@ impl DesktopApp {
             window,
             cx,
         );
-        subscriptions.push(
-            cx.subscribe_in(&overview, window, |this, _, event, window, cx| {
-                this.on_overview_event(event, window, cx);
-            }),
-        );
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
             &config, &skills, &items, &compare, cx,
@@ -153,13 +143,11 @@ impl DesktopApp {
         Self::guard_window_close(window, cx);
 
         let page_game = session.read(cx).active_game();
-        let page_rail_expanded = session.read(cx).build_session().page_rail_expanded();
         let mut app = Self {
             session,
             window_tabs,
             header,
             sidebar,
-            overview,
             tree,
             skills,
             items,
@@ -178,7 +166,6 @@ impl DesktopApp {
             tab_focus: None,
             alloc_mode: 0,
             about_open: false,
-            page_rail_expanded,
             update_button: UpdateButton::current(cx),
             pending_class_change: None,
             pending_guard: None,
@@ -187,7 +174,7 @@ impl DesktopApp {
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
             window_title: String::new(),
-            agent_toast: None,
+            toast: None,
             focus_handle,
             _subscriptions: subscriptions,
         };
@@ -292,6 +279,7 @@ impl DesktopApp {
             }),
             cx.observe_in(session, window, |this, _, window, cx| {
                 this.sync_with_session(window, cx);
+                this.show_notice(window, cx);
                 cx.notify();
             }),
         ]
@@ -493,7 +481,6 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_save_as))
             .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_select_page))
-            .on_action(cx.listener(Self::handle_toggle_page_rail))
             .on_action(cx.listener(Self::handle_pin_stats))
             .on_action(cx.listener(Self::handle_import_build))
             .on_action(cx.listener(Self::handle_share_build))
@@ -517,7 +504,7 @@ impl Render for DesktopApp {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.render_games(cx))
+                    .child(self.render_rail(cx))
                     .child(
                         div()
                             .flex()
@@ -525,14 +512,7 @@ impl Render for DesktopApp {
                             .flex_1()
                             .min_w_0()
                             .child(self.header.clone())
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_1()
-                                    .min_h_0()
-                                    .child(self.render_pages(cx))
-                                    .child(self.render_active_tool(cx)),
-                            ),
+                            .child(self.render_active_tool(cx)),
                     ),
             )
             .when(

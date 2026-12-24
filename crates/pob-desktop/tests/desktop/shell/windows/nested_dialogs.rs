@@ -32,9 +32,16 @@ fn open_dirty_window<'a>(
     Some((fixture, app, visual))
 }
 
+/// More frames than a dialog needs to open or close.
+const FRAMES: usize = 4;
+
 /// Runs the next-frame callbacks until none are left, as the frame loop of the platform does.
 fn next_frame(visual: &mut VisualTestContext) {
-    while visual.update(Window::simulate_next_frame) > 0 {
+    // A toast that fades in asks for each next frame, so the frames do not end.
+    for _ in 0..FRAMES {
+        if visual.update(Window::simulate_next_frame) == 0 {
+            break;
+        }
         visual.run_until_parked();
     }
 }

@@ -95,6 +95,6 @@ fn save_file_writes_the_xml_and_keeps_the_unsaved_changes(cx: &mut TestAppContex
     cx.run_until_parked();
     assert!(std::fs::read_to_string(path).is_ok_and(|xml| xml.contains("Exported")));
     assert!(session.read_with(cx, |session, _| session.is_dirty()));
-    let notice = super::notice(&session, cx);
+    let notice = super::notice(cx);
     assert!(notice.starts_with("Exported build XML"), "{notice}");
 }

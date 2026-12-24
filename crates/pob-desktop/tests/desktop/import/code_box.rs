@@ -49,11 +49,7 @@ fn typing_checks_the_text_and_enter_imports(cx: &mut TestAppContext) {
     assert_eq!(code_state(&tab, cx), ("XML is valid".to_owned(), true));
 
     press_enter(&tab, cx);
-    assert!(
-        notice(&session, cx).starts_with("Imported PoE 1"),
-        "{}",
-        notice(&session, cx)
-    );
+    assert!(notice(cx).starts_with("Imported PoE 1"), "{}", notice(cx));
     let level = session.read_with(cx, |session, _| session.build().map(|b| b.level));
     assert_eq!(level, Some(90));
 }

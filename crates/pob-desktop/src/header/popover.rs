@@ -1,15 +1,20 @@
 //! The popovers of the header: one is open at a time, under its button.
 
 use gpui::{
-    Anchor, AnyElement, Context, FontWeight, IntoElement, MouseButton, SharedString, Window,
+    Anchor, AnyElement, App, Context, FontWeight, IntoElement, MouseButton, SharedString, Window,
     anchored, deferred, div, point, prelude::*, px,
 };
 use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme, layers};
 
 use super::HeaderView;
+use crate::rail::RAIL_WIDTH_PX;
+use crate::rail::menu::recent_paths;
 
 /// The space for the header over a popover and for a gap under it.
 const HEIGHT_MARGIN_PX: f32 = 120.;
+
+/// The space between the agent popover and the rail, and under it.
+const AGENT_GAP_PX: f32 = 10.;
 
 /// A popover of the header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +56,8 @@ impl HeaderPopover {
     const fn corner(self) -> Anchor {
         match self {
             Self::Character => Anchor::TopLeft,
-            Self::Agent | Self::Share => Anchor::TopRight,
+            Self::Agent => Anchor::BottomLeft,
+            Self::Share => Anchor::TopRight,
         }
     }
 }
@@ -117,10 +123,45 @@ impl HeaderView {
     fn set_popover(&mut self, popover: Option<HeaderPopover>, cx: &mut Context<Self>) {
         self.popover = popover;
         self.popover_scroll.set_offset(point(px(0.), px(0.)));
+        if popover == Some(HeaderPopover::Character) {
+            self.recent_builds = self.recent_builds(cx);
+        }
         let shares = popover == Some(HeaderPopover::Share);
         self.share
             .update(cx, |share, cx| share.set_shown(shares, cx));
         cx.notify();
+    }
+
+    /// The saved builds other than the open one, from the newest.
+    fn recent_builds(&self, cx: &App) -> Vec<String> {
+        let session = self.session.read(cx);
+        let open = session
+            .build()
+            .and_then(|build| build.session.active_build_name.as_deref());
+        session
+            .build_session()
+            .library()
+            .list_saved_builds()
+            .map_or_default(|list| {
+                recent_paths(
+                    list.builds
+                        .iter()
+                        .map(|build| (build.path.as_str(), build.modified))
+                        .filter(|(path, _)| Some(*path) != open),
+                )
+            })
+    }
+
+    /// The agent popover beside its button, which is at the bottom of the rail.
+    pub(super) fn render_agent_popover(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        (self.popover == Some(HeaderPopover::Agent)).then(|| {
+            let content = self.agent.clone();
+            self.render_popover(HeaderPopover::Agent, content, window, cx)
+        })
     }
 
     /// The frame of `popover` with `content`, for a place under its button. A layer under the
@@ -184,18 +225,25 @@ impl HeaderView {
                 }),
             );
         let corner = popover.corner();
-        div()
-            .absolute()
-            .bottom(px(-4.))
-            .map(|place| match corner {
-                Anchor::TopRight => place.right_0(),
-                _ => place.left_0(),
-            })
+        let anchored_panel = anchored().anchor(corner);
+        let place = div().absolute().bottom(px(-4.));
+        let (place, anchored_panel) = match popover {
+            HeaderPopover::Character => (place.left_0(), anchored_panel),
+            HeaderPopover::Share => (place.right_0(), anchored_panel),
+            HeaderPopover::Agent => (
+                place,
+                anchored_panel.position(point(
+                    px(RAIL_WIDTH_PX + AGENT_GAP_PX),
+                    view.height - px(AGENT_GAP_PX),
+                )),
+            ),
+        };
+        place
             .child(
                 deferred(anchored().position(point(px(0.), px(0.))).child(backdrop))
                     .with_priority(layers::POPOVER),
             )
-            .child(deferred(anchored().anchor(corner).child(panel)).with_priority(layers::POPOVER))
+            .child(deferred(anchored_panel.child(panel)).with_priority(layers::POPOVER))
             .into_any_element()
     }
 }

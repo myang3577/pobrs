@@ -1,14 +1,18 @@
 //! The character popover of the header: the class, the level, the points, and the loadouts of the
 //! build, and the commands for the whole build.
 
-use gpui::{App, Context, IntoElement, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    App, Context, Div, ElementId, IntoElement, Role, SharedString, Stateful, Window, div,
+    prelude::*, px,
+};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Button, Checkbox, IconName, TextTooltip, Theme};
+use rubigo::{Button, Checkbox, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
 use super::experience_multiplier::experience_multiplier_tooltip;
 use super::point_summary::render_point_summary;
 use super::{HeaderEvent, HeaderView};
+use crate::widgets::form::muted;
 
 const LABEL_WIDTH_PX: f32 = 96.;
 
@@ -58,6 +62,46 @@ impl HeaderView {
                 self.loadouts.select().clone(),
             ))
             .child(render_build_actions(build, cx))
+            .child(self.render_other_builds(cx))
+    }
+
+    /// The builds that the user changed last, and the way to the library.
+    fn render_other_builds(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let theme = Theme::get(cx);
+        let rows = self.recent_builds.iter().enumerate().map(|(index, path)| {
+            let target = path.clone();
+            render_build_row(
+                format!("header-recent-{index}"),
+                path.clone(),
+                IconName::Swords,
+                theme,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.leave_character(HeaderEvent::OpenBuild(target.clone()), cx);
+            }))
+        });
+        section(theme)
+            .flex_col()
+            .child(muted(
+                if self.recent_builds.is_empty() {
+                    "Other builds"
+                } else {
+                    "Recent builds"
+                },
+                cx,
+            ))
+            .children(rows)
+            .child(
+                render_build_row(
+                    "header-all-builds".to_owned(),
+                    "All builds and import".to_owned(),
+                    IconName::FolderOpen,
+                    theme,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.leave_character(HeaderEvent::OpenLibrary, cx);
+                })),
+            )
     }
 
     fn render_class_fields(&self, game: Game) -> impl IntoElement + use<> {
@@ -109,6 +153,44 @@ impl HeaderView {
     }
 }
 
+/// A part of the popover under a line.
+fn section(theme: &Theme) -> Div {
+    div()
+        .flex()
+        .pt(px(10.))
+        .border_t_1()
+        .border_color(theme.colors.hairline)
+}
+
+/// A row that opens `label`.
+fn render_build_row(id: String, label: String, icon: IconName, theme: &Theme) -> Stateful<Div> {
+    let selector = id.clone();
+    div()
+        .id(ElementId::from(SharedString::from(id)))
+        .debug_selector(move || selector)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .focusable_row(theme)
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(8.))
+        .py(px(6.))
+        .mx(px(-8.))
+        .rounded(theme.border.radius)
+        .cursor_pointer()
+        .hover(|style| style.bg(theme.colors.raised))
+        .child(Icon::new(icon).color(theme.colors.text_muted))
+        .child(
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
+                .whitespace_nowrap()
+                .child(label),
+        )
+}
+
 fn render_points(build: &BuildView, cx: &Context<HeaderView>) -> Option<impl IntoElement + use<>> {
     let counts = build.allocation_counts.as_ref()?;
     let header = cx.entity().downgrade();
@@ -126,13 +208,9 @@ fn render_points(build: &BuildView, cx: &Context<HeaderView>) -> Option<impl Int
 
 fn render_build_actions(build: &BuildView, cx: &Context<HeaderView>) -> impl IntoElement + use<> {
     let theme = Theme::get(cx);
-    div()
-        .flex()
+    section(theme)
         .flex_wrap()
         .gap(px(8.))
-        .pt(px(10.))
-        .border_t_1()
-        .border_color(theme.colors.hairline)
         .child(
             Button::new("header-save-as", "Save as\u{2026}")
                 .icon(IconName::Save)
