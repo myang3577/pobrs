@@ -3,4 +3,5 @@
 pub(crate) mod fixtures;
 mod pools;
 mod sampling;
+mod shipped;
 mod slots;

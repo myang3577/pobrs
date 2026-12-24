@@ -6,9 +6,9 @@ use pob_core::Game;
 use pob_data_gen::crafting::ModLimits;
 use serde::{Deserialize, Serialize};
 
-use crate::item::{CraftItem, Rarity};
+use crate::item::{CraftItem, ModKind, Rarity};
 use crate::step::{CountChances, Step};
-use crate::{Crafting, poe1};
+use crate::{Crafting, poe1, poe2};
 
 /// One way to change an item.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -17,25 +17,7 @@ pub enum Method {
     /// A method of `PoE` 1.
     Poe1(poe1::Method),
     /// A method of `PoE` 2.
-    Poe2(NoMethod),
-}
-
-/// The methods of a game whose rules this crate does not have.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum NoMethod {}
-
-impl Rules for NoMethod {
-    fn list(_: &Crafting, _: &CraftItem) -> Vec<MethodInfo> {
-        Vec::new()
-    }
-
-    fn steps(&self, _: &Crafting, _: &CraftItem, _: &Assumptions) -> Result<Vec<Step>, NotUsable> {
-        match *self {}
-    }
-
-    fn cost(&self, _: &Crafting) -> Vec<Cost> {
-        match *self {}
-    }
+    Poe2(poe2::Method),
 }
 
 /// The methods of one game.
@@ -217,7 +199,7 @@ impl Crafting {
     pub fn methods(&self, item: &CraftItem) -> Vec<MethodInfo> {
         match self.game {
             Game::Poe1 => poe1::Method::list(self, item),
-            Game::Poe2 => NoMethod::list(self, item),
+            Game::Poe2 => poe2::Method::list(self, item),
         }
     }
 
@@ -236,6 +218,20 @@ impl Crafting {
             (Game::Poe1, Method::Poe1(method)) => method.steps(self, item, assumptions),
             (Game::Poe2, Method::Poe2(method)) => method.steps(self, item, assumptions),
             _ => Err(NotUsable::Unknown),
+        }
+    }
+
+    /// Checks that `item` can have one more modifier of `kind`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotUsable::TooManyCrafted`] when it has the most that the game allows.
+    pub fn check_kind(&self, item: &CraftItem, kind: ModKind) -> Result<(), NotUsable> {
+        match (self.game, kind) {
+            (Game::Poe1, ModKind::Crafted) => poe1::check_crafted(self, item),
+            (Game::Poe2, ModKind::Crafted) => poe2::check_not_crafted(item),
+            (Game::Poe2, ModKind::Desecrated) => poe2::check_not_desecrated(item),
+            (Game::Poe1, ModKind::Desecrated) | (_, ModKind::Rolled) => Ok(()),
         }
     }
 
