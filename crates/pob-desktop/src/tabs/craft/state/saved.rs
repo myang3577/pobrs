@@ -4,11 +4,12 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use gpui::Context;
+use gpui::{App, Context, Task};
 use pob_core::Game;
 use pob_craft::method::Assumptions;
 use pob_session::crafting::prices::PriceTable;
-use pob_session::crafting::saved::SavedCrafting;
+use pob_session::crafting::saved::{SavedCrafting, SavedPlan};
+use pob_session::{BuildSession, SessionError};
 use pob_trade::FALLBACK_LEAGUES;
 
 use super::CraftState;
@@ -30,6 +31,17 @@ impl Default for SaveQueue {
             waiting: Arc::new(Mutex::new(waiting)),
         }
     }
+}
+
+/// Writes the changes that wait to the settings file.
+fn write_waiting(
+    waiting: &Mutex<Receiver<Change>>,
+    session: &BuildSession,
+) -> Result<(), SessionError> {
+    let waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
+    waiting
+        .try_iter()
+        .try_for_each(|(game, change)| session.update_saved_crafting(game, change))
 }
 
 impl CraftState {
@@ -83,19 +95,50 @@ impl CraftState {
         );
     }
 
+    /// The saved plans of the game.
+    pub(in crate::tabs::craft) fn plans(&self) -> &[SavedPlan] {
+        self.workbench()
+            .map_or(&[], |workbench| &workbench.saved.plans)
+    }
+
+    /// Whether the settings have a saved plan of the game, also one of another window.
+    pub(in crate::tabs::craft) fn has_saved_plans(&self, cx: &App) -> bool {
+        let session = self.session.read(cx).build_session();
+        !self.plans().is_empty() || !session.saved_crafting(self.game).plans.is_empty()
+    }
+
+    /// Reads the saved plans of the game again, because another window can have changed them. The
+    /// changes that wait reach the settings file first.
+    pub(in crate::tabs::craft) fn read_plans(&self, cx: &Context<Self>) -> Task<()> {
+        let (game, waiting) = (self.game, Arc::clone(&self.saves.waiting));
+        let read = self.session.read(cx).query(
+            move |session| {
+                write_waiting(&waiting, session)?;
+                Ok(session.saved_crafting(game).plans)
+            },
+            cx,
+        );
+        cx.spawn(async move |state, cx| {
+            let plans = read.await;
+            let _ = state.update(cx, |state, cx| match plans {
+                Ok(plans) => {
+                    if let Some(workbench) = state.workbenches.get_mut(&game) {
+                        workbench.saved.plans = plans;
+                    }
+                }
+                Err(error) => state.show_error(error.to_string(), cx),
+            });
+        })
+    }
+
     fn save(&self, change: Box<dyn Fn(&mut SavedCrafting) + Send>, cx: &Context<Self>) {
         // The receiver lives as long as the queue.
         let _ = self.saves.changes.send((self.game, change));
         let waiting = Arc::clone(&self.saves.waiting);
-        let write = self.session.read(cx).query(
-            move |session| {
-                let waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
-                waiting
-                    .try_iter()
-                    .try_for_each(|(game, change)| session.update_saved_crafting(game, change))
-            },
-            cx,
-        );
+        let write = self
+            .session
+            .read(cx)
+            .query(move |session| write_waiting(&waiting, session), cx);
         cx.spawn(async move |state, cx| {
             if let Err(error) = write.await {
                 let _ = state.update(cx, |state, cx| {

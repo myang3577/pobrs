@@ -6,6 +6,7 @@ use rubigo::IconName;
 
 use super::calculator::Calculator;
 use super::modifiers::Modifiers;
+use super::simulator::Simulator;
 use super::state::CraftState;
 use super::steps::StepByStep;
 
@@ -45,9 +46,13 @@ pub(super) const STEP_BY_STEP: usize = 0;
 /// The position of the Calculator in [`PARTS`].
 pub(super) const CALCULATOR: usize = 2;
 
+/// The position of the Simulator in [`PARTS`].
+pub(super) const SIMULATOR: usize = 3;
+
 /// The parts in the order of the switch.
 pub(super) const PARTS: &[Part] = &[
     Part::of::<StepByStep>("steps", "Step by step", IconName::Hammer),
     Part::of::<Modifiers>("modifiers", "Modifiers", IconName::ListTree),
     Part::of::<Calculator>("calculator", "Calculator", IconName::Calculator),
+    Part::of::<Simulator>("simulator", "Simulator", IconName::FlaskConical),
 ];

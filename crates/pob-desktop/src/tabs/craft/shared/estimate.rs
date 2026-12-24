@@ -22,7 +22,7 @@ impl Render for Reasons {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .children(self.0.iter().cloned())
+            .children(self.0.iter().map(|reason| div().child(reason.clone())))
     }
 }
 

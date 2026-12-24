@@ -12,6 +12,7 @@ mod modifiers;
 mod parts;
 mod prices;
 mod shared;
+mod simulator;
 mod state;
 mod steps;
 
@@ -29,6 +30,9 @@ pub use self::actions::{
 use self::header::ItemHeader;
 use self::parts::{PARTS, STEP_BY_STEP};
 use self::shared::width::MeasuredWidth;
+pub use self::simulator::{
+    AddCraftPlanStep, NewCraftPlan, RunCraftPlan, SaveCraftPlan, StopCraftPlan,
+};
 use self::state::{CraftState, ShowMethod, Status};
 use crate::header::game_metadata::game_label;
 use crate::header::{CraftingSubject, DocumentCommands};

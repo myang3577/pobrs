@@ -70,6 +70,8 @@ pub(super) struct MethodList {
     fossils: Vec<String>,
     /// `BaseItemTypes.Id` of the chosen omens.
     omens: Vec<String>,
+    /// Whether the list is for a step of a plan ([`Catalog::for_plan`]).
+    for_plan: bool,
     task: Option<Task<()>>,
     width: MeasuredWidth,
     scroll: UniformListScrollHandle,
@@ -134,12 +136,25 @@ impl MethodList {
             search,
             fossils: Vec::new(),
             omens: Vec::new(),
+            for_plan: false,
             task: None,
             width: MeasuredWidth::default(),
             scroll: UniformListScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         list.follow_item(cx);
+        list
+    }
+
+    /// The list for a step of a plan, which offers also the methods that the item cannot take now.
+    pub(super) fn for_plan(
+        state: Entity<CraftState>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut list = Self::new(state, window, cx);
+        list.for_plan = true;
+        list.reload(cx);
         list
     }
 
@@ -183,10 +198,18 @@ impl MethodList {
             return;
         };
         let (fossils, omens) = (self.fossils.clone(), self.omens.clone());
-        let request = state
-            .session()
-            .read(cx)
-            .query(move |_| Ok(Catalog::read(&bench, &fossils, &omens)), cx);
+        let for_plan = self.for_plan;
+        let request = state.session().read(cx).query(
+            move |_| {
+                let catalog = Catalog::read(&bench, &fossils, &omens);
+                Ok(if for_plan {
+                    catalog.for_plan()
+                } else {
+                    catalog
+                })
+            },
+            cx,
+        );
         self.task = Some(cx.spawn(async move |list, cx| {
             let catalog = request.await.unwrap_or_default();
             let _ = list.update(cx, |list, cx| {

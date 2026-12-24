@@ -47,6 +47,16 @@ struct Walk {
     idle: usize,
 }
 
+/// How the uses of a step stopped.
+enum Repeated {
+    /// The step is done.
+    Done,
+    /// The item cannot take the method.
+    Blocked,
+    /// The work on the item is over.
+    Ended(End),
+}
+
 /// The caller stopped the work on an item.
 struct Cancelled;
 
@@ -208,11 +218,13 @@ impl<'a, M: Rules> Simulation<'a, M> {
                 return Ok(End::Stuck);
             }
             walk.idle += 1;
-            if let Some(end) = self.repeat(at, walk, cancel)? {
-                return Ok(end);
-            }
-            match self.branch(at, walk) {
-                None => at += 1,
+            let go = match self.repeat(at, walk, cancel)? {
+                Repeated::Ended(end) => return Ok(end),
+                Repeated::Blocked => self.plan.steps[at].blocked,
+                Repeated::Done => None,
+            };
+            match go.or_else(|| self.branch(at, walk)) {
+                None | Some(Go::Next) => at += 1,
                 Some(Go::Step(step)) => at = step,
                 Some(Go::Restart) => {
                     walk.item.clone_from(&self.plan.start);
@@ -225,20 +237,19 @@ impl<'a, M: Rules> Simulation<'a, M> {
         }
     }
 
-    /// Uses the method of the step at `at` once or until its condition holds. Returns the end when
-    /// the work on the item is over.
+    /// Uses the method of the step at `at` once or until its condition holds.
     fn repeat(
         &mut self,
         at: usize,
         walk: &mut Walk,
         cancel: &AtomicBool,
-    ) -> Result<Option<End>, Cancelled> {
+    ) -> Result<Repeated, Cancelled> {
         loop {
             check(cancel)?;
             let step = &self.plan.steps[at];
             let until = step.repeat_until.as_ref();
             if until.is_some_and(|until| self.holds(until, walk)) {
-                return Ok(None);
+                return Ok(Repeated::Done);
             }
             let steps = match step
                 .method
@@ -247,11 +258,11 @@ impl<'a, M: Rules> Simulation<'a, M> {
                 Ok(steps) => steps,
                 Err(reason) => {
                     *walk.steps[at].skipped.entry(reason).or_default() += 1;
-                    return Ok(None);
+                    return Ok(Repeated::Blocked);
                 }
             };
             if walk.uses >= self.plan.limit.0 {
-                return Ok(Some(End::Limit));
+                return Ok(Repeated::Ended(End::Limit));
             }
             let wanted = &self.wanted[at];
             self.sampler.apply(&mut walk.item, &steps, &|item, shown| {
@@ -264,10 +275,10 @@ impl<'a, M: Rules> Simulation<'a, M> {
                 walk.amounts[number] += amount;
             }
             if self.holds(&self.plan.goal, walk) {
-                return Ok(Some(End::Finished));
+                return Ok(Repeated::Ended(End::Finished));
             }
             if until.is_none() {
-                return Ok(None);
+                return Ok(Repeated::Done);
             }
         }
     }

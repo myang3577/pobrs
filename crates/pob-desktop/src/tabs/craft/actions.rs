@@ -1,10 +1,13 @@
 //! The commands of the Crafting page that are not tied to one row. The shell sends them here while
 //! the page shows.
 
-use gpui::{App, Context, Window, actions};
+use gpui::{App, Context, Entity, Render, Window, actions};
 
 use super::calculator::Calculator;
-use super::parts::CALCULATOR;
+use super::parts::{CALCULATOR, SIMULATOR};
+use super::simulator::{
+    AddCraftPlanStep, NewCraftPlan, RunCraftPlan, SaveCraftPlan, Simulator, StopCraftPlan,
+};
 use super::state::Status;
 use super::{CraftTab, header, prices};
 
@@ -100,7 +103,21 @@ impl CraftTab {
 
     /// Whether the Calculator shows, so that its commands have a handler.
     pub(crate) fn shows_calculator(&self, cx: &App) -> bool {
-        self.shown == CALCULATOR && self.state.read(cx).status() == Status::Item
+        self.shows_part(CALCULATOR, cx)
+    }
+
+    /// Whether the Simulator shows, so that its commands have a handler.
+    pub(crate) fn shows_simulator(&self, cx: &App) -> bool {
+        self.shows_part(SIMULATOR, cx)
+    }
+
+    fn shows_part(&self, at: usize, cx: &App) -> bool {
+        self.shown == at && self.state.read(cx).status() == Status::Item
+    }
+
+    /// The view of the part at `at`, after the user opened it.
+    fn part<P: Render>(&self, at: usize) -> Option<Entity<P>> {
+        self.views[at].clone()?.downcast().ok()
     }
 
     pub(crate) fn calculate(&mut self, _: &Calculate, _: &mut Window, cx: &mut Context<Self>) {
@@ -121,9 +138,48 @@ impl CraftTab {
         update: fn(&mut Calculator, &mut Context<Calculator>),
         cx: &mut Context<Self>,
     ) {
-        let view = self.views[CALCULATOR].clone();
-        if let Some(Ok(calculator)) = view.map(gpui::AnyView::downcast::<Calculator>) {
+        if let Some(calculator) = self.part(CALCULATOR) {
             calculator.update(cx, update);
+        }
+    }
+
+    pub(crate) fn run_plan(&mut self, _: &RunCraftPlan, _: &mut Window, cx: &mut Context<Self>) {
+        self.update_simulator(Simulator::run, cx);
+    }
+
+    pub(crate) fn stop_plan(&mut self, _: &StopCraftPlan, _: &mut Window, cx: &mut Context<Self>) {
+        self.update_simulator(Simulator::stop, cx);
+    }
+
+    pub(crate) fn new_plan(&mut self, _: &NewCraftPlan, _: &mut Window, cx: &mut Context<Self>) {
+        self.update_simulator(Simulator::start_new, cx);
+    }
+
+    pub(crate) fn add_plan_step(
+        &mut self,
+        _: &AddCraftPlanStep,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.update_simulator(|part, cx| part.pick_method(None, window, cx), cx);
+    }
+
+    pub(crate) fn save_plan(
+        &mut self,
+        _: &SaveCraftPlan,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.update_simulator(|part, cx| part.save(window, cx), cx);
+    }
+
+    fn update_simulator(
+        &self,
+        update: impl FnOnce(&mut Simulator, &mut Context<Simulator>),
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(simulator) = self.part(SIMULATOR) {
+            simulator.update(cx, update);
         }
     }
 }

@@ -14,7 +14,7 @@ use pob_craft::sampler::Sampler;
 use super::CraftingGame;
 use super::prices::PriceTable;
 use super::steps::is_plain;
-pub use view::{ReportRow, SimulatorView, StepRow, SummaryText, end_text, go_text};
+pub use view::{ReportRow, ShareRow, SimulatorView, StepRow, SummaryText, end_text, go_text};
 
 /// The most threads of a simulation.
 const MAX_WORKERS: usize = 8;
@@ -51,7 +51,7 @@ pub fn simulate(
 ) -> Result<PlanReport, PlanError> {
     let engine = game.engine();
     let mut prices = query.prices.prices();
-    if !is_plain(&query.plan.start) {
+    if !is_plain(game, &query.plan.start) {
         prices.0.remove(&game.price_id(&query.plan.start));
     }
     query.plan.check(engine)?;

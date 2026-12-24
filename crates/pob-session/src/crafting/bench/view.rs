@@ -7,7 +7,7 @@ use pob_craft::odds::Basis;
 use pob_craft::pool::{AffixId, Slot};
 
 use super::state::State;
-use super::{Action, CraftingBench, DIVINE_ORB};
+use super::{Action, CraftingBench, DIVINE_ORB, Row};
 use crate::crafting::pool::BaseTiers;
 use crate::crafting::{CraftingGame, EstimateReason};
 
@@ -212,6 +212,20 @@ impl CraftingBench {
                 }
             })
             .collect()
+    }
+
+    /// The methods since the last edit of the item, also those that are undone, and the number of
+    /// rows before them ([`CraftingBench::go_to`]).
+    #[must_use]
+    pub fn last_methods(&self) -> (usize, Vec<Method>) {
+        let edit = |row: &Row| matches!(row.action, Action::Edit(_));
+        let first = self.rows.iter().rposition(edit).map_or(0, |last| last + 1);
+        let methods = self.rows[first..].iter();
+        let methods = methods.filter_map(|row| match &row.action {
+            Action::Method(method) => Some(method.clone()),
+            Action::Edit(_) | Action::Reveal(_) | Action::RerollChoice | Action::NewValues => None,
+        });
+        (first, methods.collect())
     }
 
     fn action_name(&self, action: &Action) -> String {
