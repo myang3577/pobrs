@@ -140,6 +140,19 @@ fn build(game: Game) -> String {
     )
 }
 
+/// Opens the Craft page of [`build`], whose rare ring has one modifier more on its suffix side than
+/// the limit.
+fn open_full_ring<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
+    let game = Game::Poe1;
+    let more = "+15 to Strength\n+15 to Dexterity\n+8% to Fire Resistance\n+8% to Cold Resistance";
+    let xml = build(game).replacen("+15 to Strength", more, 1);
+    let mut shell = open_items_with(label, &xml, |fixture| write_rules(fixture, game), cx)?;
+    shell.click("rail-item-craft");
+    shell.click("craft-start-build");
+    shell.keys("enter");
+    Some(shell)
+}
+
 /// Opens [`build`] on the Gear page, with the crafting rules of `game`.
 fn open_gear<'a>(label: &str, game: Game, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
     open_items_with(

@@ -385,3 +385,24 @@ fn a_build_item_keeps_its_exact_values() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn an_item_with_too_many_modifiers_is_over_its_limit() -> TestResult {
+    let resistances =
+        ["Fire", "Cold", "Lightning"].map(|name| format!("+40% to {name} Resistance"));
+    let text = |more: &str| {
+        format!(
+            "Rarity: RARE\nDoom Loop\nTwo-Stone Ring\nItem Level: 84\nImplicits: 0\n{}{more}",
+            resistances.join("\n")
+        )
+    };
+    let game = shipped(Game::Poe1)?;
+    let bench = CraftingBench::from_text(Arc::clone(&game), &text(""), 1)?;
+    assert_eq!(bench.unknown_lines(), [""; 0]);
+    assert_eq!(bench.item().count(Slot::Suffix), 3);
+    assert!(!bench.is_over_limit());
+    let bench = CraftingBench::from_text(game, &text("\n+30 to Dexterity"), 1)?;
+    assert_eq!(bench.item().count(Slot::Suffix), 4);
+    assert!(bench.is_over_limit());
+    Ok(())
+}

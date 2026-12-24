@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 use pob_core::Game;
 use pob_craft::item::Rarity;
 
-use super::open_ring;
+use super::{open_full_ring, open_ring};
 
 #[gpui::test]
 fn the_header_adds_locks_and_removes_a_modifier(cx: &mut TestAppContext) {
@@ -35,4 +35,18 @@ fn only_poe_1_items_have_influences(cx: &mut TestAppContext) {
     };
     assert!(shell.paints("craft-rarity-magic"));
     assert!(!shell.paints("craft-influence-shaper"));
+}
+
+#[gpui::test]
+fn an_item_with_too_many_modifiers_shows_its_limit_and_a_warning(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_full_ring("craft_header_over_limit", cx) else {
+        return;
+    };
+    assert_eq!(shell.craft_mods().len(), 5);
+    assert!(shell.paints("craft-side-suffix-4-of-3"));
+    assert!(shell.paints("craft-side-prefix-1-of-3"));
+    assert!(shell.paints("craft-over-limit"));
+    shell.click("craft-remove-4");
+    assert!(shell.paints("craft-side-suffix-3-of-3"));
+    assert!(!shell.paints("craft-over-limit"));
 }

@@ -125,8 +125,8 @@ impl ItemHeader {
         [take.into_any_element(), send.into_any_element()]
     }
 
-    /// The modifier lines that the engine cannot read, and the reason why the last action did not
-    /// work.
+    /// The modifier lines that the engine cannot read, a note when it read too many modifiers, and
+    /// the reason why the last action did not work.
     fn render_warnings(&self, cx: &Context<Self>) -> Vec<Div> {
         let state = self.state.read(cx);
         let unknown = state.bench().map_or(&[][..], CraftingBench::unknown_lines);
@@ -137,6 +137,11 @@ impl ItemHeader {
                 unknown.join("; ")
             );
             warnings.push(warning("craft-unknown-lines", text.into(), cx));
+        }
+        if state.bench().is_some_and(CraftingBench::is_over_limit) {
+            let text = "The item has more modifiers than its limit, because its modifiers could \
+                        not be read exactly.";
+            warnings.push(warning("craft-over-limit", text.into(), cx));
         }
         if let Some(error) = state.error() {
             warnings.push(warning("craft-error", error.clone(), cx));

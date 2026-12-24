@@ -84,13 +84,17 @@ impl ItemHeader {
                 .filter(|(_, row)| row.slot == slot)
                 .map(|(at, row)| self.render_mod(at, row, locked, cx))
                 .collect();
-            let limit = rows.len() + bench.game().engine().open_slots(bench.item(), slot);
+            let limit = bench.game().engine().slot_limit(bench.item(), slot);
+            let count = rows.len();
             div()
+                .debug_selector(move || {
+                    format!("craft-side-{slot:?}-{count}-of-{limit}").to_lowercase()
+                })
                 .flex()
                 .flex_col()
                 .gap(px(6.))
                 .child(muted(
-                    format!("{} {} of {limit}", side_name(Some(slot)), rows.len()),
+                    format!("{} {count} of {limit}", side_name(Some(slot))),
                     cx,
                 ))
                 .children(rows)

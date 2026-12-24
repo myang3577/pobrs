@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use pob_build::{BuildError, CraftedItem, read_crafted_item, write_crafted_item};
 use pob_craft::method::NotUsable;
+use pob_craft::pool::Slot;
 
 use super::state::State;
 use super::{BenchError, CraftingBench};
@@ -75,6 +76,16 @@ impl CraftingBench {
     #[must_use]
     pub fn unknown_lines(&self) -> &[String] {
         &self.state().source.unknown
+    }
+
+    /// Whether the item has more prefixes or suffixes than its limit. A build item can have one
+    /// line for 2 modifiers, and the engine then cannot read its modifiers exactly.
+    #[must_use]
+    pub fn is_over_limit(&self) -> bool {
+        let (engine, item) = (self.game.engine(), self.item());
+        Slot::ALL
+            .iter()
+            .any(|&slot| item.count(slot) > engine.slot_limit(item, slot))
     }
 
     /// The text of the item, as a build stores it.
