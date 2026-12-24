@@ -137,6 +137,7 @@ impl DesktopApp {
             &config, &skills, &items, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
+        crate::atlas::panel::restore(&session.read(cx).build_session().clone(), cx);
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
         subscriptions.extend(Self::observe_window(window, cx));
 

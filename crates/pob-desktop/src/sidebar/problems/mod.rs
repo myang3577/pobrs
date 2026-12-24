@@ -11,9 +11,9 @@ use pob_session::BuildView;
 use pob_session::views::items::pool::{socketed_ids, unused_item_ids};
 use rubigo::IconName;
 
-use crate::header::point_summary::is_over;
 use crate::rail::Page;
 use crate::tabs::TabId;
+use crate::tabs::tree::toolbar::points::is_over;
 
 /// The output names and the names of the attributes.
 const ATTRIBUTES: [(&str, &str); 4] = [
@@ -281,19 +281,12 @@ fn old_tree(build: &BuildView) -> Option<Problem> {
         .tree_versions
         .as_ref()
         .filter(|versions| versions.is_older())?;
-    let label = |version: &str| {
-        versions
-            .options
-            .iter()
-            .find(|option| option.version == version)
-            .map_or_else(|| version.to_owned(), |option| option.label.clone())
-    };
-    let target = label(&versions.target);
+    let target = versions.label(&versions.target);
     Some(Problem {
         icon: IconName::RotateCcw,
         text: format!(
             "The tree is version {}, and the game is at {target}",
-            label(&versions.active)
+            versions.label(&versions.active)
         ),
         action: format!("Update to {target}"),
         fix: ProblemFix::UpdateTree,

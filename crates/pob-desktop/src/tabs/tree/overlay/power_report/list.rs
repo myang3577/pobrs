@@ -196,7 +196,8 @@ fn render_name(row: &PowerReportRow, theme: &Theme) -> Div {
         )
 }
 
-/// The gain of the passive with its percentage, over the gain for each point of its path.
+/// The gain of the passive, over the gain for each point of its path, in percent of the stat if
+/// it can be.
 fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
     let color = |tone: PowerTone| -> Hsla {
         match tone {
@@ -206,21 +207,15 @@ fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
         }
     };
     let has_path = row.points.is_some_and(|points| points > 1);
+    let gain = row.percent_text.as_ref().unwrap_or(&row.power_text);
     div()
         .flex()
         .flex_col()
         .flex_none()
         .items_end()
-        .child(
-            div()
-                .flex()
-                .gap(px(6.))
-                .text_color(color(row.power_tone))
-                .child(row.power_text.clone())
-                .children(row.percent_text.clone()),
-        )
-        .when(has_path, |gain| {
-            gain.child(
+        .child(div().text_color(color(row.power_tone)).child(gain.clone()))
+        .when(has_path, |column| {
+            column.child(
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text_muted)
@@ -262,6 +257,13 @@ fn render_details<V: 'static>(
                 .children(row.stats.iter().map(|line| div().child(line.clone())))
                 .text_color(theme.colors.text),
         )
+        .when(row.percent_text.is_some(), |details| {
+            details.child(
+                div()
+                    .text_color(theme.colors.text_muted)
+                    .child(format!("The gain is {}.", row.power_text)),
+            )
+        })
         .when(can_toggle, |details| {
             details.child(
                 button

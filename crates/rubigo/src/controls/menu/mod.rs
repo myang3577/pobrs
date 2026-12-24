@@ -9,8 +9,8 @@ use gpui::{
     StyleRefinement, Subscription, Window, anchored, deferred, div, prelude::*, px,
 };
 
-use super::{button_shape, focus_ring, track_bounds};
-use crate::{Icon, IconName, Theme, layers};
+use super::{button_padding, button_shape, focus_ring, track_bounds};
+use crate::{Icon, IconName, TextTooltip, Theme, layers};
 use popup::{MenuPopup, MenuPopupEvent};
 
 pub use keys::OpenContextMenu;
@@ -280,6 +280,7 @@ pub struct Menu {
     id: ElementId,
     label: SharedString,
     build_items: ItemBuilder,
+    icon_only: Option<IconName>,
     disabled: bool,
     compact: bool,
     style: StyleRefinement,
@@ -296,6 +297,7 @@ impl Menu {
             id: id.into(),
             label: label.into(),
             build_items: Box::new(build_items),
+            icon_only: None,
             disabled: false,
             compact: false,
             style: StyleRefinement::default(),
@@ -305,6 +307,12 @@ impl Menu {
     /// Set whether the menu button accepts input.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Draw only `icon`. The label names the button for assistive technology and is its tooltip.
+    pub fn icon_only(mut self, icon: IconName) -> Self {
+        self.icon_only = Some(icon);
         self
     }
 
@@ -396,15 +404,26 @@ impl RenderOnce for Menu {
             .flex()
             .items_center()
             .justify_between()
-            .child(track_bounds(trigger_bounds.clone()))
-            .child(self.label)
-            .child(
+            .child(track_bounds(trigger_bounds.clone()));
+        let mut button = button_shape(button, self.compact, theme);
+        button = if let Some(icon) = self.icon_only {
+            let label = self.label;
+            button
+                // The button is square.
+                .px(button_padding(self.compact, theme).1)
+                .child(
+                    Icon::new(icon)
+                        .size(theme.text.size * theme.text.line_height)
+                        .color(colors.text.normal),
+                )
+                .tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
+        } else {
+            button.child(self.label).child(
                 Icon::new(IconName::ChevronDown)
                     .size(theme.text.size)
                     .color(theme.colors.text_muted),
-            );
-
-        let mut button = button_shape(button, self.compact, theme);
+            )
+        };
         button = if self.disabled {
             button
                 .text_color(colors.text.disabled)

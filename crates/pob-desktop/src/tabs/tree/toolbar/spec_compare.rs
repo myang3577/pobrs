@@ -1,5 +1,5 @@
-//! The button that compares the active tree set with another one, the select of that tree set, and
-//! diff overlay computation.
+//! The comparison of the active tree set with another one: the select of that tree set, and the
+//! marks of the differences.
 
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, Task, div, prelude::*,
@@ -299,6 +299,7 @@ impl SpecCompareState {
         labels.push(MANAGE_TREES_LABEL.to_owned());
         let selected = ids.iter().position(|&id| id == self.compare_spec);
         self.spec_ids = ids;
+        self.comparing &= self.has_another();
         sync_select_labels(&self.select, &mut self.last_labels, labels, selected, cx);
     }
 
@@ -308,26 +309,44 @@ impl SpecCompareState {
         self.comparing
     }
 
-    /// The Compare button, and the select of the compared tree set while it is pressed.
+    /// Whether there is another tree set to compare with.
+    #[must_use]
+    pub(crate) const fn has_another(&self) -> bool {
+        self.spec_ids.len() > 1
+    }
+
+    /// Starts to compare with a tree set other than `active`.
+    pub(crate) fn compare_with_another(&mut self, active: u32) {
+        if self.compare_spec == active
+            && let Some(&other) = self.spec_ids.iter().find(|&&id| id != active)
+        {
+            self.compare_spec = other;
+        }
+        self.comparing = true;
+    }
+
+    /// The select of the compared tree set and the button that ends the comparison, while there
+    /// is one.
     pub(crate) fn render<V: 'static>(
         &self,
-        on_toggle: fn(&mut V, &mut Context<V>),
+        on_end: fn(&mut V, &mut Context<V>),
         cx: &Context<V>,
-    ) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .child(
-                Button::new("tree-spec-compare-toggle", "Compare")
-                    .icon(IconName::GitCompare)
-                    .pressed(self.comparing)
-                    .tooltip("Show the differences from another tree")
-                    .on_click(cx.listener(move |view, _, _, cx| on_toggle(view, cx))),
-            )
-            .when(self.comparing, |el| {
-                el.child(div().w(px(150.)).child(self.select.clone()))
-            })
+    ) -> Option<impl IntoElement + use<V>> {
+        self.comparing.then(|| {
+            div()
+                .debug_selector(|| "tree-compare".to_owned())
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(6.))
+                .child("Compared with")
+                .child(div().w(px(150.)).child(self.select.clone()))
+                .child(
+                    Button::new("tree-compare-end", "End the comparison")
+                        .icon_only(IconName::X)
+                        .on_click(cx.listener(move |view, _, _, cx| on_end(view, cx))),
+                )
+        })
     }
 }
 

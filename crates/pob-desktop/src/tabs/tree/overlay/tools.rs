@@ -1,191 +1,209 @@
-//! The groups that float over the tree: the tools at the top left, and the zoom buttons with the
-//! points at the bottom left.
+//! The toolbar at the top of the tree page: the points, the search, the node power, and a menu
+//! with the other tools.
 
-use gpui::{
-    AnyElement, Context, Div, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*, px,
-};
-use pob_build::AllocationCounts;
+use gpui::{Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use pob_build::SetKind;
 use pob_core::Game;
-use rubigo::{IconName, Menu, TextTooltip, Theme};
+use pob_session::BuildView;
+use rubigo::{Button, IconName, Menu, Theme};
 
-use crate::header::point_summary::{is_over, progress_text};
+use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::interaction::keys::{
-    CompareTrees, FindBestPassives, FindTimelessJewel, ManageTrees, ResetTree, ResetView,
-    ToggleNodePower, ZoomIn, ZoomOut,
+    CompareTrees, FindTimelessJewel, ManageTrees, ResetTree, ResetView, ToggleNodePower,
 };
-use crate::tabs::tree::toolbar::float::{float_group, icon_tool, status_layer, tools_layer};
-use crate::tabs::tree::toolbar::panel;
+use crate::tabs::tree::toolbar::panel::{Matches, search_field, search_steps};
+use crate::tabs::tree::toolbar::points::render_points;
 use crate::tabs::tree::toolbar::spec_select::MANAGE_TREES_LABEL;
-use crate::tabs::tree::{TreeTab, TreeTabEvent};
-use crate::widgets::colors;
-use crate::widgets::context_menu::{join_groups, view_action, view_entry};
+use crate::widgets::context_menu::{join_groups, view_entry};
+
+/// The least and the greatest width of the search field.
+const SEARCH_WIDTH: (f32, f32) = (110., 230.);
 
 impl TreeTab {
-    /// Converts a copy of the active tree to the current tree version.
-    pub(crate) fn convert_to_target(&mut self, cx: &mut Context<Self>) {
-        self.version
-            .convert_to_target(&self.session, |tab: &mut Self| &mut tab.version, cx);
-    }
-
-    /// The groups at the top of the tree: the tools, and the notice of an older tree version.
-    pub(super) fn render_tools(&self, cx: &Context<Self>) -> Div {
-        let has_build = self.session.read(cx).build().is_some();
-        let has_tree = self.tree.is_some();
-        let tools = has_build.then(|| self.render_tool_group(has_tree, cx).into_any_element());
-        let notice = has_tree
-            .then(|| {
-                self.version.render_convert_notice(
-                    self.session.clone(),
-                    |tab: &mut Self| &mut tab.version,
-                    cx,
+    /// The toolbar, while the page shows the tree of a build.
+    pub(super) fn render_toolbar(&self, cx: &Context<Self>) -> Option<Div> {
+        self.tree.as_ref()?;
+        let build = self.session.read(cx).build()?;
+        let theme = Theme::get(cx);
+        let counts = build.allocation_counts.as_ref();
+        let shows_sets = build.game == Game::Poe2;
+        Some(
+            div()
+                .debug_selector(|| "tree-toolbar".to_owned())
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .items_center()
+                .gap(px(8.))
+                .px(px(12.))
+                .py(px(8.))
+                .bg(theme.colors.surface)
+                .border_b_1()
+                .border_color(theme.colors.hairline)
+                .text_size(theme.text.compact)
+                .text_color(theme.colors.text)
+                .children(self.specs.select().map(|select| {
+                    div()
+                        .debug_selector(|| "tree-spec-select".to_owned())
+                        .flex_none()
+                        .child(select)
+                }))
+                .children(counts.map(|counts| render_points(counts, build.game, cx)))
+                .children(
+                    counts
+                        .filter(|_| shows_sets)
+                        .map(|counts| self.render_alloc_mode(counts, cx)),
                 )
-            })
-            .flatten()
-            .map(IntoElement::into_any_element);
-        tools_layer(tools.into_iter().chain(notice), cx)
+                .children(Self::render_update_button(build, cx))
+                .children(self.compare.render(Self::end_compare, cx))
+                .child(self.render_end(build, cx)),
+        )
     }
 
-    fn render_tool_group(&self, has_tree: bool, cx: &Context<Self>) -> impl IntoElement {
-        let game = self.session.read(cx).active_game();
-        float_group("tree-tools", cx)
-            .child(div().flex_none().child(self.specs.select()))
-            .child(self.compare.render(Self::toggle_compare, cx))
-            .children(
-                self.version
-                    .select()
-                    .map(|select| div().flex_none().w(px(82.)).child(select.clone())),
-            )
-            .when(has_tree && game == Game::Poe2, |group| {
-                group.child(self.render_alloc_mode(cx))
-            })
-            .when(has_tree && game == Game::Poe1, |group| {
-                group.child(
-                    icon_tool(
-                        "tree-timeless-finder-btn",
-                        "Find a timeless jewel",
-                        IconName::Gem,
-                    )
+    /// The search, the node power, and the menu, which stay in one line.
+    fn render_end(&self, build: &BuildView, cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .flex_1()
+            .items_center()
+            .gap(px(8.))
+            .child(self.render_search(cx))
+            .child(
+                Button::new("tree-node-power", "Node power")
+                    .icon(IconName::Zap)
+                    .flex_none()
+                    .pressed(self.power.shown())
+                    .tooltip("Show what each passive adds to your build")
                     .on_click(cx.listener(|tab, _, window, cx| {
-                        tab.find_timeless_jewel(&FindTimelessJewel, window, cx);
+                        tab.toggle_node_power(&ToggleNodePower, window, cx);
                     })),
-                )
-            })
-            .when(has_tree, |group| {
-                let label = match game {
-                    Game::Poe1 => "Reset the tree or the tattoos",
-                    Game::Poe2 => "Reset the tree",
-                };
-                group
-                    .child(
-                        icon_tool("tree-reset-button", label, IconName::RotateCcw).on_click(
-                            cx.listener(|tab, _, window, cx| {
-                                tab.reset_tree(&ResetTree, window, cx);
-                            }),
-                        ),
-                    )
-                    .child(self.render_more_menu(cx))
-            })
+            )
+            .child(
+                div()
+                    .debug_selector(|| "tree-more".to_owned())
+                    .flex_none()
+                    .child(self.render_more_menu(build, cx)),
+            )
+    }
+
+    /// The search at the right end of the toolbar, with the matches of its query.
+    fn render_search(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let on_step = |tab: &mut Self, step, cx: &mut Context<Self>| tab.step_search(step, cx);
+        let matches = Matches {
+            ids: self.search.matches(),
+            current: self.search.current(),
+        };
+        let (least, greatest) = SEARCH_WIDTH;
+        div()
+            .flex()
+            .flex_1()
+            .items_center()
+            .justify_end()
+            .gap(px(8.))
+            .children(search_steps(&self.search_input, &matches, on_step, cx))
+            .child(
+                search_field(&self.search_input, on_step, cx)
+                    .flex_1()
+                    .min_w(px(least))
+                    .max_w(px(greatest)),
+            )
     }
 
     /// The menu of the tools that have no button.
-    fn render_more_menu(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn render_more_menu(&self, build: &BuildView, cx: &Context<Self>) -> impl IntoElement + use<> {
         let tab = cx.entity().downgrade();
-        let heatmap_shown = self.power.heatmap_shown();
-        Menu::new("tree-more", "More", move |_, _| {
-            let find = view_entry(
-                "Find the best passives",
-                IconName::Sparkles,
-                &tab,
-                |tab: &mut Self, window, cx| {
-                    tab.find_best_passives(&FindBestPassives, window, cx);
-                },
-            );
-            let heatmap = view_action(
-                "Show the gains on the tree",
-                &tab,
-                |tab: &mut Self, window, cx| {
-                    tab.toggle_node_power(&ToggleNodePower, window, cx);
-                },
-            )
-            .checked(heatmap_shown);
+        let game = build.game;
+        let has_another = self.compare.has_another();
+        let is_comparing = self.compare.is_comparing();
+        Menu::new("tree-more", "More tools for the tree", move |_, _| {
+            let new = view_entry("New tree", IconName::Plus, &tab, |tab: &mut Self, _, cx| {
+                tab.add_tree(cx);
+            });
             let manage = view_entry(
                 MANAGE_TREES_LABEL,
                 IconName::ListTree,
                 &tab,
                 |tab: &mut Self, _, cx| tab.open_spec_manager(cx),
             );
-            join_groups([vec![find, heatmap], vec![manage]])
+            let compare = view_entry(
+                "Compare with another tree",
+                IconName::GitCompare,
+                &tab,
+                |tab: &mut Self, window, cx| tab.compare_trees(&CompareTrees, window, cx),
+            )
+            .checked(is_comparing);
+            let timeless = (game == Game::Poe1).then(|| {
+                view_entry(
+                    "Find a timeless jewel",
+                    IconName::Gem,
+                    &tab,
+                    |tab: &mut Self, window, cx| {
+                        tab.find_timeless_jewel(&FindTimelessJewel, window, cx);
+                    },
+                )
+            });
+            let show_all = view_entry(
+                "Show the whole tree",
+                IconName::Maximize2,
+                &tab,
+                |tab: &mut Self, window, cx| tab.reset_view(&ResetView, window, cx),
+            )
+            .shortcut("0");
+            let reset = view_entry(
+                match game {
+                    Game::Poe1 => "Reset the tree or the tattoos…",
+                    Game::Poe2 => "Reset this tree…",
+                },
+                IconName::RotateCcw,
+                &tab,
+                |tab: &mut Self, window, cx| tab.reset_tree(&ResetTree, window, cx),
+            )
+            .danger();
+            join_groups([
+                vec![new, manage],
+                has_another
+                    .then_some(compare)
+                    .into_iter()
+                    .chain(timeless)
+                    .chain([show_all])
+                    .collect(),
+                vec![reset],
+            ])
         })
+        .icon_only(IconName::Ellipsis)
     }
 
-    /// The groups at the bottom of the tree: the weapon set that gets the points, and the zoom
-    /// buttons with the points.
-    pub(super) fn render_status(&self, cx: &Context<Self>) -> Div {
-        let counts = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|build| build.allocation_counts.as_ref());
-        let game = self.session.read(cx).active_game();
-        let status = float_group("tree-status", cx)
-            .child(
-                icon_tool("tree-zoom-in", "Zoom in (+)", IconName::Plus)
-                    .on_click(cx.listener(|tab, _, window, cx| tab.zoom_in(&ZoomIn, window, cx))),
-            )
-            .child(
-                icon_tool("tree-zoom-out", "Zoom out (-)", IconName::Minus)
-                    .on_click(cx.listener(|tab, _, window, cx| tab.zoom_out(&ZoomOut, window, cx))),
-            )
-            .child(
-                icon_tool(
-                    "tree-zoom-all",
-                    "Show the whole tree (0)",
-                    IconName::Maximize2,
-                )
-                .on_click(cx.listener(|tab, _, window, cx| tab.reset_view(&ResetView, window, cx))),
-            )
-            .children(counts.map(|counts| render_points(counts, game, cx)));
-        status_layer(
-            self.render_alloc_notice(cx)
-                .into_iter()
-                .chain([status.into_any_element()]),
-        )
+    /// Adds an empty tree to the build and shows it.
+    fn add_tree(&self, cx: &mut Context<Self>) {
+        self.session.update(cx, |session, cx| {
+            session.run_edit(
+                |session| session.create_set(SetKind::TreeSpec, None, true),
+                cx,
+            );
+        });
     }
 
-    /// The weapon set that gets the points of the clicks, in its color.
-    fn render_alloc_notice(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let set = u8::try_from(self.alloc_mode).ok().filter(|set| *set > 0)?;
-        let theme = Theme::get(cx);
-        Some(
-            float_group("tree-alloc-mode-band", cx)
-                .px(px(12.))
-                .border_color(colors::weapon_set_color(set))
-                .text_color(theme.colors.text)
-                .child(
-                    div()
-                        .size(px(9.))
-                        .rounded_full()
-                        .bg(colors::weapon_set_color(set)),
-                )
-                .child(format!("New points go to weapon set {set}"))
-                .into_any_element(),
-        )
-    }
-
-    /// Shows or hides the differences from the compared tree set.
-    fn toggle_compare(&mut self, cx: &mut Context<Self>) {
-        self.compare.set_comparing(!self.compare.is_comparing());
+    fn end_compare(&mut self, cx: &mut Context<Self>) {
+        self.compare.set_comparing(false);
         self.on_compare_changed(cx);
     }
 
+    /// Shows or hides the differences from another tree of the build.
     pub(crate) fn compare_trees(
         &mut self,
         _: &CompareTrees,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.toggle_compare(cx);
+        if self.compare.is_comparing() {
+            self.end_compare(cx);
+            return;
+        }
+        let active = self.session.read(cx).build().map(|b| b.sets.active_spec);
+        if let Some(active) = active.filter(|_| self.compare.has_another()) {
+            self.compare.compare_with_another(active);
+            self.on_compare_changed(cx);
+        }
     }
 
     pub(crate) fn manage_trees(&mut self, _: &ManageTrees, _: &mut Window, cx: &mut Context<Self>) {
@@ -211,79 +229,14 @@ impl TreeTab {
     pub(crate) fn toggle_node_power(
         &mut self,
         _: &ToggleNodePower,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.set_power_shown(!self.power.heatmap_shown(), cx);
-    }
-
-    /// Opens the list of the best passives, and the panel that shows it.
-    pub(crate) fn find_best_passives(
-        &mut self,
-        _: &FindBestPassives,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !panel::is_open(cx) {
-            cx.emit(TreeTabEvent::OpenPanel);
+        let shown = !self.power.shown();
+        self.set_power_shown(shown, cx);
+        // The focus can be in the closed panel.
+        if !shown {
+            window.focus(&self.focus_handle, cx);
         }
-        self.set_power_list(true, cx);
     }
-}
-
-/// The used points and the budgets: the passive tree, each weapon set (`PoE` 2), and the
-/// ascendancy. The tooltip shows the progress that the points need.
-fn render_points(counts: &AllocationCounts, game: Game, cx: &Context<TreeTab>) -> impl IntoElement {
-    let theme = Theme::get(cx);
-    let progress: SharedString = progress_text(&counts.progress, game).into();
-    let entry = |used: usize, max: u32, label: String, color: Hsla| {
-        let max = max as usize;
-        let color = if is_over(used, max) {
-            colors::stat_negative()
-        } else {
-            color
-        };
-        div()
-            .flex()
-            .gap(px(4.))
-            .child(
-                div()
-                    .font_weight(theme.text.section_weight)
-                    .text_color(color)
-                    .child(used.to_string()),
-            )
-            .child(format!("of {max} {label}"))
-    };
-    let sets = counts.weapon_sets.iter().flat_map(|sets| {
-        let count = sets.count.min(sets.used.len());
-        (1_u8..).zip(&sets.used[..count]).map(|(set, &used)| {
-            let color = colors::weapon_set_color(set);
-            entry(used, sets.max, format!("in set {set}"), color)
-        })
-    });
-    div()
-        .id("tree-points")
-        .debug_selector(|| "tree-points".to_owned())
-        .flex()
-        .flex_wrap()
-        .gap_x(px(14.))
-        .px(px(6.))
-        .text_color(theme.colors.text_muted)
-        .tooltip(move |_, cx| {
-            let text = progress.clone();
-            cx.new(|_| TextTooltip(text)).into()
-        })
-        .child(entry(
-            counts.budget_points,
-            counts.max_points,
-            "points".to_owned(),
-            theme.colors.text,
-        ))
-        .children(sets)
-        .child(entry(
-            counts.ascendancy,
-            counts.max_ascendancy,
-            "ascendancy".to_owned(),
-            theme.colors.text,
-        ))
 }

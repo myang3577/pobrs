@@ -1,5 +1,5 @@
-//! Root GPUI `Render` implementation of [`TreeTab`]: the stage with its floating tools, the panel,
-//! and the dialogs that the shell mounts over the whole window.
+//! Root GPUI `Render` implementation of [`TreeTab`]: the toolbar, the stage, the panel, and
+//! the dialogs that the shell mounts over the whole window.
 
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, Render, Role, Styled, Window, canvas, div,
@@ -60,12 +60,6 @@ impl TreeTab {
         if let Some(modal) =
             self.reset
                 .render_modal(game, self.session.clone(), |t: &mut Self| &mut t.reset, cx)
-        {
-            out.push(modal);
-        }
-        if let Some(modal) =
-            self.version
-                .render_modals(&self.session, |t: &mut Self| &mut t.version, cx)
         {
             out.push(modal);
         }
@@ -187,22 +181,19 @@ impl Render for TreeTab {
                 .when(has_tree, |page| page.child(self.render_search_footer(cx)));
         }
         let panel = self.render_side_panel(window, cx);
-        page.child(
+        page.flex_col().children(self.render_toolbar(cx)).child(
             div()
-                .relative()
+                .flex()
                 .flex_1()
-                .min_w_0()
-                .h_full()
-                .child(stage)
-                .child(self.render_tools(cx))
-                .when(has_tree, |canvas| canvas.child(self.render_status(cx))),
+                .min_h_0()
+                .child(div().relative().flex_1().min_w_0().h_full().child(stage))
+                .children(panel),
         )
-        .children(panel)
     }
 }
 
 impl TreeTab {
-    /// The search under a tree of the Compare tab, which has no panel.
+    /// The search under a tree of the Compare tab, which has no toolbar.
     fn render_search_footer(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         div()

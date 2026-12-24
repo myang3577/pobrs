@@ -40,7 +40,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "last_build": "Beta",
             "build_sort": "name",
             "auto_update": true,
-            "tree_panel_open": true
+            "atlas_panel_open": true
         })
     );
     Ok(())
@@ -122,7 +122,7 @@ fn the_build_sort_is_remembered() -> TestResult {
 }
 
 #[test]
-fn the_tree_panel_is_open_until_the_user_closes_it() -> TestResult {
+fn the_atlas_panel_is_open_until_the_user_closes_it() -> TestResult {
     let dir = DesktopFixture::new("tree_panel")?;
     std::fs::write(
         dir.root().join("settings.json"),
@@ -130,12 +130,12 @@ fn the_tree_panel_is_open_until_the_user_closes_it() -> TestResult {
     )?;
     let state = session(&dir);
     assert!(
-        state.tree_panel_open(),
+        state.atlas_panel_open(),
         "a file without the key keeps the default"
     );
-    state.remember_tree_panel_open(false)?;
+    state.remember_atlas_panel_open(false)?;
     let next = session(&dir);
-    assert!(!next.tree_panel_open());
+    assert!(!next.atlas_panel_open());
     assert_eq!(next.build_sort(), BuildSort::Level);
     Ok(())
 }

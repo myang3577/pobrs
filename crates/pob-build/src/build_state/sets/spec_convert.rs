@@ -1,5 +1,5 @@
-//! Conversion of tree specs to another passive tree version (upstream `TreeTab:ConvertToVersion`
-//! and `TreeTab:ConvertAllToVersion`), and the tree versions of the version drop-down.
+//! Conversion of a tree spec to another passive tree version (upstream
+//! `TreeTab:ConvertToVersion`), and the tree versions of the build.
 
 use std::sync::Arc;
 
@@ -47,6 +47,15 @@ impl TreeVersions {
     #[must_use]
     pub fn is_older(&self) -> bool {
         is_older_version(&self.active, &self.target)
+    }
+
+    /// The display of `version`, or `version` when it is no option.
+    #[must_use]
+    pub fn label<'a>(&'a self, version: &'a str) -> &'a str {
+        self.options
+            .iter()
+            .find(|option| option.version == version)
+            .map_or(version, |option| option.label.as_str())
     }
 }
 
@@ -264,33 +273,6 @@ impl BuildState {
             drop_disconnected_spec_nodes(doc, index, &game_data);
             doc.active_spec = u32::try_from(index + 1)
                 .map_err(|_| BuildError::InvalidInput("tree spec ID overflow".to_owned()))?;
-            sync_active_spec_names(state)
-        })
-    }
-
-    /// Replaces each spec of another tree version with the spec converted to `version` (upstream
-    /// `TreeTab:ConvertAllToVersion`). A spec of a variant, such as ruthless, converts to that
-    /// variant of `version` when it is loaded, so a spec of that variant stays unchanged. The
-    /// active spec stays active.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, its game data is not loaded, the tree of
-    /// `version` or of a spec is not loaded, or the tree of `version` does not have the class of
-    /// a spec. The build stays unchanged.
-    pub fn convert_all_tree_specs(&mut self, version: &str) -> Result<(), BuildError> {
-        self.recorded(|state| {
-            let game_data = active_game_data(state)?;
-            let (target, _) = loaded_tree(&game_data, version)?;
-            let doc = state.open.doc_mut()?;
-            for index in 0..doc.specs.len() {
-                let version = spec_version(Some(&doc.specs[index]), &game_data);
-                let target = variant_target(&target, &version, &game_data);
-                if version != target {
-                    doc.specs[index] = convert_spec_at(doc, index, &game_data, &target)?;
-                    drop_disconnected_spec_nodes(doc, index, &game_data);
-                }
-            }
             sync_active_spec_names(state)
         })
     }

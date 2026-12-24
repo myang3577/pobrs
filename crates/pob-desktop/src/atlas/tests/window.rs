@@ -266,17 +266,17 @@ fn the_variant_select_switches_the_tree_and_search_steps_matches(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn the_panel_of_the_atlas_shares_its_state_with_the_passive_tree(cx: &mut TestAppContext) {
+fn the_panel_closes_and_the_app_remembers_it(cx: &mut TestAppContext) {
     let Some(shell) = open_atlas_shell("atlas_window_panel", cx) else {
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
     show_atlas_tree(&app, visual);
-    click(visual, "tree-panel-toggle");
+    click(visual, "atlas-panel-toggle");
     settle(visual);
     assert!(visual.debug_bounds("atlas-sidebar").is_none());
     let remembered = app.read_with(visual, |app, cx| {
-        app.session().read(cx).build_session().tree_panel_open()
+        app.session().read(cx).build_session().atlas_panel_open()
     });
     assert!(!remembered);
 

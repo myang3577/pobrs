@@ -8,7 +8,6 @@ mod class_selects;
 pub mod experience_multiplier;
 pub mod game_metadata;
 pub mod loadouts;
-pub mod point_summary;
 mod popover;
 mod portrait;
 pub mod share;
@@ -54,8 +53,6 @@ pub enum HeaderEvent {
     OpenQuickSwitcher,
     /// Show why the game data did not load.
     ShowDataStatus,
-    /// Cycle the passive allocation mode of `PoE` 2.
-    CycleAllocMode,
     /// The user picked a class that disconnects allocated passive nodes.
     RequestClassChange(PendingClassChange),
     /// The user selected `Manage` in the loadouts.

@@ -28,7 +28,6 @@ fn the_character_popover_opens_and_closes(cx: &mut TestAppContext) {
         "header-ascendancy",
         "header-bloodline",
         "header-level-field",
-        "point-summary",
         "header-loadouts",
         "header-save-as",
     ] {

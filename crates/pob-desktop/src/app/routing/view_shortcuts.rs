@@ -32,7 +32,7 @@ impl DesktopApp {
             let search = if let Some(home) = self.atlas_home() {
                 home.read(cx).search_focus_handle(cx)
             } else {
-                self.set_tree_panel(true, cx);
+                self.set_atlas_panel(true, cx);
                 self.atlas_workspace()
                     .read(cx)
                     .search_input()
@@ -55,10 +55,7 @@ impl DesktopApp {
                     .update(cx, |items, cx| items.find_upgrades(window, cx));
                 return;
             }
-            TabId::Tree => {
-                self.set_tree_panel(true, cx);
-                Some(self.tree.read(cx).search_input.focus_handle(cx))
-            }
+            TabId::Tree => Some(self.tree.read(cx).search_input.focus_handle(cx)),
             TabId::Calcs => Some(self.calcs.read(cx).search().focus_handle(cx)),
             TabId::Configuration => Some(self.config.read(cx).search().focus_handle(cx)),
             TabId::Compare => self.compare.read(cx).config_search(cx),

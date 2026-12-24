@@ -1,4 +1,4 @@
-//! GPUI interaction tests for the Timeless Jewel Finder: the toolbar button, the dialog over the
+//! GPUI interaction tests for the Timeless Jewel Finder: the action, the dialog over the
 //! whole window, saved settings, the locked form while a request runs, and seed application.
 
 use gpui::{Entity, Focusable, Modifiers, TestAppContext};
@@ -7,23 +7,20 @@ use pob_core::Game;
 
 use super::{Opened, TestResult, open_rich, settle};
 use crate::app::DesktopApp;
+use crate::tabs::tree::interaction::keys::FindTimelessJewel;
 use crate::tabs::tree::timeless::TimelessFinderEntity;
 use crate::tabs::tree::timeless::state::SearchListTab;
 
-/// Clicks `Find a timeless jewel` in the tools and returns the open Finder.
-fn click_finder_button(
+/// Runs `Find a timeless jewel` and returns the open Finder.
+fn open_finder(
     opened: &mut Opened<'_>,
 ) -> Result<Entity<TimelessFinderEntity>, Box<dyn std::error::Error>> {
-    let button = opened
-        .cx
-        .debug_bounds("tree-timeless-finder-btn")
-        .ok_or("the tools show no button of the Finder")?;
-    opened.cx.simulate_click(button.center(), Modifiers::none());
+    opened.cx.dispatch_action(FindTimelessJewel);
     settle(opened.cx);
     opened
         .tab
         .read_with(opened.cx, |tab, _| tab.timeless.entity().cloned())
-        .ok_or_else(|| "the button did not open the Finder".into())
+        .ok_or_else(|| "the action did not open the Finder".into())
 }
 
 /// A searched request of Lethal Pride in the jewel socket of the fixture tree.
@@ -44,7 +41,7 @@ fn searched_request() -> TimelessSeedSearchRequest {
 
 /// Applies `seed` and closes the Finder before the edit ends.
 fn apply_in_closed_finder(opened: &mut Opened<'_>, seed: u32) -> TestResult {
-    let finder = click_finder_button(opened)?;
+    let finder = open_finder(opened)?;
     let request = searched_request();
     finder.update(opened.cx, |f, cx| {
         f.searched = Some(request);
@@ -63,7 +60,7 @@ fn apply_in_closed_finder(opened: &mut Opened<'_>, seed: u32) -> TestResult {
 fn finder_button_opens_a_dialog_that_blocks_the_whole_window(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        click_finder_button(&mut opened)?;
+        open_finder(&mut opened)?;
         assert!(opened.app.read_with(opened.cx, DesktopApp::has_open_modal));
 
         // The backdrop covers the header: its character popover does not open.
@@ -85,7 +82,7 @@ fn finder_button_opens_a_dialog_that_blocks_the_whole_window(cx: &mut TestAppCon
 fn finder_persists_typed_lists_resets_and_closes_on_new_build(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let finder = click_finder_button(&mut opened)?;
+        let finder = open_finder(&mut opened)?;
         let list = finder.read_with(opened.cx, |f, _| f.list_input.clone());
         opened.cx.update(|window, cx| {
             window.activate_window();
@@ -150,7 +147,7 @@ fn finder_persists_typed_lists_resets_and_closes_on_new_build(cx: &mut TestAppCo
 fn finder_form_is_locked_while_a_seed_applies(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let finder = click_finder_button(&mut opened)?;
+        let finder = open_finder(&mut opened)?;
         let input = finder.read_with(opened.cx, |f, _| f.total_min_input.clone());
         let focus = input.read_with(opened.cx, Focusable::focus_handle);
         let request = searched_request();
@@ -220,7 +217,7 @@ fn seed_apply_updates_the_session_after_the_finder_closes(cx: &mut TestAppContex
 fn socket_dropdown_renders_tree_preview_for_hovered_socket(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let finder = click_finder_button(&mut opened)?;
+        let finder = open_finder(&mut opened)?;
         // First call schedules the background socket rasterization.
         let initial = finder.update(opened.cx, |f, cx| f.render_socket_preview(0, cx));
         assert!(initial.is_none());
@@ -239,7 +236,7 @@ fn socket_dropdown_renders_tree_preview_for_hovered_socket(cx: &mut TestAppConte
 fn open_trade_url_searches_the_seeds_of_the_results_in_batches(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let finder = click_finder_button(&mut opened)?;
+        let finder = open_finder(&mut opened)?;
         let results = (1..=25)
             .map(|seed| TimelessSeedMatch {
                 seed: 10_000 + seed,

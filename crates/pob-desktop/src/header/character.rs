@@ -1,16 +1,14 @@
-//! The character popover of the header: the class, the level, the points, and the loadouts of the
+//! The character popover of the header: the class, the level, and the loadouts of the
 //! build, and the commands for the whole build.
 
 use gpui::{
-    App, Context, Div, ElementId, IntoElement, Role, SharedString, Stateful, Window, div,
-    prelude::*, px,
+    Context, Div, ElementId, IntoElement, Role, SharedString, Stateful, div, prelude::*, px,
 };
 use pob_core::Game;
 use pob_session::BuildView;
 use rubigo::{Button, Checkbox, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
 use super::experience_multiplier::experience_multiplier_tooltip;
-use super::point_summary::render_point_summary;
 use super::{HeaderEvent, HeaderView};
 use crate::widgets::form::muted;
 
@@ -55,7 +53,6 @@ impl HeaderView {
             .gap(px(10.))
             .child(self.render_class_fields(build.game))
             .child(self.render_level(build, cx))
-            .children(render_points(build, cx))
             .child(field(
                 "Loadout",
                 "header-loadouts",
@@ -189,21 +186,6 @@ fn render_build_row(id: String, label: String, icon: IconName, theme: &Theme) ->
                 .whitespace_nowrap()
                 .child(label),
         )
-}
-
-fn render_points(build: &BuildView, cx: &Context<HeaderView>) -> Option<impl IntoElement + use<>> {
-    let counts = build.allocation_counts.as_ref()?;
-    let header = cx.entity().downgrade();
-    let on_cycle = move |_: &mut Window, cx: &mut App| {
-        let _ = header.update(cx, |_, cx| cx.emit(HeaderEvent::CycleAllocMode));
-    };
-    Some(field(
-        "Points",
-        "header-points",
-        div()
-            .flex()
-            .child(render_point_summary(build.game, counts, on_cycle, cx)),
-    ))
 }
 
 fn render_build_actions(build: &BuildView, cx: &Context<HeaderView>) -> impl IntoElement + use<> {

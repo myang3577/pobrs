@@ -13,8 +13,9 @@ use rubigo::{Tab, Tabs, Theme};
 use super::labels::{
     atlas_tree_color, atlas_tree_name, atlas_tree_slug, number_ranges, points_label,
 };
+use super::panel::search_section;
 use super::workspace::AtlasWorkspace;
-use crate::tabs::tree::toolbar::panel::{Matches, panel_frame, search_section};
+use crate::tabs::tree::toolbar::panel::{Matches, panel_frame};
 use crate::widgets::colors;
 
 /// The padding at the sides of the panel.
