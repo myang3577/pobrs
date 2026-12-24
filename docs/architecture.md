@@ -197,7 +197,7 @@ flowchart TD
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
-  `pob-session`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
+  `pob-session`, and `pob-tree-model`: window shell, rails, header, stats list, pages, modals, keyboard
   actions, and visual assets. One process shows many windows:
   - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
     session, and closing the last window quits the app.
@@ -212,23 +212,30 @@ flowchart TD
     close button does, so a window with unsaved changes asks first. The Window menu can merge
     windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
-    and `Cmd+Shift+\` for the overview. `Cmd+1` and `Cmd+2` do not select tabs; they switch the
-    tool of the window (see the tool rail below).
-  - Each window has a vertical tool rail (`app/rail`, 64 px) on its far left, with the tools
-    Builds and Atlas from top to bottom. Each tool keeps its own document in the window, with its
-    undo history and its home page or document view, so a switch of tool loses nothing. A click on
-    an inactive tool, `Cmd+1` (Builds) or `Cmd+2` (Atlas) (`Ctrl+1` and `Ctrl+2` on Windows)
-    switches to it. A click on the active tool opens its home page, or returns to the
-    document when the home page already shows. A switch is blocked while a modal is open. A dot on
-    a tool means its document has unsaved changes (the same check as the close and quit prompts).
-    A right click on a tool opens its context menu: new document, home page, the three most
-    recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
-    Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
+    and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+9` do not select tabs; they open the pages
+    of the page rail (see below).
+  - Each window has two rails on its far left (`app/rail`). The game rail (58 px) has PoE 1 and
+    PoE 2, the update button, and About. The page rail (78 px) has the pages of the open game
+    (`Page`): Builds and Atlas, then the pages of the build, then Compare, Party, and Notes. Mod+B
+    or the button at its bottom expands it to a side panel with counts, and the settings file
+    remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open the first nine pages.
+  - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
+    its undo history and its home page or document view, so a change of page loses nothing. The
+    Builds page is the library of builds; the other pages show the open build. A click on the open
+    Atlas page goes to the Atlas home page and back. The rails do nothing while a modal is open. A
+    dot on Builds, Atlas, or the game means unsaved changes (the same check as the close and quit
+    prompts). A right click on Builds or Atlas opens its context menu: new document, home page, the
+    three most recently saved documents, and Open in new window.
+  - The header (`header/`) shows the document of the page: the portrait, name, game, level, and
+    points of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
+    switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
+    level, points, loadouts, Save as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo,
+    Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
-    other game (as the game list of the header), the tabs of the build, the other windows, the
+    other game (as the game rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
     notables, Calcs stats, and configuration options of the build with the search syntax of
-    `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
+    `pob_format::search` (`is:command`, `is:page`, `is:window`, `is:build`, `is:loadout`,
     `is:skill`, `is:item`, `is:passive`, `is:stat`, `is:config`) and runs the selected row where
     the focus was. A stat row expands the sub-section of the stat, scrolls the Calcs grid to it, and
     outlines it for a moment. The list shows the rows under a header per group (icon, name, and
@@ -238,7 +245,7 @@ flowchart TD
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action
     type name as the title, the doc comment as the detail, and the key binding of the focus. The
-    tabs come from `TabId`, the windows from the window list, the builds from the saved build list
+    pages come from `Page`, the windows from the window list, the builds from the saved build list
     of the Builds home page, and the rest from the build view and the tree and Configuration tabs. A
     configuration row puts the option label in the search of the Configuration tab and turns on Show
     All when the build does not use the option. Each action namespace is in `SHOWN_NAMESPACES` or
@@ -246,12 +253,11 @@ flowchart TD
     pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
     the user ran come first in their rank, for the life of the process.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File (New Window, Open, Save, Save As), Edit, View (Builds, Atlas, full screen), and
-    Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first), `Cmd+M`
-    minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters full screen. The View items
-    Builds and Atlas switch the tool. `Ctrl+W` closes the build. Undo and Redo of the Edit menu
-    edit the focused text field, or else the build. GPUI shows no menu bar on Windows, so the
-    sidebar keeps an About button there.
+    Quit), File (New Window, Open, Save, Save As), Edit, View (the pages, the page rail, full
+    screen), and Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first),
+    `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W`
+    closes the build. Undo and Redo of the Edit menu edit the focused text field, or else the build.
+    GPUI shows no menu bar on Windows, so the game rail has an About button.
   - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
     Mod+N, Mod+O (home page of the active tool), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the
     same in every view of the Builds tool. Mod+F searches the active view, Mod+C copies the
@@ -275,7 +281,7 @@ flowchart TD
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
     opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
-    tree toolbar (or the weapon-set header badge).
+    tree toolbar (or the points in the character popover).
   - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
     scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
     While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
@@ -536,19 +542,18 @@ flowchart TD
   switches the game in the same way. An untouched new tree is not dirty: no rail dot and no close or
   quit prompt. A delete of the saved file of the open tree, or a change of the user folder, leaves
   the tree open without a name.
-- **Atlas home** (`home/atlas/`): Mod+O, a click on the active rail item, and the `Atlas trees`
-  button of the header open it. It lists the saved atlas trees of both games on the shared
-  document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
-  `PoE 1 trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas
-  tree, the Import box, and Back to the open tree.
-- **Atlas tree window**: a header (the game, `Atlas trees`, Save, Save As, Undo, Redo, the name,
-  and the loadouts), a sidebar, the canvas, and a bottom bar (node search, Reset, Fit, and the
-  active loadout). A click on an unallocated node allocates the path to it. A click on an
-  allocated choice node opens the choice dialog (choose, clear, or refund). A click on another
-  allocated node refunds it. The two games differ:
-  - PoE 1: the header also shows the points and the variant select. The sidebar shows the totals
+- **Atlas home** (`home/atlas/`): Mod+O, a click on the open Atlas page in the rail, and the `Atlas
+  trees` button of the header open it. It lists the saved atlas trees of both games on the shared
+  document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`, `PoE 1
+  trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas tree,
+  the Import box, and Back to the open tree.
+- **Atlas tree window**: a bar with the loadouts, a sidebar, the canvas, and a bottom bar (node
+  search, Reset, Fit, and the active loadout). A click on an unallocated node allocates the path to
+  it. A click on an allocated choice node opens the choice dialog (choose, clear, or refund). A
+  click on another allocated node refunds it. The two games differ:
+  - PoE 1: the bar also shows the variant select. The sidebar shows the totals
     (summed stats and keystones).
-  - PoE 2: no variant select. A row of point pills under the header shows `used / budget` for each
+  - PoE 2: no variant select. A row of point pills under the bar shows `used / budget` for each
     tree in the color of the tree (red when over budget). A click on a pill fits that tree, and
     Fit becomes Fit all. The sidebar has two tabs: `Totals` (stats grouped by tree, then the
     Master keystones of each Master, and the keystone list) and `Masters <used> / 12`.

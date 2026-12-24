@@ -1,10 +1,10 @@
-//! Unit and GPUI tests for the tool rail, recent-builds context menu, and multi-tool close/quit
+//! Unit and GPUI tests for the rails, the recent-builds context menu, and multi-tool close/quit
 //! prompts.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
-use super::ToolId;
 use super::menu::{rail_item_menu, recent_paths};
+use super::{Page, ToolId};
 use crate::DesktopApp;
 use crate::actions::Quit;
 use crate::atlas::tests::{
@@ -12,6 +12,7 @@ use crate::atlas::tests::{
     show_atlas_tree, snapshot,
 };
 use crate::dialogs::unsaved_changes::DirtyDocument;
+use crate::tabs::TabId;
 use crate::tabs::test_shell::{open_atlas_test_shell, open_test_shell};
 use crate::widgets::context_menu::test_support::{entry, labels, run};
 use crate::windows;
@@ -48,13 +49,45 @@ fn dirty_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext, na
 
 #[test]
 fn rail_tooltips_show_platform_shortcut() {
-    if cfg!(target_os = "macos") {
-        assert_eq!(ToolId::Builds.tooltip().as_ref(), "Builds ⌘1");
-        assert_eq!(ToolId::Atlas.tooltip().as_ref(), "Atlas ⌘2");
+    let mod_key = if cfg!(target_os = "macos") {
+        "⌘"
     } else {
-        assert_eq!(ToolId::Builds.tooltip().as_ref(), "Builds Ctrl+1");
-        assert_eq!(ToolId::Atlas.tooltip().as_ref(), "Atlas Ctrl+2");
-    }
+        "Ctrl+"
+    };
+    assert_eq!(Page::Builds.tooltip(), format!("Builds {mod_key}1"));
+    assert_eq!(Page::Atlas.tooltip(), format!("Atlas {mod_key}2"));
+    assert_eq!(Page::at(2), Some(Page::Tab(TabId::Tree)));
+    let ninth = Page::at(8).and_then(Page::keystroke);
+    assert!(ninth.is_some_and(|keys| keys.ends_with("-9")));
+    assert_eq!(Page::at(9).and_then(Page::keystroke), None);
+}
+
+/// The rail expands to a side panel with the counts of the build, and the next window remembers
+/// it.
+#[gpui::test]
+fn the_page_rail_expands_to_a_side_panel_and_stays_expanded(cx: &mut TestAppContext) {
+    let Some((_fixture, (app, session, mut visual), _)) = open_two_windows("rail_expand", cx)
+    else {
+        return;
+    };
+    let visual = &mut visual;
+    let width = |visual: &mut VisualTestContext| {
+        settle(visual);
+        visual
+            .debug_bounds("page-rail")
+            .map(|bounds| f32::from(bounds.size.width))
+    };
+    assert_eq!(width(visual), Some(super::PAGE_RAIL_WIDTH_PX));
+    assert!(visual.debug_bounds("rail-item-tree-count").is_none());
+
+    click(visual, "rail-expand");
+    assert_eq!(width(visual), Some(super::EXPANDED_PAGE_RAIL_WIDTH_PX));
+    assert!(visual.debug_bounds("rail-item-tree-count").is_some());
+    assert!(session.read_with(visual, |s, _| s.build_session().page_rail_expanded()));
+
+    visual.simulate_keystrokes("secondary-b");
+    assert_eq!(width(visual), Some(super::PAGE_RAIL_WIDTH_PX));
+    assert!(!app.read_with(visual, |app, _| app.is_page_rail_expanded()));
 }
 
 #[gpui::test]

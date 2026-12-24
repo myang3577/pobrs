@@ -1,5 +1,5 @@
 //! Opening and importing builds in [`DesktopApp`] with the unsaved-changes guard. A build of the
-//! other game switches the window game, so it asks once about every tool, as the game select
+//! other game switches the window game, so it asks once about every tool, as the game rail
 //! does, and the window then starts a new atlas tree of the new game.
 
 use std::path::PathBuf;

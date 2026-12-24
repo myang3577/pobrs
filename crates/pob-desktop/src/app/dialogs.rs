@@ -17,7 +17,7 @@ use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
 use crate::home::document_home::DocumentHome;
-use crate::rail::ToolId;
+use crate::rail::{Page, ToolId};
 use crate::tabs::TabId;
 use crate::widgets::document_list::ListBanner;
 use crate::widgets::input::key_repeat;
@@ -222,9 +222,12 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if key_repeat::is_repeat(cx) {
-            return;
+        if !key_repeat::is_repeat(cx) {
+            self.toggle_quick_switcher(window, cx);
         }
+    }
+
+    pub(super) fn toggle_quick_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_quick_switcher_open() {
             self.close_quick_switcher(None, false, window, cx);
             return;
@@ -247,19 +250,18 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// The rows of the switcher besides the commands of the actions: the game switch, the tabs, the
-    /// other windows, the saved builds, and the loadouts, socket groups, items, passives, stats,
-    /// and options of the build.
+    /// The rows of the switcher besides the commands of the actions: the game switch, the pages,
+    /// the other windows, the saved builds, and the loadouts, socket groups, items, passives,
+    /// stats, and options of the build.
     fn quick_switcher_places(&self, window: &Window, cx: &App) -> Vec<SwitcherRow> {
         let session = self.session.read(cx);
         let mut rows = Vec::new();
         if session.build().is_some() {
             rows.push(game_row(session.active_game()));
             rows.extend(
-                TabId::rows()
-                    .iter()
-                    .flat_map(|row| row.iter().copied())
-                    .map(SwitcherRow::tab),
+                Page::all()
+                    .chain([TabId::ImportExport, TabId::Agent].map(Page::Tab))
+                    .map(SwitcherRow::page),
             );
         }
         rows.extend(window_rows(window.window_handle().window_id(), cx));
@@ -304,7 +306,7 @@ impl DesktopApp {
         match target {
             // The dispatch waits until this update ends, so the handlers of the shell can run.
             Some(SwitcherTarget::Action(action)) => window.dispatch_action(action, cx),
-            Some(SwitcherTarget::Tab(tab)) => self.select_tab(tab, cx),
+            Some(SwitcherTarget::Page(page)) => self.open_page(page, window, cx),
             Some(SwitcherTarget::Window(other)) => cx.defer(move |cx| {
                 let _ = other.update(cx, |_, window, _| window.activate_window());
             }),

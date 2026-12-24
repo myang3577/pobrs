@@ -1,6 +1,7 @@
 //! The macOS menus and window keys: Cmd keys follow macOS.
 
 use gpui::{Action, TestAppContext};
+use pob_desktop::Page;
 use pob_desktop::actions::{
     CloseWindow, Hide, HideOthers, Minimize, ToggleFullScreen, Undo, ZoomWindow, in_text_control,
 };
@@ -28,15 +29,14 @@ fn the_menu_bar_has_the_standard_macos_menus(cx: &mut TestAppContext) {
             })
             .collect()
     });
-    assert_eq!(
-        view_items,
-        vec![
-            Some("Builds".to_owned()),
-            Some("Atlas".to_owned()),
-            None,
-            Some("Enter Full Screen".to_owned()),
-        ]
-    );
+    let pages = Page::all().map(|page| Some(page.label().to_owned()));
+    let view = [
+        None,
+        Some("Expand or Collapse Page Rail".to_owned()),
+        None,
+        Some("Enter Full Screen".to_owned()),
+    ];
+    assert_eq!(view_items, pages.chain(view).collect::<Vec<_>>());
 }
 
 #[gpui::test]

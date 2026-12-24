@@ -1,4 +1,4 @@
-//! Right-click context menu for tool rail items.
+//! Right-click context menu of the Builds and Atlas rail items.
 
 use gpui::{App, WeakEntity};
 use rubigo::{IconName, MenuItem};

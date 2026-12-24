@@ -4,14 +4,13 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{
-    Anchor, App, Context, Entity, FocusHandle, IntoElement, MouseButton, Pixels, ScrollHandle,
-    Task, anchored, deferred, div, point, prelude::*, px,
+    Anchor, App, Context, Entity, FocusHandle, IntoElement, MouseButton, Pixels, Point,
+    ScrollHandle, Task, anchored, deferred, div, point, prelude::*, px,
 };
 use pob_build::{CellBreakdownView, SidebarBlocks};
 use pob_session::BuildView;
 use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
-use super::SIDEBAR_WIDTH_PX;
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
@@ -19,14 +18,14 @@ use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
 /// Hover delay before requesting a sidebar stat breakdown.
 const HOVER_DELAY_MS: u64 = 180;
 /// Left X offset right beside the sidebar.
-const POPOVER_LEFT_PX: f32 = SIDEBAR_WIDTH_PX + 8.0;
+const POPOVER_GAP_PX: f32 = 8.0;
 /// Gap from window edges.
 const WINDOW_GAP_PX: f32 = 8.0;
 
 #[derive(Clone, Debug)]
 struct Target {
     key: String,
-    top: Pixels,
+    corner: Point<Pixels>,
 }
 
 /// Manages hover/pin state and per-revision caching for sidebar stat breakdowns.
@@ -130,7 +129,7 @@ impl SidebarBreakdownState {
     pub(super) fn on_row_hover<V: 'static>(
         &mut self,
         key: String,
-        top: Pixels,
+        corner: Point<Pixels>,
         hovered: bool,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
@@ -138,7 +137,7 @@ impl SidebarBreakdownState {
         if hovered {
             self.hovered = Some(Target {
                 key: key.clone(),
-                top,
+                corner,
             });
             if self.pinned.is_none() {
                 self.schedule_fetch(key, false, cx, get);
@@ -159,7 +158,7 @@ impl SidebarBreakdownState {
     pub(super) fn on_row_click<V: 'static>(
         &mut self,
         key: String,
-        top: Pixels,
+        corner: Point<Pixels>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) {
@@ -171,7 +170,7 @@ impl SidebarBreakdownState {
         } else {
             self.pinned = Some(Target {
                 key: key.clone(),
-                top,
+                corner,
             });
             self.schedule_fetch(key, true, cx, get);
         }
@@ -182,7 +181,7 @@ impl SidebarBreakdownState {
     pub(super) fn pin<V: 'static>(
         &mut self,
         key: String,
-        top: Pixels,
+        corner: Point<Pixels>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) {
@@ -190,7 +189,7 @@ impl SidebarBreakdownState {
             return;
         }
         self.pinned = None;
-        self.on_row_click(key, top, cx, get);
+        self.on_row_click(key, corner, cx, get);
     }
 
     fn schedule_fetch<V: 'static>(
@@ -259,7 +258,8 @@ impl SidebarBreakdownState {
             art: BreakdownArt::of_game(session.build_session(), session.active_game()),
             ..BreakdownOptions::default()
         };
-        let max_width = (window_size.width - px(POPOVER_LEFT_PX + WINDOW_GAP_PX)).max(px(280.));
+        let max_width = (window_size.width - target.corner.x - px(POPOVER_GAP_PX + WINDOW_GAP_PX))
+            .max(px(280.));
         let max_height = (window_size.height - px(WINDOW_GAP_PX * 2.0)).max(px(160.));
 
         let border_color = if pinned {
@@ -318,7 +318,7 @@ impl SidebarBreakdownState {
         Some(
             deferred(
                 anchored()
-                    .position(point(px(POPOVER_LEFT_PX), target.top))
+                    .position(target.corner + point(px(POPOVER_GAP_PX), px(0.)))
                     .anchor(Anchor::TopLeft)
                     .snap_to_window_with_margin(px(WINDOW_GAP_PX))
                     .child(popover),

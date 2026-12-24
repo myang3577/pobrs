@@ -1,16 +1,15 @@
-//! Per-tool state, switching, rail actions, and recent documents for [`DesktopApp`].
+//! Per-tool state, switching, and recent documents for [`DesktopApp`].
 
 pub(super) mod atlas;
 mod atlas_import;
 mod build_open;
+mod pages;
 
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
 
 use super::{DesktopApp, status};
-use crate::actions::{SelectAtlasTool, SelectBuildsTool};
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::rail::{ToolId, menu::recent_paths};
-use crate::widgets::input::key_repeat;
 use crate::windows::quit::QuitRevision;
 
 impl DesktopApp {
@@ -92,38 +91,6 @@ impl DesktopApp {
         }
     }
 
-    /// Handles a left click on `tool` in the tool rail.
-    ///
-    /// Clicking an inactive tool switches to it. Clicking the active tool opens its home page, or
-    /// returns to its open document when home is already shown and a document is open.
-    pub fn click_rail_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal(cx) {
-            return;
-        }
-        if tool != self.active_tool {
-            self.select_tool(tool, window, cx);
-            return;
-        }
-        match tool {
-            ToolId::Builds => {
-                if self.is_builds_home_open() {
-                    if self.session.read(cx).build().is_some() {
-                        self.close_builds_home(cx);
-                    }
-                } else {
-                    self.open_builds_home(None, window, cx);
-                }
-            }
-            ToolId::Atlas => {
-                if self.atlas.home.is_some() {
-                    self.close_atlas_home(cx);
-                } else {
-                    self.open_atlas_home(None, window, cx);
-                }
-            }
-        }
-    }
-
     /// Switches to `tool` and opens its home page.
     pub fn open_tool_home(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         match tool {
@@ -187,29 +154,7 @@ impl DesktopApp {
         self.request_load_saved(path, window, cx);
     }
 
-    pub(super) fn handle_select_builds_tool(
-        &mut self,
-        _: &SelectBuildsTool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
-            self.select_tool(ToolId::Builds, window, cx);
-        }
-    }
-
-    pub(super) fn handle_select_atlas_tool(
-        &mut self,
-        _: &SelectAtlasTool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
-            self.select_tool(ToolId::Atlas, window, cx);
-        }
-    }
-
-    /// Renders the active tool area (header + body) beside the tool rail.
+    /// Renders the active tool area beside the page rail.
     pub(super) fn render_active_tool(&self, cx: &Context<Self>) -> AnyElement {
         match self.active_tool {
             ToolId::Builds => div()
@@ -218,7 +163,6 @@ impl DesktopApp {
                 .flex_col()
                 .min_w_0()
                 .min_h_0()
-                .child(self.header.clone())
                 .child(if let Some((home, _)) = &self.builds_home {
                     home.clone().into_any_element()
                 } else {

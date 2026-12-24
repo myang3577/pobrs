@@ -1,9 +1,10 @@
 //! The quick switcher (Mod+K): it lists every user action where it has a handler, the game switch,
 //! and the tabs of the build, and runs the selected row where the focus was.
 
-use gpui::{Entity, Focusable, MenuItem, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Action, Entity, Focusable, MenuItem, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::DesktopApp;
+use pob_desktop::actions::SelectPage;
 use pob_desktop::dialogs::quick_switcher::{
     ActionListing, HIDDEN_ACTIONS, SwitcherGroup, action_listing,
 };
@@ -67,7 +68,8 @@ fn every_action_is_shown_or_hidden(cx: &mut TestAppContext) {
     });
 }
 
-/// Each menu item is also a command, except the text edits of the Edit menu.
+/// Each menu item is also a command, except the text edits of the Edit menu and the pages, which
+/// have their own rows.
 #[gpui::test]
 fn the_menu_actions_are_commands(cx: &mut TestAppContext) {
     let mut items: Vec<MenuItem> =
@@ -76,7 +78,8 @@ fn the_menu_actions_are_commands(cx: &mut TestAppContext) {
         match item {
             MenuItem::Action { action, .. } => {
                 let name = action.name();
-                if !name.starts_with("text_control::") {
+                let is_page = name == Action::name(&SelectPage(0));
+                if !is_page && !name.starts_with("text_control::") {
                     assert_eq!(action_listing(name), Some(ActionListing::Shown), "{name}");
                 }
             }
@@ -112,7 +115,7 @@ fn mod_k_goes_to_a_tab_and_runs_a_command(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(!app.read_with(visual, |app, _| app.is_quick_switcher_open()));
 
-    run_switcher("is:tab calcs", "enter", visual);
+    run_switcher("is:page calcs", "enter", visual);
     assert!(!app.read_with(visual, |app, _| app.is_quick_switcher_open()));
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tab()),

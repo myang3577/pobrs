@@ -113,7 +113,7 @@ fn save_names_an_unnamed_atlas_tree_with_save_as(cx: &mut TestAppContext) {
     // A named tree saves in place.
     click_node(&app, visual, START_NEIGHBOR_A);
     assert!(snapshot(&app, visual).is_dirty);
-    click(visual, "atlas-save");
+    click(visual, "header-save");
     assert!(!snapshot(&app, visual).is_dirty);
     let (controller, _) = atlas_parts(&app, visual);
     let listed = controller.read_with(visual, |c, _| c.session().library().list_atlas_trees());

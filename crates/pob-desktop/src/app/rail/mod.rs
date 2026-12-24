@@ -1,26 +1,35 @@
-//! Vertical tool rail on the far left of a desktop window.
+//! The two rails on the far left of a desktop window: the games, and the pages of the open game.
 //!
-//! Switches between tools in the same window while preserving each tool's open document, undo
-//! history, and home/document view state. Clicking the active tool toggles its home page.
+//! The game rail never moves. The page rail shows an icon and a name for each page, and expands
+//! to a side panel with counts. Each tool keeps its open document, undo history, and home page
+//! while another page shows.
 
+mod games;
 pub(crate) mod menu;
+mod page;
+mod pages;
 #[cfg(test)]
 mod tests;
+mod update_button;
 
-use gpui::{App, IntoElement, SharedString, WeakEntity, div, prelude::*, px};
-use rubigo::{Icon, IconName, TextTooltip, Theme};
+use gpui::{IntoElement, div, prelude::*, px};
+use rubigo::IconName;
 
-use crate::app::DesktopApp;
+pub(super) use games::{GameRailState, render_game_rail};
+pub use page::Page;
+pub(super) use pages::{PageRailState, render_page_rail};
+pub(super) use update_button::UpdateButton;
+
 use crate::widgets::colors;
-use crate::widgets::context_menu::{mod_key, object_menu};
 
-/// Width of the vertical tool rail in pixels.
-pub const RAIL_WIDTH_PX: f32 = 64.;
+/// Width of the game rail in pixels.
+pub const GAME_RAIL_WIDTH_PX: f32 = 58.;
+/// Width of the page rail in pixels.
+pub const PAGE_RAIL_WIDTH_PX: f32 = 78.;
+/// Width of the page rail in pixels while it is expanded to a side panel.
+pub const EXPANDED_PAGE_RAIL_WIDTH_PX: f32 = 190.;
 
-const RAIL_ICON_PX: f32 = 20.;
-const RAIL_LABEL_PX: f32 = 11.;
-const ACTIVE_BAR_PX: f32 = 2.;
-const DIRTY_DOT_PX: f32 = 6.;
+const DIRTY_DOT_PX: f32 = 7.;
 
 /// Top-level workspace tools available in every desktop window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -33,7 +42,7 @@ pub enum ToolId {
 }
 
 impl ToolId {
-    /// Every tool shown on the rail, in top-to-bottom order.
+    /// Every tool, in rail order.
     pub const ALL: [Self; 2] = [Self::Builds, Self::Atlas];
 
     /// Short rail label for this tool.
@@ -67,32 +76,8 @@ impl ToolId {
     #[must_use]
     pub const fn icon(self) -> IconName {
         match self {
-            Self::Builds => IconName::Swords,
+            Self::Builds => IconName::FolderOpen,
             Self::Atlas => IconName::Compass,
-        }
-    }
-
-    /// Digit key combined with `Mod` (`⌘` on macOS, `Ctrl+` elsewhere) to select this tool.
-    #[must_use]
-    pub const fn shortcut_key(self) -> &'static str {
-        match self {
-            Self::Builds => "1",
-            Self::Atlas => "2",
-        }
-    }
-
-    /// Tooltip showing the tool name and its keyboard shortcut.
-    #[must_use]
-    pub fn tooltip(self) -> SharedString {
-        format!("{} {}", self.label(), mod_key(self.shortcut_key())).into()
-    }
-
-    /// Stable element ID and debug selector for this rail item.
-    #[must_use]
-    pub const fn debug_id(self) -> &'static str {
-        match self {
-            Self::Builds => "rail-item-builds",
-            Self::Atlas => "rail-item-atlas",
         }
     }
 
@@ -113,128 +98,14 @@ impl ToolId {
     }
 }
 
-/// Renders the 64 px vertical tool rail alongside the active tool area.
-#[must_use]
-pub(crate) fn render_tool_rail(
-    active_tool: ToolId,
-    builds_dirty: bool,
-    atlas_dirty: bool,
-    app: &WeakEntity<DesktopApp>,
-    cx: &App,
-) -> impl IntoElement {
-    let theme = Theme::get(cx);
+/// The dot of a document with unsaved changes, at the top right of its positioned parent.
+fn dirty_dot(selector: &'static str) -> impl IntoElement {
     div()
-        .debug_selector(|| "tool-rail".to_owned())
-        .flex()
-        .flex_none()
-        .flex_col()
-        .w(px(RAIL_WIDTH_PX))
-        .bg(theme.colors.surface)
-        .border_r_1()
-        .border_color(theme.colors.hairline)
-        .py(px(6.))
-        .gap(px(4.))
-        .children(ToolId::ALL.into_iter().map(|tool| {
-            let active = tool == active_tool;
-            let dirty = match tool {
-                ToolId::Builds => builds_dirty,
-                ToolId::Atlas => atlas_dirty,
-            };
-            render_rail_item(tool, active, dirty, app, cx)
-        }))
-}
-
-fn render_rail_item(
-    tool: ToolId,
-    active: bool,
-    dirty: bool,
-    app: &WeakEntity<DesktopApp>,
-    cx: &App,
-) -> impl IntoElement {
-    let theme = Theme::get(cx);
-    let gold = colors::warn();
-    let icon_color = if active {
-        gold
-    } else {
-        theme.colors.text_muted
-    };
-    let label_color = if active {
-        theme.colors.text
-    } else {
-        theme.colors.text_muted
-    };
-    let tooltip_text = tool.tooltip();
-    let click_app = app.clone();
-    let menu_app = app.clone();
-
-    let button = div()
-        .id(tool.debug_id())
-        .debug_selector(move || tool.debug_id().to_owned())
-        .relative()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .w_full()
-        .py(px(8.))
-        .gap(px(4.))
-        .cursor_pointer()
-        .hover(|style| style.bg(theme.controls.button.bg.hover))
-        .tooltip(move |_, cx| {
-            let text = tooltip_text.clone();
-            cx.new(|_| TextTooltip(text)).into()
-        })
-        .on_click(move |_, window, cx| {
-            let _ = click_app.update(cx, |app, cx| {
-                app.click_rail_tool(tool, window, cx);
-            });
-        })
-        .when(active, |el| {
-            el.child(
-                div()
-                    .debug_selector(move || format!("{}-active-bar", tool.debug_id()))
-                    .absolute()
-                    .left_0()
-                    .top(px(6.))
-                    .bottom(px(6.))
-                    .w(px(ACTIVE_BAR_PX))
-                    .bg(gold),
-            )
-        })
-        .child(
-            div()
-                .relative()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    Icon::new(tool.icon())
-                        .size(px(RAIL_ICON_PX))
-                        .color(icon_color),
-                )
-                .when(dirty, |icon_box| {
-                    icon_box.child(
-                        div()
-                            .debug_selector(move || tool.dirty_debug_id().to_owned())
-                            .absolute()
-                            .top(px(-2.))
-                            .right(px(-5.))
-                            .w(px(DIRTY_DOT_PX))
-                            .h(px(DIRTY_DOT_PX))
-                            .rounded_full()
-                            .bg(gold),
-                    )
-                }),
-        )
-        .child(
-            div()
-                .text_size(px(RAIL_LABEL_PX))
-                .text_color(label_color)
-                .whitespace_nowrap()
-                .child(tool.label()),
-        );
-
-    object_menu(tool.menu_id(), button, move |_, cx| {
-        menu::rail_item_menu(tool, &menu_app, cx)
-    })
+        .debug_selector(move || selector.to_owned())
+        .absolute()
+        .top(px(-2.))
+        .right(px(-6.))
+        .size(px(DIRTY_DOT_PX))
+        .rounded_full()
+        .bg(colors::warn())
 }

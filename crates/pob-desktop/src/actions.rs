@@ -1,6 +1,8 @@
 //! Application actions and keyboard bindings for `pob-desktop`.
 
-use gpui::{App, KeyBinding, Window, actions};
+use gpui::{Action, App, KeyBinding, Window, actions};
+
+use crate::rail::Page;
 
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
@@ -48,10 +50,8 @@ actions!(
         SaveAs,
         /// Open the active tool's home page.
         OpenBuildList,
-        /// Switch to the Builds tool.
-        SelectBuildsTool,
-        /// Switch to the Atlas tool.
-        SelectAtlasTool,
+        /// Expand the page rail to a side panel with names and counts, or collapse it.
+        TogglePageRail,
         /// Quit pobrs (prompts if any window has unsaved changes).
         Quit,
         /// Open a new window with a blank build.
@@ -82,6 +82,11 @@ actions!(
         ToggleAutomaticUpdates,
     ]
 );
+
+/// Open the page at a position of the page rail, from 0.
+#[derive(Clone, Debug, PartialEq, Eq, Action)]
+#[action(namespace = pob_desktop, no_json)]
+pub struct SelectPage(pub usize);
 
 #[cfg(target_os = "macos")]
 actions!(
@@ -138,8 +143,7 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-s", Save, shell),
             KeyBinding::new("cmd-shift-s", SaveAs, shell),
             KeyBinding::new("cmd-o", OpenBuildList, shell),
-            KeyBinding::new("cmd-1", SelectBuildsTool, shell),
-            KeyBinding::new("cmd-2", SelectAtlasTool, shell),
+            KeyBinding::new("cmd-b", TogglePageRail, shell),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("cmd-f", FocusSearch, view),
@@ -155,8 +159,7 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("ctrl-s", Save, shell),
             KeyBinding::new("ctrl-shift-s", SaveAs, shell),
             KeyBinding::new("ctrl-o", OpenBuildList, shell),
-            KeyBinding::new("ctrl-1", SelectBuildsTool, shell),
-            KeyBinding::new("ctrl-2", SelectAtlasTool, shell),
+            KeyBinding::new("ctrl-b", TogglePageRail, shell),
             KeyBinding::new("ctrl-q", Quit, None),
             KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("ctrl-f", FocusSearch, view),
@@ -173,6 +176,14 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-cmd-f", ToggleFullScreen, None),
         KeyBinding::new("cmd-w", CloseWindow, None),
     ]);
+
+    cx.bind_keys(Page::all().enumerate().filter_map(|(position, page)| {
+        Some(KeyBinding::new(
+            page.keystroke()?,
+            SelectPage(position),
+            shell,
+        ))
+    }));
 
     // Close Build keeps the upstream Ctrl+W also on macOS, where Cmd+W closes the window.
     cx.bind_keys([

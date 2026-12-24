@@ -8,15 +8,13 @@ use gpui::{
 };
 use pob_build::atlas::AtlasVariant;
 use pob_core::Game;
-use rubigo::{Select, SelectEntry, SelectEvent};
 
 use super::super::guard::PendingGuard;
 use super::super::{DesktopApp, status};
 use crate::atlas::AtlasTool;
 use crate::atlas::controller::AtlasController;
-use crate::atlas::workspace::{AtlasWorkspace, AtlasWorkspaceEvent};
+use crate::atlas::workspace::AtlasWorkspace;
 use crate::dialogs::save_as::SaveAsTarget;
-use crate::header::game_metadata::{GAMES, game_label};
 use crate::home::atlas::{AtlasHome, AtlasHomeEvent};
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
@@ -35,38 +33,8 @@ pub(in crate::app) fn new_atlas_tool(
 ) -> AtlasTool {
     let atlas_session = session.read(cx).build_session().atlas_session();
     let controller = cx.new(|cx| AtlasController::new(atlas_session, cx));
-    let game = session.read(cx).active_game();
-    let entries = GAMES
-        .into_iter()
-        .map(|game| SelectEntry::option(game_label(game)))
-        .collect();
-    let game_select = cx.new(|cx| {
-        Select::new("atlas-game", entries, cx)
-            .aria_label("Game")
-            .compact()
-            .selected(GAMES.iter().position(|&g| g == game))
-    });
-    let workspace =
-        cx.new(|cx| AtlasWorkspace::new(controller.clone(), game_select.clone(), window, cx));
+    let workspace = cx.new(|cx| AtlasWorkspace::new(controller.clone(), window, cx));
     subscriptions.extend([
-        cx.subscribe(&game_select, |this, _, event: &SelectEvent, cx| {
-            if let SelectEvent::Change(index) = *event
-                && let Some(&game) = GAMES.get(index)
-            {
-                // The select shows the game of the window until a guard allows the switch.
-                this.sync_atlas_game(cx);
-                this.request_switch_game(game, cx);
-            }
-        }),
-        cx.subscribe_in(
-            &workspace,
-            window,
-            |this, _, event, window, cx| match event {
-                AtlasWorkspaceEvent::OpenHome => this.open_atlas_home(None, window, cx),
-                AtlasWorkspaceEvent::Save => this.save_atlas_tree(window, cx),
-                AtlasWorkspaceEvent::SaveAs => this.open_atlas_save_as(window, cx),
-            },
-        ),
         cx.observe_in(&controller, window, |this, _, window, cx| {
             this.sync_window_title(window, cx);
             cx.notify();
@@ -76,7 +44,6 @@ pub(in crate::app) fn new_atlas_tool(
     AtlasTool {
         controller,
         workspace,
-        game_select,
         home: None,
     }
 }
@@ -84,13 +51,12 @@ pub(in crate::app) fn new_atlas_tool(
 /// Creates the Atlas home page with `banner` and follows its events.
 fn new_atlas_home(
     controller: &Entity<AtlasController>,
-    game_select: &Entity<Select>,
     banner: Option<ListBanner>,
     window: &mut Window,
     cx: &mut Context<DesktopApp>,
 ) -> (Entity<AtlasHome>, Subscription) {
-    let (controller, game_select) = (controller.clone(), game_select.clone());
-    let home = cx.new(|cx| AtlasHome::new(controller, game_select, banner, window, cx));
+    let controller = controller.clone();
+    let home = cx.new(|cx| AtlasHome::new(controller, banner, window, cx));
     let subscription = cx.subscribe_in(&home, window, |this, _, event, window, cx| match event {
         AtlasHomeEvent::Back => this.close_atlas_home(cx),
         AtlasHomeEvent::NewTree => this.request_new_atlas_tree(window, cx),
@@ -117,15 +83,6 @@ impl DesktopApp {
     #[must_use]
     pub fn atlas_home(&self) -> Option<Entity<AtlasHome>> {
         self.atlas.home.as_ref().map(|(home, _)| home.clone())
-    }
-
-    /// Shows the game of the window in the game select of the Atlas tool.
-    pub(in crate::app) fn sync_atlas_game(&self, cx: &mut App) {
-        let game = self.session.read(cx).active_game();
-        let index = GAMES.iter().position(|&g| g == game);
-        self.atlas
-            .game_select
-            .update(cx, |select, cx| select.set_selected(index, cx));
     }
 
     /// Starts a new unsaved Standard atlas tree when the window has none and its game data is
@@ -198,13 +155,7 @@ impl DesktopApp {
             });
             home.clone()
         } else {
-            let (home, subscription) = new_atlas_home(
-                &self.atlas.controller,
-                &self.atlas.game_select,
-                banner,
-                window,
-                cx,
-            );
+            let (home, subscription) = new_atlas_home(&self.atlas.controller, banner, window, cx);
             self.atlas.home = Some((home.clone(), subscription));
             home
         };

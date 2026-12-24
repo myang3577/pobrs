@@ -54,7 +54,6 @@ pub struct AtlasHome {
     /// The game whose atlas trees the list shows. `None` shows the atlas trees of both games.
     game_filter: Option<Game>,
     game_filter_select: Entity<Select>,
-    game_select: Entity<Select>,
     list: SavedAtlasList,
     state: ListState,
     pub(super) import_input: Entity<TextInput>,
@@ -75,7 +74,6 @@ impl AtlasHome {
     /// Opens the Atlas home page in the folder of the open atlas tree, with `banner`.
     pub fn new(
         controller: Entity<AtlasController>,
-        game_select: Entity<Select>,
         banner: Option<ListBanner>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -144,7 +142,6 @@ impl AtlasHome {
             controller,
             game_filter: None,
             game_filter_select,
-            game_select,
             list: SavedAtlasList::default(),
             state: ListState::new(folder, selected, banner, search_input, cx),
             import_input,
@@ -193,7 +190,6 @@ impl AtlasHome {
             )
         });
         home_header_row(cx)
-            .child(div().flex_none().w(px(66.)).child(self.game_select.clone()))
             .child(home_title("atlas-home-title", "Atlas trees", cx))
             .children(back.map(|label| back_button("atlas-home-back", label, cx)))
     }

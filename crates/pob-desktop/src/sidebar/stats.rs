@@ -220,25 +220,27 @@ impl SidebarPanel {
                 .cursor_pointer()
                 .hover(|style| style.bg(theme.controls.button.bg.hover))
                 .on_hover(cx.listener(move |view, hovered, _, cx| {
-                    let top = hover_bounds.get().top();
+                    let corner = hover_bounds.get().top_right();
                     view.breakdown
-                        .on_row_hover(hover_key.clone(), top, *hovered, cx, |v| &mut v.breakdown);
+                        .on_row_hover(hover_key.clone(), corner, *hovered, cx, |v| {
+                            &mut v.breakdown
+                        });
                 }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |view, _, _, cx| {
                         cx.stop_propagation();
-                        let top = row_bounds.get().top();
+                        let corner = row_bounds.get().top_right();
                         view.breakdown
-                            .on_row_click(key.clone(), top, cx, |v| &mut v.breakdown);
+                            .on_row_click(key.clone(), corner, cx, |v| &mut v.breakdown);
                     }),
                 )
                 // The mouse pins on mouse down; Enter and Space pin here.
                 .on_click(cx.listener(move |view, event: &ClickEvent, _, cx| {
                     if event.is_keyboard() {
-                        let top = key_bounds.get().top();
+                        let corner = key_bounds.get().top_right();
                         view.breakdown
-                            .on_row_click(key_key.clone(), top, cx, |v| &mut v.breakdown);
+                            .on_row_click(key_key.clone(), corner, cx, |v| &mut v.breakdown);
                     }
                 }));
         }
@@ -264,9 +266,9 @@ impl SidebarPanel {
             .collect();
         self.stat_focus
             .sync(keys, window, cx, |view, key, focused, bounds, cx| {
-                let top = bounds.get().top();
+                let corner = bounds.get().top_right();
                 view.breakdown
-                    .on_row_hover(key.clone(), top, focused, cx, |v| &mut v.breakdown);
+                    .on_row_hover(key.clone(), corner, focused, cx, |v| &mut v.breakdown);
             });
     }
 }
@@ -320,9 +322,9 @@ fn with_stat_menu(
             let view = view.clone();
             move |_: &mut Window, cx: &mut App| {
                 let _ = view.update(cx, |view, cx| {
-                    let top = bounds.get().top();
+                    let corner = bounds.get().top_right();
                     view.breakdown
-                        .pin(key.clone(), top, cx, |v| &mut v.breakdown);
+                        .pin(key.clone(), corner, cx, |v| &mut v.breakdown);
                 });
             }
         });

@@ -1,4 +1,4 @@
-//! GPUI interaction tests for the Loadouts header dropdown, `Manage Loadouts`,
+//! GPUI interaction tests for the loadouts of the character popover, `Manage Loadouts`,
 //! `Create Custom Loadout`, and `Loadouts` help modal.
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};

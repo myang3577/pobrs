@@ -3,6 +3,7 @@
 use gpui::{AnyElement, Context, Div, IntoElement, Subscription, div, prelude::*};
 
 use super::DesktopApp;
+use super::rail::UpdateButton;
 use crate::actions::ToggleAbout;
 use crate::dialogs::about::render_about_modal;
 use crate::dialogs::class_change::render_class_change_modal;
@@ -13,11 +14,14 @@ use crate::dialogs::unsaved_changes::{
 use crate::windows::updates::AppUpdates;
 
 impl DesktopApp {
-    /// Draws the About dialog again when the updates change. A download changes them many times,
-    /// so the window draws again only while the dialog is open.
+    /// Draws the update button of the game rail and the About dialog again when the updates change.
+    /// A download changes them many times, so the window draws again only for a change that shows.
     pub(super) fn observe_updates(cx: &mut Context<Self>) -> Subscription {
         cx.observe_global::<AppUpdates>(|this: &mut Self, cx| {
-            if this.about_open {
+            let button = UpdateButton::current(cx);
+            let button_changed = button != this.update_button;
+            this.update_button = button;
+            if this.about_open || button_changed {
                 cx.notify();
             }
         })
@@ -29,6 +33,11 @@ impl DesktopApp {
         _: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) {
+        self.toggle_about(cx);
+    }
+
+    /// Opens or closes the About dialog. It does not open over another dialog.
+    pub fn toggle_about(&mut self, cx: &mut Context<Self>) {
         if self.about_open {
             self.about_open = false;
             cx.notify();

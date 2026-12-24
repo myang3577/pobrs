@@ -24,9 +24,11 @@ pub(crate) mod test_shell;
 #[path = "../../tests/desktop/support/app.rs"]
 pub(crate) mod test_support;
 
+use rubigo::IconName;
+
 /// Identifier of a registered workspace tab.
 ///
-/// Only implemented tabs exist as variants so the sidebar never shows placeholder buttons.
+/// Only implemented tabs exist as variants so the page rail never shows placeholders.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TabId {
     /// Import/Export Build: build sharing, the build planner export, and game data.
@@ -51,40 +53,38 @@ pub enum TabId {
     Compare,
 }
 
-/// A row of tab buttons in the sidebar navigation strip.
-pub type TabRow = &'static [TabId];
-
 impl TabId {
-    /// Tab rows shown in the sidebar tab strip, in upstream `Build.lua` order with Agent after
-    /// Notes.
-    #[must_use]
-    pub const fn rows() -> &'static [TabRow] {
-        &[
-            &[
-                Self::ImportExport,
-                Self::Notes,
-                Self::Agent,
-                Self::Configuration,
-            ],
-            &[Self::Tree, Self::Skills, Self::Items, Self::Calcs],
-            &[Self::Party, Self::Compare],
-        ]
-    }
-
-    /// Display label of this tab in the sidebar tab strip.
+    /// The label of the page.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::ImportExport => "Import/Export Build",
-            Self::Configuration => "Configuration",
+            Self::ImportExport => "Import and export",
+            Self::Configuration => "Config",
             Self::Notes => "Notes",
             Self::Agent => "Agent",
             Self::Tree => "Tree",
             Self::Skills => "Skills",
-            Self::Items => "Items",
+            Self::Items => "Gear",
             Self::Calcs => "Calcs",
             Self::Party => "Party",
             Self::Compare => "Compare",
+        }
+    }
+
+    /// The icon of the page.
+    #[must_use]
+    pub const fn icon(self) -> IconName {
+        match self {
+            Self::ImportExport => IconName::Share2,
+            Self::Configuration => IconName::SlidersHorizontal,
+            Self::Notes => IconName::StickyNote,
+            Self::Agent => IconName::Bot,
+            Self::Tree => IconName::Waypoints,
+            Self::Skills => IconName::Gem,
+            Self::Items => IconName::Shirt,
+            Self::Calcs => IconName::Calculator,
+            Self::Party => IconName::Users,
+            Self::Compare => IconName::GitCompareArrows,
         }
     }
 

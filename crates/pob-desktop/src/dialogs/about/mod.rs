@@ -16,6 +16,8 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "Open a new window with a blank build"),
     ("Mod+O", "Open the Builds home page"),
+    ("Mod+1 to Mod+9", "Open a page of the page rail"),
+    ("Mod+B", "Expand or collapse the page rail"),
     (
         "Mod+K",
         "Open the quick switcher (commands, tabs, windows, saved builds, and build sections)",
@@ -65,7 +67,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Zoom the passive tree (hold Shift to zoom faster)",
     ),
     ("E", "Edit the hovered item slot (Items tab)"),
-    ("Ctrl+click", "Equip an item (Items tab)"),
+    ("Ctrl+click", "Equip an item (Gear page)"),
     ("Double-click", "View or edit an item (Items tab)"),
 ];
 
