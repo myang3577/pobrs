@@ -4,12 +4,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, prelude::*, px,
+    App, Context, Entity, IntoElement, ParentElement, Pixels, Styled, Subscription, div,
+    prelude::*, px,
 };
 use pob_build::TreeSpecTooltip;
 use pob_session::BuildView;
 use pob_session::views::set_views::TreeSpecSummary;
-use rubigo::{Select, SelectEvent, SelectPlacement, Theme};
+use rubigo::{Select, SelectEvent, Theme};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{clear_select_labels, sync_select_labels};
@@ -19,6 +20,9 @@ use crate::widgets::stat_deltas::{format_thousands, gold, render_stat_diff_secti
 
 /// Label of the final entry in passive tree spec dropdowns.
 pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees...";
+
+/// The widest that the select grows for a long tree name.
+const SELECT_MAX_WIDTH: Pixels = px(200.);
 
 /// Formats a tree spec label for the spec selector and compare selector.
 #[must_use]
@@ -64,9 +68,8 @@ impl SpecSelectState {
 
         let select = cx.new(|cx| {
             Select::new("tree-spec-select", Vec::new(), cx)
-                .aria_label("Tree Spec")
-                .placement(SelectPlacement::Above)
-                .compact()
+                .aria_label("Tree")
+                .fit_widest_option(SELECT_MAX_WIDTH)
                 .closed_tooltip(true)
                 .option_tooltip(move |entry_ix, _, cx| {
                     option_tooltip_for_spec(entry_ix, &tip_cache, &tip_session, &owner, cx)

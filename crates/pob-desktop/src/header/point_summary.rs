@@ -18,7 +18,8 @@ fn budget_text(used: usize, max: usize) -> String {
     }
 }
 
-const fn is_over(used: usize, max: usize) -> bool {
+/// Whether `used` points are over the budget `max`, when there is one.
+pub(crate) const fn is_over(used: usize, max: usize) -> bool {
     max > 0 && used > max
 }
 

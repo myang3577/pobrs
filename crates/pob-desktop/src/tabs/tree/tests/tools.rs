@@ -1,5 +1,5 @@
-//! GPUI interaction tests for Tree toolbar search, Node Power, Power Report, specs, spec compare,
-//! reset tree, tree conversion, and class click.
+//! GPUI interaction tests for the tree tools: search, node power, the best passives, specs, spec
+//! compare, reset tree, tree conversion, and class click.
 
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ use super::{
     TestResult, active_spec, add_bossing_spec, click_node, open_rich, select_alloc_mode, settle,
     show_power,
 };
-use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
+use crate::tabs::tree::overlay::power_report::rows::RowId;
 use crate::tabs::tree::toolbar::version::copy_and_convert;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
@@ -90,7 +90,7 @@ fn search_highlights_steps_centers_and_persists_with_escape_clear(cx: &mut TestA
 }
 
 #[gpui::test]
-fn power_toggle_and_report_focus_update_build_marks(cx: &mut TestAppContext) {
+fn the_selected_row_marks_its_node_until_its_allocation_changes(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         show_power(&mut opened, true);
@@ -99,11 +99,14 @@ fn power_toggle_and_report_focus_update_build_marks(cx: &mut TestAppContext) {
         opened.tab.update(opened.cx, |tab, cx| {
             tab.power
                 .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
-            tab.power.toggle_report();
-            tab.power_report
-                .set_filter(PowerReportFilter::Unallocated, cx);
-            tab.power_report.set_show_masteries(true);
-            tab.power_report.set_focused(2, false);
+            tab.set_power_list(true, cx);
+            tab.power_report.set_focused(
+                RowId {
+                    node_id: 2,
+                    mastery_effect: None,
+                },
+                false,
+            );
             tab.refresh_overlay_marks();
             cx.notify();
         });
@@ -221,7 +224,7 @@ fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
 }
 
 #[gpui::test]
-fn toolbar_alloc_mode_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext) {
+fn alloc_mode_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
         show_power(&mut opened, true);

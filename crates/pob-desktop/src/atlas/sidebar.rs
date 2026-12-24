@@ -1,22 +1,24 @@
-//! The sidebar of the atlas tree window. Its Totals show the summed stats (flat for `PoE` 1,
-//! grouped by tree for `PoE` 2), with their numbers in the value color, and the allocated
-//! keystones of the active loadout. A tree with Atlas Masters (`PoE` 2) adds the `Masters` tab.
+//! The panel at the right of the atlas tree: the search, the points of each tree (`PoE` 2), and
+//! the totals. The totals show the summed stats (flat for `PoE` 1, grouped by tree for `PoE` 2),
+//! with their numbers in the value color, and the allocated keystones of the active loadout. A
+//! tree with Atlas Masters (`PoE` 2) adds the `Masters` tab. The links are at the end.
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, HighlightStyle, Hsla, IntoElement, ParentElement, Styled,
-    StyledText, div, prelude::*, px,
+    AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, Hsla, IntoElement,
+    ParentElement, Styled, StyledText, div, prelude::*, px,
 };
-use pob_build::atlas::planner::{AtlasPoints, AtlasStatLine, AtlasStatTotals};
+use pob_build::atlas::planner::{AtlasPoints, AtlasStatLine, AtlasStatTotals, AtlasTreePoints};
 use rubigo::{Tab, Tabs, Theme};
 
 use super::labels::{
     atlas_tree_color, atlas_tree_name, atlas_tree_slug, number_ranges, points_label,
 };
 use super::workspace::AtlasWorkspace;
+use crate::tabs::tree::toolbar::panel::{Matches, panel_frame, search_section};
 use crate::widgets::colors;
 
-/// The width of the sidebar.
-const SIDEBAR_WIDTH_PX: f32 = 300.;
+/// The padding at the sides of the panel.
+pub(super) const PADDING: gpui::Pixels = px(14.);
 
 /// A tab of the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +31,6 @@ pub(super) enum SidebarTab {
 
 impl AtlasWorkspace {
     pub(super) fn render_sidebar(&self, cx: &Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
         let snapshot = self.controller.read(cx).snapshot();
         let totals = snapshot.map_or_default(|snap| snap.totals.clone());
         // A tree without Atlas Masters has a Master budget of 0.
@@ -47,22 +48,97 @@ impl AtlasWorkspace {
             }
             SidebarTab::Masters => self.render_masters_body(cx).into_any_element(),
         };
-        div()
-            .id("atlas-sidebar")
-            .debug_selector(|| "atlas-sidebar".to_owned())
-            .flex()
-            .flex_none()
-            .flex_col()
-            .w(px(SIDEBAR_WIDTH_PX))
-            .min_h_0()
-            .bg(theme.colors.surface)
-            .border_r_1()
-            .border_color(theme.colors.hairline)
+        let matches = Matches {
+            ids: &self.search.matches,
+            current: self.search.current,
+        };
+        panel_frame("atlas-sidebar", cx)
+            .pt(PADDING)
+            .child(
+                search_section(&self.search_input, &matches, Self::step_search, cx)
+                    .flex_none()
+                    .px(PADDING),
+            )
+            .children(self.render_tree_pills(cx))
             .when_some(master_points, |el, points| {
                 el.child(render_tabs(tab, points, cx))
             })
             .child(body)
             .child(self.render_links_footer(cx))
+    }
+
+    /// The points of each tree when the atlas has sub-trees (`PoE` 2). A click on a tree shows it
+    /// on the canvas.
+    fn render_tree_pills(&self, cx: &Context<Self>) -> Option<Div> {
+        let snapshot = self.controller.read(cx).snapshot()?;
+        if snapshot.tree_points.len() <= 1 {
+            return None;
+        }
+        let focused = self.focused_tree;
+        let pills = snapshot
+            .tree_points
+            .iter()
+            .map(|entry| Self::render_tree_pill(entry, focused == Some(entry.root), cx));
+        Some(
+            div()
+                .debug_selector(|| "atlas-tree-pills".to_owned())
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.))
+                .px(PADDING)
+                .children(pills),
+        )
+    }
+
+    fn render_tree_pill(
+        entry: &AtlasTreePoints,
+        is_focused: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let root = entry.root;
+        let name = atlas_tree_name(entry.name.as_deref()).to_owned();
+        let slug = atlas_tree_slug(entry.subtree_id.as_deref());
+        let dot_color = atlas_tree_color(entry.subtree_id.as_deref());
+        let count_color = if entry.points.is_over_budget() {
+            theme.colors.danger
+        } else if entry.points.used > 0 {
+            theme.colors.text
+        } else {
+            theme.colors.text_muted
+        };
+        let selector = format!("atlas-pill-{slug}");
+        div()
+            .id(ElementId::Name(selector.clone().into()))
+            .debug_selector(move || selector.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(6.))
+            .px(px(8.))
+            .py(px(3.))
+            .rounded(theme.border.radius)
+            .bg(theme.controls.button.bg.normal)
+            .border_1()
+            .border_color(if is_focused {
+                theme.colors.text
+            } else {
+                theme.colors.hairline
+            })
+            .cursor_pointer()
+            .hover(|style| style.bg(theme.controls.button.bg.hover))
+            .text_size(theme.text.compact)
+            .text_color(theme.colors.text)
+            .on_click(cx.listener(move |this, _, _, cx| this.fit_tree(root, cx)))
+            .child(div().size(px(8.)).rounded_full().bg(dot_color))
+            .child(name)
+            .child(
+                div()
+                    .text_color(count_color)
+                    .child(points_label(entry.points)),
+            )
     }
 }
 
@@ -79,8 +155,7 @@ fn render_tabs(
     };
     Tabs::new("atlas-sidebar-tabs")
         .flex_none()
-        .mx(px(10.))
-        .mt(px(8.))
+        .mx(PADDING)
         .child(tab(
             "atlas-tab-totals",
             "Totals".to_owned(),
@@ -124,7 +199,8 @@ fn render_totals_body(
         .flex_col()
         .min_h_0()
         .gap(px(4.))
-        .p(px(10.))
+        .px(PADDING)
+        .pb(PADDING)
         .overflow_y_scroll()
         .text_size(theme.text.compact)
         .text_color(theme.colors.text_muted)
@@ -170,7 +246,7 @@ fn render_grouped_stats(totals: &AtlasStatTotals, cx: &Context<AtlasWorkspace>) 
             continue;
         }
         let slug = atlas_tree_slug(group.subtree_id.as_deref());
-        let label = atlas_tree_name(group.name.as_deref()).to_ascii_uppercase();
+        let label = atlas_tree_name(group.name.as_deref()).to_owned();
         let dot = atlas_tree_color(group.subtree_id.as_deref());
         rows.push(
             group_heading(format!("atlas-total-group-{slug}"), Some(dot), label, cx)
@@ -190,7 +266,7 @@ fn render_grouped_stats(totals: &AtlasStatTotals, cx: &Context<AtlasWorkspace>) 
             group_heading(
                 format!("atlas-total-group-master-{}", master.master_id),
                 None,
-                master.master_name.to_ascii_uppercase(),
+                master.master_name.clone(),
                 cx,
             )
             .into_any_element(),
@@ -216,9 +292,8 @@ fn group_heading(
         .items_center()
         .gap(px(6.))
         .pt(px(8.))
-        .text_size(px(12.5))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme.colors.text_muted)
+        .text_color(theme.colors.text)
         .when_some(dot, |el, color| {
             el.child(div().size(px(8.)).rounded_full().bg(color))
         })

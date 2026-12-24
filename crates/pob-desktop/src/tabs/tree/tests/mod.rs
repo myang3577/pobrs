@@ -5,6 +5,7 @@ mod ctrl_click;
 mod interactions;
 mod mastery;
 mod menu;
+mod panel;
 mod power_report;
 mod shortcuts;
 mod timeless;
@@ -305,7 +306,7 @@ pub(super) fn add_bossing_spec(opened: &mut Opened<'_>) {
     settle(opened.cx);
 }
 
-/// Shows or hides Node Power, as its toolbar check box does.
+/// Shows or hides Node Power, as its check box does.
 pub(super) fn show_power(opened: &mut Opened<'_>, shown: bool) {
     opened
         .tab
@@ -338,13 +339,23 @@ pub(super) fn hover_node(opened: &mut Opened<'_>, id: u32) -> Result<(), &'stati
     Ok(())
 }
 
-/// Chooses `index` (`0` = Both/All, `1..=3` = Set 1..3) in the `PoE` 2 toolbar selector.
-pub(super) fn select_alloc_mode(opened: &mut Opened<'_>, index: usize) {
-    let select = opened
+/// Chooses the allocation mode `mode` (`0` = Both/All, `1..=3` = Set 1..3), as its button does.
+pub(super) fn select_alloc_mode(opened: &mut Opened<'_>, mode: u32) {
+    opened
         .tab
-        .read_with(opened.cx, |tab, _| tab.alloc_mode_select.select());
-    select.update(opened.cx, |select, cx| {
-        select.set_selected(Some(index), cx);
-        cx.emit(rubigo::SelectEvent::Change(index));
-    });
+        .update(opened.cx, |tab, cx| tab.on_alloc_mode_selected(mode, cx));
+}
+
+/// Clicks the control `selector`.
+pub(super) fn click_control(
+    opened: &mut Opened<'_>,
+    selector: &'static str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let bounds = opened
+        .cx
+        .debug_bounds(selector)
+        .ok_or_else(|| format!("{selector} does not show"))?;
+    opened.cx.simulate_click(bounds.center(), Modifiers::none());
+    settle(opened.cx);
+    Ok(())
 }

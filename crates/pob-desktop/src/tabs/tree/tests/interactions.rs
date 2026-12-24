@@ -139,10 +139,7 @@ fn poe2_toolbar_alloc_mode_allocates_into_weapon_sets_and_ctrl_shift_click_is_re
 fn poe2_alloc_mode_clamps_when_weapon_set_count_drops(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
-        let select = opened
-            .tab
-            .read_with(opened.cx, |tab, _| tab.alloc_mode_select.select());
-        let assert_state = |opened: &Opened<'_>, sets: u32, mode: u32, label: &str| {
+        let assert_state = |opened: &Opened<'_>, sets: u32, mode: u32| {
             let count = opened
                 .session
                 .read_with(opened.cx, |s, _| s.build().map(|b| b.sets.weapon_set_count));
@@ -154,13 +151,6 @@ fn poe2_alloc_mode_clamps_when_weapon_set_count_drops(cx: &mut TestAppContext) {
             assert_eq!(
                 opened.app.read_with(opened.cx, |app, _| app.alloc_mode()),
                 mode
-            );
-            assert_eq!(
-                select.read_with(opened.cx, |s, _| (
-                    s.selected_index(),
-                    s.selected_label().map(str::to_owned)
-                )),
-                (Some(mode as usize), Some(label.to_owned()))
             );
         };
 
@@ -180,14 +170,14 @@ fn poe2_alloc_mode_clamps_when_weapon_set_count_drops(cx: &mut TestAppContext) {
 
         select_alloc_mode(&mut opened, 3);
         settle(opened.cx);
-        assert_state(&opened, 3, 3, "Set 3");
+        assert_state(&opened, 3, 3);
 
         // Removing the third weapon set clamps Set 3 -> Set 2 across TreeTab, selector, and app.
         opened.session.update(opened.cx, |session, cx| {
             session.run_edit(|session| session.set_custom_modifier_blocks(Vec::new()), cx);
         });
         settle(opened.cx);
-        assert_state(&opened, 2, 2, "Set 2");
+        assert_state(&opened, 2, 2);
 
         click_node(&mut opened, 2, MouseButton::Left, Modifiers::none())?;
         assert!(weapon_set_nodes(&opened, 1).contains(&2));
@@ -198,7 +188,7 @@ fn poe2_alloc_mode_clamps_when_weapon_set_count_drops(cx: &mut TestAppContext) {
             tab.set_alloc_mode(3, cx);
         });
         settle(opened.cx);
-        assert_state(&opened, 2, 2, "Set 2");
+        assert_state(&opened, 2, 2);
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

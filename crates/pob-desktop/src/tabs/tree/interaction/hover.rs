@@ -66,12 +66,7 @@ impl TreeTab {
         };
         let marks = &tree.build.marks;
         let mode = weapon_set(self.alloc_mode);
-        let finder = PathFinder::new(
-            &tree.build.graph,
-            &marks.allocated,
-            &marks.weapon_sets,
-            &marks.unconnected,
-        );
+        let finder = tree.build.finder();
         let trace_out = step_trace(&mut self.pointer.trace, hover, &tree.build.graph, |id| {
             finder.path_in(id, mode)
         });
@@ -84,7 +79,7 @@ impl TreeTab {
             &marks.annotations.anointed,
             &finder,
             mode,
-            self.power_report.hovered_node(),
+            self.power_report.previewed_node(),
         );
         self.pointer.hover = next_hover;
         self.sync_hover_diff(hover_meta, &mut next, cx);
@@ -166,6 +161,28 @@ impl TreeTab {
     }
 }
 
+/// The path that the list of the best passives counts to passive `id`. No path leads to a mastery
+/// before a passive next to it is allocated, so its path goes through the closest of them.
+pub(super) fn list_path(
+    finder: &PathFinder<'_>,
+    id: u32,
+    mode: Option<WeaponSet>,
+) -> Option<Vec<u32>> {
+    finder.path_in(id, mode).or_else(|| {
+        let node = finder.graph().node(id)?;
+        if node.kind != NodeStyle::Mastery {
+            return None;
+        }
+        let mut path = finder
+            .neighbors(id)
+            .filter_map(|next| finder.path_in(next, mode))
+            .filter(|path| !path.is_empty())
+            .min_by_key(Vec::len)?;
+        path.push(id);
+        Some(path)
+    })
+}
+
 fn step_trace(
     trace_slot: &mut Option<Trace>,
     hover: Option<(u32, gpui::Point<Pixels>)>,
@@ -189,7 +206,7 @@ fn step_trace(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "Hover marks combine graph, allocation, granted annotations, path finder, and report state."
+    reason = "Hover marks combine graph, allocation, granted annotations, path finder, and the row of the list."
 )]
 fn compute_hover_marks(
     effective_hover: Option<(u32, gpui::Point<Pixels>)>,
@@ -199,7 +216,7 @@ fn compute_hover_marks(
     anointed: &NodeSet,
     finder: &PathFinder<'_>,
     mode: Option<WeaponSet>,
-    report_hovered: Option<u32>,
+    previewed_row: Option<u32>,
 ) -> HoverCompute {
     let mut next = PointerMarks {
         tracing: trace_out.tracing,
@@ -235,11 +252,11 @@ fn compute_hover_marks(
     });
 
     if next.path.is_empty()
-        && let Some(report_id) = report_hovered
-        && let Some(report_path) = finder.path_in(report_id, mode)
-        && !report_path.is_empty()
+        && let Some(row_id) = previewed_row
+        && let Some(row_path) = list_path(finder, row_id, mode)
+        && !row_path.is_empty()
     {
-        next.path = report_path;
+        next.path = row_path;
     }
 
     (next_hover, next, hover_meta)

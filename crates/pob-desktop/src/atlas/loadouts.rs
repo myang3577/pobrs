@@ -1,4 +1,4 @@
-//! The loadout buttons of the atlas tree header, their right-click menu, and the rename dialog.
+//! The loadout buttons of the atlas tools, their right-click menu, and the rename dialog.
 
 use gpui::{
     AnyElement, AppContext, Context, Div, ElementId, Entity, Focusable, IntoElement, ParentElement,
@@ -6,11 +6,10 @@ use gpui::{
 };
 use pob_build::atlas::{AtlasTree, MAX_LOADOUTS};
 use pob_core::Game;
-use rubigo::{Button, IconName, MenuItem, Modal, TextInput, TextInputEvent, Theme};
+use rubigo::{Button, IconName, MenuItem, Modal, TextInput, TextInputEvent};
 
 use super::workspace::AtlasWorkspace;
 use crate::dialogs::form_helpers::labeled_field;
-use crate::widgets::colors;
 use crate::widgets::context_menu::{danger_entry, join_groups, object_menu, view_entry};
 
 /// The open rename dialog of a loadout.
@@ -94,7 +93,6 @@ impl AtlasWorkspace {
     /// The loadout buttons `1`–`3`, the active one pressed and filled in gold, and `+` while
     /// there are fewer than three.
     pub(super) fn render_loadout_buttons(tree: &AtlasTree, cx: &Context<Self>) -> Div {
-        let background = Theme::get(cx).colors.background;
         let game = tree.game;
         let count = tree.loadouts.len();
         let view = cx.entity().downgrade();
@@ -106,7 +104,6 @@ impl AtlasWorkspace {
             )
             .compact()
             .pressed(active)
-            .when(active, |button| button.text_color(background))
             .tooltip(loadout.name.clone())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.controller
@@ -117,7 +114,6 @@ impl AtlasWorkspace {
                 ElementId::Name(format!("atlas-loadout-menu-{index}").into()),
                 div()
                     .debug_selector(move || format!("atlas-loadout-{index}"))
-                    .when(active, |el| el.bg(colors::warn()))
                     .child(button),
                 move |_, _| loadout_menu(game, index, count, &menu_view),
             )

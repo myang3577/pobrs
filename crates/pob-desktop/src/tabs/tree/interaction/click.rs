@@ -4,8 +4,9 @@ use gpui::Context;
 use pob_build::{ClassChange, PassiveAttribute};
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
-use pob_tree_model::path::{PathFinder, accepts_trace_click};
+use pob_tree_model::path::accepts_trace_click;
 
+use super::hover::list_path;
 use super::weapon_set;
 use crate::header::keeps_nodes;
 use crate::tabs::tree::choices::attribute::{AttributeTarget, unlocked_attributes};
@@ -38,7 +39,7 @@ impl TreeTab {
     }
 
     /// Routes a left-click on node `id` in allocation mode `mode`.
-    pub(super) fn handle_node_click(&mut self, id: u32, mode: u32, cx: &mut Context<Self>) {
+    pub(crate) fn handle_node_click(&mut self, id: u32, mode: u32, cx: &mut Context<Self>) {
         self.choices.tattoo.target.close();
         let trace_nodes = self.active_trace_nodes();
         if !accepts_trace_click(trace_nodes.as_deref(), id) {
@@ -54,6 +55,21 @@ impl TreeTab {
             return;
         }
         self.apply_default_click(id, mode, trace_nodes.as_deref(), cx);
+    }
+
+    /// Allocates the path to the mastery `id` with the effect `effect_id`.
+    pub(crate) fn allocate_mastery(&self, id: u32, effect_id: u32, cx: &mut Context<Self>) {
+        let mode = self.alloc_mode;
+        let Some(tree) = &self.tree else {
+            return;
+        };
+        let finder = tree.build.finder();
+        let Some(path) = list_path(&finder, id, weapon_set(mode)) else {
+            return;
+        };
+        let edits = self.edits();
+        edits.allocate(id, path, mode, cx);
+        edits.set_mastery(id, effect_id, cx);
     }
 
     fn try_handle_class_click(&mut self, id: u32, cx: &mut Context<Self>) -> bool {
@@ -112,12 +128,7 @@ impl TreeTab {
         let marks = &tree.build.marks;
         let allocated = marks.allocated.contains(&id);
         let generation = self.session.read(cx).build_generation();
-        let finder = PathFinder::new(
-            &tree.build.graph,
-            &marks.allocated,
-            &marks.weapon_sets,
-            &marks.unconnected,
-        );
+        let finder = tree.build.finder();
         let ws = weapon_set(mode);
         let path_opt = trace_nodes
             .filter(|t| t.last() == Some(&id))
@@ -230,13 +241,7 @@ impl TreeTab {
         let Some(tree) = &self.tree else {
             return;
         };
-        let marks = &tree.build.marks;
-        let finder = PathFinder::new(
-            &tree.build.graph,
-            &marks.allocated,
-            &marks.weapon_sets,
-            &marks.unconnected,
-        );
+        let finder = tree.build.finder();
         let Some(click) = finder.click(id, weapon_set(mode), trace_nodes) else {
             return;
         };
@@ -319,12 +324,7 @@ impl TreeTab {
             });
             return;
         }
-        let finder = PathFinder::new(
-            &tree.build.graph,
-            &tree.build.marks.allocated,
-            &tree.build.marks.weapon_sets,
-            &tree.build.marks.unconnected,
-        );
+        let finder = tree.build.finder();
         let mode = self.alloc_mode;
         if let Some(click) = finder.click(id, weapon_set(mode), None) {
             self.choices.attribute.set_path_attribute(attr);

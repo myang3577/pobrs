@@ -1,6 +1,6 @@
 //! The Tree tab: the passive tree in the in-game art, with pan, zoom, the hover tooltip,
-//! allocation with path and Shift-trace previews, toolbar tools, overlays, node choice pickers,
-//! Power Report drawer, and the `PoE` 1 Timeless Jewel Finder.
+//! allocation with path and Shift-trace previews, floating tools, node choice pickers, the panel
+//! with the search and the best passives, and the `PoE` 1 Timeless Jewel Finder.
 
 pub mod canvas;
 pub(crate) mod choices;
@@ -37,8 +37,8 @@ use self::choices::ChoicesState;
 use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
-    ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, ZoomIn,
-    ZoomInFast, ZoomOut, ZoomOutFast, bind_keys,
+    ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT,
+    ToggleTreePanel, ZoomIn, ZoomInFast, ZoomOut, ZoomOutFast, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;
@@ -51,7 +51,7 @@ use self::raster::art_cache::TreeArtCache;
 use self::recipe::SpriteIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::timeless::TimelessFinderHost;
-use self::toolbar::alloc_mode::AllocModeSelectState;
+use self::toolbar::panel;
 use self::toolbar::power::NodePowerState;
 use self::toolbar::reset::ResetTreeState;
 use self::toolbar::spec_compare::SpecCompareState;
@@ -68,10 +68,12 @@ pub(crate) const EMPTY_TEXT: &str =
 /// Events emitted by [`TreeTab`] to the root shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TreeTabEvent {
-    /// User changed the `PoE` 2 passive allocation mode on the tree toolbar.
+    /// User changed the `PoE` 2 passive allocation mode in the floating tools.
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
+    /// User asked for the list of the best passives while the panel is closed.
+    OpenPanel,
     /// User chose "Edit jewel" in the menu of a socket: edit the build item with this ID.
     EditItem(u32),
 }
@@ -106,7 +108,6 @@ pub struct TreeTab {
     ring_clock: f64,
     ring_timer: Option<Task<()>>,
     pub(crate) alloc_mode: u32,
-    pub(crate) alloc_mode_select: AllocModeSelectState,
     pub(crate) sprite_icons: SpriteIcons,
 
     pub(crate) search: SearchState,
@@ -147,7 +148,14 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let initial_game = session.read(cx).active_game();
-        let search_input = cx.new(|cx| TextInput::search(window, cx).compact());
+        let search_input = cx.new(|cx| {
+            let input = TextInput::search(window, cx).placeholder("Find a passive");
+            if role.is_tab() {
+                input
+            } else {
+                input.compact()
+            }
+        });
         let specs = SpecSelectState::new(&session, Self::open_spec_manager, cx);
         let compare = SpecCompareState::new(
             |t: &mut Self| &mut t.compare,
@@ -156,7 +164,6 @@ impl TreeTab {
             cx,
         );
         let version = TreeVersionState::new(|t: &mut Self| &mut t.version, cx);
-        let alloc_mode_select = AllocModeSelectState::new(Self::on_alloc_mode_selected, cx);
         let power = NodePowerState::new(
             initial_game,
             window,
@@ -164,7 +171,7 @@ impl TreeTab {
             Self::on_power_settings_changed,
             cx,
         );
-        let power_report = PowerReportState::new(|t: &mut Self| &mut t.power_report, cx);
+        let power_report = PowerReportState::new(cx);
         let choices = ChoicesState::new(
             |t: &mut Self| &mut t.choices.attribute,
             |t: &mut Self| &mut t.choices.variant,
@@ -173,6 +180,11 @@ impl TreeTab {
             cx,
         );
         let mut subscriptions = wire_tab_subscriptions(&session, &search_input, window, cx);
+        if role.is_tab() {
+            let settings = session.read(cx).build_session().clone();
+            panel::restore(&settings, cx);
+            subscriptions.push(panel::observe(Self::on_panel_toggled, cx));
+        }
         if let TreeRole::Compare { compared, .. } | TreeRole::Compared(compared) = &role {
             subscriptions.push(cx.observe(compared, |tab, _, cx| {
                 tab.sync_compared_marks(cx);
@@ -203,7 +215,6 @@ impl TreeTab {
             ring_clock: 0.0,
             ring_timer: None,
             alloc_mode: 0,
-            alloc_mode_select,
             sprite_icons: SpriteIcons::default(),
             search: SearchState::default(),
             search_input,
@@ -305,36 +316,7 @@ impl TreeTab {
         cx.notify();
     }
 
-    fn on_power_settings_changed(&mut self, cx: &mut Context<Self>) {
-        self.refresh_power(cx);
-        self.refresh_overlay_marks();
-        cx.notify();
-    }
-
-    fn on_power_loaded(&mut self, cx: &mut Context<Self>) {
-        self.power_report.clear_hover();
-        self.refresh_overlay_marks();
-        cx.notify();
-    }
-
-    pub(crate) fn set_power_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
-        self.power.set_shown(shown, cx);
-        self.refresh_power(cx);
-        self.refresh_overlay_marks();
-        cx.notify();
-    }
-
-    pub(crate) fn refresh_power(&mut self, cx: &mut Context<Self>) {
-        self.power.refresh(
-            &self.session,
-            self.alloc_mode,
-            |t: &mut Self| &mut t.power,
-            Self::on_power_loaded,
-            cx,
-        );
-    }
-
-    /// Reapplies search, spec-compare, power heatmap, and power-report focus marks onto
+    /// Reapplies search, spec-compare, power heatmap, and selected-row marks onto
     /// `tree.build.marks` and bumps `base_revision` when anything changed.
     pub(crate) fn refresh_overlay_marks(&mut self) {
         let (spec_compare, compare_only_nodes) = self.spec_compare_overlay_and_views();
@@ -393,12 +375,7 @@ impl TreeTab {
         };
         self.mastery.sync(generation, build.is_some(), is_alloc);
         self.socket_popover.sync(generation, is_alloc);
-        self.power_report.sync(
-            generation,
-            self.power.metric(),
-            self.power.report_open(),
-            is_alloc,
-        );
+        self.sync_power_report(cx);
         self.compare.sync(
             &self.session,
             |t: &mut Self| &mut t.compare,

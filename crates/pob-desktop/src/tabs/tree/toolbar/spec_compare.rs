@@ -1,4 +1,5 @@
-//! Compare-spec checkbox, dropdown, and diff overlay computation.
+//! The button that compares the active tree set with another one, the select of that tree set, and
+//! diff overlay computation.
 
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, Task, div, prelude::*,
@@ -11,11 +12,11 @@ use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_tree_model::layout::TreeGraph;
 use pob_tree_model::overlay::SpecCompare;
 use pob_tree_model::scene::NodeSet;
-use rubigo::{Checkbox, Select, SelectEvent, Theme};
+use rubigo::{Button, IconName, Select, SelectEvent};
 use rustc_hash::FxHashMap;
 
 use super::spec_select::{MANAGE_TREES_LABEL, spec_list_text};
-use super::{compact_above_select, sync_select_labels};
+use super::{empty_select, sync_select_labels};
 use crate::session::SessionController;
 use crate::tabs::tree::model::cluster_node;
 
@@ -133,7 +134,7 @@ impl SpecCompareState {
         on_manage: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) -> Self {
-        let select = compact_above_select("tree-spec-compare-select", "Compared tree", cx);
+        let select = empty_select("tree-spec-compare-select", "Compared tree", cx);
         let select_ref = select.clone();
         let subscription = cx.subscribe(&select, move |view, _, event, cx| {
             if let SelectEvent::Change(index) = *event {
@@ -301,34 +302,31 @@ impl SpecCompareState {
         sync_select_labels(&self.select, &mut self.last_labels, labels, selected, cx);
     }
 
-    /// Renders `Compare:` checkbox and conditional compared-spec dropdown.
+    /// Whether the tree shows the differences from the compared tree set.
+    #[must_use]
+    pub(crate) const fn is_comparing(&self) -> bool {
+        self.comparing
+    }
+
+    /// The Compare button, and the select of the compared tree set while it is pressed.
     pub(crate) fn render<V: 'static>(
         &self,
-        on_toggle: impl Fn(&mut V, bool, &mut Context<V>) + 'static,
+        on_toggle: fn(&mut V, &mut Context<V>),
         cx: &Context<V>,
     ) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let entity = cx.entity().downgrade();
         div()
             .flex()
             .items_center()
-            .gap(px(5.))
+            .gap(px(6.))
             .child(
-                div()
-                    .text_size(theme.text.compact)
-                    .text_color(theme.colors.text)
-                    .child("Compare:"),
-            )
-            .child(
-                Checkbox::new("tree-spec-compare-toggle", "", self.comparing)
-                    .text_size(theme.text.compact)
-                    .on_change(move |checked, _, cx| {
-                        let checked = *checked;
-                        let _ = entity.update(cx, |view, cx| on_toggle(view, checked, cx));
-                    }),
+                Button::new("tree-spec-compare-toggle", "Compare")
+                    .icon(IconName::GitCompare)
+                    .pressed(self.comparing)
+                    .tooltip("Show the differences from another tree")
+                    .on_click(cx.listener(move |view, _, _, cx| on_toggle(view, cx))),
             )
             .when(self.comparing, |el| {
-                el.child(div().min_w(px(120.)).child(self.select.clone()))
+                el.child(div().w(px(150.)).child(self.select.clone()))
             })
     }
 }

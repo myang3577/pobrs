@@ -1,4 +1,4 @@
-//! The `Masters` tab of the sidebar (`PoE` 2): every Atlas Master with its keystones in their
+//! The `Masters` tab of the panel (`PoE` 2): every Atlas Master with its keystones in their
 //! four level rows. All Masters are active at once. A click picks a keystone, which replaces the
 //! other pick of its Master in the same row, or removes it; the pointer on a keystone shows its
 //! stats.
@@ -18,6 +18,7 @@ use rubigo::{FocusableRow, Theme, Tooltip};
 
 pub(super) use self::icons::MasterIcons;
 use super::labels::number_ranges;
+use super::sidebar::PADDING;
 use super::workspace::AtlasWorkspace;
 use crate::widgets::colors;
 use crate::widgets::form::toggle_button::ToggleButton;
@@ -39,7 +40,8 @@ impl AtlasWorkspace {
             .flex_col()
             .min_h_0()
             .gap(px(6.))
-            .p(px(10.))
+            .px(PADDING)
+            .pb(PADDING)
             .overflow_y_scroll()
             .text_size(theme.text.compact)
             .text_color(theme.colors.text_muted);
@@ -77,7 +79,7 @@ impl AtlasWorkspace {
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .child(caption(format!("LEVEL {row}"), cx))
+                    .child(caption(format!("Level {row}"), cx))
                     .child(
                         div()
                             .grid()
@@ -117,7 +119,7 @@ fn render_master_heading(
                 .justify_between()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.colors.text)
-                .child(master.name.to_ascii_uppercase())
+                .child(master.name.clone())
                 .child(format!("{used}/{MASTER_KEYSTONE_ROWS}")),
         )
         .child(master.description.clone())
@@ -195,7 +197,7 @@ fn render_hint(cx: &Context<AtlasWorkspace>) -> impl IntoElement {
         )
 }
 
-/// A muted caption in capitals, as `LEVEL 1`.
+/// A muted caption, as `Level 1`.
 fn caption(text: String, cx: &Context<AtlasWorkspace>) -> Div {
     let theme = Theme::get(cx);
     div()

@@ -1,132 +1,128 @@
-//! Power Report drawer displayed under the tree toolbar when `Show Power Report` is active.
+//! The list of the best passives in the panel of the tree page: its options, its rows, and the
+//! row that the user selected.
 
 mod focus;
+mod list;
 pub(crate) mod rows;
-mod table;
 
-use gpui::{
-    AnyElement, Context, Entity, FocusHandle, Hsla, IntoElement, ParentElement, ScrollHandle,
-    SharedString, Styled, Subscription, div, prelude::*, px, rgb,
-};
-use pob_build::{NodePowerResult, PowerMetric};
-use pob_core::Game;
-use pob_session::views::tree::nodes::TreeNodeView;
-use rubigo::{Checkbox, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
-use rustc_hash::FxHashMap;
+use gpui::{App, Context, FocusHandle, IntoElement, ScrollHandle};
+use pob_build::PowerMetric;
+use rubigo::{Menu, MenuItem};
 
-use self::rows::{
-    PowerReportFilter, PowerReportRow, PowerSortColumn, PowerTone, power_report_rows,
-};
-use crate::tabs::tree::toolbar::power_stats::metric_label;
-use crate::widgets::colors;
+pub(crate) use self::list::PowerListActions;
+use self::rows::{PowerReportFilter, PowerReportRow, PowerSort, RowId};
+use crate::widgets::context_menu::{join_groups, view_action};
 use crate::widgets::input::focus_within::FocusTargets;
-use rubigo::TextTooltip;
 
-/// Tracks the focused row along with its allocated state when focused so allocation edits clear
-/// focus even after undo.
+/// The number of rows that the list shows at first, and that `Show more` adds.
+const ROW_STEP: usize = 40;
+
+/// The selected row, with the allocation of its passive at that time. A change of the allocation
+/// ends the selection, also after an undo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FocusedNode {
-    node_id: u32,
+struct FocusedRow {
+    row: RowId,
     allocated: bool,
 }
 
-const COL_TYPE: f32 = 74.0;
-const COL_NAME: f32 = 344.0;
-const COL_POWER: f32 = 96.0;
-const COL_POINTS: f32 = 60.0;
-const COL_PER_POINT: f32 = 84.0;
-/// The width of the table; a narrower drawer scrolls it horizontally.
-const TABLE_WIDTH: f32 = COL_TYPE + COL_NAME + COL_POWER + COL_POINTS + COL_PER_POINT;
+/// The rows of the list depend on these values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RowsKey {
+    /// The count of the results and the revision of the shown tree.
+    source: (u64, u64),
+    has_result: bool,
+    options: ListOptions,
+}
 
-/// Interactive state of the Power Report drawer.
+/// The choices of the options menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ListOptions {
+    pub(crate) filter: PowerReportFilter,
+    pub(crate) sort: PowerSort,
+    pub(crate) show_masteries: bool,
+}
+
+impl Default for ListOptions {
+    fn default() -> Self {
+        Self {
+            filter: PowerReportFilter::default(),
+            sort: PowerSort::default(),
+            show_masteries: true,
+        }
+    }
+}
+
+/// The state of the list of the best passives.
 pub(crate) struct PowerReportState {
-    filter: PowerReportFilter,
-    show_masteries: bool,
-    sort: Option<PowerSortColumn>,
-    focused: Option<FocusedNode>,
+    options: ListOptions,
+    rows: Vec<PowerReportRow>,
+    rows_key: Option<RowsKey>,
+    /// The number of rows that show.
+    row_limit: usize,
+    focused: Option<FocusedRow>,
     hovered: Option<u32>,
     scope: (u64, PowerMetric, bool),
-    filter_select: Entity<Select>,
     scroll_handle: ScrollHandle,
     /// The keyboard focus of the rows, whose page keys scroll them.
     rows_focus: FocusHandle,
-    /// The rows of nodes, by node ID.
-    row_focus: FocusTargets<u32>,
-    _subscription: Subscription,
+    row_focus: FocusTargets<RowId>,
 }
 
 impl PowerReportState {
-    /// Creates the power report state and its filter selector.
-    pub(crate) fn new<V: 'static>(access: fn(&mut V) -> &mut Self, cx: &mut Context<V>) -> Self {
-        let entries = vec![
-            SelectEntry::option("Show Unallocated"),
-            SelectEntry::option("Show Unallocated & Clusters"),
-            SelectEntry::option("Show Allocated"),
-        ];
-        let filter_select = cx.new(|cx| {
-            Select::new("power-report-filter", entries, cx)
-                .aria_label("Power report filter")
-                .placement(SelectPlacement::Above)
-                .compact()
-                .selected(Some(0))
-        });
-        let subscription = cx.subscribe(&filter_select, move |view, _, event, cx| {
-            if let SelectEvent::Change(index) = *event {
-                let state = access(view);
-                state.filter = PowerReportFilter::from_index(index);
-                state.sort = Some(PowerSortColumn::Power);
-                cx.notify();
-            }
-        });
+    pub(crate) fn new(cx: &App) -> Self {
         Self {
-            filter: PowerReportFilter::Unallocated,
-            show_masteries: true,
-            sort: None,
+            options: ListOptions::default(),
+            rows: Vec::new(),
+            rows_key: None,
+            row_limit: ROW_STEP,
             focused: None,
             hovered: None,
             scope: (0, PowerMetric::OffenseDefense, false),
-            filter_select,
             scroll_handle: ScrollHandle::new(),
             rows_focus: cx.focus_handle(),
             row_focus: FocusTargets::default(),
-            _subscription: subscription,
         }
     }
 
-    /// Node ID currently focused by clicking a report row (for the canvas pink focus ring).
+    /// The passive of the selected row, which has a ring on the tree.
     #[must_use]
     pub(crate) fn focused_node(&self) -> Option<u32> {
-        self.focused.map(|f| f.node_id)
+        self.focused.map(|focused| focused.row.node_id)
     }
 
-    /// Node ID currently hovered in the report table (for canvas path preview).
+    /// The passive whose path the tree shows: the hovered row, else the selected row.
+    #[must_use]
+    pub(crate) fn previewed_node(&self) -> Option<u32> {
+        self.hovered.or_else(|| self.focused_node())
+    }
+
+    /// The passive of the hovered row.
     #[must_use]
     pub(crate) const fn hovered_node(&self) -> Option<u32> {
         self.hovered
     }
 
-    /// Sets the focused node when the user clicks a report row.
-    pub(crate) fn set_focused(&mut self, node_id: u32, allocated: bool) {
-        self.focused = Some(FocusedNode { node_id, allocated });
+    /// Selects `row`, whose passive is `allocated` now.
+    pub(crate) const fn set_focused(&mut self, row: RowId, allocated: bool) {
+        self.focused = Some(FocusedRow { row, allocated });
     }
 
-    /// Sets the hovered report row node ID.
-    pub(crate) fn set_hovered(&mut self, node_id: Option<u32>) {
+    pub(crate) const fn set_hovered(&mut self, node_id: Option<u32>) {
         self.hovered = node_id;
     }
 
-    /// Clears the canvas focus ring (for example on Escape).
-    pub(crate) fn clear_focus(&mut self) -> bool {
+    /// Ends the selection, for example on Escape.
+    pub(crate) const fn clear_focus(&mut self) -> bool {
         self.focused.take().is_some()
     }
 
-    /// Clears hover preview when node power recalculates.
-    pub(crate) fn clear_hover(&mut self) {
+    /// Ends the hover when other rows show.
+    pub(crate) const fn clear_hover(&mut self) {
         self.hovered = None;
     }
 
-    /// Resets focus/hover when build generation, metric, open state, or focused node allocation
-    /// changes.
+    /// Ends the selection and the hover when the build, the stat, the list, or the allocation of
+    /// the selected passive changes.
     pub(crate) fn sync(
         &mut self,
         generation: u64,
@@ -137,282 +133,87 @@ impl PowerReportState {
         let next_scope = (generation, metric.clone(), open);
         if self.scope != next_scope {
             self.scope = next_scope;
+            self.row_limit = ROW_STEP;
             self.focused = None;
             self.hovered = None;
         }
         if let Some(focus) = self.focused
-            && is_allocated(focus.node_id) != focus.allocated
+            && is_allocated(focus.row.node_id) != focus.allocated
         {
             self.focused = None;
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn set_filter(&mut self, filter: PowerReportFilter, cx: &mut gpui::App) {
-        self.filter = filter;
-        self.sort = Some(PowerSortColumn::Power);
-        self.filter_select
-            .update(cx, |s, cx| s.set_selected(Some(filter.index()), cx));
+    /// Builds the rows again with `build` when the results, the tree, or the options changed.
+    /// `source` is the count of the results and the revision of the shown tree, and `has_result`
+    /// tells whether there is a result to list.
+    pub(crate) fn sync_rows(
+        &mut self,
+        source: (u64, u64),
+        has_result: bool,
+        build: impl FnOnce(ListOptions) -> Vec<PowerReportRow>,
+    ) {
+        let key = RowsKey {
+            source,
+            has_result,
+            options: self.options,
+        };
+        if self.rows_key != Some(key) {
+            self.rows_key = Some(key);
+            self.rows = build(self.options);
+        }
     }
 
-    #[cfg(test)]
-    pub(crate) fn set_show_masteries(&mut self, show: bool) {
-        self.show_masteries = show;
-        self.sort = Some(PowerSortColumn::Power);
+    /// The rows that show now.
+    pub(crate) fn shown_rows(&self) -> &[PowerReportRow] {
+        &self.rows[..self.rows.len().min(self.row_limit)]
     }
 
-    /// Renders the 194 px drawer below `.tree-toolbar`.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "Power report needs game, power state, node maps, and focus/hover callbacks."
-    )]
-    pub(crate) fn render<V: 'static>(
+    pub(crate) fn set_options(&mut self, options: ListOptions) {
+        self.options = options;
+        self.row_limit = ROW_STEP;
+        self.scroll_handle.set_offset(gpui::Point::default());
+    }
+
+    pub(crate) const fn options(&self) -> ListOptions {
+        self.options
+    }
+
+    /// The menu with the order and the filters of the list.
+    pub(crate) fn render_options<V: 'static>(
         &self,
-        game: Game,
-        metric: &PowerMetric,
-        loading: bool,
-        error: Option<&str>,
-        result: Option<&NodePowerResult>,
-        nodes: &FxHashMap<u32, TreeNodeView>,
-        cluster_nodes: &FxHashMap<u32, TreeNodeView>,
-        access: fn(&mut V) -> &mut Self,
-        on_focus: impl Fn(&mut V, u32, bool, &mut Context<V>) + Clone + 'static,
-        on_hover: impl Fn(&mut V, Option<u32>, &mut Context<V>) + Clone + 'static,
-        cx: &Context<V>,
-    ) -> AnyElement {
-        let theme = Theme::get(cx);
-        let label = metric_label(game, metric);
-        let notice = header_notice(&label, loading, error, result);
-        let is_error = error.is_some()
-            && !loading
-            && !matches!(
-                result.map(|r| &r.request.metric),
-                Some(PowerMetric::OffenseDefense)
-            );
-        let rows = result
-            .filter(|r| !matches!(r.request.metric, PowerMetric::OffenseDefense))
-            .map_or_default(|r| {
-                power_report_rows(
-                    r,
-                    nodes,
-                    cluster_nodes,
-                    self.filter,
-                    self.show_masteries,
-                    self.sort,
-                )
-            });
-
-        let header = self.render_header(notice, is_error, access, cx);
-        let table_header = self.render_sort_header(&label, access, cx);
-        let focused_id = self.focused_node();
-        let row_elements: Vec<AnyElement> = rows
-            .iter()
-            .enumerate()
-            .map(|(ix, row)| {
-                render_row(
-                    ix,
-                    row,
-                    !row.cluster && focused_id == Some(row.node_id),
-                    &self.row_focus,
-                    on_focus.clone(),
-                    on_hover.clone(),
-                    cx,
-                )
-            })
-            .collect();
-
-        div()
-            .id("power-report-panel")
-            .flex()
-            .flex_col()
-            .gap(px(3.))
-            .w_full()
-            .max_w(px(700.))
-            .h(px(194.))
-            .px(px(8.))
-            .pt(px(3.))
-            .pb(px(5.))
-            .bg(theme.colors.surface)
-            .border_t_1()
-            .border_color(theme.colors.hairline)
-            .text_size(theme.text.compact)
-            .text_color(theme.colors.text)
-            .child(header)
-            .child(self.render_table_shell(table_header, row_elements))
-            .into_any_element()
-    }
-
-    fn render_header<V: 'static>(
-        &self,
-        notice: String,
-        is_error: bool,
         access: fn(&mut V) -> &mut Self,
         cx: &Context<V>,
-    ) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let show_masteries = self.show_masteries;
-        let masteries_entity = cx.entity().downgrade();
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                div()
-                    .text_color(if is_error {
-                        colors::danger()
-                    } else {
-                        theme.colors.text
-                    })
-                    .child(notice),
-            )
-            .child(
-                div()
-                    .ml_auto()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(
-                        Checkbox::new("power-report-masteries", "Show Masteries:", show_masteries)
-                            .label_before()
-                            .text_size(theme.text.compact)
-                            .on_change(move |checked, _, cx| {
-                                let checked = *checked;
-                                let _ = masteries_entity.update(cx, |view, cx| {
-                                    let state = access(view);
-                                    state.show_masteries = checked;
-                                    state.sort = Some(PowerSortColumn::Power);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(div().w(px(185.)).child(self.filter_select.clone())),
-            )
-    }
-}
-
-fn header_notice(
-    label: &str,
-    loading: bool,
-    error: Option<&str>,
-    result: Option<&NodePowerResult>,
-) -> String {
-    if result.is_some_and(|r| matches!(r.request.metric, PowerMetric::OffenseDefense)) {
-        return format!("\"{label}\" not supported.  Select a specific stat from the dropdown.");
-    }
-    if loading {
-        return "Building Power Report...".to_owned();
-    }
-    if let Some(err) = error {
-        return format!("Power report failed: {err}");
-    }
-    if result.is_none() {
-        return "Building Tree...".to_owned();
-    }
-    "Click to focus node on tree".to_owned()
-}
-
-fn tone_color(tone: PowerTone, theme: &Theme) -> Hsla {
-    match tone {
-        PowerTone::Positive => colors::ok(),
-        PowerTone::Negative => colors::danger(),
-        PowerTone::Neutral => theme.colors.text_muted,
-    }
-}
-
-fn render_row<V: 'static>(
-    ix: usize,
-    row: &PowerReportRow,
-    is_focused: bool,
-    row_focus: &FocusTargets<u32>,
-    on_focus: impl Fn(&mut V, u32, bool, &mut Context<V>) + 'static,
-    on_hover: impl Fn(&mut V, Option<u32>, &mut Context<V>) + 'static,
-    cx: &Context<V>,
-) -> AnyElement {
-    let theme = Theme::get(cx);
-    let node_id = row.node_id;
-    let allocated = row.allocated;
-    let is_cluster = row.cluster;
-    let tip_text: SharedString = row.stats.join("\n").into();
-    let click_entity = cx.entity().downgrade();
-    let hover_entity = cx.entity().downgrade();
-
-    let mut line = div()
-        .id(("power-report-row", ix))
-        .flex()
-        .items_center()
-        .w_full()
-        .min_w(px(TABLE_WIDTH))
-        .border_b_1()
-        .border_color(colors::border())
-        .when(is_focused, |el| {
-            el.bg(rgb(0x0014_1416))
-                .border_l_2()
-                .border_color(rgb(0xff_4f_d8))
-        })
-        .hover(|style| style.bg(rgb(0x0014_1416)))
-        .child(
-            div()
-                .w(px(COL_TYPE))
-                .flex_shrink_0()
-                .px(px(6.))
-                .py(px(2.))
-                .text_color(theme.colors.text_muted)
-                .child(row.node_type),
-        )
-        .child(
-            div()
-                .id(("power-report-node", ix))
-                .w(px(COL_NAME))
-                .flex_shrink_0()
-                .px(px(6.))
-                .py(px(2.))
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .when(!tip_text.is_empty(), |el| {
-                    el.tooltip(move |_, cx| {
-                        let text = tip_text.clone();
-                        cx.new(|_| TextTooltip(text)).into()
-                    })
+    ) -> impl IntoElement + use<V> {
+        let options = self.options;
+        let view = cx.entity().downgrade();
+        Menu::new("power-list-options", "Options", move |_, _| {
+            let entry = |label: &'static str, checked: bool, next: ListOptions| {
+                view_action(label, &view, move |view: &mut V, _, cx| {
+                    access(view).set_options(next);
+                    cx.notify();
                 })
-                .child(row.name.clone()),
-        )
-        .child(metric_cell(
-            COL_POWER,
-            &row.power_text,
-            tone_color(row.power_tone, theme),
-        ))
-        .child(metric_cell(COL_POINTS, &row.points_text, theme.colors.text))
-        .child(metric_cell(
-            COL_PER_POINT,
-            &row.per_point_text,
-            tone_color(row.per_point_tone, theme),
-        ));
-
-    if !is_cluster {
-        line = row_focus
-            .track(&node_id, line, cx)
-            .0
-            .cursor_pointer()
-            .on_hover(move |hovered, _, cx| {
-                let target = (*hovered).then_some(node_id);
-                let _ = hover_entity.update(cx, |view, cx| on_hover(view, target, cx));
-            })
-            .on_click(move |_, _, cx| {
-                let _ = click_entity.update(cx, |view, cx| on_focus(view, node_id, allocated, cx));
+                .checked(checked)
+            };
+            let sorts = PowerSort::ALL.map(|(sort, label)| {
+                entry(label, sort == options.sort, ListOptions { sort, ..options })
             });
+            let filters = PowerReportFilter::ALL.map(|(filter, label)| {
+                entry(
+                    label,
+                    filter == options.filter,
+                    ListOptions { filter, ..options },
+                )
+            });
+            let masteries: MenuItem = entry(
+                "Masteries",
+                options.show_masteries,
+                ListOptions {
+                    show_masteries: !options.show_masteries,
+                    ..options
+                },
+            );
+            join_groups([sorts.into(), filters.into(), vec![masteries]])
+        })
     }
-    line.into_any_element()
-}
-
-fn metric_cell(width: f32, text: &str, color: Hsla) -> impl IntoElement {
-    div()
-        .w(px(width))
-        .flex_shrink_0()
-        .px(px(6.))
-        .py(px(2.))
-        .flex()
-        .justify_end()
-        .text_color(color)
-        .child(text.to_owned())
 }

@@ -1,35 +1,32 @@
-//! Node power heatmap controls (`Show Node Power`, depth selector, stat selector, report toggle)
-//! and background computation.
+//! The node power: how much each passive adds to a stat. The heat map on the tree and the list of
+//! the best passives show it. The calculation of a real build takes up to two seconds and repeats
+//! after each edit, so it runs only while one of them shows.
 
-use gpui::{
-    App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
-    WindowId, div, prelude::*, px,
-};
+use gpui::{App, Context, Entity, Subscription, Window, WindowId, prelude::*};
 use pob_build::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_tree_model::layout::TreeGraph;
 use pob_tree_model::overlay::PowerHeatmap;
-use rubigo::{
-    Button, Checkbox, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
-    Theme, ToastId, Toasts,
-};
+use rubigo::{Select, SelectEntry, SelectEvent, TextInput, TextInputEvent, ToastId, Toasts};
 
+use super::panel;
 use super::power_stats::{PowerStatOption, power_stat_options};
 use crate::session::{CancelableTask, SessionController};
-use crate::widgets::colors;
-use rubigo::TextTooltip;
 
 /// The toast while the power report builds. The calculation reports no progress, so it has no
 /// percent.
 const BUILDING_MESSAGE: &str = "Building Power Report...";
 
-/// Help tooltip for the `Show Node Power:` checkbox.
-pub(crate) const SHOW_POWER_HELP: &str = "When enabled, an estimate of the offensive and defensive strength of\n\
-each unallocated passive is calculated and displayed visually.\n\
-Brighter nodes are stronger. Nodes without a gain are black.\n\
-Offensive power shows as orange, defensive power and a single stat as blue.";
+/// The stat of the list until the user picks one: Full DPS, or the damage of the main skill in a
+/// build without skills in Full DPS.
+const DAMAGE_STAT: &str = "FullDPS";
 
-const DEPTH_HELP: &str = "Limit of Node distance to search (lower = faster)";
+/// The stats that have a button, with their labels.
+pub(super) const STAT_PICKS: [(&str, &str); 3] = [
+    ("Damage", DAMAGE_STAT),
+    ("Hit pool", "TotalEHP"),
+    ("Life", "Life"),
+];
 
 /// Search depth setting for node power calculation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,26 +91,31 @@ struct PowerKey {
 /// State and controls of the node power heatmap.
 pub(crate) struct NodePowerState {
     game: Game,
-    shown: bool,
-    depth: PowerDepth,
+    /// Whether the tree shows the heat map.
+    heatmap_shown: bool,
+    /// Whether the user asked for the list of the best passives.
+    list_open: bool,
+    pub(super) depth: PowerDepth,
     metric: PowerMetric,
-    report_open: bool,
     loading: bool,
     /// The window that shows the toast.
     window: WindowId,
     /// The toast while the report builds.
     toast: Option<ToastId>,
     error: Option<String>,
+    /// The last result. It stays while the next result of an edited build calculates.
     result: Option<NodePowerResult>,
+    /// Counts the results, so that the list knows when to build its rows again.
+    result_count: u64,
     /// The heatmap of the last result. It stays while the next result of an edited build
     /// calculates, so that the tree does not flash.
     heatmap: Option<PowerHeatmap>,
     key: Option<PowerKey>,
     task: Option<CancelableTask>,
     stat_options: Vec<PowerStatOption>,
-    depth_select: Entity<Select>,
-    custom_depth_input: Entity<TextInput>,
-    stat_select: Entity<Select>,
+    pub(super) depth_select: Entity<Select>,
+    pub(super) custom_depth_input: Entity<TextInput>,
+    pub(super) stat_select: Entity<Select>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -137,12 +139,10 @@ impl NodePowerState {
         let depth_select = cx.new(|cx| {
             Select::new("node-power-depth", depth_entries, cx)
                 .aria_label("Node power depth")
-                .placement(SelectPlacement::Above)
-                .compact()
                 .selected(Some(depth.dropdown_index()))
         });
         let custom_depth_input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).compact();
+            let mut input = TextInput::new(window, cx);
             input.set_text("0", cx);
             input
         });
@@ -154,8 +154,6 @@ impl NodePowerState {
         let stat_select = cx.new(|cx| {
             Select::new("node-power-stat", stat_entries, cx)
                 .aria_label("Node power stat")
-                .placement(SelectPlacement::Above)
-                .compact()
                 .selected(Some(0))
         });
 
@@ -170,15 +168,16 @@ impl NodePowerState {
 
         Self {
             game,
-            shown: false,
+            heatmap_shown: false,
+            list_open: false,
             depth,
             metric: PowerMetric::OffenseDefense,
-            report_open: false,
             loading: false,
             window: window.window_handle().window_id(),
             toast: None,
             error: None,
             result: None,
+            result_count: 0,
             heatmap: None,
             key: None,
             task: None,
@@ -190,9 +189,22 @@ impl NodePowerState {
         }
     }
 
+    /// Whether the user asked for the list of the best passives.
     #[must_use]
-    pub(crate) const fn report_open(&self) -> bool {
-        self.report_open
+    pub(crate) const fn list_open(&self) -> bool {
+        self.list_open
+    }
+
+    /// Whether the tree shows the heat map.
+    #[must_use]
+    pub(crate) const fn heatmap_shown(&self) -> bool {
+        self.heatmap_shown
+    }
+
+    /// The number of the last result. Another number means other results.
+    #[must_use]
+    pub(crate) const fn result_count(&self) -> u64 {
+        self.result_count
     }
 
     #[must_use]
@@ -222,7 +234,9 @@ impl NodePowerState {
 
     /// Updates the heatmap from the last result, on the tree as the build shows it.
     pub(crate) fn sync_heatmap(&mut self, graph: &TreeGraph) {
-        if let Some(result) = &self.result {
+        if !self.heatmap_shown {
+            self.heatmap = None;
+        } else if let Some(result) = self.result.as_ref().filter(|_| !self.loading) {
             self.heatmap = Some(PowerHeatmap::new(result, graph));
         }
     }
@@ -251,29 +265,24 @@ impl NodePowerState {
         self.clear_result(cx);
     }
 
-    /// Toggles whether node power is shown. Hiding closes the power report and clears errors.
-    pub(crate) fn set_shown(&mut self, shown: bool, cx: &mut App) {
-        self.shown = shown;
-        if !shown {
-            self.report_open = false;
-            self.error = None;
-            self.clear_result(cx);
+    /// Shows or hides the heat map on the tree.
+    pub(crate) const fn set_heatmap_shown(&mut self, shown: bool) {
+        self.heatmap_shown = shown;
+    }
+
+    /// Opens or closes the list of the best passives. The list needs one stat, so it opens with
+    /// the damage when the heat map shows the offense and the defense.
+    pub(crate) fn set_list_open(&mut self, open: bool, cx: &mut App) {
+        self.list_open = open;
+        if open && self.metric == PowerMetric::OffenseDefense {
+            self.select_metric(PowerMetric::Stat(DAMAGE_STAT.to_owned()), cx);
         }
     }
 
-    /// Toggles the power report drawer open or closed.
-    pub(crate) fn toggle_report(&mut self) {
-        if self.shown {
-            self.report_open = !self.report_open;
-        }
-    }
-
-    /// Selects a metric by index (used in tests and stat selector).
-    #[cfg(test)]
+    /// Selects `metric`, if the game has it.
     pub(crate) fn select_metric(&mut self, metric: PowerMetric, cx: &mut App) {
         if let Some(ix) = self.stat_options.iter().position(|o| o.metric == metric) {
             self.metric = metric;
-            self.shown = true;
             self.stat_select
                 .update(cx, |select, cx| select.set_selected(Some(ix), cx));
         }
@@ -291,6 +300,7 @@ impl NodePowerState {
         self.key = None;
         self.task = None;
         self.loading = false;
+        self.error = None;
         self.result = None;
         self.heatmap = None;
         self.sync_toast(cx);
@@ -323,7 +333,8 @@ impl NodePowerState {
             self.clear_result(cx);
             return;
         };
-        if !self.shown || !build.evaluated {
+        let is_needed = self.heatmap_shown || (self.list_open && panel::is_open(cx));
+        if !is_needed || !build.evaluated {
             self.clear_result(cx);
             return;
         }
@@ -346,11 +357,11 @@ impl NodePowerState {
         });
         if !same_request {
             self.heatmap = None;
+            self.result = None;
         }
         self.key = Some(next_key.clone());
         self.loading = true;
         self.error = None;
-        self.result = None;
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let query = session_ref.query(
@@ -366,6 +377,7 @@ impl NodePowerState {
                     return;
                 }
                 state.loading = false;
+                state.result_count += 1;
                 state.sync_toast(cx);
                 match computed {
                     Ok(result) => {
@@ -388,93 +400,6 @@ impl NodePowerState {
     #[cfg(test)]
     pub(crate) fn running_cancel_token(&self) -> Option<CancelToken> {
         self.task.as_ref().map(|task| task.cancel_token().clone())
-    }
-
-    /// Renders the node power control group inside `.tree-toolbar`.
-    pub(crate) fn render<V: 'static>(
-        &self,
-        on_toggle_shown: impl Fn(&mut V, bool, &mut Context<V>) + 'static,
-        on_toggle_report: impl Fn(&mut V, &mut Context<V>) + 'static,
-        cx: &Context<V>,
-    ) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let shown = self.shown;
-        let report_open = self.report_open;
-        let report_label = if report_open {
-            "Hide Power Report"
-        } else {
-            "Show Power Report"
-        };
-        let is_custom = matches!(self.depth, PowerDepth::Custom(_));
-        let toggle_entity = cx.entity().downgrade();
-        let report_entity = cx.entity().downgrade();
-
-        div()
-            .id("node-power-group")
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .child(
-                div()
-                    .id("node-power-toggle-wrap")
-                    .flex()
-                    .items_center()
-                    .gap(px(5.))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| TextTooltip(SharedString::from(SHOW_POWER_HELP)))
-                            .into()
-                    })
-                    .child(
-                        div()
-                            .text_size(theme.text.compact)
-                            .text_color(theme.colors.text)
-                            .child("Show Node Power:"),
-                    )
-                    .child(
-                        Checkbox::new("node-power-toggle", "", shown)
-                            .text_size(theme.text.compact)
-                            .on_change(move |checked, _, cx| {
-                                let checked = *checked;
-                                let _ = toggle_entity.update(cx, |view, cx| {
-                                    on_toggle_shown(view, checked, cx);
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                div()
-                    .id("node-power-depth-wrap")
-                    .w(px(74.))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| TextTooltip(SharedString::from(DEPTH_HELP)))
-                            .into()
-                    })
-                    .child(self.depth_select.clone()),
-            )
-            .when(is_custom, |el| {
-                el.child(div().w(px(48.)).child(self.custom_depth_input.clone()))
-            })
-            .when(shown, |el| {
-                el.child(div().w(px(160.)).child(self.stat_select.clone()))
-                    .child(
-                        Button::new("node-power-report-toggle", report_label)
-                            .compact()
-                            .text_size(theme.text.compact)
-                            .on_click(move |_, _, cx| {
-                                let _ = report_entity.update(cx, |view, cx| {
-                                    on_toggle_report(view, cx);
-                                });
-                            }),
-                    )
-            })
-            .when_some(self.error.as_ref(), |el, err| {
-                el.child(
-                    div()
-                        .text_size(theme.text.compact)
-                        .text_color(colors::danger())
-                        .child(format!("Power failed: {err}")),
-                )
-            })
     }
 }
 
@@ -522,7 +447,6 @@ fn wire_power_subscriptions<V: 'static>(
         let state = access(view);
         if let Some(opt) = state.stat_options.get(index) {
             state.metric = opt.metric.clone();
-            state.shown = true;
             on_changed(view, cx);
         }
     });
