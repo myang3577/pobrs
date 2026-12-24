@@ -1,7 +1,8 @@
-//! GPUI interaction tests of the Craft page: the item header, the crafting methods, the history,
-//! and the way to and from the build.
+//! GPUI interaction tests of the Craft page: the item header, the crafting methods, the modifier
+//! pool, the history, and the way to and from the build.
 
 mod header;
+mod modifiers;
 mod steps;
 mod transfer;
 

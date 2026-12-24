@@ -4,6 +4,7 @@
 use gpui::{AnyView, App, AppContext, Entity, Render, Window};
 use rubigo::IconName;
 
+use super::modifiers::Modifiers;
 use super::state::CraftState;
 use super::steps::StepByStep;
 
@@ -38,8 +39,7 @@ impl Part {
 }
 
 /// The parts in the order of the switch.
-pub(super) const PARTS: &[Part] = &[Part::of::<StepByStep>(
-    "steps",
-    "Step by step",
-    IconName::Hammer,
-)];
+pub(super) const PARTS: &[Part] = &[
+    Part::of::<StepByStep>("steps", "Step by step", IconName::Hammer),
+    Part::of::<Modifiers>("modifiers", "Modifiers", IconName::ListTree),
+];
