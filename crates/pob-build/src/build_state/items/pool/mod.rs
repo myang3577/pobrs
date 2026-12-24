@@ -18,12 +18,13 @@ use pob_core::build_xml::RawItem;
 
 pub use self::compare::{ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot};
 pub use self::equipped::{EquippedSlot, first_equipped_slots};
+use self::slot_fit::leave_refused_slots;
 pub(super) use self::slot_fit::{active_set_slots, tree_socket_accepts, validate_item_slot};
 pub use self::slot_fit::{compatible_build_item_slots, compatible_item_slots};
 use self::slots::checked_slot;
 pub use self::slots::{equip_slots, equipment_slots};
-use super::controls::find_item_ref;
-use super::{assign_item_slot, new_raw_item, next_item_id};
+use super::controls::{find_item_mut, find_item_ref};
+use super::{apply_item_text_update, assign_item_slot, new_raw_item, next_item_id};
 use crate::BuildError;
 use crate::build_state::BuildState;
 use crate::build_state::edit::not_found;
@@ -43,6 +44,24 @@ impl BuildState {
             let next_id = next_item_id(doc);
             doc.items.push(new_raw_item(next_id, &trimmed_text));
             Ok(next_id)
+        })
+    }
+
+    /// Replaces the text of the item `item_id` of the build. The item leaves the slots and tree
+    /// sockets that do not accept the new text.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active, the build has no such item, or `raw_text` is empty.
+    pub fn set_item_text(&mut self, item_id: u32, raw_text: &str) -> Result<(), BuildError> {
+        self.recorded(|state| {
+            let text = state.entered_item_text(raw_text)?;
+            let game_data = state.game_data_shared(state.active_build_ref()?.game);
+            let item = find_item_mut(state, item_id)?;
+            apply_item_text_update(item, &text);
+            let item = item.clone();
+            leave_refused_slots(state.active_build_mut()?, game_data.as_deref(), &item);
+            Ok(())
         })
     }
 

@@ -263,7 +263,9 @@ pub(in crate::build_state) fn new_item_lines(game: Game, base: &BaseItemDef) -> 
 }
 
 impl BaseItemOption {
-    fn from_def(def: &BaseItemDef, data: &GameDataBundle) -> Self {
+    /// The option for the base `def` of `data`.
+    #[must_use]
+    pub fn from_def(def: &BaseItemDef, data: &GameDataBundle) -> Self {
         let same_name: Vec<_> = data.bases_by_name(&def.name).collect();
         let visible: Vec<_> = same_name.iter().filter(|base| !base.hidden).collect();
         let label = if visible.len() > 1 {

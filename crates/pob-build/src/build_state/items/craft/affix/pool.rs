@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_craft::pool::{ItemTags, influence_tags, spawn_weight};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 use pob_format::search::SearchQuery;
 use pob_poe1::item::ParsedItem;
@@ -194,18 +195,20 @@ fn insert_influence_tags(base: &BaseItemDef, influences: &[String], tags: &mut E
         let Some(key) = influence_key(display) else {
             continue;
         };
-        if let Some(tag) = base.influence_tags.get(key) {
+        for tag in influence_tags(base, key) {
             tags.all.insert(tag.clone());
-            tags.influence.insert(tag.clone());
-            continue;
+            tags.influence.insert(tag);
         }
-        for base_tag in &base.tags {
-            if base_tag != "default" {
-                let fallback = format!("{base_tag}_{key}");
-                tags.all.insert(fallback.clone());
-                tags.influence.insert(fallback);
-            }
-        }
+    }
+}
+
+impl ItemTags<&str> for EffectiveItemTags {
+    fn has(&self, tag: &str) -> bool {
+        self.all.contains(tag)
+    }
+
+    fn is_influence_tag(&self, tag: &str) -> bool {
+        self.influence.contains(tag)
     }
 }
 
@@ -247,14 +250,11 @@ fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
 
 /// Computes the spawn weight of `affix` for a base item with `tags`.
 ///
-/// Mirrors upstream `ItemClass:GetModSpawnWeight`: the first matching key in `weight_keys` sets
-/// the base weight (0 prevents rolling; Maven `Elevated` affixes matched by an active influence
-/// tag receive weight 1000), and the first matching key in `weight_multiplier_keys` scales it by
-/// `multiplier / 100`. Modifiers with `allowed_types` match by the base. Modifiers without both fit
-/// each item of their source. A tag that a `Cannot roll …` line of the item names excludes the
-/// modifier first.
-pub(in crate::build_state::items::craft) fn affix_spawn_weight(
-    affix: &ItemAffixDef,
+/// The weight tables follow [`spawn_weight`]. Modifiers with `allowed_types` match by the base.
+/// Modifiers without both fit each item of their source. A tag that a `Cannot roll …` line of the
+/// item names excludes the modifier first.
+pub(in crate::build_state::items::craft) fn affix_spawn_weight<'a>(
+    affix: &'a ItemAffixDef,
     base: Option<&BaseItemDef>,
     tags: &EffectiveItemTags,
 ) -> Option<u32> {
@@ -267,37 +267,16 @@ pub(in crate::build_state::items::craft) fn affix_spawn_weight(
     if affix.weight_keys.is_empty() {
         return Some(1);
     }
-    let elevated = is_elevated_affix(affix);
-    let base_weight = affix
-        .weight_keys
-        .iter()
-        .zip(&affix.weight_vals)
-        .find_map(|(key, &val)| {
-            if !tags.all.contains(key) {
-                return None;
-            }
-            if elevated && tags.influence.contains(key) {
-                Some(1000)
-            } else {
-                Some(val)
-            }
-        })
-        .unwrap_or(0);
-    if base_weight == 0 {
-        return None;
-    }
-    if affix.weight_multiplier_keys.is_empty() {
-        return Some(base_weight);
-    }
-    let multiplier = affix
-        .weight_multiplier_keys
-        .iter()
-        .zip(&affix.weight_multiplier_vals)
-        .find_map(|(key, &val)| tags.all.contains(key).then_some(val))
-        .unwrap_or(100);
-    let scaled =
-        u32::try_from(u64::from(base_weight) * u64::from(multiplier) / 100).unwrap_or(u32::MAX);
-    (scaled > 0).then_some(scaled)
+    let pairs = |keys: &'a [String], vals: &'a [u32]| {
+        keys.iter().map(String::as_str).zip(vals.iter().copied())
+    };
+    spawn_weight(
+        pairs(&affix.weight_keys, &affix.weight_vals),
+        pairs(&affix.weight_multiplier_keys, &affix.weight_multiplier_vals),
+        is_elevated_affix(affix),
+        tags,
+    )
+    .map(|(weight, _)| weight)
 }
 
 /// Returns all prefix/suffix affix candidates rollable on `base` for `sources` and `tags`.
