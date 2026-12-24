@@ -6,6 +6,7 @@ pub mod custom_mods;
 pub mod effect;
 pub mod label;
 pub mod layout;
+pub mod maximum;
 pub mod mod_search;
 mod options;
 pub mod tooltip;

@@ -1,6 +1,6 @@
 //! The short names of the options.
 
-use crate::views::config_tab::label::{blank_value, short_label};
+use crate::views::config_tab::label::{blank_text, short_label};
 
 #[test]
 fn a_short_name_leaves_out_the_question_and_the_count() {
@@ -43,13 +43,10 @@ fn a_short_name_leaves_out_the_question_and_the_count() {
 
 #[test]
 fn a_blank_count_uses_what_the_label_says() {
-    assert_eq!(
-        blank_value("# of Power Charges (if not maximum):"),
-        Some("max")
-    );
-    assert_eq!(
-        blank_value("Effect of Elusive (if not average):"),
-        Some("avg")
-    );
-    assert_eq!(blank_value("# of Rage:"), None);
+    let charges = "# of Power Charges (if not maximum):";
+    assert_eq!(blank_text(charges, Some("5")).as_deref(), Some("Max 5"));
+    assert_eq!(blank_text(charges, None).as_deref(), Some("Max"));
+    let elusive = "Effect of Elusive (if not average):";
+    assert_eq!(blank_text(elusive, None).as_deref(), Some("Average"));
+    assert_eq!(blank_text("# of Rage:", Some("30")), None);
 }

@@ -9,7 +9,7 @@ pub(crate) mod interaction;
 pub(crate) mod model;
 pub(crate) mod overlay;
 pub(crate) mod raster;
-mod recipe;
+pub(crate) mod recipe;
 pub(crate) mod role;
 #[cfg(test)]
 pub(crate) mod test_support;
