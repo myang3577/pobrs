@@ -7,18 +7,15 @@ use gpui::{
     prelude::*, px,
 };
 use pob_build::PowerMetric;
-use rubigo::{Button, Icon, IconName, Theme};
+use rubigo::{IconName, Theme};
 
 use super::power_report::PowerListActions;
 use super::power_report::rows::{PowerReportFilter, PowerReportRow, RowId, power_report_rows};
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::interaction::keys::{PANEL_CONTEXT, ToggleNodePower};
-use crate::tabs::tree::toolbar::panel::{hint, panel_frame};
+use crate::tabs::tree::toolbar::panel::{PANEL_PADDING, hint, panel_frame, panel_heading};
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
-
-/// The padding of the panel.
-const PADDING: gpui::Pixels = px(14.);
 
 impl TreeTab {
     /// The node power panel, while the node power is on.
@@ -36,7 +33,7 @@ impl TreeTab {
             panel_frame("tree-panel", cx)
                 .key_context(PANEL_CONTEXT)
                 .on_action(cx.listener(Self::clear_pointer))
-                .pt(PADDING)
+                .pt(PANEL_PADDING)
                 .child(self.render_power_head(cx))
                 .child(self.render_power_list(icons, cx))
                 .into_any_element(),
@@ -46,36 +43,23 @@ impl TreeTab {
     /// The heading of the panel and the controls of the list.
     fn render_power_head(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let heading = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                Icon::new(IconName::Zap)
-                    .size(theme.text.title)
-                    .color(colors::warn()),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .font_weight(theme.text.section_weight)
-                    .text_size(theme.text.size)
-                    .child("Node power"),
-            )
-            .child(
-                Button::new("node-power-close", "Close node power")
-                    .icon_only(IconName::X)
-                    .compact()
-                    .on_click(cx.listener(|tab, _, window, cx| {
-                        tab.toggle_node_power(&ToggleNodePower, window, cx);
-                    })),
-            );
+        let heading = panel_heading(
+            IconName::Zap,
+            colors::warn(),
+            "Node power",
+            "node-power-close",
+            "Close node power",
+            cx.listener(|tab, _, window, cx| {
+                tab.toggle_node_power(&ToggleNodePower, window, cx);
+            }),
+            cx,
+        );
         div()
             .flex()
             .flex_col()
             .flex_none()
             .gap(px(10.))
-            .px(PADDING)
+            .px(PANEL_PADDING)
             .child(heading)
             .child(hint(
                 "What each passive that you do not have adds to your build. Brighter passives \
@@ -105,7 +89,7 @@ impl TreeTab {
         if self.power_report.shown_rows().is_empty() {
             return list.children(
                 self.empty_list_text(cx)
-                    .map(|text| div().px(PADDING).child(hint(text, cx))),
+                    .map(|text| div().px(PANEL_PADDING).child(hint(text, cx))),
             );
         }
         let actions = PowerListActions {
@@ -121,8 +105,8 @@ impl TreeTab {
         .child(
             div()
                 .flex_none()
-                .px(PADDING)
-                .pb(PADDING)
+                .px(PANEL_PADDING)
+                .pb(PANEL_PADDING)
                 .text_size(Theme::get(cx).text.small)
                 .child(hint(
                     "The gain is for the passive alone. The gain for each point includes the \

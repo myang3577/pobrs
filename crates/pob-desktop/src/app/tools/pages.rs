@@ -1,10 +1,11 @@
 //! The pages of the rail: which page shows, and what a click or a key opens.
 
 use gpui::{Context, IntoElement, Window};
+use pob_build::atlas::AtlasVariant;
 
 use super::DesktopApp;
 use crate::actions::SelectPage;
-use crate::atlas::labels::{document_label, points_label};
+use crate::atlas::labels::document_label;
 use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
@@ -163,13 +164,15 @@ impl DesktopApp {
         };
         let busy = controller.is_busy();
         let is_named = snapshot.saved_name.is_some();
+        let detail = match snapshot.tree.variant {
+            AtlasVariant::Standard => format!("{} atlas tree", game_label(snapshot.tree.game)),
+            AtlasVariant::Ruthless => {
+                format!("{} Ruthless atlas tree", game_label(snapshot.tree.game))
+            }
+        };
         HeaderSubject::Atlas(AtlasSubject {
             name: document_label(snapshot.saved_name.as_deref()).to_owned(),
-            detail: format!(
-                "{} atlas tree, {} points",
-                game_label(snapshot.tree.game),
-                points_label(snapshot.points)
-            ),
+            detail,
             is_dirty: snapshot.is_dirty,
             commands: DocumentCommands {
                 can_undo: snapshot.can_undo,

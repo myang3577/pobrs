@@ -1,122 +1,180 @@
-//! The groups that float over the atlas tree: the tree tools, and the zoom buttons with the
-//! points.
+//! The toolbar at the top of the atlas tree page: the loadouts, the points, the search, the
+//! summary panel toggle, and the "..." menu of the other commands.
 
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use pob_build::atlas::{AtlasVariant, MAX_LOADOUTS};
 use pob_core::Game;
-use pob_session::AtlasSnapshot;
-use rubigo::{IconName, Theme};
+use rubigo::{Button, IconName, Menu, MenuItem};
 
+use super::ToggleAtlasPanel;
 use super::controller::AtlasController;
-use super::float::{float_group, icon_tool, status_layer, tools_layer};
-use super::labels::loadout_label;
+use super::panel;
 use super::workspace::AtlasWorkspace;
-
-/// The width of the variant select, which fits its longest label, `3.30 Ruthless`.
-const VARIANT_SELECT_WIDTH_PX: f32 = 136.;
+use crate::rail::ToolId;
+use crate::tabs::tree::toolbar::panel::{Matches, toolbar_bar, toolbar_end};
+use crate::tabs::tree::toolbar::points::point_count;
+use crate::widgets::context_menu::{danger_entry, join_groups, mod_key, view_entry};
 
 impl AtlasWorkspace {
-    /// The groups at the top of the tree.
-    pub(super) fn render_tools(&self, cx: &Context<Self>) -> Div {
-        let controller = self.controller.read(cx);
-        let snapshot = controller.snapshot();
-        let tools = snapshot.map(|snapshot| self.render_tool_group(snapshot, cx));
-        let error = controller.error().map(|error| {
-            float_group("atlas-error", cx)
-                .px(px(12.))
-                .text_color(Theme::get(cx).colors.danger)
-                .child(error.to_owned())
-                .into_any_element()
-        });
-        tools_layer(tools.into_iter().chain(error), cx)
-    }
-
-    /// The tree variant (`PoE` 1), the loadouts, and the reset of the loadout.
-    fn render_tool_group(&self, snapshot: &AtlasSnapshot, cx: &Context<Self>) -> AnyElement {
-        float_group("atlas-tools", cx)
-            .when(snapshot.tree.game == Game::Poe1, |group| {
-                group.child(
-                    div()
-                        .debug_selector(|| "atlas-variant-select".to_owned())
-                        .flex_none()
-                        .w(px(VARIANT_SELECT_WIDTH_PX))
-                        .child(self.variant_select.clone()),
-                )
+    /// The toolbar at the top of the atlas tree page.
+    pub(super) fn render_toolbar(&self, cx: &Context<Self>) -> Option<Div> {
+        let snapshot = self.controller.read(cx).snapshot()?;
+        let has_multiple_loadouts = snapshot.tree.loadouts.len() > 1;
+        let matches = Matches {
+            ids: &self.search.matches,
+            current: self.search.current,
+        };
+        let open = panel::is_open(cx);
+        let panel_button = Button::new("atlas-panel-toggle", "Summary")
+            .icon(ToolId::Atlas.icon())
+            .flex_none()
+            .pressed(open)
+            .tooltip(if open {
+                "Hide the atlas summary panel"
+            } else {
+                "Show the atlas summary panel"
             })
-            .child(Self::render_loadout_buttons(&snapshot.tree, cx))
-            .child(
-                icon_tool(
-                    "atlas-reset",
-                    "Refund every node of this loadout",
-                    IconName::RotateCcw,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.controller.update(cx, AtlasController::reset_loadout);
-                })),
-            )
-            .into_any_element()
-    }
-
-    /// The groups at the bottom of the tree: the zoom buttons, the points, and the loadout.
-    pub(super) fn render_status(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::get(cx);
-        let snapshot = self.controller.read(cx).snapshot();
-        let loadout = snapshot.and_then(|snapshot| {
-            let tree = &snapshot.tree;
-            let active = tree.active()?;
-            Some(loadout_label(
-                tree.active_loadout,
-                tree.loadouts.len(),
-                &active.name,
-            ))
-        });
-        let status = float_group("atlas-status", cx)
-            .child(
-                icon_tool("atlas-zoom-in", "Zoom in", IconName::Plus)
-                    .on_click(cx.listener(|this, _, _, cx| this.zoom(true, cx))),
-            )
-            .child(
-                icon_tool("atlas-zoom-out", "Zoom out", IconName::Minus)
-                    .on_click(cx.listener(|this, _, _, cx| this.zoom(false, cx))),
-            )
-            .child(
-                icon_tool(
-                    "atlas-fit",
-                    "Show the whole atlas tree",
-                    IconName::Maximize2,
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.fit_all(cx))),
-            )
-            .children(snapshot.map(|snapshot| render_points(snapshot, cx)))
-            .child(
-                div()
-                    .debug_selector(|| "atlas-loadout-label".to_owned())
-                    .px(px(6.))
-                    .text_color(theme.colors.text_muted)
-                    .children(loadout),
-            );
-        status_layer([status.into_any_element()])
-    }
-}
-
-/// The used points and the budget, in the error color while over the budget.
-fn render_points(snapshot: &AtlasSnapshot, cx: &Context<AtlasWorkspace>) -> impl IntoElement {
-    let theme = Theme::get(cx);
-    let points = snapshot.points;
-    div()
-        .debug_selector(|| "atlas-points".to_owned())
-        .flex()
-        .gap(px(4.))
-        .px(px(6.))
-        .text_color(theme.colors.text_muted)
-        .child(
-            div()
-                .font_weight(theme.text.section_weight)
-                .text_color(if points.is_over_budget() {
-                    theme.colors.danger
-                } else {
-                    theme.colors.text
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleAtlasPanel), cx));
+        Some(
+            toolbar_bar("atlas-toolbar", cx)
+                .when(has_multiple_loadouts, |bar| {
+                    bar.child(
+                        div()
+                            .debug_selector(|| "atlas-loadout-select".to_owned())
+                            .flex_none()
+                            .child(self.loadout_select.clone()),
+                    )
                 })
-                .child(points.used.to_string()),
+                .child(
+                    point_count(snapshot.points.used, snapshot.points.budget, "points", cx)
+                        .debug_selector(|| "atlas-points".to_owned())
+                        .px(px(4.)),
+                )
+                .child(toolbar_end(
+                    &self.search_input,
+                    &matches,
+                    Self::step_search,
+                    panel_button,
+                    "atlas-more",
+                    Self::render_more_menu(cx),
+                    cx,
+                )),
         )
-        .child(format!("of {} points", points.budget))
+    }
+
+    /// The "..." menu of the toolbar.
+    fn render_more_menu(cx: &Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.entity().downgrade();
+        Menu::new(
+            "atlas-more",
+            "More tools for the atlas tree",
+            move |_, cx| {
+                view.update(cx, |this, cx| this.more_menu_items(cx))
+                    .unwrap_or_default()
+            },
+        )
+        .icon_only(IconName::Ellipsis)
+    }
+
+    /// The entries of the "..." menu of the atlas toolbar.
+    #[must_use]
+    pub(crate) fn more_menu_items(&self, cx: &Context<Self>) -> Vec<MenuItem> {
+        let Some(snapshot) = self.controller.read(cx).snapshot() else {
+            return Vec::new();
+        };
+        let view = cx.entity().downgrade();
+        let game = snapshot.tree.game;
+        let count = snapshot.tree.loadouts.len();
+        let is_ruthless = snapshot.tree.variant == AtlasVariant::Ruthless;
+
+        let new_loadout = view_entry(
+            "New loadout",
+            IconName::Plus,
+            &view,
+            |this: &mut Self, _, cx| {
+                this.controller.update(cx, AtlasController::add_loadout);
+            },
+        )
+        .disabled(count >= MAX_LOADOUTS);
+        let copy_label = match game {
+            Game::Poe1 => "Copy link",
+            Game::Poe2 => "Copy pobrs code",
+        };
+        let copy_loadout = view_entry(copy_label, IconName::Copy, &view, |this, _, cx| {
+            this.copy_active_link(cx);
+        })
+        .shortcut(mod_key("C"));
+        let rename_loadout = view_entry(
+            "Rename loadout…",
+            IconName::Pencil,
+            &view,
+            |this: &mut Self, window, cx| {
+                if let Some(active) = this.active_loadout(cx) {
+                    this.start_rename_loadout(active, window, cx);
+                }
+            },
+        );
+
+        let ruthless = (game == Game::Poe1).then(|| {
+            let next = if is_ruthless {
+                AtlasVariant::Standard
+            } else {
+                AtlasVariant::Ruthless
+            };
+            view_entry(
+                "Ruthless tree",
+                IconName::Skull,
+                &view,
+                move |this, _, cx| {
+                    this.controller
+                        .update(cx, |controller, cx| controller.set_variant(next, cx));
+                },
+            )
+            .checked(is_ruthless)
+        });
+        let zoom_in = view_entry("Zoom in", IconName::Plus, &view, |this, _, cx| {
+            this.zoom(true, cx);
+        })
+        .shortcut("+");
+        let zoom_out = view_entry("Zoom out", IconName::Minus, &view, |this, _, cx| {
+            this.zoom(false, cx);
+        })
+        .shortcut("-");
+        let show_all = view_entry(
+            "Show the whole tree",
+            IconName::Maximize2,
+            &view,
+            |this, _, cx| {
+                this.fit_all(cx);
+            },
+        )
+        .shortcut("0");
+
+        let reset = view_entry(
+            "Reset this loadout",
+            IconName::RotateCcw,
+            &view,
+            |this, _, cx| {
+                this.controller.update(cx, AtlasController::reset_loadout);
+            },
+        )
+        .danger();
+        let delete = danger_entry("Delete loadout", &view, |this, _, cx| {
+            // An undo can switch the loadout while the menu is open.
+            if let Some(active) = this.active_loadout(cx) {
+                this.controller
+                    .update(cx, |controller, cx| controller.delete_loadout(active, cx));
+            }
+        })
+        .disabled(count <= 1);
+
+        join_groups([
+            vec![new_loadout, copy_loadout, rename_loadout],
+            ruthless
+                .into_iter()
+                .chain([zoom_in, zoom_out, show_all])
+                .collect(),
+            vec![reset, delete],
+        ])
+    }
 }

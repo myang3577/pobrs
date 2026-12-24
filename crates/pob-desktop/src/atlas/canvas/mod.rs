@@ -151,6 +151,18 @@ impl AtlasTreeCanvas {
         self.set_hover(node.map(|id| (id, gpui::Point::default())), cx);
     }
 
+    /// The camera that the canvas shows, for tests.
+    #[cfg(test)]
+    pub(crate) fn camera(&self) -> Option<Camera> {
+        self.view.camera()
+    }
+
+    /// The size of the canvas view in pixels, for tests.
+    #[cfg(test)]
+    pub(crate) const fn view_size(&self) -> Size {
+        self.view.size
+    }
+
     /// Zooms one step about the view center.
     pub fn zoom_in(&mut self, cx: &mut Context<Self>) {
         self.view.zoom_in();
@@ -160,6 +172,23 @@ impl AtlasTreeCanvas {
     /// Zooms out one step about the view center.
     pub fn zoom_out(&mut self, cx: &mut Context<Self>) {
         self.view.zoom_out();
+        self.on_camera_changed(cx);
+    }
+
+    /// Zooms by `steps` zoom steps about the view center.
+    pub fn zoom_steps(&mut self, steps: i32, cx: &mut Context<Self>) {
+        self.view.zoom_steps(steps);
+        self.on_camera_changed(cx);
+    }
+
+    /// Moves the view by `(dx, dy)` view pixels.
+    pub fn pan(&mut self, dx: f64, dy: f64, cx: &mut Context<Self>) {
+        self.view.pan(dx, dy);
+        self.on_camera_changed(cx);
+    }
+
+    /// Clears the hover and locked tooltip without moving the camera.
+    pub fn clear_pointer(&mut self, cx: &mut Context<Self>) {
         self.on_camera_changed(cx);
     }
 

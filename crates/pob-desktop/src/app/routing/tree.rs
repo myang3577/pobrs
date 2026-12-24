@@ -6,8 +6,8 @@
 //! the header, the sidebar, or nowhere.
 
 use gpui::{
-    Action, AnyElement, App, Context, Div, Entity, KeyContext, ModifiersChangedEvent, Stateful,
-    Window, prelude::*,
+    Action, AnyElement, App, Context, Div, Entity, Focusable, KeyContext, ModifiersChangedEvent,
+    Stateful, Window, prelude::*,
 };
 
 use pob_core::Game;
@@ -97,7 +97,13 @@ impl DesktopApp {
         self.set_atlas_panel(open, cx);
         // The focus can be in the closed panel.
         if !open {
-            window.focus(&self.default_focus_handle(cx), cx);
+            let target = self
+                .atlas
+                .workspace
+                .read(cx)
+                .canvas()
+                .map_or_else(|| self.default_focus_handle(cx), |c| c.focus_handle(cx));
+            window.focus(&target, cx);
         }
     }
 

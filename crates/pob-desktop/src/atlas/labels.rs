@@ -1,5 +1,5 @@
-//! The text of the Atlas tool: tree versions, points, loadouts, document names, and the numbers of
-//! stat totals.
+//! The text of the Atlas tool: tree versions, points, document names, and the numbers of stat
+//! totals.
 
 use std::ops::Range;
 
@@ -61,12 +61,6 @@ pub fn document_label(saved_name: Option<&str>) -> &str {
     saved_name.map_or(UNNAMED_ATLAS_TREE, name_of)
 }
 
-/// The active loadout: `Loadout 2 of 3 · Bossing`.
-#[must_use]
-pub fn loadout_label(index: usize, count: usize, name: &str) -> String {
-    format!("Loadout {} of {count} · {name}", index + 1)
-}
-
 /// The byte ranges of the numbers in a stat total, such as `12%`, `+1`, or `0.5`, with their sign
 /// and percent sign. A number starts the line or follows a space or `(`, so the count of a
 /// repeated line, as in `(×2)`, is not one.
@@ -111,10 +105,10 @@ mod tests {
     use pob_build::atlas::AtlasVariant;
     use pob_build::atlas::planner::AtlasPoints;
 
-    use super::{document_label, loadout_label, number_ranges, points_label, tree_label};
+    use super::{document_label, number_ranges, points_label, tree_label};
 
     #[test]
-    fn labels_name_the_tree_points_loadout_and_document() {
+    fn labels_name_the_tree_points_and_document() {
         assert_eq!(tree_label("3_30", AtlasVariant::Standard), "3.30");
         assert_eq!(tree_label("3_30", AtlasVariant::Ruthless), "3.30 Ruthless");
         let points = AtlasPoints {
@@ -122,7 +116,6 @@ mod tests {
             budget: 150,
         };
         assert_eq!(points_label(points), "88 / 150");
-        assert_eq!(loadout_label(1, 3, "Bossing"), "Loadout 2 of 3 · Bossing");
         assert_eq!(document_label(Some("League/Mapping")), "Mapping");
         assert_eq!(document_label(None), "Unnamed atlas tree");
     }

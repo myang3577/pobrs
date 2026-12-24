@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use gpui::{App, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{App, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
 use pob_build::{AllocationCounts, Labyrinth, PlayerProgress};
 use pob_core::Game;
 use rubigo::{TextTooltip, Theme};
@@ -49,29 +49,31 @@ fn progress_text(progress: &PlayerProgress, game: Game) -> String {
     out
 }
 
+/// One used-vs-budget point count, in the negative color while over the budget.
+pub(crate) fn point_count(used: usize, max: usize, label: &'static str, cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    let color = if is_over(used, max) {
+        colors::stat_negative()
+    } else {
+        theme.colors.text
+    };
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(4.))
+        .text_color(theme.colors.text_muted)
+        .child(
+            div()
+                .font_weight(theme.text.section_weight)
+                .text_color(color)
+                .child(used.to_string()),
+        )
+        .child(format!("of {max} {label}"))
+}
+
 /// The used points and the budgets. The tooltip shows the progress that the points need.
 pub(crate) fn render_points(counts: &AllocationCounts, game: Game, cx: &App) -> impl IntoElement {
-    let theme = Theme::get(cx);
     let progress: SharedString = progress_text(&counts.progress, game).into();
-    let entry = |used: usize, max: u32, label: &'static str| {
-        let max = max as usize;
-        let color = if is_over(used, max) {
-            colors::stat_negative()
-        } else {
-            theme.colors.text
-        };
-        div()
-            .flex()
-            .flex_none()
-            .gap(px(4.))
-            .child(
-                div()
-                    .font_weight(theme.text.section_weight)
-                    .text_color(color)
-                    .child(used.to_string()),
-            )
-            .child(format!("of {max} {label}"))
-    };
     div()
         .id("tree-points")
         .debug_selector(|| "tree-points".to_owned())
@@ -79,15 +81,20 @@ pub(crate) fn render_points(counts: &AllocationCounts, game: Game, cx: &App) -> 
         .flex_none()
         .gap(px(14.))
         .px(px(4.))
-        .text_color(theme.colors.text_muted)
         .tooltip(move |_, cx| {
             let text = progress.clone();
             cx.new(|_| TextTooltip(text)).into()
         })
-        .child(entry(counts.budget_points, counts.max_points, "points"))
-        .child(entry(
+        .child(point_count(
+            counts.budget_points,
+            counts.max_points as usize,
+            "points",
+            cx,
+        ))
+        .child(point_count(
             counts.ascendancy,
-            counts.max_ascendancy,
+            counts.max_ascendancy as usize,
             "ascendancy",
+            cx,
         ))
 }

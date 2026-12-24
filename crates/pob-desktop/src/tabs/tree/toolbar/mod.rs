@@ -14,8 +14,11 @@ pub(crate) mod spec_compare;
 pub(crate) mod spec_select;
 mod version;
 
-use gpui::{App, Context, Entity, prelude::*};
+use gpui::{App, Context, Entity, Pixels, prelude::*, px};
 use rubigo::{Select, SelectEntry};
+
+/// The widest that a toolbar set or loadout select grows for a long name.
+pub(crate) const SELECT_MAX_WIDTH: Pixels = px(200.);
 
 /// A select without entries. Its owner sets the entries when a build shows.
 pub(crate) fn empty_select<V: 'static>(

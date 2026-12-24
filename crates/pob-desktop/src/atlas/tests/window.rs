@@ -3,16 +3,14 @@
 
 use gpui::{Focusable, TestAppContext};
 use pob_build::atlas::AtlasVariant;
-use pob_core::Game;
-use rubigo::SelectEvent;
 
 use super::{
-    CHOICE_NODE, DELIRIUM_EFFECT, START_NEIGHBOR_A, START_NEIGHBOR_B, click, click_node,
-    open_atlas_shell, open_new_tree, settle, show_atlas_tree, snapshot,
+    CHOICE_NODE, DELIRIUM_EFFECT, START_NEIGHBOR_A, START_NEIGHBOR_B, atlas_parts, click,
+    click_node, more_menu, open_atlas_shell, open_new_tree, run_more_menu, select_loadout, settle,
+    show_atlas_tree, snapshot,
 };
 use crate::actions::{Redo, Undo};
-use crate::atlas::loadouts::loadout_menu;
-use crate::widgets::context_menu::test_support::{entry, run};
+use crate::widgets::context_menu::test_support::entry;
 
 #[gpui::test]
 fn a_new_tree_shows_the_window_and_clicks_allocate_and_refund(cx: &mut TestAppContext) {
@@ -137,7 +135,8 @@ fn undo_and_redo_follow_the_keys_and_the_buttons(cx: &mut TestAppContext) {
     assert!(!session.read_with(visual, |s, _| s.build().is_some_and(|b| b.session.can_redo)));
 
     // Reset refunds the loadout, and Undo brings it back.
-    click(visual, "atlas-reset");
+    let (_, workspace) = atlas_parts(&app, visual);
+    run_more_menu(&workspace, "Reset this loadout", visual);
     assert_eq!(snapshot(&app, visual).points.used, 0);
     click(visual, "header-undo");
     assert_eq!(snapshot(&app, visual).points.used, 2);
@@ -201,53 +200,69 @@ fn loadouts_add_rename_switch_and_delete(cx: &mut TestAppContext) {
     let (app, visual) = (shell.app, shell.cx);
     click_node(&app, visual, START_NEIGHBOR_A);
 
-    click(visual, "atlas-loadout-add");
+    assert!(
+        visual.debug_bounds("atlas-loadout-select").is_none(),
+        "the loadout list hides with one loadout"
+    );
+
+    run_more_menu(&workspace, "New loadout", visual);
     let added = snapshot(&app, visual);
     assert_eq!(added.tree.loadouts.len(), 2);
     assert_eq!(added.tree.active_loadout, 1);
     assert_eq!(added.points.used, 0);
-    assert!(visual.debug_bounds("atlas-loadout-label").is_some());
+    assert!(
+        visual.debug_bounds("atlas-loadout-select").is_some(),
+        "the loadout list shows from two loadouts"
+    );
 
-    workspace.update_in(visual, |w, window, cx| {
-        w.start_rename_loadout(1, window, cx);
-    });
+    run_more_menu(&workspace, "Rename loadout…", visual);
     assert!(app.read_with(visual, crate::app::DesktopApp::has_open_modal));
     workspace.update(visual, |w, cx| w.set_rename_text("Bossing", cx));
     click(visual, "atlas-loadout-rename-save");
     assert_eq!(snapshot(&app, visual).tree.loadouts[1].name, "Bossing");
 
-    click(visual, "atlas-loadout-0");
+    select_loadout(&workspace, 0, visual);
     let switched = snapshot(&app, visual);
     assert_eq!(switched.tree.active_loadout, 0);
     assert_eq!(switched.points.used, 1);
 
-    let menu = visual.update(|_, _| loadout_menu(Game::Poe1, 1, 2, &workspace.downgrade()));
-    assert!(run(&menu, "Delete", visual).is_ok());
-    settle(visual);
+    select_loadout(&workspace, 1, visual);
+    run_more_menu(&workspace, "Delete loadout", visual);
     assert_eq!(snapshot(&app, visual).tree.loadouts.len(), 1);
-    let last = visual.update(|_, _| loadout_menu(Game::Poe1, 0, 1, &workspace.downgrade()));
-    assert!(entry(&last, "Delete").is_ok_and(rubigo::MenuItem::is_disabled));
+    assert!(visual.debug_bounds("atlas-loadout-select").is_none());
+    let last = more_menu(&workspace, visual);
+    assert!(entry(&last, "Delete loadout").is_ok_and(rubigo::MenuItem::is_disabled));
 }
 
 #[gpui::test]
-fn the_variant_select_switches_the_tree_and_search_steps_matches(cx: &mut TestAppContext) {
+fn the_ruthless_menu_entry_switches_the_tree_and_search_steps_matches(cx: &mut TestAppContext) {
     let Some((shell, workspace)) = open_new_tree("atlas_window_variant", cx) else {
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
     click_node(&app, visual, START_NEIGHBOR_A);
 
-    let select = workspace.read_with(visual, |w, _| w.variant_select.clone());
-    select.update(visual, |_, cx| cx.emit(SelectEvent::Change(1)));
-    settle(visual);
+    let before = more_menu(&workspace, visual);
+    assert_eq!(
+        entry(&before, "Ruthless tree")
+            .ok()
+            .and_then(rubigo::MenuItem::check_state),
+        Some(false)
+    );
+    run_more_menu(&workspace, "Ruthless tree", visual);
     let ruthless = snapshot(&app, visual);
     assert_eq!(ruthless.tree.variant, AtlasVariant::Ruthless);
     assert_eq!(
         ruthless.totals.stats.first().map(|line| line.text.as_str()),
         Some("1% increased Maps found in your Maps")
     );
-    let label = select.read_with(visual, |s, _| s.selected_label().map(str::to_owned));
-    assert_eq!(label.as_deref(), Some("3.30 Ruthless"));
+    let after = more_menu(&workspace, visual);
+    assert_eq!(
+        entry(&after, "Ruthless tree")
+            .ok()
+            .and_then(rubigo::MenuItem::check_state),
+        Some(true)
+    );
 
     let input = workspace.read_with(visual, |w, _| w.search_input().clone());
     input.update(visual, |input, cx| input.set_text("Breach", cx));
@@ -272,23 +287,43 @@ fn the_panel_closes_and_the_app_remembers_it(cx: &mut TestAppContext) {
     };
     let (app, visual) = (shell.app, shell.cx);
     show_atlas_tree(&app, visual);
+    let (_, workspace) = atlas_parts(&app, visual);
+    let width = |visual: &gpui::VisualTestContext| {
+        workspace.read_with(visual, |w, cx| {
+            w.canvas().map_or(0.0, |c| c.read(cx).view_size().width)
+        })
+    };
+    let narrow = width(visual);
+
     click(visual, "atlas-panel-toggle");
     settle(visual);
     assert!(visual.debug_bounds("atlas-sidebar").is_none());
+    assert!((width(visual) - narrow - 300.0).abs() < 1.0);
     let remembered = app.read_with(visual, |app, cx| {
         app.session().read(cx).build_session().atlas_panel_open()
     });
     assert!(!remembered);
 
-    // The search shortcut needs the panel.
+    // Search lives in the toolbar, so Mod+F focuses it without reopening the closed panel.
     visual.simulate_keystrokes("secondary-f");
     settle(visual);
-    assert!(visual.debug_bounds("atlas-sidebar").is_some());
+    assert!(visual.debug_bounds("atlas-sidebar").is_none());
     let focused = app.update_in(visual, |app, window, cx| {
         let search = app.atlas_workspace().read(cx).search_input().clone();
         search.focus_handle(cx).is_focused(window)
     });
     assert!(focused);
+
+    // Reopen from the toolbar button and close from the panel's X button.
+    click(visual, "atlas-panel-toggle");
+    assert!(visual.debug_bounds("atlas-sidebar").is_some());
+    click(visual, "atlas-panel-close");
+    assert!(visual.debug_bounds("atlas-sidebar").is_none());
+    let canvas_focused = workspace.update_in(visual, |w, window, cx| {
+        w.canvas()
+            .is_some_and(|c| c.focus_handle(cx).is_focused(window))
+    });
+    assert!(canvas_focused);
 }
 
 #[gpui::test]

@@ -1,10 +1,11 @@
-//! The atlas tree page of the Atlas tool: the canvas with its floating tools, and the panel with
-//! the search, the points, and the totals of the open atlas tree of the [`AtlasController`].
+//! The atlas tree page of the Atlas tool: the toolbar, the canvas, and the summary panel with
+//! the points, the totals, and the Atlas Masters of the open atlas tree of the
+//! [`AtlasController`].
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    AnyElement, AppContext, Context, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_build::atlas::planner;
@@ -13,21 +14,19 @@ use pob_core::Game;
 use pob_data_gen::tree::atlas::AtlasTreeData;
 use pob_session::AtlasSnapshot;
 use pob_tree_model::search::MatchStep;
-use rubigo::{Select, SelectEntry, SelectEvent, TextInput, TextInputEvent, Theme};
+use rubigo::{Select, SelectEvent, TextInput, TextInputEvent, Theme};
 use rustc_hash::FxHashMap;
 
 use super::canvas::{AtlasCanvasData, AtlasCanvasEvent, AtlasMarks, AtlasTreeCanvas};
 use super::choice::ChoiceTarget;
 use super::controller::AtlasController;
-use super::labels::tree_label;
 use super::loadouts::LoadoutRename;
 use super::masters::MasterIcons;
 use super::search::AtlasSearch;
 use super::sidebar::SidebarTab;
 use crate::atlas::panel;
-
-/// The variants of the variant select, in its order.
-pub(crate) const VARIANTS: [AtlasVariant; 2] = [AtlasVariant::Standard, AtlasVariant::Ruthless];
+use crate::tabs::tree::interaction::keys::{StageCommand, attach_stage_keys};
+use crate::tabs::tree::toolbar::{SELECT_MAX_WIDTH, clear_select_labels, sync_select_labels};
 
 /// The game, tree version, and variant of a shown tree.
 type TreeKey = (Game, String, AtlasVariant);
@@ -48,7 +47,8 @@ pub struct AtlasWorkspace {
     loading: Option<(TreeKey, Task<()>)>,
     pub(super) search: AtlasSearch,
     pub(super) search_input: Entity<TextInput>,
-    pub(super) variant_select: Entity<Select>,
+    pub(super) loadout_select: Entity<Select>,
+    last_loadout_labels: Vec<String>,
     /// Start node of the tree pill last clicked to fit, if any.
     pub(super) focused_tree: Option<u32>,
     /// The tab of the sidebar. Only a tree with Atlas Masters (`PoE` 2) shows the tabs.
@@ -70,33 +70,38 @@ impl AtlasWorkspace {
     ) -> Self {
         let search_input =
             cx.new(|cx| TextInput::search(window, cx).placeholder("Find an atlas passive"));
-        let entries = VARIANTS
-            .into_iter()
-            .map(|variant| SelectEntry::option(tree_label("", variant)))
-            .collect();
-        let variant_select = cx.new(|cx| {
-            Select::new("atlas-variant", entries, cx)
-                .aria_label("Atlas tree")
-                .selected(Some(0))
+        let loadout_select = cx.new(|cx| {
+            Select::new("atlas-loadout-select", Vec::new(), cx)
+                .aria_label("Loadout")
+                .fit_widest_option(SELECT_MAX_WIDTH)
         });
         let subscriptions = vec![
             cx.observe(&controller, |this, _, cx| this.sync(cx)),
-            cx.subscribe(&variant_select, |this, _, event: &SelectEvent, cx| {
+            cx.subscribe(&loadout_select, |this, _, event: &SelectEvent, cx| {
                 if let SelectEvent::Change(index) = *event
-                    && let Some(&variant) = VARIANTS.get(index)
+                    && this.active_loadout(cx) != Some(index)
                 {
                     this.controller
-                        .update(cx, |controller, cx| controller.set_variant(variant, cx));
+                        .update(cx, |controller, cx| controller.switch_loadout(index, cx));
                 }
             }),
-            cx.subscribe(&search_input, |this, field, event, cx| match event {
-                TextInputEvent::Change => {
-                    let query = field.read(cx).text().to_string();
-                    this.set_search(query, cx);
-                }
-                TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
-                TextInputEvent::Cancel => {}
-            }),
+            cx.subscribe_in(
+                &search_input,
+                window,
+                |this, field, event, window, cx| match event {
+                    TextInputEvent::Change => {
+                        let query = field.read(cx).text().to_string();
+                        this.set_search(query, cx);
+                    }
+                    TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
+                    TextInputEvent::Cancel => {
+                        this.clear_search_and_pointer(cx);
+                        if let Some(canvas) = &this.canvas {
+                            window.focus(&canvas.focus_handle(cx), cx);
+                        }
+                    }
+                },
+            ),
             panel::observe(|_: &mut Self, cx| cx.notify(), cx),
         ];
         let mut workspace = Self {
@@ -107,7 +112,8 @@ impl AtlasWorkspace {
             loading: None,
             search: AtlasSearch::default(),
             search_input,
-            variant_select,
+            loadout_select,
+            last_loadout_labels: Vec::new(),
             focused_tree: None,
             sidebar_tab: SidebarTab::Totals,
             choice: None,
@@ -154,6 +160,12 @@ impl AtlasWorkspace {
         Some((snapshot, &shown.tree))
     }
 
+    /// The index of the open loadout.
+    pub(super) fn active_loadout(&self, cx: &gpui::App) -> Option<usize> {
+        let snapshot = self.controller.read(cx).snapshot()?;
+        Some(snapshot.tree.active_loadout)
+    }
+
     /// The Master keystone icons of the shown tree.
     pub(super) fn master_icons(&self) -> Option<&MasterIcons> {
         let shown = self.trees.get(self.shown.as_ref()?)?;
@@ -196,6 +208,49 @@ impl AtlasWorkspace {
         }
     }
 
+    /// Handles canvas navigation and clear actions while no dialog is open.
+    pub(super) fn handle_stage_command(
+        &mut self,
+        command: StageCommand,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_open_modal() {
+            return;
+        }
+        match command {
+            StageCommand::ZoomSteps(steps) => {
+                if let Some(canvas) = &self.canvas {
+                    canvas.update(cx, |canvas, cx| canvas.zoom_steps(steps, cx));
+                }
+            }
+            StageCommand::ResetView => self.fit_all(cx),
+            StageCommand::Pan(dx) => {
+                if let Some(canvas) = &self.canvas {
+                    canvas.update(cx, |canvas, cx| canvas.pan(dx, 0.0, cx));
+                }
+            }
+            StageCommand::ClearPointer => self.clear_search_and_pointer(cx),
+        }
+    }
+
+    pub(super) fn clear_search_and_pointer(&mut self, cx: &mut Context<Self>) {
+        if self.has_open_modal() {
+            return;
+        }
+        if self.search.clear() {
+            self.search_input
+                .update(cx, |input, cx| input.set_text("", cx));
+            if let Some(snapshot) = self.controller.read(cx).snapshot().cloned() {
+                self.update_marks(&snapshot, cx);
+            }
+        }
+        if let Some(canvas) = &self.canvas {
+            canvas.update(cx, AtlasTreeCanvas::clear_pointer);
+        }
+        cx.notify();
+    }
+
     /// Start node of the tree pill currently marked as focused, if any.
     #[must_use]
     pub const fn focused_tree(&self) -> Option<u32> {
@@ -206,25 +261,28 @@ impl AtlasWorkspace {
     /// its allocation, choices, and search matches.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let Some(snapshot) = self.controller.read(cx).snapshot().cloned() else {
+            clear_select_labels(&self.loadout_select, &mut self.last_loadout_labels, cx);
             cx.notify();
             return;
         };
+        let labels = snapshot
+            .tree
+            .loadouts
+            .iter()
+            .map(|loadout| loadout.name.clone())
+            .collect();
+        sync_select_labels(
+            &self.loadout_select,
+            &mut self.last_loadout_labels,
+            labels,
+            Some(snapshot.tree.active_loadout),
+            cx,
+        );
         let key = (
             snapshot.tree.game,
             snapshot.tree.tree_version.clone(),
             snapshot.tree.variant,
         );
-        if snapshot.tree.game == Game::Poe1 {
-            let selected = VARIANTS.iter().position(|v| *v == key.2);
-            let entries = VARIANTS
-                .into_iter()
-                .map(|variant| SelectEntry::option(tree_label(&key.1, variant)))
-                .collect();
-            self.variant_select.update(cx, |select, cx| {
-                select.set_entries(entries, cx);
-                select.set_selected(selected, cx);
-            });
-        }
         if self.trees.contains_key(&key) {
             self.show_tree(key, cx);
         } else {
@@ -424,28 +482,51 @@ impl Render for AtlasWorkspace {
                 .text_color(theme.colors.text_muted)
                 .child("Loading atlas tree…"),
         };
+        let error = self.controller.read(cx).error().map(str::to_owned);
+        let stage = attach_stage_keys(
+            div().id("atlas-stage"),
+            "Atlas passive tree",
+            Self::handle_stage_command,
+            cx,
+        )
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .overflow_hidden()
+        .child(body);
         div()
             .debug_selector(|| "atlas-workspace".to_owned())
             .flex()
+            .flex_col()
             .flex_1()
             .min_w_0()
             .min_h_0()
+            .overflow_hidden()
             .bg(theme.colors.background)
             .text_size(theme.text.compact)
+            .children(self.render_toolbar(cx))
+            .when_some(error, |page, error| {
+                page.child(
+                    div()
+                        .debug_selector(|| "atlas-error".to_owned())
+                        .flex_none()
+                        .px(px(12.))
+                        .py(px(6.))
+                        .bg(theme.colors.surface)
+                        .border_b_1()
+                        .border_color(theme.colors.hairline)
+                        .text_color(theme.colors.danger)
+                        .child(error),
+                )
+            })
             .child(
                 div()
-                    .relative()
+                    .flex()
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .child(body)
-                    .child(self.render_tools(cx))
-                    .when(self.canvas.is_some(), |canvas| {
-                        canvas.child(self.render_status(cx))
-                    }),
+                    .min_h_0()
+                    .child(stage)
+                    .when(panel::is_open(cx), |row| row.child(self.render_sidebar(cx))),
             )
-            .when(panel::is_open(cx), |page| {
-                page.child(self.render_sidebar(cx))
-            })
     }
 }

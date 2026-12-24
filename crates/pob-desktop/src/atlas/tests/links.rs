@@ -9,18 +9,17 @@ use pob_core::tree_url::{ATLAS_URL_PREFIX, DecodedAtlasUrl, encode_atlas_url};
 
 use super::{
     CHOICE_NODE, DELIRIUM_EFFECT, START_NEIGHBOR_A, START_NEIGHBOR_B, assert_hover_skips_copy,
-    assert_mod_c_copies, atlas_parts, click, click_node, clipboard_text, open_atlas_shell,
-    open_home, open_new_tree, paste_clipboard_key, save_atlas_as, settle, show_atlas_tree,
-    snapshot,
+    assert_mod_c_copies, atlas_parts, click, click_node, clipboard_text, more_menu,
+    open_atlas_shell, open_home, open_new_tree, paste_clipboard_key, run_more_menu, save_atlas_as,
+    select_loadout, settle, show_atlas_tree, snapshot,
 };
 use crate::DesktopApp;
 use crate::actions::CopyObject;
-use crate::atlas::loadouts::loadout_menu;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::document_home::DocumentHome;
 use crate::rail::{Page, ToolId};
 use crate::tabs::TabId;
-use crate::widgets::context_menu::test_support::run;
+use crate::widgets::context_menu::test_support::entry;
 
 fn encode_or_panic(nodes: &[u32], choices: &[(u32, u32)]) -> String {
     match encode_atlas_url(&DecodedAtlasUrl {
@@ -337,7 +336,7 @@ fn copy_link_mod_c_loadout_menu_and_open_url_round_trip(cx: &mut TestAppContext)
         .unwrap_or_default();
 
     // Loadout 2: single start neighbor.
-    click(visual, "atlas-loadout-add");
+    run_more_menu(&workspace, "New loadout", visual);
     click_node(&app, visual, START_NEIGHBOR_B);
     let loadout_two = snapshot(&app, visual)
         .tree
@@ -346,7 +345,7 @@ fn copy_link_mod_c_loadout_menu_and_open_url_round_trip(cx: &mut TestAppContext)
         .unwrap_or_default();
 
     // Switch back to Loadout 1 and test sidebar Copy link button.
-    click(visual, "atlas-loadout-0");
+    select_loadout(&workspace, 0, visual);
     visual.write_to_clipboard(ClipboardItem::new_string(String::new()));
     click(visual, "atlas-copy-link");
     let copied = clipboard_text(visual).unwrap_or_default();
@@ -367,17 +366,18 @@ fn copy_link_mod_c_loadout_menu_and_open_url_round_trip(cx: &mut TestAppContext)
     click(visual, "atlas-open-url");
     assert_eq!(visual.opened_url().as_deref(), Some(copied.as_str()));
 
-    // Per-loadout context menu "Copy link" copies Loadout 2 without switching loadouts.
-    let menu = visual.update(|_, _| loadout_menu(Game::Poe1, 1, 2, &workspace.downgrade()));
-    assert!(run(&menu, "Copy link", visual).is_ok());
-    settle(visual);
+    // Toolbar "..." menu "Copy link" copies the active loadout.
+    select_loadout(&workspace, 1, visual);
+    let menu = more_menu(&workspace, visual);
+    assert!(entry(&menu, "Copy pobrs code").is_err());
+    run_more_menu(&workspace, "Copy link", visual);
     let copied_two = clipboard_text(visual).unwrap_or_default();
     let decoded_two = match AtlasLoadout::decode_url(&loadout_two.name, &copied_two) {
         Ok(loadout) => loadout,
         Err(err) => unreachable!("loadout 2 link must decode: {err}"),
     };
     assert_eq!(decoded_two, loadout_two);
-    assert_eq!(snapshot(&app, visual).tree.active_loadout, 0);
+    assert_eq!(snapshot(&app, visual).tree.active_loadout, 1);
 }
 
 #[gpui::test]

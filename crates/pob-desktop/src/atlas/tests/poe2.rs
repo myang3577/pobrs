@@ -5,11 +5,12 @@ use gpui::TestAppContext;
 use pob_core::Game;
 
 use super::{
-    START_NEIGHBOR_A, active_game, atlas_parts, click, click_node, open_game_window, open_home,
-    row, save_atlas_as, settle, show_atlas_tree, snapshot, switch_game,
+    START_NEIGHBOR_A, active_game, atlas_parts, click, click_node, more_menu, open_game_window,
+    open_home, row, run_more_menu, save_atlas_as, settle, show_atlas_tree, snapshot, switch_game,
 };
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
+use crate::widgets::context_menu::test_support::entry;
 use crate::widgets::document_list::EntryKind;
 
 /// Start node of the `PoE` 2 Core Atlas tree.
@@ -64,7 +65,7 @@ fn pills_fit_their_trees_and_fit_all_resets_focus(cx: &mut TestAppContext) {
         Some(POE2_CORE_START)
     );
 
-    click(visual, "atlas-fit");
+    run_more_menu(&workspace, "Show the whole tree", visual);
     assert_eq!(workspace.read_with(visual, |w, _| w.focused_tree()), None);
 }
 
@@ -141,7 +142,9 @@ fn a_game_switch_keeps_the_dirty_tree_of_each_game(cx: &mut TestAppContext) {
     assert_eq!((poe1.points.used, poe1.points.budget), (0, 150));
     assert!(!poe1.is_dirty);
     assert!(visual.debug_bounds("atlas-tree-pills").is_none());
-    assert!(visual.debug_bounds("atlas-variant-select").is_some());
+    let (_, workspace) = atlas_parts(&app, visual);
+    let poe1_menu = more_menu(&workspace, visual);
+    assert!(entry(&poe1_menu, "Ruthless tree").is_ok());
     click_node(&app, visual, START_NEIGHBOR_A);
 
     switch_game(&app, Game::Poe2, visual);
