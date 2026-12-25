@@ -42,6 +42,7 @@ fn existing_poe1_json_round_trips_byte_for_byte() -> TestResult {
     let serialized = parsed.to_json()?;
     assert_eq!(serialized, EXISTING_POE1_JSON);
     assert!(!serialized.contains("\"master_keystones\""));
+    assert!(!serialized.contains("\"active_master\""));
     Ok(())
 }
 
@@ -81,6 +82,7 @@ fn round_trips_deterministic_pretty_json_for_poe1_and_poe2() -> TestResult {
         "K2".to_owned(),
         "K3".to_owned(),
     ]);
+    poe2.loadouts[0].active_master = Some("Doryani".to_owned());
 
     let poe2_json = poe2.to_json()?;
     assert_eq!(poe2_json, poe2.to_json()?);
@@ -169,6 +171,14 @@ fn validates_master_picks_rules() {
             loadout: 0,
             game: Game::Poe1,
         })
+    ));
+
+    // PoE 1 forbids an active Master without keystones too.
+    let mut poe1_active = AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Standard);
+    poe1_active.loadouts[0].active_master = Some("Doryani".to_owned());
+    assert!(matches!(
+        poe1_active.validate(),
+        Err(AtlasError::MasterNotSupported { .. })
     ));
 
     // PoE 2 rejects an empty keystone ID.
@@ -271,6 +281,7 @@ fn converts_between_loadout_and_pobrs_atlas_share_code() -> TestResult {
     loadout.choices = BTreeMap::from([(55_675, 11_002), (63_810, 44_001)]);
     loadout.master_keystones =
         BTreeSet::from(["DoryaniKeystone1".to_owned(), "HildaKeystone3".to_owned()]);
+    loadout.active_master = Some("Hilda".to_owned());
 
     let encoded = loadout.encode_code("1_0")?;
     let (version, decoded_loadout) = AtlasLoadout::decode_code("Endgame", &encoded)?;
@@ -297,6 +308,7 @@ fn converts_between_loadout_and_pobrs_atlas_share_code() -> TestResult {
         nodes: vec![25_703],
         choices: vec![(55_675, 11_002)],
         master_keystones: Vec::new(),
+        active_master: None,
     };
     assert!(matches!(
         AtlasLoadout::from_decoded_code("Invalid", &bad_choice),

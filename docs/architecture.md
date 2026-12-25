@@ -414,9 +414,9 @@ its own, not a part of a build. The two Atlases differ:
   Ruthless variants. GGG publishes an export of it.
 - **PoE 2**: seven trees on one canvas, in one variant (Standard). The main tree (Core, 75 points)
   and six mechanic sub-trees (Breach, Expedition, Delirium, Ritual, Abyss, and Atziri's Temple, 24
-  to 36 points each) each have their own start node and point budget. All three Atlas Masters
-  (Doryani, Hilda, and Jado) are active at once, and a loadout picks any 4 of the 12
-  keystones of each Master. GGG publishes no export of it, so the data and art come from the game
+  to 36 points each) each have their own start node and point budget. A loadout picks any 4
+  of the 12 keystones of each Atlas Master (Doryani, Hilda, and Jado), and one Master is active at a
+  time. GGG publishes no export of it, so the data and art come from the game
   client.
 
 ```mermaid
@@ -499,8 +499,9 @@ flowchart TD
 - **Document** (`pob_build::atlas`): an `AtlasTree` has the game, the tree version, the variant
   (Standard or Ruthless for PoE 1, Standard for PoE 2), 1 to 3 loadouts, and the active loadout.
   A loadout has a name, its allocated nodes, the option chosen for each allocated choice node, and
-  for PoE 2 the picked Master keystones of all Masters (`master_keystones`, keystone IDs). A PoE 1
-  loadout has no `master_keystones` field, so PoE 1 files do not change. `DocumentStore` keeps one
+  for PoE 2 the picked Master keystones of all Masters (`master_keystones`, keystone IDs) and the
+  active Master (`active_master`, absent when no Master is active). A PoE 1 loadout has neither
+  field, so PoE 1 files do not change. `DocumentStore` keeps one
   pretty JSON file for each atlas tree of both games in `atlas/` of the user folder.
 - **Planner rules** (`pob_build::atlas::planner`):
   - Roots: the start node of each tree (`roots()`) is always allocated and free. A refund never
@@ -525,15 +526,17 @@ flowchart TD
       parent line as `{parent}: {label}`. Any other option is a sentence: its lines stand alone,
       so they sum with the same lines of other nodes and Masters. A parent line stays only when it
       has a value that the option lines do not repeat.
-  - Masters (`masters.rs`): all Masters are active at once. A loadout picks any keystones
-    of a Master, in any rows, up to the point budget of the Master (`points`, 4). A pick over the
-    budget is refused. Validation refuses an unknown keystone and a Master over its budget.
+  - Masters (`masters.rs`): a loadout picks any keystones of a Master, in any rows, up to the point
+    budget of the Master (`points`, 4). A pick over the budget is refused. At most one Master is
+    active, and only its keystones have an effect. A change of the active Master keeps all picks. A
+    pick activates its Master when no Master is active. Validation refuses an unknown Master or
+    keystone and a Master over its budget.
   - Totals: only numbers that end with `%` or start with `+` are summed. Other numbers (tiers,
     levels, ranges) stay part of the line, and identical lines without such numbers show
     `(×N)`. Unchosen choice nodes add no lines. Stat lines and the separate keystone list are
-    sorted alphabetically (ASCII case-insensitive). The chosen Master keystones add their stats.
-    PoE 2 totals also group the lines by tree (`by_tree`) and keep the lines of each Master with
-    picks apart (`masters`).
+    sorted alphabetically (ASCII case-insensitive). The keystones of the active Master add their
+    stats. PoE 2 totals also group the lines by tree (`by_tree`) and keep the lines of the active
+    Master apart (`master`).
 - **Session** (`pob_session::AtlasSession`): one open atlas tree per game, of which one is active,
   with the planner
   edits, the Master edits, loadouts, and the variant switch (PoE 1) as undoable steps, and save
@@ -550,12 +553,13 @@ flowchart TD
 - **PoE 2 pobrs code** (`pob_core::tree_url::atlas_code`): GGG has no PoE 2 Atlas link, so pobrs
   has its own share code for one loadout: `pobrs-atlas:` and the unpadded URL-safe base64 of a
   raw deflate payload. The payload is big-endian:
-  1. the format (`2`, one byte) and the game (`2` for PoE 2, one byte);
+  1. the format (`3`, one byte) and the game (`2` for PoE 2, one byte);
   2. the tree version (a one-byte length and UTF-8 text);
   3. the node count (u16) and each node ID (u16);
   4. the choice count (u8) and each `(node, option)` pair (u16 each);
   5. the Master keystone count (u8) and each keystone ID of all Masters, as length-prefixed
-     strings.
+     strings;
+  6. a flag (u8, `0` or `1`) and, for `1`, the ID of the active Master as a length-prefixed string.
 
   Nodes, choices, and keystones are unique and sorted. The decoder rejects bad base64 or deflate
   data, a payload over 64 KiB, a string over 128 bytes, an unknown format or game, and trailing
@@ -613,9 +617,10 @@ flowchart TD
   - PoE 2: no Ruthless toggle. Point pills in the panel show `used / budget` for each
     tree in the color of the tree (red when over budget). A click on a pill fits that tree, and
     `0` or `Show the whole tree` shows all trees. The panel has two tabs: `Totals` (stats grouped
-    by tree, then the Master keystones of each Master, and the keystone list) and
+    by tree, then the keystones of the active Master, and the keystone list) and
     `Masters <used> / 12`.
-  - The Masters tab shows each Master: its name with `<picks> / 4`, its school, and 4 rows
+  - The Masters tab shows each Master: its name with `<picks> / 4` and a button that makes it the active
+    Master (or no Master, for the active one), its school, and 4 rows
     (`Level 1` to `Level 4`) of 3 keystone buttons with the client icons. A keystone tooltip shows
     its name, level, stats, and flavor text. While a Master has 4 picks, its other
     keystones are dimmed and a click on them does nothing. Each pick is an undoable step. Tab

@@ -264,7 +264,7 @@ fn master_picks_allow_any_four_keystones_of_each_master() -> TestResult {
         Err(AtlasError::UnknownMasterKeystone(ref id)) if id == "ZanaKeystone1"
     ));
 
-    // Every Master is active at once: picks of two Masters stay together.
+    // Picks of two Masters stay together.
     // The picks of a Master can share a row.
     for id in [
         "DoryaniKeystone1",
@@ -438,14 +438,8 @@ fn poe2_stat_totals_sum_nodes_choices_free_nodes_and_master_keystones_by_tree() 
         }]
     );
 
-    // Each Master with picks has its group in data order; keystones are in alphabetical order.
-    let ids: Vec<&str> = totals
-        .masters
-        .iter()
-        .map(|master| master.master_id.as_str())
-        .collect();
-    assert_eq!(ids, ["Doryani", "Hilda"]);
-    let master = totals.masters.first().ok_or("expected master totals")?;
+    // Only the active Master counts; its keystones are in alphabetical order.
+    let master = totals.master.ok_or("expected master totals")?;
     assert_eq!(master.master_id, "Doryani");
     assert_eq!(master.master_name, "Doryani");
     let names: Vec<&str> = master.keystones.iter().map(|ks| ks.name.as_str()).collect();
@@ -454,5 +448,61 @@ fn poe2_stat_totals_sum_nodes_choices_free_nodes_and_master_keystones_by_tree() 
         text: "Magic Monster Packs have 35% chance to have an additional Modifier".to_owned(),
         count: 1,
     }));
+
+    // Without the active Master, only the choice option (25%) stays in the totals.
+    let without_doryani = AtlasStatLine {
+        text: "Magic Monster Packs have 25% chance to have an additional Modifier".to_owned(),
+        count: 1,
+    };
+    set_active_master(data, &mut loadout, Some("Hilda"))?;
+    let totals = stat_totals(data, &loadout);
+    assert_eq!(
+        totals.master.map(|master| master.master_id),
+        Some("Hilda".to_owned())
+    );
+    assert!(totals.stats.contains(&without_doryani));
+
+    // An active Master without picks and no active Master add nothing.
+    for master_id in [Some("Jado"), None] {
+        set_active_master(data, &mut loadout, master_id)?;
+        let totals = stat_totals(data, &loadout);
+        assert_eq!(totals.master, None);
+        assert!(totals.stats.contains(&without_doryani));
+    }
+    Ok(())
+}
+
+#[test]
+fn one_master_is_active_and_a_switch_keeps_all_picks() -> TestResult {
+    let data = committed_atlas_poe2();
+    let mut loadout = AtlasLoadout::new("Active");
+
+    // The first pick activates its Master; a pick of another Master does not change it.
+    toggle_master_keystone(data, &mut loadout, "DoryaniKeystone1")?;
+    toggle_master_keystone(data, &mut loadout, "HildaKeystone1")?;
+    assert_eq!(loadout.active_master.as_deref(), Some("Doryani"));
+
+    for master_id in [Some("Hilda"), Some("Jado"), None] {
+        set_active_master(data, &mut loadout, master_id)?;
+        assert_eq!(loadout.active_master.as_deref(), master_id);
+        assert_eq!(picked(&loadout), ["DoryaniKeystone1", "HildaKeystone1"]);
+        validate_loadout(data, &loadout)?;
+    }
+
+    // An unknown Master and PoE 1 are refused.
+    assert!(matches!(
+        set_active_master(data, &mut loadout, Some("Zana")),
+        Err(AtlasError::UnknownMaster(ref id)) if id == "Zana"
+    ));
+    assert_eq!(loadout.active_master, None);
+    assert!(matches!(
+        set_active_master(committed_atlas_3_30(), &mut loadout, Some("Doryani")),
+        Err(AtlasError::MasterNotSupported { .. })
+    ));
+    loadout.active_master = Some("Zana".to_owned());
+    assert!(matches!(
+        validate_loadout(data, &loadout),
+        Err(AtlasError::UnknownMaster(ref id)) if id == "Zana"
+    ));
     Ok(())
 }

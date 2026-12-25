@@ -110,6 +110,10 @@ pub struct AtlasLoadout {
     /// empty so `PoE 1` JSON stays unchanged.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub master_keystones: BTreeSet<String>,
+    /// ID of the active `PoE 2` Atlas Master. Only the keystones of this Master have an effect.
+    /// `None` when no Master is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_master: Option<String>,
 }
 
 impl AtlasLoadout {
@@ -121,7 +125,13 @@ impl AtlasLoadout {
             nodes: BTreeSet::new(),
             choices: BTreeMap::new(),
             master_keystones: BTreeSet::new(),
+            active_master: None,
         }
+    }
+
+    /// Whether the loadout has any `PoE 2` Atlas Master keystones or an active Master.
+    fn uses_masters(&self) -> bool {
+        self.active_master.is_some() || !self.master_keystones.is_empty()
     }
 
     /// Validates that every choice entry references an allocated node in `self.nodes` and that
@@ -164,6 +174,7 @@ impl AtlasLoadout {
             nodes: decoded.nodes.iter().copied().collect(),
             choices: decoded.choices.iter().copied().collect(),
             master_keystones: BTreeSet::new(),
+            active_master: None,
         };
         loadout.validate(0)?;
         Ok(loadout)
@@ -201,11 +212,12 @@ impl AtlasLoadout {
     ///
     /// # Errors
     ///
-    /// Returns [`AtlasError::MasterNotSupported`] if this loadout has Atlas Master keystones,
+    /// Returns [`AtlasError::MasterNotSupported`] if this loadout has Atlas Master keystones
+    /// or an active Master,
     /// [`AtlasError::ChoiceNodeNotAllocated`] if a choice references an unallocated node, or
     /// [`AtlasError::TreeUrl`] if encoding fails.
     pub fn encode_url(&self) -> Result<String, AtlasError> {
-        if !self.master_keystones.is_empty() {
+        if self.uses_masters() {
             return Err(AtlasError::MasterNotSupported {
                 loadout: 0,
                 game: Game::Poe1,
@@ -233,6 +245,7 @@ impl AtlasLoadout {
             nodes: decoded.nodes.iter().copied().collect(),
             choices: decoded.choices.iter().copied().collect(),
             master_keystones: decoded.master_keystones.iter().cloned().collect(),
+            active_master: decoded.active_master.clone(),
         };
         loadout.validate(0)?;
         Ok(loadout)
@@ -248,6 +261,7 @@ impl AtlasLoadout {
             nodes,
             choices,
             master_keystones: self.master_keystones.iter().cloned().collect(),
+            active_master: self.active_master.clone(),
         }
     }
 
@@ -364,7 +378,7 @@ impl AtlasTree {
             });
         }
         for (idx, loadout) in self.loadouts.iter().enumerate() {
-            if self.game == Game::Poe1 && !loadout.master_keystones.is_empty() {
+            if self.game == Game::Poe1 && loadout.uses_masters() {
                 return Err(AtlasError::MasterNotSupported {
                     loadout: idx,
                     game: self.game,

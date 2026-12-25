@@ -62,7 +62,7 @@ pub struct AtlasMasterKeystoneTotal {
     pub stats: Vec<String>,
 }
 
-/// A `PoE 2` Atlas Master with picks, its picked keystones, and their aggregated stat lines.
+/// The active `PoE 2` Atlas Master, its picked keystones, and their aggregated stat lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtlasMasterTotals {
     /// Master table ID (for example `"Doryani"`).
@@ -81,16 +81,17 @@ pub struct AtlasMasterTotals {
 /// with exact text / `node_id` tie-breaking).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AtlasStatTotals {
-    /// Aggregated non-keystone stat lines across all allocated nodes and chosen Master keystones,
-    /// sorted alphabetically.
+    /// Aggregated non-keystone stat lines across all allocated nodes and the picked keystones
+    /// of the active Master, sorted alphabetically.
     pub stats: Vec<AtlasStatLine>,
     /// Allocated non-choice tree keystones, listed separately and sorted alphabetically by name.
     pub keystones: Vec<AtlasKeystone>,
     /// Aggregated stat lines grouped by tree in `data.roots()` order (main tree first, then
     /// mechanic sub-trees).
     pub by_tree: Vec<AtlasTreeStatTotals>,
-    /// The `PoE 2` Atlas Masters with picked keystones, in data order.
-    pub masters: Vec<AtlasMasterTotals>,
+    /// The active `PoE 2` Atlas Master, or `None` when it has no picked keystones or no Master is
+    /// active.
+    pub master: Option<AtlasMasterTotals>,
 }
 
 /// Exact decimal number extracted from a stat line (`mantissa * 10^-decimals`).
@@ -112,13 +113,12 @@ struct ParsedStatLine<'a> {
 /// Computes aggregated stat totals and allocated keystones for `loadout` against `data`.
 ///
 /// Allocated choice nodes contribute the same lines as [`AtlasNodeStats::display_lines`] of their
-/// chosen effect; unchosen choice nodes contribute no lines. Selected `PoE 2` Atlas Master
-/// keystones are listed under [`AtlasStatTotals::masters`] and their stat lines are also summed
-/// into [`AtlasStatTotals::stats`]. Only numbers that end with `%` or start with `+` are values.
-/// Lines that are equal after replacing each value with a placeholder are merged: their values are
-/// summed in exact decimal arithmetic. Other numbers (tiers, levels, ranges, counts) stay part of
-/// the line, so `Tier 1-15` and `(Tier 16+)` are never summed. A merged group without values shows
-/// the line once with ` (×N)`.
+/// chosen effect; unchosen choice nodes contribute no lines. Of the `PoE 2` Atlas Masters, only the
+/// active one counts in [`AtlasStatTotals::stats`]. Only numbers that end with `%` or start with
+/// `+` are values. Lines that are equal after replacing each value with a placeholder are merged:
+/// their values are summed in exact decimal arithmetic. Other numbers (tiers, levels, ranges,
+/// counts) stay part of the line, so `Tier 1-15` and `(Tier 16+)` are never summed. A merged group
+/// without values shows the line once with ` (×N)`.
 #[must_use]
 pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTotals {
     let mut keystones = Vec::new();
@@ -155,11 +155,11 @@ pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTot
         }
     }
 
-    let masters = data
-        .masters
-        .iter()
-        .filter_map(|master| collect_master_totals(master, loadout, &mut raw_lines))
-        .collect();
+    let master = loadout
+        .active_master
+        .as_deref()
+        .and_then(|id| data.master(id))
+        .and_then(|master| collect_master_totals(master, loadout, &mut raw_lines));
     let stats = aggregate_and_sort_lines(&raw_lines);
     let by_tree = data
         .roots()
@@ -185,7 +185,7 @@ pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTot
         stats,
         keystones,
         by_tree,
-        masters,
+        master,
     }
 }
 

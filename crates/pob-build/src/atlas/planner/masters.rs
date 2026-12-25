@@ -1,7 +1,7 @@
-//! Atlas Master keystone picks and their validation (`PoE 2`).
+//! The active Atlas Master, the Master keystone picks, and their validation (`PoE 2`).
 //!
-//! All Atlas Masters are active at once. A loadout picks any keystones of a Master, up to the
-//! point budget of the Master.
+//! A loadout picks any keystones of each Master, up to the point budget of the Master. At most one
+//! Master is active, and only its keystones have an effect. The other Masters keep their picks.
 
 use pob_data_gen::tree::AtlasTreeData;
 use pob_data_gen::tree::atlas::AtlasMaster;
@@ -49,7 +49,46 @@ pub fn master_points(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasPoint
     }
 }
 
+fn require_masters(data: &AtlasTreeData) -> Result<(), AtlasError> {
+    if data.masters.is_empty() {
+        return Err(AtlasError::MasterNotSupported {
+            loadout: 0,
+            game: data.tree.game,
+        });
+    }
+    Ok(())
+}
+
+fn require_master(data: &AtlasTreeData, master_id: &str) -> Result<(), AtlasError> {
+    match data.master(master_id) {
+        Some(_) => Ok(()),
+        None => Err(AtlasError::UnknownMaster(master_id.to_owned())),
+    }
+}
+
+/// Makes `master_id` the active Master of `loadout`, or no Master when `None`. The keystone picks
+/// do not change.
+///
+/// # Errors
+///
+/// Returns [`AtlasError::MasterNotSupported`] if `data` has no Masters (`PoE 1`), or
+/// [`AtlasError::UnknownMaster`] if `data` has no Master `master_id`.
+pub fn set_active_master(
+    data: &AtlasTreeData,
+    loadout: &mut AtlasLoadout,
+    master_id: Option<&str>,
+) -> Result<(), AtlasError> {
+    require_masters(data)?;
+    if let Some(id) = master_id {
+        require_master(data, id)?;
+    }
+    loadout.active_master = master_id.map(str::to_owned);
+    Ok(())
+}
+
 /// Toggles `keystone_id` on `loadout`, returning `true` when picked and `false` when removed.
+///
+/// A pick also activates the Master of the keystone when no Master is active.
 ///
 /// # Errors
 ///
@@ -61,12 +100,7 @@ pub fn toggle_master_keystone(
     loadout: &mut AtlasLoadout,
     keystone_id: &str,
 ) -> Result<bool, AtlasError> {
-    if data.masters.is_empty() {
-        return Err(AtlasError::MasterNotSupported {
-            loadout: 0,
-            game: data.tree.game,
-        });
-    }
+    require_masters(data)?;
     let master = master_of(data, keystone_id)?;
     if loadout.master_keystones.remove(keystone_id) {
         return Ok(false);
@@ -75,6 +109,9 @@ pub fn toggle_master_keystone(
         return Err(too_many_keystones(master));
     }
     loadout.master_keystones.insert(keystone_id.to_owned());
+    if loadout.active_master.is_none() {
+        loadout.active_master = Some(master.id.clone());
+    }
     Ok(true)
 }
 
@@ -85,20 +122,18 @@ fn too_many_keystones(master: &AtlasMaster) -> AtlasError {
     }
 }
 
-/// Validates a loadout's Atlas Master keystones against `data`: each is known, and the picks of
-/// each Master are within its point budget.
-pub(super) fn validate_master_picks(
+/// Validates a loadout's Atlas Masters against `data`: the active Master and each keystone are
+/// known, and the picks of each Master are within its point budget.
+pub(super) fn validate_masters(
     data: &AtlasTreeData,
     loadout: &AtlasLoadout,
 ) -> Result<(), AtlasError> {
-    if loadout.master_keystones.is_empty() {
+    if !loadout.uses_masters() {
         return Ok(());
     }
-    if data.masters.is_empty() {
-        return Err(AtlasError::MasterNotSupported {
-            loadout: 0,
-            game: data.tree.game,
-        });
+    require_masters(data)?;
+    if let Some(id) = &loadout.active_master {
+        require_master(data, id)?;
     }
     for keystone_id in &loadout.master_keystones {
         master_of(data, keystone_id)?;
