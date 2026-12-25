@@ -29,7 +29,7 @@ impl SetKind {
         match self {
             Self::Tree => "Tree set",
             Self::Skill => "Skill set",
-            Self::Item => "Item set",
+            Self::Item => "Gear set",
             Self::Config => "Config set",
         }
     }
@@ -47,7 +47,7 @@ impl SetKind {
         match self {
             Self::Tree => "Compared tree set",
             Self::Skill => "Compared skill set",
-            Self::Item => "Compared item set",
+            Self::Item => "Compared gear set",
             Self::Config => "Compared config set",
         }
     }

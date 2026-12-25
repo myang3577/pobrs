@@ -15,7 +15,7 @@ impl ItemsTab {
     /// The button of the menu.
     pub(super) fn render_gear_menu(cx: &Context<Self>) -> impl IntoElement + use<> {
         let tab = cx.entity().downgrade();
-        let menu = Menu::new("gear-more", "More tools for your gear", move |_, cx| {
+        let menu = Menu::new("gear-more", "More options", move |_, cx| {
             tab.update(cx, |tab, cx| tab.gear_menu(cx))
                 .unwrap_or_default()
         })
@@ -68,7 +68,7 @@ impl ItemsTab {
                 .disabled(locked || empty),
             ],
             vec![
-                danger_entry("Delete items not used", &tab, |tab, _, cx| {
+                danger_entry("Delete unused items", &tab, |tab, _, cx| {
                     tab.delete_unused(cx);
                 })
                 .disabled(locked || self.unused_ids(cx).is_empty()),

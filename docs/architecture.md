@@ -131,7 +131,7 @@ flowchart TD
     reads the build list, shared items, and shared item sets again. A pick of the current folder
     changes nothing. A settings file that cannot be read is reported, and the app then uses the
     default settings and does not write the file.
-  - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
+  - Upstream import: "Copy from Path of Building..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
     the name clashes. A source folder that contains the user folder or is inside it is not
@@ -922,7 +922,7 @@ all of its data, also the data that `pobrs` does not use.
   is active in both; upstream keeps the last entry.
 - **Parts of a build**: the import panel reads the text of its field, a dropped file, or a chosen
   file with `BuildState::preview_build_input`, and shows the class, the level, and the items before
-  the import. "Into the open build" calls `BuildState::import_build_parts`: the active tree with its
+  the import. "Add to current build" calls `BuildState::import_build_parts`: the active tree with its
   jewels, skill set, item set, and config set of the source become new active sets of the open
   build, in one undo step. Items get new IDs, and the sets of the open build stay. `parts/links.rs`
   keeps its loadouts: a new set has no `{tag}` and no title that the open build uses, and a set

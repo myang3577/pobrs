@@ -76,7 +76,7 @@ impl NotesTab {
             TextArea::new(window, cx)
                 .aria_label("Build notes")
                 .plain()
-                .placeholder("Write your plans, your gear list, or reminders for this build here.")
+                .placeholder("Jot down plans, gear to buy, or reminders.")
                 .external_undo(true)
                 .text_size(px(TEXT_SIZE))
                 .line_height(1.4)

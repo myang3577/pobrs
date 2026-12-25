@@ -10,7 +10,7 @@ use super::body::section;
 use super::columns::estimate_block_height;
 use crate::widgets::colors;
 
-pub(super) const COMPARE_ONLY_NOTICE: &str = "This node is only in the compared build";
+pub(super) const COMPARE_ONLY_NOTICE: &str = "Only in the other build";
 const ONLY_WEAPON_SET_WARNING: &str = "This node can only be allocated to a weapon set, but you are not in weapon set allocation mode.";
 
 /// Whether the tooltip warns that a weapon-set-only node cannot be allocated in base mode.

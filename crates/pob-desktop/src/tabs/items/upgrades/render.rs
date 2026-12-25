@@ -13,7 +13,7 @@ use pob_session::views::items::database::DatabaseKind;
 use pob_session::views::items::database::upgrades::{HIT_POOL_STAT, UpgradeSource};
 use rubigo::{Button, IconName, Theme};
 
-use super::filters::{SlotFilter, UpgradeSort, stat_label};
+use super::filters::{SlotFilter, stat_label};
 use super::{ListState, UpgradeBrowser, UpgradeRow};
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors;
@@ -110,7 +110,7 @@ impl UpgradeBrowser {
     /// Why the list has no items of a database, and whether that is an error.
     fn notice(&self) -> Option<(String, bool)> {
         if !self.loaded {
-            return Some(("The game data is not loaded.".to_owned(), false));
+            return Some(("Game data isn't loaded.".to_owned(), false));
         }
         let kinds = self.sources().filter_map(|source| match source {
             UpgradeSource::Database(kind) => Some(kind),
@@ -131,10 +131,10 @@ impl UpgradeBrowser {
             return Some(("Loading items…".to_owned(), false));
         }
         if let Some(error) = &self.ranking.error {
-            return Some((format!("Could not calculate the changes: {error}"), true));
+            return Some((format!("Couldn't calculate upgrades: {error}"), true));
         }
         let text = if self.trade_items.is_empty() && self.filters.from == UpgradeSource::Trade {
-            "Find on trade lists the items for sale here."
+            "Use Find on trade to see items for sale."
         } else {
             "No items match."
         };
@@ -245,14 +245,11 @@ impl UpgradeBrowser {
             .child(clear)
     }
 
-    /// The order of the list, or the progress of its calculation, and the names of the columns of
-    /// the changes.
+    /// The progress of the calculation, and the names of the columns of the changes.
     fn render_columns(&self, cx: &App) -> Div {
-        let order = match (self.progress(), &self.filters.sort) {
-            (Some((known, all)), _) => format!("Calculated {known} of {all}"),
-            (None, UpgradeSort::Stat(_)) => "Best first".to_owned(),
-            (None, UpgradeSort::Name) => "By name".to_owned(),
-        };
+        let progress = self
+            .progress()
+            .map(|(known, all)| format!("Calculating… {known} of {all}"));
         let theme = Theme::get(cx);
         let columns = self.columns().into_iter().map(|(_, stat)| {
             div()
@@ -270,7 +267,7 @@ impl UpgradeBrowser {
                 + super::row::ROW_GAP))
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
-            .child(div().flex_1().min_w_0().truncate().child(order))
+            .child(div().flex_1().min_w_0().truncate().children(progress))
             .children(columns.collect::<Vec<_>>())
     }
 

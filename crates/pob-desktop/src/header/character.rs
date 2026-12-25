@@ -143,7 +143,7 @@ impl HeaderView {
                         .child(self.level_field.clone()),
                 )
                 .child(
-                    Checkbox::new("header-level-mode", "Follow the points", build.level_auto)
+                    Checkbox::new("header-level-mode", "Auto", build.level_auto)
                         .on_change(cx.listener(|this, _, _, cx| this.toggle_level_mode(cx))),
                 ),
         )

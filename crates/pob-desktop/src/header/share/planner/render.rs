@@ -10,8 +10,8 @@ use crate::widgets::form::{actions_row, labeled, muted, with_tooltip};
 
 const SET_LABELS: [&str; 3] = ["Tree", "Skills", "Gear"];
 const NOTES_TIP: &str =
-    "The game then shows the name, the base, and the mods of each item that has no note";
-const LOADOUTS_TIP: &str = "Sends one build for each loadout, with the name of the loadout";
+    "Fills in each item's name, base, and mods where you haven't written a note";
+const LOADOUTS_TIP: &str = "Sends each loadout as its own build";
 
 impl PlannerSection {
     /// The lists of the kinds that have more than one set.
@@ -56,8 +56,7 @@ impl PlannerSection {
             })
             .when(self.status.is_none(), |row| {
                 row.child(
-                    muted("Then open the Build Planner in the game.", cx)
-                        .text_size(theme.text.small),
+                    muted("Then open the Build Planner in game.", cx).text_size(theme.text.small),
                 )
             })
     }
@@ -165,7 +164,7 @@ impl PlannerSection {
                 NOTES_TIP,
                 Checkbox::new(
                     "planner-item-notes",
-                    "Write notes for items without one",
+                    "Fill in missing item notes",
                     self.generates_item_notes(cx),
                 )
                 .on_change(cx.listener(|this, on: &bool, _, cx| {
@@ -202,7 +201,7 @@ impl Render for PlannerSection {
                     .font_weight(FontWeight::BOLD)
                     .child("Send to the in-game planner"),
             )
-            .child(labeled("Name in the game", self.name.clone(), cx))
+            .child(labeled("Name in game", self.name.clone(), cx))
             .children(self.render_sets(cx))
             .child(self.render_send(cx))
             .children(self.render_status(cx))

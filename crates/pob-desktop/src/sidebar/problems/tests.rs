@@ -68,7 +68,7 @@ fn a_problem_with_numbers_replaces_its_warning() -> TestResult {
         texts(&problems(&build)),
         [
             (
-                "Strength is 22, and you need 54 for Gloom Corona, Saintly Crown",
+                "Strength is 22, but you need 54 for Gloom Corona, Saintly Crown",
                 "Open Gear"
             ),
             (
@@ -107,13 +107,13 @@ fn the_resistances_below_the_cap_are_one_problem() -> TestResult {
     assert_eq!(texts(&problems(&resistances(75., 75.)?)), []);
     assert_eq!(
         texts(&problems(&resistances(75., -60.)?)),
-        [("Chaos resistance is -60%, and the cap is 75%", "Open Gear")]
+        [("Chaos resistance is -60% (cap is 75%)", "Open Gear")]
     );
     let mut low = resistances(10., -60.)?;
     assert_eq!(
         texts(&problems(&low)),
         [(
-            "2 resistances are below the cap: fire 10% of 75%, chaos -60% of 75%",
+            "2 resistances below cap: fire 10% of 75%, chaos -60% of 75%",
             "Open Gear"
         )]
     );
@@ -121,7 +121,7 @@ fn the_resistances_below_the_cap_are_one_problem() -> TestResult {
     low.sidebar.player = vec![vec![row("ChaosResist:Immune")]];
     assert_eq!(
         texts(&problems(&low)),
-        [("Fire resistance is 10%, and the cap is 75%", "Open Gear")]
+        [("Fire resistance is 10% (cap is 75%)", "Open Gear")]
     );
     Ok(())
 }
@@ -147,18 +147,18 @@ fn the_passive_points_must_fit_the_level() -> TestResult {
             .collect::<Vec<_>>()
     };
     assert!(shown(121, 98, None, 98).is_empty(), "each point is used");
-    assert_eq!(shown(119, 96, None, 98), ["2 passive points are not used"]);
+    assert_eq!(shown(119, 96, None, 98), ["2 unused passive points"]);
     assert_eq!(
         shown(121, 98, None, 97),
-        ["The passive points need level 98, and the character is level 97"]
+        ["This tree needs level 98, but your character is level 97"]
     );
     assert_eq!(
         shown(124, 100, None, 98),
-        ["1 passive point is too many: 124 used, 123 available"]
+        ["1 extra passive point: 124 used, 123 available"]
     );
     assert_eq!(
         shown(10, 11, Some(1), 12),
-        ["At least 1 passive point is not used"]
+        ["At least 1 unused passive point"]
     );
     counts.ascendancy = 6;
     counts.budget_points = 121;
@@ -168,7 +168,7 @@ fn the_passive_points_must_fit_the_level() -> TestResult {
     build.allocation_counts = Some(counts);
     assert_eq!(
         texts(&problems(&build)),
-        [("2 ascendancy points are not used", "Open Tree")]
+        [("2 unused ascendancy points", "Open Tree")]
     );
     Ok(())
 }
@@ -190,7 +190,7 @@ fn an_old_tree_offers_the_update() -> TestResult {
     assert_eq!(
         texts(&problems),
         [(
-            "The tree is version 3.29, and the game is at 3.30",
+            "This tree is from 3.29, but the game is on 3.30",
             "Update to 3.30"
         )]
     );

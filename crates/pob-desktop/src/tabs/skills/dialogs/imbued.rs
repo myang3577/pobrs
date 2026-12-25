@@ -78,9 +78,12 @@ impl ImbuedDialog {
         let build = self.session.read(cx).build()?;
         let index = self.group.group_index;
         if build.skills.get(index)?.slot.is_none() {
-            Some("First choose the item that this skill is socketed in.")
+            Some("Choose which item this skill is socketed in first.")
         } else if has_imbued_elsewhere(&build.skills, index) {
-            Some("Another skill in this item has an imbued support. An item can have only one.")
+            Some(
+                "Another skill in this item already has an imbued support. Each item can only \
+                  have one.",
+            )
         } else {
             None
         }

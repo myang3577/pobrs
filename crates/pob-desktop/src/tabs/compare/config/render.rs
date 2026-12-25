@@ -51,7 +51,7 @@ impl CompareConfig {
     fn render_header(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let toggle = if self.show_all {
-            "Hide options that do not apply"
+            "Hide options that don't apply"
         } else {
             "Show all options"
         };

@@ -226,16 +226,16 @@ fn empty_text(
     }
     if !search.is_empty() {
         let help = if folder.is_empty() {
-            "Check the text, or clear the search.".to_owned()
+            "Try a different search.".to_owned()
         } else {
-            "The search looks only in the open folder. Select All to search each folder.".to_owned()
+            "This only searched the current folder. Select All to search everywhere.".to_owned()
         };
         return (format!("No {nouns} match \u{201c}{search}\u{201d}"), help);
     }
     if paths.iter().any(|path| path.starts_with(&below)) {
         return (
-            format!("No {nouns} of this game here"),
-            "Select All games to see each one.".to_owned(),
+            format!("No {nouns} for this game"),
+            "Switch to All games to see the rest.".to_owned(),
         );
     }
     (
@@ -320,6 +320,6 @@ mod tests {
             "No builds match \u{201c}uber\u{201d}"
         );
         assert_eq!(title("Acts", "", &["A"]), "This folder is empty");
-        assert_eq!(title("", "", &["A"]), "No builds of this game here");
+        assert_eq!(title("", "", &["A"]), "No builds for this game");
     }
 }

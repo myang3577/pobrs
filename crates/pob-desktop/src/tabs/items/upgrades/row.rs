@@ -147,7 +147,7 @@ impl UpgradeBrowser {
                 .text_size(theme.text.small)
                 .text_color(gold)
                 .tooltip(|_, cx| {
-                    let text = "The largest gain of the listed items for the stat of the sort.";
+                    let text = "Biggest upgrade in this list";
                     cx.new(|_| TextTooltip(text.into())).into()
                 })
                 .child(Icon::new(IconName::Star).size(theme.text.small).color(gold))

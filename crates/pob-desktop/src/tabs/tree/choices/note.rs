@@ -83,27 +83,35 @@ impl NodeNoteState {
                         .text_size(theme.text.small)
                         .text_color(theme.colors.text_muted)
                         .child(
-                            "Note shown on this entry in the exported .build (BuildPlanner) file. \
-                             Leave blank to remove. Buttons below wrap the selected text in BuildPlanner markup.",
+                            "Shown in the in-game Build Planner. Leave blank to remove. Use the \
+                             buttons to format selected text.",
                         ),
                 )
                 .child(render_font_markup_row("note-font", &self.input, theme))
                 .child(render_color_markup_row("note-color", &self.input, theme))
                 .child(self.input.clone())
                 .footer(
-                    Button::new("node-note-save", "Save").primary()
-                        .tooltip("Save an empty note to remove it.")
+                    Button::new("node-note-save", "Save")
+                        .primary()
+                        .tooltip("Leave blank to remove the note.")
                         .on_click(move |_, _, cx| {
-                    let text = save_input.read(cx).text().to_string();
-                    let _ = save_entity.update(cx, |view, cx| {
-                        access(view).target.close();
-                        cx.notify();
-                    });
-                    save_session.update(cx, |session, cx| {
-                        session.make_tree_choice(TreeChoice::NodeNote { node_id, text }, cx);
-                    });
-                }))
-                .footer(cancel_modal_button("node-note-cancel", access, close, modal.cx))
+                            let text = save_input.read(cx).text().to_string();
+                            let _ = save_entity.update(cx, |view, cx| {
+                                access(view).target.close();
+                                cx.notify();
+                            });
+                            save_session.update(cx, |session, cx| {
+                                session
+                                    .make_tree_choice(TreeChoice::NodeNote { node_id, text }, cx);
+                            });
+                        }),
+                )
+                .footer(cancel_modal_button(
+                    "node-note-cancel",
+                    access,
+                    close,
+                    modal.cx,
+                ))
                 .into_any_element(),
         )
     }

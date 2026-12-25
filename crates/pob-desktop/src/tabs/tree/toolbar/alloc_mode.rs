@@ -38,7 +38,7 @@ impl TreeTab {
                 "All sets"
             }
             .to_owned(),
-            "New points count for every weapon set".to_owned(),
+            "Allocate for every weapon set".to_owned(),
         );
         let used = counts.weapon_sets.as_ref();
         let sets = (1..=set_count).map(|set| {
@@ -54,12 +54,7 @@ impl TreeTab {
             } else {
                 colors::weapon_set_color(u8::try_from(set).unwrap_or(u8::MAX))
             };
-            button(
-                set,
-                label,
-                format!("New points count for weapon set {set} only"),
-            )
-            .text_color(color)
+            button(set, label, format!("Allocate for weapon set {set} only")).text_color(color)
         });
         segments(
             "tree-alloc-mode-selector",

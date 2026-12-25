@@ -12,7 +12,7 @@ use super::queue::{OpOutput, PendingOp};
 use super::{ActionOutcome, EditOutcome, OpenedBuild, SessionController};
 
 /// The error that a dialog shows when another build replaced the edited build first.
-const DROPPED_MESSAGE: &str = "Build changed before the edit ran.";
+const DROPPED_MESSAGE: &str = "The build changed before that edit went through.";
 
 impl SessionController {
     /// Lists the saved builds on the background executor without blocking the edit queue.

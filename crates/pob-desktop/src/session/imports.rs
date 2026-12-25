@@ -31,7 +31,7 @@ fn import_notice(summary: &BuildImportSummary) -> String {
     let state = if summary.evaluated {
         ""
     } else {
-        " It has no numbers, because the game data is not loaded."
+        " Stats are missing because game data isn't loaded."
     };
     let imported = format!(
         "Imported {} {name}, level {}.{state}",
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(
             import_notice(&summary(None, false)),
             "Imported PoE 2 Witch, level 90. \
-             It has no numbers, because the game data is not loaded."
+             Stats are missing because game data isn't loaded."
         );
     }
 }

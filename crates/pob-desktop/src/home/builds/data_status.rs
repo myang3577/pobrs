@@ -25,13 +25,13 @@ pub(super) fn render_data_status(
         let error = status.restore_errors.iter().find(|err| err.game == game);
         let label = game_label(game);
         let message = error.map_or_else(
-            || format!("The game data of {label} is not loaded."),
-            |error| format!("The game data of {label} did not load: {}", error.message),
+            || format!("{label} game data isn't loaded."),
+            |error| format!("Couldn't load {label} game data: {}", error.message),
         );
         error_banner(message).debug_selector(move || format!("game-data-error-{game}"))
     });
     Some(
-        Panel::new("Something did not load")
+        Panel::new("Something didn't load")
             .icon(IconName::TriangleAlert, colors::warn())
             .flex_none()
             .child(
@@ -42,12 +42,12 @@ pub(super) fn render_data_status(
                     .children(games)
                     .children(
                         status.settings_error.as_ref().map(|error| {
-                            error_banner(format!("The settings did not load: {error}"))
+                            error_banner(format!("Couldn't load your settings: {error}"))
                         }),
                     )
                     .child(muted(
-                        "You can open and import builds, but pobrs cannot calculate them without \
-                         the game data.",
+                        "You can still open and import builds, but their stats won't be \
+                         calculated.",
                         cx,
                     )),
             ),

@@ -14,7 +14,7 @@ use super::{ComparedSocketState, PassiveTooltip, tooltip_frame};
 use crate::assets::item_art::{ItemArtAsset, item_art_asset};
 use crate::widgets::item_card::ItemCardView;
 
-const SOCKET_JEWEL_TIP: &str = "Tip: Right click this socket to choose the jewel for this socket.";
+const SOCKET_JEWEL_TIP: &str = "Tip: Right-click to choose a jewel.";
 
 /// The item card and art of a socketed jewel.
 #[derive(Debug, Clone)]

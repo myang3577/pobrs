@@ -84,11 +84,7 @@ impl GainState {
             };
         };
         let Some(percent) = gain.percent() else {
-            return GainCell::Note(if gain.with > 0.0 {
-                "All damage"
-            } else {
-                "No damage"
-            });
+            return GainCell::Note(if gain.with > 0.0 { "All" } else { "None" });
         };
         let top = self.gains.iter().filter_map(SupportGain::percent);
         let top = top.fold(1.0_f64, |top, percent| top.max(percent.abs()));

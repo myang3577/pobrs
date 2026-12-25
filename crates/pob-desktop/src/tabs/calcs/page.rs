@@ -129,9 +129,9 @@ impl CalcsTab {
         if sections.is_empty() && !shows_effects {
             let note = match self.inspection.status() {
                 InspectStatus::Loading => "Calculating...".to_owned(),
-                InspectStatus::Failed(error) => format!("The calculation failed: {error}"),
+                InspectStatus::Failed(error) => format!("Calculation failed: {error}"),
                 InspectStatus::Ready if search.is_empty() => "This skill has no stats.".to_owned(),
-                InspectStatus::Ready => "No stat matches the search.".to_owned(),
+                InspectStatus::Ready => "No matching stats.".to_owned(),
             };
             return vec![muted(note, cx).debug_selector(|| "calcs-note".to_owned())];
         }
@@ -147,9 +147,9 @@ impl CalcsTab {
         }
         if hidden > 0 {
             let note = if hidden == 1 {
-                "1 card is popped out. Close it to show it here.".to_owned()
+                "1 card is popped out. Close it to bring it back here.".to_owned()
             } else {
-                format!("{hidden} cards are popped out. Close them to show them here.")
+                format!("{hidden} cards are popped out. Close them to bring them back here.")
             };
             cards.push(muted(note, cx));
         }

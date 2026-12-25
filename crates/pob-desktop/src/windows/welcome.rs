@@ -255,15 +255,18 @@ impl Render for Welcome {
                     ),
             )
             .child(paragraph(
-                "To copy existing builds and shared items from Path of Building, click Import \
-                 upstream builds. Your original Path of Building folders won't be modified.",
+                "Already use Path of Building? Copy your builds and shared items over. The \
+                 originals won't be changed.",
                 cx,
             ))
             .child(
                 div().child(
-                    Button::new("welcome-import-upstream", "Import upstream builds\u{2026}")
-                        .disabled(self.busy || !picked)
-                        .on_click(cx.listener(|this, _, _, cx| this.import_upstream(cx))),
+                    Button::new(
+                        "welcome-import-upstream",
+                        "Copy from Path of Building\u{2026}",
+                    )
+                    .disabled(self.busy || !picked)
+                    .on_click(cx.listener(|this, _, _, cx| this.import_upstream(cx))),
                 ),
             )
             .children(message)

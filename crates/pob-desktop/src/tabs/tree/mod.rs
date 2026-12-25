@@ -62,8 +62,7 @@ use crate::header::PendingClassChange;
 use crate::session::SessionController;
 use crate::widgets::keywords::TooltipLock;
 
-pub(crate) const EMPTY_TEXT: &str =
-    "Game data is unavailable for the active game. See the Builds page for details.";
+pub(crate) const EMPTY_TEXT: &str = "Game data isn't loaded. See All builds for details.";
 
 /// Events emitted by [`TreeTab`] to the root shell.
 #[derive(Debug, Clone, PartialEq, Eq)]

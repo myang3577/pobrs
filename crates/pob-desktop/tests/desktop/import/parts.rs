@@ -74,7 +74,7 @@ fn the_open_build_gets_all_parts_in_one_undo_step(cx: &mut TestAppContext) {
     assert!(!app.read_with(cx, |app, _| app.is_builds_home_open()));
     let notice = notice(cx);
     assert!(
-        notice.starts_with("Added the tree, skills, gear, and config to the open build."),
+        notice.starts_with("Added the tree, skills, gear, and config to your current build."),
         "{notice}"
     );
 

@@ -223,7 +223,7 @@ fn the_more_menu_of_the_gear_has_the_commands_for_all_items(cx: &mut TestAppCont
             "Show all items",
             "Sort items",
             "|",
-            "Delete items not used"
+            "Delete unused items"
         ]
     );
     assert!(
@@ -237,7 +237,7 @@ fn the_more_menu_of_the_gear_has_the_commands_for_all_items(cx: &mut TestAppCont
         .any(|item| item.label() == Some("Show all items") && item.is_disabled());
     assert!(show_all_is_off, "the editor takes the place of the list");
     shell.click("display-cancel");
-    shell.choose_gear("Delete items not used");
+    shell.choose_gear("Delete unused items");
     let delete = gear_menu(&mut shell).pop();
     assert!(
         delete.is_some_and(|item| item.is_disabled()),
@@ -274,7 +274,7 @@ fn add_an_item_pastes_makes_or_writes_one(cx: &mut TestAppContext) {
     let items = tab.update(shell.cx, |_, cx| ItemsTab::add_menu(cx));
     assert_eq!(
         labels(&items),
-        ["Paste an item", "Make one from a base", "Write one by hand"]
+        ["Paste an item", "Craft from a base", "Enter item text"]
     );
     // The button opens the menu, and its first entry pastes.
     shell.cx.write_to_clipboard(ClipboardItem::new_string(

@@ -137,7 +137,7 @@ impl AgentPanel {
                     .child(Chip::new(label).text_color(color)),
             )
             .child(muted(
-                "An agent can read this build and change it. You can undo each change.",
+                "Connected agents can view and edit this build. You can undo anything they change.",
                 cx,
             ))
             .when_some(status.error(), |col, error| {
@@ -159,7 +159,7 @@ impl AgentPanel {
                             cx,
                         )
                         .primary()
-                        .tooltip("Copy the command that adds pobrs to Claude Code"),
+                        .tooltip("Copy the setup command for Claude Code"),
                     )
                     .child(
                         self.copy_button(
@@ -193,12 +193,11 @@ impl AgentPanel {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Changes by agents"),
+                    .child("Agent changes"),
             );
         if entries.is_empty() {
             return section.child(
-                muted("No agent changed this build yet.", cx)
-                    .debug_selector(|| "agent-activity-empty".to_owned()),
+                muted("No changes yet.", cx).debug_selector(|| "agent-activity-empty".to_owned()),
             );
         }
         section.children(

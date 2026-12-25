@@ -339,10 +339,10 @@ impl SpecCompareState {
                 .flex_none()
                 .items_center()
                 .gap(px(6.))
-                .child("Compared with")
+                .child("Comparing with")
                 .child(div().w(px(150.)).child(self.select.clone()))
                 .child(
-                    Button::new("tree-compare-end", "End the comparison")
+                    Button::new("tree-compare-end", "Stop comparing")
                         .icon_only(IconName::X)
                         .on_click(cx.listener(move |view, _, _, cx| on_end(view, cx))),
                 )

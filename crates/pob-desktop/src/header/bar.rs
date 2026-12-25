@@ -218,7 +218,7 @@ impl HeaderView {
                     HeaderPopover::Share,
                     Button::new("header-share", "Share")
                         .icon(IconName::Share2)
-                        .tooltip("Copy a code or a link, or save a file"),
+                        .tooltip("Copy a code or link, or save a file"),
                     self.share.clone().into_any_element(),
                     window,
                     cx,
@@ -256,7 +256,7 @@ impl HeaderView {
 
     fn render_missing_data(cx: &Context<Self>) -> impl IntoElement {
         div().flex_none().text_color(colors::warn()).child(
-            Button::new("header-missing-data", "Game data is not loaded")
+            Button::new("header-missing-data", "Game data isn't loaded")
                 .icon(IconName::TriangleAlert)
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::ShowDataStatus))),
         )

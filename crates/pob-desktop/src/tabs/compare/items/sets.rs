@@ -29,13 +29,13 @@ const SELECTS: [(SetKind, bool, &str, &str); 4] = [
         SetKind::Item,
         true,
         "compare-items-item-set-primary",
-        "Primary item set",
+        "Primary gear set",
     ),
     (
         SetKind::Item,
         false,
         "compare-items-item-set-compared",
-        "Compared build item set",
+        "Compared build gear set",
     ),
     (
         SetKind::Tree,

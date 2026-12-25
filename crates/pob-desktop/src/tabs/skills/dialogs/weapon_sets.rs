@@ -100,9 +100,7 @@ impl Render for WeaponSetsDialog {
             .and_then(|group| group.weapon_sets);
         let content: AnyElement = match sets {
             Some(sets) => self.render_sets(sets, cx).into_any_element(),
-            None => div()
-                .child("The game data of this build is not loaded.")
-                .into_any_element(),
+            None => div().child("Game data isn't loaded.").into_any_element(),
         };
         live_dialog("skills-weapon-sets-dialog", "Weapon sets", 380., cx)
             .child(div().child("Use this skill with:"))

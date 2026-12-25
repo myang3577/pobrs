@@ -50,13 +50,12 @@ impl GemListScope {
         }
     }
 
-    /// The heading of the list. `best_first` tells that the largest change is first.
+    /// The heading of the list.
     #[must_use]
-    pub const fn heading(self, searches: bool, best_first: bool) -> &'static str {
+    pub const fn heading(self, searches: bool) -> &'static str {
         match (self, searches) {
             (Self::Skills, _) | (Self::SkillsFirst, false) => "Skills",
             (Self::SkillsFirst | Self::Supports, true) => "Supports and skills",
-            (Self::Supports, false) if best_first => "Supports, best first",
             (Self::Supports, false) => "Supports",
         }
     }

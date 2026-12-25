@@ -45,7 +45,7 @@ impl ConfigTab {
 
     pub(super) fn render_more_menu(cx: &Context<Self>) -> Div {
         let tab = cx.weak_entity();
-        let menu = Menu::new("config-more", "More config actions", move |_, _| {
+        let menu = Menu::new("config-more", "More options", move |_, _| {
             Self::more_entries(&tab)
         })
         .icon_only(IconName::Ellipsis);

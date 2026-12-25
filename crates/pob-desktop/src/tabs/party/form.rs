@@ -12,23 +12,21 @@ use crate::widgets::colors;
 use crate::widgets::form::{actions_row, muted, with_tooltip};
 use crate::widgets::stat_deltas::gold;
 
-const EXPORT_HINT: &str = "The other player turns on \"Export as a party support build\" in Share \
-                           and sends you the code. Then their auras and curses count for your \
-                           build.";
-const DESTINATION_TIP: &str = "The effects that Import and Clear change. A build code does not \
-                               contain link skills now.";
-const APPEND_TIP: &str = "Import adds to the effects that are here and does not replace them. New \
-                          curses and links always replace the ones that are here.";
-const CLEAR_TIP: &str = "Remove the imported effects of the chosen kind.";
-const DETAILS_TIP: &str = "Show the stats that each effect adds, and change them without a new \
-                           import. Edit a box only when you know its format. Otherwise use copy and \
-                           paste, or an import.";
-const TURN_OFF_TIP: &str = "Stop the effects, and keep their data. \"Rebuild all\" starts them \
-                            again.";
-const REBUILD_TIP: &str =
-    "Read all boxes again, after you turned the effects off or changed a box.";
-const PRIORITY_HINT: &str = "The strongest of two equal auras counts. Your curses count before the \
-                             curses of a party member. The Calcs page shows all effects.";
+const EXPORT_HINT: &str = "Ask them to turn on \"Export as a party support build\" under Share \
+                           and send you the code. Their auras and curses will then apply to \
+                           your build.";
+const DESTINATION_TIP: &str = "What to import or clear. Build codes don't include link skills yet.";
+const APPEND_TIP: &str = "Import on top of the current effects instead of replacing them. \
+                          Curses and links are always replaced.";
+const CLEAR_TIP: &str = "Clear the selected effects.";
+const DETAILS_TIP: &str = "See or edit the raw stats behind each effect. Only edit these if you \
+                           know the format.";
+const TURN_OFF_TIP: &str = "Stop applying these effects without deleting them. \"Rebuild all\" \
+                            turns them back on.";
+const REBUILD_TIP: &str = "Turn effects back on and apply any edits.";
+const PRIORITY_HINT: &str = "If you share an aura, the stronger one applies. Your curses take \
+                             priority over party members' curses. See Calcs for everything that \
+                             applies.";
 /// Lowest width of the field for the code.
 const CODE_WIDTH: f32 = 260.;
 const DESTINATION_WIDTH: f32 = 200.;
@@ -97,14 +95,11 @@ impl PartyTab {
                 with_tooltip(
                     "party-append-tip",
                     APPEND_TIP,
-                    Checkbox::new(
-                        "party-append",
-                        "Add to the effects that are here",
-                        party.append,
-                    )
-                    .on_change(cx.listener(|tab, &value, _, cx| {
-                        tab.edit(PartyEdit::Append { value }, cx);
-                    })),
+                    Checkbox::new("party-append", "Keep current effects", party.append).on_change(
+                        cx.listener(|tab, &value, _, cx| {
+                            tab.edit(PartyEdit::Append { value }, cx);
+                        }),
+                    ),
                 )
                 .debug_selector(|| "party-append".to_owned()),
             )
@@ -122,12 +117,12 @@ impl PartyTab {
     pub(super) fn effects_panel(party: &PartyView, cx: &Context<Self>) -> impl IntoElement {
         let (status, color) = if party.effects_enabled {
             (
-                "The effects below count for your build.",
+                "These effects apply to your build.",
                 Theme::get(cx).colors.text,
             )
         } else {
             (
-                "The effects below are off. Your stats do not include them.",
+                "Party effects are off and don't apply to your build.",
                 colors::danger(),
             )
         };
@@ -165,7 +160,7 @@ impl PartyTab {
                                     DETAILS_TIP,
                                     Checkbox::new(
                                         "party-advanced",
-                                        "Show and edit the details",
+                                        "Show details",
                                         party.show_advanced_tools,
                                     )
                                     .on_change(cx.listener(

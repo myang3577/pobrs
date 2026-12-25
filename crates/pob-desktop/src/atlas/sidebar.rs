@@ -210,13 +210,11 @@ fn render_totals_body(
         .text_size(theme.text.compact)
         .text_color(theme.colors.text_muted)
         .when(show_heading, |el| el.child(heading("Totals")))
-        .when(stat_rows.is_empty(), |el| {
-            el.child(empty("No allocated stats."))
-        })
+        .when(stat_rows.is_empty(), |el| el.child(empty("No stats yet.")))
         .children(stat_rows)
         .child(heading("Keystones"))
         .when(keystones.is_empty(), |el| {
-            el.child(empty("No allocated keystones."))
+            el.child(empty("No keystones yet."))
         })
         .children(keystones)
 }

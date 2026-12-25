@@ -136,7 +136,7 @@ fn undo_and_redo_follow_the_keys_and_the_buttons(cx: &mut TestAppContext) {
 
     // Reset refunds the loadout, and Undo brings it back.
     let (_, workspace) = atlas_parts(&app, visual);
-    run_more_menu(&workspace, "Reset this loadout", visual);
+    run_more_menu(&workspace, "Reset loadout", visual);
     assert_eq!(snapshot(&app, visual).points.used, 0);
     click(visual, "header-undo");
     assert_eq!(snapshot(&app, visual).points.used, 2);

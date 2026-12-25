@@ -30,8 +30,7 @@ use crate::tabs::calcs::popup::BreakdownPopup;
 use crate::widgets::form;
 use crate::widgets::input::focus_within::FocusTargets;
 
-const ONLY_DIFFERENCES_HELP: &str =
-    "Show only rows that differ between both builds. Disable to include unchanged rows.";
+const ONLY_DIFFERENCES_HELP: &str = "Hide rows that are the same in both builds.";
 
 /// The Calcs view of the Compare tab. Its choices stay while another view shows.
 pub(crate) struct CompareCalcs {

@@ -14,10 +14,10 @@ use crate::windows::prompts::prompt_for_new_file;
 #[cfg(test)]
 mod tests;
 
-const PARTY_SUPPORT_TIP: &str = "The code then also has the auras, the curses, and the enemy \
-                                 modifiers of the build, for the Party page of another player";
-const SHARE_TIP: &str = "Uploads the code to pobb.in and copies the link. Anyone with the link can \
-                         open the build.";
+const PARTY_SUPPORT_TIP: &str = "Includes your auras, curses, and enemy modifiers, so a party \
+                                 member can import them";
+const SHARE_TIP: &str = "Uploads your build to pobb.in and copies the link. Anyone with the \
+                         link can view it.";
 
 /// The last export of the panel.
 pub(super) struct ExportState {

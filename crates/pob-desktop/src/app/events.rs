@@ -126,7 +126,7 @@ impl DesktopApp {
             .update(cx, |calcs, cx| calcs.show_breakdown(key, cx));
         if !found {
             self.session.update(cx, |session, cx| {
-                session.set_notice("The Calcs page has no cell for this stat.", cx);
+                session.set_notice("Calcs doesn't show this stat.", cx);
             });
         }
     }

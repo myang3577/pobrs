@@ -229,7 +229,7 @@ fn an_update_converts_a_copy_of_an_older_tree(cx: &mut TestAppContext) {
         assert!(
             toasts
                 .iter()
-                .any(|toast| toast.starts_with("The tree is now version 3.30.")),
+                .any(|toast| toast.starts_with("Tree updated to 3.30.")),
             "{toasts:?}"
         );
         Ok(())

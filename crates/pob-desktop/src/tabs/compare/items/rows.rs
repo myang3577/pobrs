@@ -121,7 +121,7 @@ impl CompareItems {
         let equip: AnyElement = if row.slot_missing {
             button
                 .disabled(true)
-                .tooltip("Your build does not have this slot")
+                .tooltip("Your build doesn't have this slot")
                 .into_any_element()
         } else {
             let button = button.on_click(

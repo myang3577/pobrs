@@ -40,7 +40,7 @@ pub(super) fn render_loading(session: &Entity<SessionController>, cx: &App) -> D
     let message = if session.read(cx).status().is_none() {
         "Loading game data..."
     } else {
-        "The game data is not loaded. The Builds page shows the reason."
+        "Game data isn't loaded. See All builds for details."
     };
     div()
         .flex_1()

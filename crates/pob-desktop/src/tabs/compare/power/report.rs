@@ -35,7 +35,7 @@ const ART_PX: f32 = 22.;
 /// Greatest width of the list of metrics.
 const METRIC_WIDTH: f32 = 300.;
 
-const METRIC_TOOLTIP: &str = "Choose the stat to calculate.";
+const METRIC_TOOLTIP: &str = "Choose a stat";
 
 /// A check box of upstream: its field, label, and tooltip.
 struct CategoryBox {
@@ -50,35 +50,35 @@ const CATEGORIES: [CategoryBox; 5] = [
     CategoryBox {
         id: "compare-power-tree",
         label: "Tree",
-        tooltip: "Include the passives of the compared build.",
+        tooltip: "Include passives from the other build.",
         get: |c| c.tree,
         set: |c, on| c.tree = on,
     },
     CategoryBox {
         id: "compare-power-items",
         label: "Gear",
-        tooltip: "Include the items of the compared build.",
+        tooltip: "Include items from the other build.",
         get: |c| c.items,
         set: |c, on| c.items = on,
     },
     CategoryBox {
         id: "compare-power-skill-gems",
         label: "Skill gems",
-        tooltip: "Include the skill gem groups that only the compared build has.",
+        tooltip: "Include skills only the other build has.",
         get: |c| c.skill_gems,
         set: |c, on| c.skill_gems = on,
     },
     CategoryBox {
         id: "compare-power-support-gems",
         label: "Support gems",
-        tooltip: "Include the support gems of the main skill of the compared build.",
+        tooltip: "Include supports from the other build's main skill.",
         get: |c| c.support_gems,
         set: |c, on| c.support_gems = on,
     },
     CategoryBox {
         id: "compare-power-config",
         label: "Config",
-        tooltip: "Include the config options that differ.",
+        tooltip: "Include config options that are different.",
         get: |c| c.config,
         set: |c, on| c.config = on,
     },
@@ -248,12 +248,12 @@ impl ComparePower {
     pub(crate) fn status_text(&self) -> Option<String> {
         Some(match &self.report {
             ReportState::Idle => {
-                "Choose a stat to see what each part of the compared build changes.".to_owned()
+                "Pick a stat to see what you'd gain from the other build.".to_owned()
             }
             ReportState::Loading { progress, .. } => {
                 format!("Calculating… {}%", progress.percent())
             }
-            ReportState::Ready(_) => "No part of the compared build changes this stat.".to_owned(),
+            ReportState::Ready(_) => "Nothing in the other build changes this stat.".to_owned(),
             ReportState::Error(_) => return None,
         })
     }
@@ -467,10 +467,10 @@ impl ComparePower {
             ReportState::Idle | ReportState::Loading { .. } | ReportState::Ready(_) => None,
         };
         let accent = Theme::get(cx).colors.accent;
-        let sentence = "How much your build changes when you take one part of the compared build.";
+        let sentence = "What you'd gain by copying one thing from the other build.";
         probe(
             "compare-power",
-            Panel::new("Power of each difference")
+            Panel::new("What's worth copying")
                 .icon(IconName::BicepsFlexed, accent)
                 .child(
                     div()

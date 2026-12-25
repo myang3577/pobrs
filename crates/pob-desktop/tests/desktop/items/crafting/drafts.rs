@@ -8,7 +8,7 @@ use super::{open, revision};
 use crate::items::ItemsShell;
 
 fn crafted_ring(shell: &mut ItemsShell<'_>) {
-    shell.add_item("Make one from a base");
+    shell.add_item("Craft from a base");
     shell.pick("craft-type", "r");
     shell.click("craft-create");
     shell.pick("affix-Prefix-1", "+");

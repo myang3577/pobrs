@@ -173,7 +173,7 @@ fn the_commands_delete_the_unused_items_and_all_items(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_pool_del_all", ITEMS_XML, cx) else {
         return;
     };
-    shell.choose_gear("Delete items not used");
+    shell.choose_gear("Delete unused items");
     assert_eq!(item_ids(&mut shell), vec![1, 2]);
 
     shell.cx.dispatch_action(DeleteAllItems);
