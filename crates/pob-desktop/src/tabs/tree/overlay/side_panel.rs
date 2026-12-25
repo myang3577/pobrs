@@ -108,7 +108,7 @@ impl TreeTab {
                 .pb(PANEL_PADDING)
                 .text_size(Theme::get(cx).text.small)
                 .child(hint(
-                    "\"Per point\" counts every point it takes to get there.",
+                    "\"Per point\" also counts what you gain on the way there.",
                     cx,
                 )),
         )

@@ -248,7 +248,7 @@ impl LoadoutNameDialog {
                     cx,
                 ))
                 .child(labeled_field(
-                    "Copy from Item Set:",
+                    "Copy from Gear Set:",
                     custom.item.select.clone(),
                     cx,
                 ))
@@ -336,7 +336,7 @@ impl CustomPickers {
             ),
             item: SetPicker::new(
                 "custom-loadout-item",
-                "Copy from Item Set:",
+                "Copy from Gear Set:",
                 item_items,
                 source.map(|l| l.item_set),
                 |c| &mut c.item,

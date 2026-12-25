@@ -277,7 +277,7 @@ impl CompareItems {
                 .text_color(Theme::get(cx).colors.text_muted)
                 .child(match kind {
                     SetKind::Tree => "Tree set",
-                    SetKind::Skill | SetKind::Item | SetKind::Config => "Item set",
+                    SetKind::Skill | SetKind::Item | SetKind::Config => "Gear set",
                 });
             row_columns([label, own, other, div()]).items_end()
         }

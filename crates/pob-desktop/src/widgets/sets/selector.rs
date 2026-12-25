@@ -117,7 +117,7 @@ impl BuildSetSelector {
 
     /// Creates a selector for `Item set:` with equipped-item hover tooltips and shared sets.
     pub fn item_set(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
-        Self::new(session, SetKind::ItemSet, "Item set:", cx)
+        Self::new(session, SetKind::ItemSet, "Gear set:", cx)
     }
 
     /// Creates a selector for `Passive tree:` (used alongside passive tree jewel slots).
@@ -304,7 +304,7 @@ const fn kind_slug(kind: SetKind) -> &'static str {
 const fn default_aria_label(kind: SetKind) -> &'static str {
     match kind {
         SetKind::TreeSpec => "Passive tree:",
-        SetKind::ItemSet => "Item set:",
+        SetKind::ItemSet => "Gear set:",
         SetKind::SkillSet => "Skill set:",
         SetKind::ConfigSet => "Config set:",
     }

@@ -94,7 +94,7 @@ impl CalcsTab {
     ) -> Self {
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
-                .placeholder("Find a stat")
+                .placeholder("Search")
                 .compact()
         });
         let (details, mut subscriptions) =
