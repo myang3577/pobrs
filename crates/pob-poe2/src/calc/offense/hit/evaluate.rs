@@ -15,7 +15,8 @@ use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
     ShowAverage, apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
     apply_seals, apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
-    is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disable_reason, unarmed_weapon,
+    is_trap_or_mine, outputs, prepare_skill_setup, replaced_unarmed_weapon, skill_cfg,
+    skill_disable_reason, unarmed_weapon,
 };
 use super::cull::{Cull, cull_multiplier};
 use super::{breakdown, leech, mod_queries, skill_state};
@@ -60,6 +61,13 @@ pub(in crate::calc::offense) fn evaluate_skill(
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (mut base_db, mut setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
+    let replaced = setup
+        .skill_flags
+        .contains("replaceUnarmed")
+        .then(|| setup.data.get("attackTime").copied())
+        .flatten()
+        .map(replaced_unarmed_weapon);
+    let main_weapon = replaced.as_ref().unwrap_or(main_weapon);
     apply_offense_modifiers(
         env,
         main,

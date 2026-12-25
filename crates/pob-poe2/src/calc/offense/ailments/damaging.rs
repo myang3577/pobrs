@@ -201,6 +201,29 @@ fn ailment_roll_source(
     }
 }
 
+/// `EvalConfig` of a damaging ailment, overriding `BleedAggravated` when the skill always
+/// aggravates bleeding on hit.
+fn ailment_dot_cfg(
+    ctx: &AilmentEnv<'_>,
+    cfg: &EvalConfig,
+    ailment: &str,
+    dmg_idx: usize,
+) -> EvalConfig {
+    let mut dot_cfg = dot_cfg_for(cfg, ailment, dmg_idx);
+    if ailment == "Bleed"
+        && ctx
+            .setup
+            .data
+            .get("aggravateBleedingOnHitChance")
+            .is_some_and(|&chance| chance >= 100.0)
+    {
+        dot_cfg
+            .override_conditions
+            .insert("BleedAggravated".to_owned(), true);
+    }
+    dot_cfg
+}
+
 pub(in crate::calc::offense) fn calc_damaging_ailment(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
@@ -218,7 +241,7 @@ pub(in crate::calc::offense) fn calc_damaging_ailment(
     if (on_hit + chance_on_crit) <= 0.0 {
         return None;
     }
-    let dot_cfg = dot_cfg_for(cfg, spec.name, dmg_idx);
+    let dot_cfg = ailment_dot_cfg(ctx, cfg, spec.name, dmg_idx);
     let ailment = spec.name;
     let poison = super::poison_kind(ctx.setup, ailment);
     let (can_stack, max_stacks) = match poison {

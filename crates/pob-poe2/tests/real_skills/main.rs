@@ -2,6 +2,7 @@
 //! port the upstream `spec/System` tests of the skill rules.
 
 mod ailments;
+mod concoctions;
 mod damage;
 mod earthquake;
 mod leech;

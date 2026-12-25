@@ -44,9 +44,9 @@ use self::extra::{
 };
 pub(super) use self::extra::{disable_setup, skill_disable_reason, weapon_disable_reason};
 use self::full_dps::compute_full_dps;
-use self::hands::unarmed_weapon;
 use self::hands::{CombinedHandStats, ShowAverage, average};
 pub(in crate::calc) use self::hands::{HandResult, PassContext};
+use self::hands::{apply_replace_unarmed, replaced_unarmed_weapon, unarmed_weapon};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
 pub(in crate::calc) use self::mechanics::{ReloadStats, inherent_damage, is_self_cast};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy};
@@ -132,6 +132,7 @@ fn prepare_skill_setup<'a>(
         &base_db,
     );
     setup.level_bonus = level_bonus;
+    let level = apply_replace_unarmed(env, main, main_weapon, constants, &mut setup, level_bonus);
     if setup.skill_flags.contains("totem") {
         let totem = skill::totems::totem_monster(
             main,
@@ -180,11 +181,6 @@ fn prepare_skill_setup<'a>(
         &base_cfg,
         &setup.types,
         env.config.text("repeatMode"),
-    );
-    let level = skill::gem_level(
-        main.skill,
-        main.gem,
-        level_bonus + setup.support_level_bonus,
     );
     (base_db, setup, level)
 }
@@ -289,6 +285,7 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && env.gear.offhand.is_some()
         && !setup.types.contains("MainHandOnly")
         && !setup.skill_flags.contains("forceMainHand")
+        && !setup.skill_flags.contains("replaceUnarmed")
         && !extra::uses_main_hand_martial_weapon(setup, env)
         && !is_ranged_weapon(main_weapon)
 }
