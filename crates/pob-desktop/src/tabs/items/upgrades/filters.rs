@@ -128,7 +128,7 @@ impl FilterControls {
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
                 .placeholder("Search items")
-                .aria_label("Search the names and the modifiers of the items")
+                .aria_label("Searches item names and mods")
         });
         subs.push(
             cx.subscribe(&search, |browser, input, event: &TextInputEvent, cx| {

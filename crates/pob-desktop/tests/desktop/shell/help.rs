@@ -36,7 +36,7 @@ fn the_header_and_rail_buttons_have_tooltips(cx: &mut TestAppContext) {
         ("header-redo", "tooltip-Redo (Ctrl/Cmd+Shift+Z)"),
         (
             "header-share",
-            "tooltip-Copy a code or a link, or save a file",
+            "tooltip-Copy a code or link, or save a file",
         ),
         ("rail-about", "tooltip-About pobrs"),
     ];

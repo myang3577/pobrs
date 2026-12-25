@@ -219,7 +219,7 @@ fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text_muted)
-                    .child(format!("{} each", row.per_point_text)),
+                    .child(format!("{} per point", row.per_point_text)),
             )
         })
 }
@@ -261,7 +261,7 @@ fn render_details<V: 'static>(
             details.child(
                 div()
                     .text_color(theme.colors.text_muted)
-                    .child(format!("The gain is {}.", row.power_text)),
+                    .child(format!("Gain: {}", row.power_text)),
             )
         })
         .when(can_toggle, |details| {

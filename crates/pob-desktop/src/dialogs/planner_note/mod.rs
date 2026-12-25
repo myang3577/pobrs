@@ -105,7 +105,7 @@ impl Render for PlannerNoteModal {
             div()
                 .id("planner-note-save-tip")
                 .tooltip(|_, cx| {
-                    cx.new(|_| TextTooltip("Save an empty note to remove it.".into()))
+                    cx.new(|_| TextTooltip("Leave blank to remove the note.".into()))
                         .into()
                 })
                 .child(save)
@@ -124,16 +124,13 @@ impl Render for PlannerNoteModal {
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text)
-                    .child(
-                        "Note shown on this entry in the exported .build (BuildPlanner) file.\n\
-                         Leave blank to remove.",
-                    ),
+                    .child("Shown in the in-game Build Planner.\nLeave blank to remove."),
             )
             .child(
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text_muted)
-                    .child("Buttons below wrap the selected text in BuildPlanner markup."),
+                    .child("Use the buttons to format selected text."),
             )
             .child(render_font_markup_row(
                 "planner-note-font",
@@ -151,10 +148,8 @@ impl Render for PlannerNoteModal {
                         .id("planner-note-add-item-text-tip")
                         .debug_selector(|| "planner-note-add-item-text".to_owned())
                         .tooltip(|_, cx| {
-                            cx.new(|_| {
-                                TextTooltip("Insert the generated item text at the caret".into())
-                            })
-                            .into()
+                            cx.new(|_| TextTooltip("Insert the item's name, base, and mods".into()))
+                                .into()
                         })
                         .child(
                             Button::new("planner-note-add-item-text", "Add Item Text")

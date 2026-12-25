@@ -115,7 +115,7 @@ impl ItemsTab {
             let text = if self.build(cx).is_none() {
                 "Open a build to equip items."
             } else {
-                "This slot is empty. Equip an item from the list, or add one."
+                "Nothing equipped. Pick an item from the list or add a new one."
             };
             return div()
                 .text_color(Theme::get(cx).colors.text_muted)
@@ -252,17 +252,12 @@ impl ItemsTab {
             )
             .shortcut(mod_key("V")),
             view_entry(
-                "Make one from a base",
+                "Craft from a base",
                 IconName::Hammer,
                 &tab,
                 Self::open_craft,
             ),
-            view_entry(
-                "Write one by hand",
-                IconName::Pencil,
-                &tab,
-                Self::open_create,
-            ),
+            view_entry("Enter item text", IconName::Pencil, &tab, Self::open_create),
         ]
     }
 }

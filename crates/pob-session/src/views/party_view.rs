@@ -11,7 +11,7 @@ pub struct PartyBoxView {
     pub label: String,
     /// Text of the box.
     pub text: String,
-    /// Lines of the short view, which the tab shows without "Show and edit the details".
+    /// Lines of the short view, which the tab shows without "Show details".
     pub summary: Vec<String>,
 }
 

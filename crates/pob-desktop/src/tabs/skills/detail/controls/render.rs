@@ -77,9 +77,7 @@ impl GroupHeaderControls {
         div()
             .id(("skill-group-fulldps-wrap", gi))
             .debug_selector(|| "skills-group-fulldps".to_owned())
-            .tooltip(text_tooltip(
-                "Add the damage of this skill to the Full DPS of the build.",
-            ))
+            .tooltip(text_tooltip("Count this skill toward Full DPS."))
             .child(
                 Checkbox::new(
                     ("skill-group-fulldps", gi),

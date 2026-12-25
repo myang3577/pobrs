@@ -22,9 +22,9 @@ impl ImportMode {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::New => "As a new build",
-            Self::Into => "Into the open build",
-            Self::Compare => "To compare",
+            Self::New => "New build",
+            Self::Into => "Add to current build",
+            Self::Compare => "Compare",
         }
     }
 
@@ -32,9 +32,12 @@ impl ImportMode {
     #[must_use]
     pub const fn tooltip(self) -> &'static str {
         match self {
-            Self::New => "Opens the build in place of the open one",
-            Self::Into => "Adds its tree, skills, gear, or config to the open build as new sets",
-            Self::Compare => "Adds the build to the Compare page",
+            Self::New => "Opens it in place of your current build",
+            Self::Into => {
+                "Adds its tree, skills, gear, or config to your current build as new \
+                           sets"
+            }
+            Self::Compare => "Adds it to the Compare page",
         }
     }
 }
@@ -61,7 +64,7 @@ pub(super) fn added_notice(parts: &[SetKind], warnings: &[String]) -> String {
         [first, second] => format!("{first} and {second}"),
         [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
     };
-    std::iter::once(format!("Added the {list} to the open build."))
+    std::iter::once(format!("Added the {list} to your current build."))
         .chain(warnings.iter().cloned())
         .collect::<Vec<_>>()
         .join("\n")
@@ -83,15 +86,15 @@ mod tests {
         ];
         assert_eq!(
             added_notice(&all[..1], &["1 unknown gem was skipped.".to_owned()]),
-            "Added the tree to the open build.\n1 unknown gem was skipped."
+            "Added the tree to your current build.\n1 unknown gem was skipped."
         );
         assert_eq!(
             added_notice(&all[..2], &[]),
-            "Added the tree and skills to the open build."
+            "Added the tree and skills to your current build."
         );
         assert_eq!(
             added_notice(&all, &[]),
-            "Added the tree, skills, gear, and config to the open build."
+            "Added the tree, skills, gear, and config to your current build."
         );
     }
 }

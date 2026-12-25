@@ -29,7 +29,7 @@ struct AtlasLibraryWritten;
 impl Global for AtlasLibraryWritten {}
 
 /// The error of a save of an atlas tree without a saved path.
-const NO_TREE: &str = "The game has no open atlas tree";
+const NO_TREE: &str = "No atlas tree is open";
 const NO_NAME: &str = "Enter a name for this atlas tree.";
 
 /// Tells the controller of each window that the saved atlas trees changed.

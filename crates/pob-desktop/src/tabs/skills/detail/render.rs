@@ -73,7 +73,7 @@ impl SkillGroupDetail {
         Button::new("skills-set-main", "Set as main skill")
             .icon(IconName::Star)
             .compact()
-            .tooltip("The stats list and the Calcs page show the main skill.")
+            .tooltip("Show this skill's stats in the sidebar and Calcs.")
             .on_click(cx.listener(|this, _, _, cx| this.set_as_main_skill(cx)))
     }
 
@@ -83,7 +83,7 @@ impl SkillGroupDetail {
             .flex_none()
             .debug_selector(|| "skills-group-more".to_owned())
             .child(
-                Menu::new("skills-group-more", "More for this skill", move |_, cx| {
+                Menu::new("skills-group-more", "More options", move |_, cx| {
                     detail
                         .update(cx, |detail, cx| detail.more_menu(cx))
                         .unwrap_or_default()
@@ -106,6 +106,6 @@ fn render_table_header(shows_gain_bar: bool, cx: &App) -> Div {
         .child(name_column().child("Gem"))
         .child(div().w(px(NUM_COL_W)).flex_none().child("Level"))
         .child(div().w(px(NUM_COL_W)).flex_none().child("Quality"))
-        .child(gain_column(shows_gain_bar).child("Damage it adds"))
+        .child(gain_column(shows_gain_bar).child("DPS gain"))
         .child(div().w(px(ACTIONS_COL_W)).flex_none())
 }

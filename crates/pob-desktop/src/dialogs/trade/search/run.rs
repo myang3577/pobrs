@@ -18,9 +18,9 @@ use crate::session::CancelableTask;
 const MAX_LISTINGS: usize = 20;
 
 /// The note of the results of the search without a login.
-pub(super) const COUNT_NOTE: &str = "Without signing in, the trade site can't sort by weighted \
-    sum, so these results match at least 2 top mods and are scored locally. Click Open search to \
-    view the full weighted query on the trade site.";
+pub(super) const COUNT_NOTE: &str = "The trade site only sorts by weight when you're signed in, \
+                                     so these results may miss some upgrades. Click Open search \
+                                     to see the full list there.";
 
 /// Why a search found nothing to show.
 enum Failure {

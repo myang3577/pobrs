@@ -29,11 +29,7 @@ impl AtlasWorkspace {
             .icon(ToolId::Atlas.icon())
             .flex_none()
             .pressed(open)
-            .tooltip(if open {
-                "Hide the atlas summary panel"
-            } else {
-                "Show the atlas summary panel"
-            })
+            .tooltip(if open { "Hide summary" } else { "Show summary" })
             .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleAtlasPanel), cx));
         Some(
             toolbar_bar("atlas-toolbar", cx)
@@ -65,14 +61,10 @@ impl AtlasWorkspace {
     /// The "..." menu of the toolbar.
     fn render_more_menu(cx: &Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity().downgrade();
-        Menu::new(
-            "atlas-more",
-            "More tools for the atlas tree",
-            move |_, cx| {
-                view.update(cx, |this, cx| this.more_menu_items(cx))
-                    .unwrap_or_default()
-            },
-        )
+        Menu::new("atlas-more", "More options", move |_, cx| {
+            view.update(cx, |this, cx| this.more_menu_items(cx))
+                .unwrap_or_default()
+        })
         .icon_only(IconName::Ellipsis)
     }
 
@@ -141,7 +133,7 @@ impl AtlasWorkspace {
         })
         .shortcut("-");
         let show_all = view_entry(
-            "Show the whole tree",
+            "Show whole tree",
             IconName::Maximize2,
             &view,
             |this, _, cx| {
@@ -151,7 +143,7 @@ impl AtlasWorkspace {
         .shortcut("0");
 
         let reset = view_entry(
-            "Reset this loadout",
+            "Reset loadout",
             IconName::RotateCcw,
             &view,
             |this, _, cx| {

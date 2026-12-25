@@ -213,7 +213,7 @@ fn render_socket_options<V: 'static>(
             div()
                 .text_size(theme.text.small)
                 .text_color(theme.colors.text_muted)
-                .child("No jewels in build items."),
+                .child("No jewels in this build."),
         );
     }
     options

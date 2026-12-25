@@ -50,13 +50,13 @@ impl PartyTab {
             })
             .into();
         let destination = cx.new(|cx| {
-            Select::new("party-destination", entries, cx).aria_label("Effects to change")
+            Select::new("party-destination", entries, cx).aria_label("Effects to import")
         });
         let code_box = cx.new(|cx| {
             ImportCodeBox::bare(
                 session.clone(),
-                "Code or link of a party member",
-                "Paste the build code or link of a party member",
+                "Party member's build code or link",
+                "Paste a party member's build code or link",
                 window,
                 cx,
             )

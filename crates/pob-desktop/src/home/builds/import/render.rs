@@ -118,13 +118,13 @@ impl ImportPanel {
     fn render_parts(&self, source: &Source, cx: &Context<Self>) -> Div {
         let parts = &source.preview.parts;
         if parts.is_empty() {
-            return muted("This build has nothing to add.", cx);
+            return muted("There's nothing to add from this build.", cx);
         }
         let session = self.session.read(cx);
         let open = session
             .build()
             .and_then(|build| build.session.active_build_name.as_deref())
-            .map_or("the open build", name_of);
+            .map_or("your current build", name_of);
         let chosen = self.chosen_parts();
         actions_row()
             .gap(px(16.))
@@ -217,8 +217,8 @@ impl Render for ImportPanel {
             .child(if is_empty {
                 muted(
                     format!(
-                        "Path of Building codes, links from the build sites, XML files, and PoE 2 \
-                         planner files (.build). On any other page, press {}.",
+                        "Works with Path of Building codes, build links, XML files, and PoE 2 \
+                         .build files. You can also press {} on any page.",
                         mod_key("V")
                     ),
                     cx,

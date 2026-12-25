@@ -64,14 +64,14 @@ impl TradeSearchDialog {
         let dialog = cx.weak_entity();
         let find = Button::new(("trade-find", index), "Find best")
             .disabled(running)
-            .tooltip("Weights candidate mods for this slot, searches the trade site, and scores each listing against your build.")
+            .tooltip("Search the trade site for the best upgrades for this slot.")
             .on_click(move |_, _, cx| {
                 let _ = dialog.update(cx, |dialog, cx| dialog.find_best(index, cx));
             });
         let dialog = cx.weak_entity();
         let equip = Button::new(("trade-equip", index), "Equip")
             .disabled(chosen.is_none())
-            .tooltip("Add this item to your build and equip it (can be undone).")
+            .tooltip("Add this item to your build and equip it.")
             .on_click(move |_, _, cx| {
                 let _ = dialog.update(cx, |dialog, cx| dialog.equip(index, cx));
             });

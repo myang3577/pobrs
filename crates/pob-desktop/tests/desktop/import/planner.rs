@@ -12,7 +12,7 @@ use super::build_sharing::open_share;
 use super::{POE1_XML, POE2_XML, enter_code, open_import, press_enter};
 use crate::support::app::new_fixture;
 
-const SENT: &str = "Sent. Now open the Build Planner in the game.";
+const SENT: &str = "Sent. Now open the Build Planner in game.";
 
 struct Planner<'a> {
     section: Entity<PlannerSection>,
@@ -150,14 +150,14 @@ fn a_missing_folder_asks_for_another_one_and_remembers_it(cx: &mut TestAppContex
     let mut planner = open_planner(&fixture, POE2_XML, cx);
     let missing = planner.run(PlannerSection::send);
     assert!(
-        missing.starts_with("Couldn\u{2019}t find the planner folder of the game:\n"),
+        missing.starts_with("Couldn\u{2019}t find the game\u{2019}s planner folder:\n"),
         "{missing}"
     );
     assert!(!planner.folder.exists());
 
     assert_eq!(
         planner.choose_folder(&chosen).as_deref(),
-        Some("Sent to \u{201c}chosen\u{201d}. Now open the Build Planner in the game.")
+        Some("Sent to \u{201c}chosen\u{201d}. Now open the Build Planner in game.")
     );
     assert_eq!(files(&chosen).len(), 1);
     assert_eq!(planner.remembered_folder(), Some(chosen));
@@ -256,7 +256,7 @@ fn exports_the_chosen_tree_and_every_loadout(cx: &mut TestAppContext) {
 
     assert_eq!(
         planner.run(PlannerSection::send_loadouts),
-        "Sent 2 builds. Now open the Build Planner in the game."
+        "Sent 2 builds. Now open the Build Planner in game."
     );
     assert_eq!(
         files(&planner.folder),

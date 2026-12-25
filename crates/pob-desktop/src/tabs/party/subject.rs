@@ -17,37 +17,37 @@ pub(super) fn subject(name: PartyBox) -> Subject {
         PartyBox::PartyMemberStats => (
             IconName::Activity,
             0x9f_b4_cf,
-            "The stats of the party member that links and shared effects use, such as life.",
+            "Their stats, such as life, that links and shared effects depend on.",
         ),
         PartyBox::Aura => (
             IconName::Wind,
             0x69_cf_8f,
-            "Buffs around the party member. They count for your build while you stand near them.",
+            "Buffs you get while standing near them.",
         ),
         PartyBox::Curse => (
             IconName::Skull,
             0xe5_7b_bd,
-            "Curses and marks that the party member puts on enemies.",
+            "Curses and marks they put on enemies.",
         ),
         PartyBox::Warcry => (
             IconName::Megaphone,
             0xf2_c1_4e,
-            "Buffs that you get when the party member uses a warcry.",
+            "Buffs you get from their warcries.",
         ),
         PartyBox::Link => (
             IconName::Link,
             0x5f_d0_cf,
-            "Buffs of the link skills that the party member uses on you.",
+            "Buffs you get from their link skills.",
         ),
         PartyBox::EnemyConditions => (
             IconName::Target,
             0xf0_a3_5e,
-            "Conditions that the party member puts on enemies, such as shocked or blinded.",
+            "Conditions they apply to enemies, such as shocked or blinded.",
         ),
         PartyBox::EnemyMods => (
             IconName::Crosshair,
             0xf2_7f_92,
-            "Other changes to enemies, such as less resistance or more damage taken.",
+            "Other enemy debuffs, such as lower resistance or more damage taken.",
         ),
     };
     Subject {

@@ -160,7 +160,7 @@ impl CompareTab {
             selector: "compare-build-pinned".to_owned(),
             art: art.into_any_element(),
             name: "Pinned build".into(),
-            detail: "This build before your changes".into(),
+            detail: "Before your changes".into(),
             chosen: model.shows_pin(),
             remove: None,
         };

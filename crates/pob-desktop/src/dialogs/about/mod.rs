@@ -16,7 +16,7 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "Open a new window with a blank build"),
     ("Mod+O", "Open the Builds home page"),
-    ("Mod+1 to Mod+9", "Open a page of the build, or Atlas"),
+    ("Mod+1 to Mod+9", "Go to a build page or Atlas"),
     (
         "Mod+K",
         "Open the quick switcher (commands, tabs, windows, saved builds, and build sections)",
@@ -40,10 +40,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         },
         "Redo",
     ),
-    (
-        "Mod++, Mod+-, or Mod+0",
-        "Make the text and the controls larger or smaller, or reset them",
-    ),
+    ("Mod++, Mod+-, or Mod+0", "Zoom in, zoom out, or reset zoom"),
     (
         "Mod+F",
         "Search the current view (Tree, Gear, Calcs, Config, or Builds)",
@@ -71,7 +68,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("E", "Edit the hovered item slot (Gear page)"),
     ("Ctrl+click", "Equip an item (Gear page)"),
-    ("Mod+click", "Open a stat of the stats list in Calcs"),
+    ("Mod+click", "Open a stat in Calcs"),
     ("Double-click", "View or edit an item (Gear page)"),
 ];
 

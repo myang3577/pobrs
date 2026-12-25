@@ -42,7 +42,7 @@ impl ConfigTab {
             .map(|(subject, entry)| self.render_chip(entry, subject, cx))
             .collect();
         let label = match chips.len() {
-            0 => "All options have their defaults".to_owned(),
+            0 => "Everything is at its default".to_owned(),
             count => format!("{count} changed"),
         };
         div()

@@ -118,11 +118,11 @@ impl CompareTab {
     fn empty_text(&self, has_build: bool, cx: &App) -> &'static str {
         let model = self.model.read(cx);
         if !has_build {
-            "Open a build to compare it with another build."
+            "Open a build to start comparing."
         } else if model.is_busy() || model.pin(cx).is_some() {
-            "Calculating the build to compare with…"
+            "Calculating…"
         } else {
-            "Add a build to compare your build with it."
+            "Add a build to compare with yours."
         }
     }
 

@@ -373,9 +373,7 @@ impl Render for SimilarBuildsModal {
                     .child(self.link_input.clone()),
             )
             .child(note(
-                "The link only includes the filters you check above. Only the public league list \
-                 is fetched from poe.ninja."
-                    .into(),
+                "The link only includes the filters you check above.".into(),
             ))
             .when_some(self.error.as_deref(), |modal, error| {
                 modal.child(render_error_box(error, cx).flex_none())

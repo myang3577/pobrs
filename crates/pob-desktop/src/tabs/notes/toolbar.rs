@@ -67,14 +67,14 @@ impl NotesTab {
                     "Edit",
                     IconName::Pencil,
                     NotesView::Edit,
-                    "Change the notes.",
+                    "Edit your notes",
                 ),
                 button(
                     "notes-read",
                     "Read",
                     IconName::BookOpen,
                     NotesView::Read,
-                    "Show the colored text only, so that you cannot change it by mistake.",
+                    "View your notes with colors",
                 ),
             ],
             cx,
@@ -128,8 +128,8 @@ impl NotesTab {
     /// How to color the text, below it.
     pub(super) fn render_hints(cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let color = "Select text and choose a color. For another color, type ^ and a number from \
-                     0 to 9, or ^x and a hex code such as FF9900.";
+        let color = "Select text, then pick a color. For other colors, type ^0 to ^9, or ^x and \
+                     a hex code, like ^xFF9900.";
         div()
             .flex()
             .flex_col()

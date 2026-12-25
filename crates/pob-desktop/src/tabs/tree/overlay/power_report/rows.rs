@@ -25,10 +25,10 @@ pub(crate) enum PowerReportFilter {
 impl PowerReportFilter {
     /// All filters with their labels, in the order of the options.
     pub(crate) const ALL: [(Self, &str); 3] = [
-        (Self::Unallocated, "Passives to add"),
+        (Self::Unallocated, "Unallocated passives"),
         (
             Self::UnallocatedClusters,
-            "Passives to add and cluster jewel notables",
+            "Unallocated passives and cluster notables",
         ),
         (Self::Allocated, "Allocated passives"),
     ];

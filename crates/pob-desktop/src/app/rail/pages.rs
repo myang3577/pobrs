@@ -183,7 +183,7 @@ pub(super) fn render_app_buttons(
                         .role(Role::Button)
                         .flex_1()
                         .tooltip(|_, cx| {
-                            let text = "Connect an agent and see its changes";
+                            let text = "Connect an AI agent";
                             cx.new(|_| TextTooltip(text.into())).into()
                         })
                         .on_click(move |_, window, cx| {

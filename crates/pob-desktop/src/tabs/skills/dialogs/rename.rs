@@ -88,7 +88,7 @@ impl Render for RenameDialog {
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text_muted)
-                    .child("Without a name, the list shows the names of the gems."),
+                    .child("Leave blank to use the gem names."),
             )
             .footer(
                 Button::new("skills-rename-save", "Save")

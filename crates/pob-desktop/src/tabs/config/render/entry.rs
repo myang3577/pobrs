@@ -80,7 +80,7 @@ impl ConfigTab {
         }
         match self.effects.read(cx).get(&option.option.id) {
             Effect::Pending => line,
-            Effect::NoChange => line.child("No change now"),
+            Effect::NoChange => line.child("No change"),
             Effect::Change(effect) => {
                 let color = if effect.improved {
                     colors::ok()

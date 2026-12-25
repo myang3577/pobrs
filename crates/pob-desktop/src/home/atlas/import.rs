@@ -8,8 +8,7 @@ use rubigo::{Button, IconName, Panel, Theme};
 use super::{AtlasHome, AtlasHomeEvent};
 use crate::widgets::form::muted;
 
-const HELP: &str = "Works with PoE 1 links from pathofexile.com and with pobrs codes of PoE 2. PoE 2 \
-                    has no official atlas link.";
+const HELP: &str = "Paste a pathofexile.com link for PoE 1, or a pobrs code for PoE 2.";
 
 impl AtlasHome {
     /// Text input of the import panel.

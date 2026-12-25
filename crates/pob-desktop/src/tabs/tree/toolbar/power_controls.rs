@@ -7,8 +7,7 @@ use rubigo::{Button, TextTooltip, Theme};
 use super::power::{NodePowerState, PowerDepth, STAT_PICKS};
 use super::segments::segments;
 
-const DEPTH_HELP: &str = "The number of points that a passive can be away from your tree.\n\
-A lower number is faster.";
+const DEPTH_HELP: &str = "How many points away from your tree to look.\nLower is faster.";
 
 impl NodePowerState {
     /// The stat, and the search depth with `options` after it.

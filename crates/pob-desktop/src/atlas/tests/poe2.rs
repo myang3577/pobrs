@@ -65,7 +65,7 @@ fn pills_fit_their_trees_and_fit_all_resets_focus(cx: &mut TestAppContext) {
         Some(POE2_CORE_START)
     );
 
-    run_more_menu(&workspace, "Show the whole tree", visual);
+    run_more_menu(&workspace, "Show whole tree", visual);
     assert_eq!(workspace.read_with(visual, |w, _| w.focused_tree()), None);
 }
 

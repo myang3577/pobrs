@@ -229,11 +229,11 @@ impl SidebarPanel {
             .text_size(theme.text.compact)
             .text_color(theme.colors.text_muted)
             .child(Icon::new(IconName::Pin).color(theme.colors.text_muted))
-            .child(div().flex_1().child("Changes since the pin"))
+            .child(div().flex_1().child("Changes since pinned"))
             .child(
                 Button::new("sidebar-pin", "Pin")
                     .compact()
-                    .tooltip("Compare the stats with the build as it is now")
+                    .tooltip("Pin your current stats to track changes from here")
                     .on_click(cx.listener(|view, _, _, cx| view.pin_stats(cx))),
             )
     }

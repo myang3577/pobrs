@@ -62,7 +62,7 @@ impl Status {
                 let place = folder
                     .as_ref()
                     .map_or_else(String::new, |name| format!(" to \u{201c}{name}\u{201d}"));
-                format!("Sent{builds}{place}. Now open the Build Planner in the game.")
+                format!("Sent{builds}{place}. Now open the Build Planner in game.")
             }
             Self::Existing(pending) => match pending.existing.as_slice() {
                 [file] => format!(
@@ -80,9 +80,9 @@ impl Status {
             Self::NoFolder {
                 folder: Some(folder),
                 ..
-            } => format!("Couldn\u{2019}t find the planner folder of the game:\n{folder}"),
+            } => format!("Couldn\u{2019}t find the game\u{2019}s planner folder:\n{folder}"),
             Self::NoFolder { folder: None, .. } => {
-                "Couldn\u{2019}t find the planner folder of the game.".to_owned()
+                "Couldn\u{2019}t find the game\u{2019}s planner folder.".to_owned()
             }
             Self::Failed { message, .. } => message.clone(),
         }
@@ -124,7 +124,7 @@ impl PendingExport {
                     format!("{}: {}", file_name(&path), error.source)
                 });
                 let sent = (!files.is_empty()).then(|| format!("Sent {} builds.", files.len()));
-                let head = "Couldn\u{2019}t write to the planner folder:".to_owned();
+                let head = "Couldn\u{2019}t save to the planner folder:".to_owned();
                 let lines: Vec<_> = sent.into_iter().chain([head]).chain(failed).collect();
                 Status::Failed {
                     message: lines.join("\n"),
@@ -276,7 +276,7 @@ impl PlannerSection {
             Some(Status::NoFolder { retry, .. } | Status::Failed { retry, .. }) => retry,
             _ => None,
         };
-        let picked = prompt_for_folder("Choose the planner folder of the game", cx);
+        let picked = prompt_for_folder("Choose the game's planner folder", cx);
         self.task = Some(cx.spawn(async move |this, cx| {
             let folder = match picked.await {
                 Ok(Some(folder)) => folder,

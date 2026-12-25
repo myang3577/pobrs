@@ -103,7 +103,7 @@ impl CompareBars {
         div()
             .debug_selector(|| "compare-setup".to_owned())
             .child(
-                Panel::new("Compared setup")
+                Panel::new("Other build's setup")
                     .icon(IconName::Layers, theme.colors.text_muted)
                     .child(
                         div()
@@ -111,7 +111,7 @@ impl CompareBars {
                             .flex_col()
                             .gap(px(10.))
                             .child(muted(
-                                "What the compared build uses. Your build stays as it is.",
+                                "Pick what to compare against. This won't change your build.",
                                 cx,
                             ))
                             .child(skill::render(&self.skill, cx))

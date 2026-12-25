@@ -217,7 +217,7 @@ impl SocketGroupsList {
                         .compact()
                         .disabled(!has_build)
                         .tooltip(format!(
-                            "Add an empty socket group. {} adds a copied one.",
+                            "Add a socket group, or paste one with {}.",
                             mod_key("V")
                         ))
                         .on_click(cx.listener(|_, _, _, cx| {

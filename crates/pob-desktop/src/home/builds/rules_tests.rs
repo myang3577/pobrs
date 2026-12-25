@@ -74,12 +74,9 @@ fn character_text_and_search_placeholders_match_game_rules() {
     assert_eq!(card_detail(&not_a_build), "Not a Path of Building file");
     assert_eq!(
         search_placeholder(Game::Poe1),
-        "Search, such as class:assassin"
+        "Search, e.g. class:assassin"
     );
-    assert_eq!(
-        search_placeholder(Game::Poe2),
-        "Search, such as class:invoker"
-    );
+    assert_eq!(search_placeholder(Game::Poe2), "Search, e.g. class:invoker");
 }
 
 #[test]

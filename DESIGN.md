@@ -190,6 +190,8 @@ shape.
 - **Do** use the art of the game for items, gems, runes, classes, charges, buffs, and ailments, and
   a Lucide icon for the app.
 - **Do** say what to do next on an empty page.
+- **Do** write text as a player says it: short, with contractions, and with the words of the game.
+  "Biggest upgrade in this list", not "The largest gain of the listed items for the stat".
 - **Do** check a page with a build of each game.
 
 ### Don't
@@ -198,3 +200,4 @@ shape.
 - **Don't** restyle game art, item cards, or in-game tooltips.
 - **Don't** add an Options dialog. Select one good default.
 - **Don't** add a color that has no meaning.
+- **Don't** add text that says what the screen already shows, such as the order of a sorted list.

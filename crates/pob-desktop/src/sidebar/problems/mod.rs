@@ -138,12 +138,12 @@ fn whole(value: f64) -> String {
     localize_number(&format!("{value:.0}"))
 }
 
-/// `count` of `one`, or of `one` with an `s`.
+/// `count` and `one`, with an `s` unless the count is 1.
 fn counted(count: usize, one: &str) -> String {
     if count == 1 {
-        format!("1 {one} is")
+        format!("1 {one}")
     } else {
-        format!("{count} {one}s are")
+        format!("{count} {one}s")
     }
 }
 
@@ -166,7 +166,7 @@ fn attribute_problems(build: &BuildView) -> Vec<Problem> {
                     .find_map(|warning| warning.strip_prefix(&start))
                     .map_or_else(String::new, |names| format!(" for {names}"));
                 let text = format!(
-                    "{name} is {}, and you need {}{of}",
+                    "{name} is {}, but you need {}{of}",
                     whole(has),
                     whole(needs)
                 );
@@ -212,18 +212,14 @@ fn resistance_problem(build: &BuildView) -> Option<Problem> {
     let text = match low.as_slice() {
         [] => return None,
         [(name, value, cap)] => {
-            format!("{name} resistance is {value}%, and the cap is {cap}%")
+            format!("{name} resistance is {value}% (cap is {cap}%)")
         }
         many => {
             let list: Vec<String> = many
                 .iter()
                 .map(|(name, value, cap)| format!("{} {value}% of {cap}%", name.to_lowercase()))
                 .collect();
-            format!(
-                "{} resistances are below the cap: {}",
-                many.len(),
-                list.join(", ")
-            )
+            format!("{} resistances below cap: {}", many.len(), list.join(", "))
         }
     };
     Some(Problem::on(GEAR_PAGE, IconName::Shield, text))
@@ -233,8 +229,8 @@ fn too_many_points(counts: &AllocationCounts) -> Option<Problem> {
     let max = counts.max_points as usize;
     is_over(counts.budget_points, max).then(|| {
         let text = format!(
-            "{} too many: {} used, {} available",
-            counted(counts.budget_points - max, "passive point"),
+            "{}: {} used, {} available",
+            counted(counts.budget_points - max, "extra passive point"),
             counts.budget_points,
             max
         );
@@ -250,12 +246,12 @@ fn level_problem(build: &BuildView) -> Option<Problem> {
     let needed = progress.required_level;
     let text = if needed > build.level {
         format!(
-            "The passive points need level {needed}, and the character is level {}",
+            "This tree needs level {needed}, but your character is level {}",
             build.level
         )
     } else {
         let unused = usize::try_from(build.level - needed).ok()?;
-        let text = format!("{} not used", counted(unused, "passive point"));
+        let text = counted(unused, "unused passive point");
         match (unused, progress.act) {
             (0, _) => return None,
             (_, None) => text,
@@ -270,7 +266,7 @@ fn unused_ascendancy(build: &BuildView) -> Option<Problem> {
     let counts = build.allocation_counts.as_ref()?;
     let unused = (counts.max_ascendancy as usize).saturating_sub(counts.ascendancy);
     (counts.progress.act.is_none() && unused > 0).then(|| {
-        let text = format!("{} not used", counted(unused, "ascendancy point"));
+        let text = counted(unused, "unused ascendancy point");
         Problem::on(TREE_PAGE, TREE_PAGE.icon(), text)
     })
 }
@@ -285,7 +281,7 @@ fn old_tree(build: &BuildView) -> Option<Problem> {
     Some(Problem {
         icon: IconName::RotateCcw,
         text: format!(
-            "The tree is version {}, and the game is at {target}",
+            "This tree is from {}, but the game is on {target}",
             versions.label(&versions.active)
         ),
         action: format!("Update to {target}"),
@@ -296,7 +292,7 @@ fn old_tree(build: &BuildView) -> Option<Problem> {
 fn unused_items(build: &BuildView) -> Option<Problem> {
     let unused = unused_item_ids(&build.all_items, &socketed_ids(&build.jewel_sockets)).len();
     (unused > 0).then(|| {
-        let text = format!("{} in the build but in no slot", counted(unused, "item"));
+        let text = counted(unused, "unequipped item");
         Problem::on(GEAR_PAGE, GEAR_PAGE.icon(), text)
     })
 }

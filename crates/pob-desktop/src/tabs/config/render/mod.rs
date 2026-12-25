@@ -59,7 +59,7 @@ impl ConfigTab {
                         .bottom_0()
                         .right_0()
                         .child(
-                            Button::new("config-search-clear", "Clear the search")
+                            Button::new("config-search-clear", "Clear search")
                                 .icon_only(IconName::X)
                                 .on_click(cx.listener(|tab, _, window, cx| {
                                     tab.clear_search(window, cx);
@@ -83,7 +83,7 @@ impl ConfigTab {
                     Button::new("config-show-all", "Show all options")
                         .icon(IconName::Layers)
                         .pressed(self.show_all)
-                        .tooltip("Show the options that the build does not use")
+                        .tooltip("Include options this build doesn't use")
                         .on_click(cx.listener(|tab, _, window, cx| {
                             tab.toggle_show_all_options(&ToggleShowAllOptions, window, cx);
                         })),
@@ -135,9 +135,9 @@ impl ConfigTab {
         let subject = group.subject;
         let title = subject.title();
         let (icon, action) = if open {
-            (IconName::ChevronDown, "Hide the options")
+            (IconName::ChevronDown, "Hide options")
         } else {
-            (IconName::ChevronRight, "Show the options")
+            (IconName::ChevronRight, "Show options")
         };
         let toggle = div()
             .debug_selector(move || format!("config-section-{title}"))

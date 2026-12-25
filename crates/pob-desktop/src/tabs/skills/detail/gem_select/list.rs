@@ -125,7 +125,7 @@ impl GemSelect {
             .px(px(8.))
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
-            .child(self.scope.heading(searches, options.sort_gems_by_dps))
+            .child(self.scope.heading(searches))
             .when(ranked, |row| {
                 row.child(
                     div()

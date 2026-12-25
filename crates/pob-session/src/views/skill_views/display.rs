@@ -315,8 +315,9 @@ pub fn has_gem_count(gem: &GemView) -> bool {
 }
 
 /// What the count of a gem does.
-pub const GEM_COUNT_HELP: &str = "Full DPS counts the damage of the skill this many times. Use it \
-    for totems, minions, traps, mines, and projectiles that hit an enemy more than once.";
+pub const GEM_COUNT_HELP: &str = "How many times to count this skill in Full DPS. Useful for \
+                                  totems, minions, traps, mines, and projectiles that hit more \
+                                  than once.";
 
 /// Ordered `PoE` 2 gem corruption dropdown choices (`(value, label)`).
 pub const CORRUPTION_OPTIONS: &[(GemCorruption, &str)] = &[

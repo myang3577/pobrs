@@ -31,7 +31,7 @@ impl TreeTab {
             .icon(IconName::Zap)
             .flex_none()
             .pressed(self.power.shown())
-            .tooltip("Show what each passive adds to your build")
+            .tooltip("See which passives would help most")
             .on_click(cx.listener(|tab, _, window, cx| {
                 tab.toggle_node_power(&ToggleNodePower, window, cx);
             }));
@@ -69,7 +69,7 @@ impl TreeTab {
         let game = build.game;
         let has_another = self.compare.has_another();
         let is_comparing = self.compare.is_comparing();
-        Menu::new("tree-more", "More tools for the tree", move |_, _| {
+        Menu::new("tree-more", "More options", move |_, _| {
             let new = view_entry("New tree", IconName::Plus, &tab, |tab: &mut Self, _, cx| {
                 tab.add_tree(cx);
             });
@@ -97,7 +97,7 @@ impl TreeTab {
                 )
             });
             let show_all = view_entry(
-                "Show the whole tree",
+                "Show whole tree",
                 IconName::Maximize2,
                 &tab,
                 |tab: &mut Self, window, cx| tab.reset_view(&ResetView, window, cx),
@@ -105,8 +105,8 @@ impl TreeTab {
             .shortcut("0");
             let reset = view_entry(
                 match game {
-                    Game::Poe1 => "Reset the tree or the tattoos…",
-                    Game::Poe2 => "Reset this tree…",
+                    Game::Poe1 => "Reset tree or tattoos…",
+                    Game::Poe2 => "Reset tree…",
                 },
                 IconName::RotateCcw,
                 &tab,

@@ -62,8 +62,7 @@ impl TreeTab {
             .px(PANEL_PADDING)
             .child(heading)
             .child(hint(
-                "What each passive that you do not have adds to your build. Brighter passives \
-                 on the tree add more.",
+                "See which passives would help most. Brighter is better.",
                 cx,
             ))
             .child(
@@ -78,7 +77,7 @@ impl TreeTab {
                 head.child(
                     div()
                         .text_color(theme.colors.danger)
-                        .child(format!("The calculation failed: {error}")),
+                        .child(format!("Calculation failed: {error}")),
                 )
             })
     }
@@ -109,8 +108,7 @@ impl TreeTab {
                 .pb(PANEL_PADDING)
                 .text_size(Theme::get(cx).text.small)
                 .child(hint(
-                    "The gain is for the passive alone. The gain for each point includes the \
-                     path to it.",
+                    "\"Per point\" counts every point it takes to get there.",
                     cx,
                 )),
         )
@@ -119,21 +117,21 @@ impl TreeTab {
     /// Why the list has no rows.
     fn empty_list_text(&self, cx: &Context<Self>) -> Option<String> {
         if self.power.loading() {
-            return Some("Calculating the gains…".to_owned());
+            return Some("Calculating…".to_owned());
         }
         if self.power.error().is_some() {
             return None;
         }
         let metric = self.power.metric();
         if *metric == PowerMetric::OffenseDefense {
-            return Some("Choose one stat to see its best passives.".to_owned());
+            return Some("Pick a stat to see the best passives for it.".to_owned());
         }
         self.power.result()?;
         let label = metric_label(self.session.read(cx).active_game(), metric);
         Some(match self.power_report.options().filter {
-            PowerReportFilter::Allocated => "Your tree has no allocated passives.".to_owned(),
+            PowerReportFilter::Allocated => "No passives allocated yet.".to_owned(),
             PowerReportFilter::Unallocated | PowerReportFilter::UnallocatedClusters => {
-                format!("No passive in this depth adds to {label}.")
+                format!("Nothing in range improves {label}.")
             }
         })
     }

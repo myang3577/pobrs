@@ -61,7 +61,7 @@ fn a_created_item_joins_the_build_only_with_add_to_build(cx: &mut TestAppContext
     let Some(mut shell) = open_items("items_display_create", ITEMS_XML, cx) else {
         return;
     };
-    shell.add_item("Write one by hand");
+    shell.add_item("Enter item text");
     set_text(&mut shell, "Storm Loop\nCoral Ring\n+30 to maximum Life");
     shell.click("item-text-submit");
     let display = shell.build().and_then(|build| build.display_item);
@@ -134,7 +134,7 @@ fn cancel_and_escape_close_the_item_text_dialog_without_a_change(cx: &mut TestAp
     let Some(mut shell) = open_items("items_display_cancel", ITEMS_XML, cx) else {
         return;
     };
-    shell.add_item("Write one by hand");
+    shell.add_item("Enter item text");
     assert!(text_area(&mut shell).is_some());
     set_text(&mut shell, "  ");
     shell.click("item-text-submit");
@@ -142,7 +142,7 @@ fn cancel_and_escape_close_the_item_text_dialog_without_a_change(cx: &mut TestAp
     shell.click("item-text-cancel");
     assert!(text_area(&mut shell).is_none());
 
-    shell.add_item("Write one by hand");
+    shell.add_item("Enter item text");
     shell.keys("escape");
     assert!(text_area(&mut shell).is_none());
     assert!(display_raw(&mut shell).is_none());

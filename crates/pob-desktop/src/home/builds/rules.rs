@@ -109,8 +109,8 @@ impl<'a> BuildRow<'a> {
 #[must_use]
 pub const fn search_placeholder(game: Game) -> &'static str {
     match game {
-        Game::Poe1 => "Search, such as class:assassin",
-        Game::Poe2 => "Search, such as class:invoker",
+        Game::Poe1 => "Search, e.g. class:assassin",
+        Game::Poe2 => "Search, e.g. class:invoker",
     }
 }
 

@@ -24,7 +24,7 @@ impl TreeTab {
             Button::new("tree-update", format!("Update to {target}"))
                 .icon(IconName::History)
                 .text_color(colors::warn())
-                .tooltip(format!("This tree is for version {active} of the game"))
+                .tooltip(format!("This tree is from {active}"))
                 .on_click(cx.listener(|tab, _, _, cx| tab.update_tree(cx))),
         )
     }
@@ -49,8 +49,8 @@ impl TreeTab {
                 move |outcome, session, cx| match outcome {
                     EditOutcome::Applied => session.set_notice(
                         format!(
-                            "The tree is now version {label}.\nPassives that the new version does \
-                             not have are gone. Your old tree is still in the list of trees."
+                            "Tree updated to {label}.\nPassives that no longer exist were \
+                             removed. Your old tree is still in the tree list."
                         ),
                         cx,
                     ),

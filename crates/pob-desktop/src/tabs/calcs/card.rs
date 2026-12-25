@@ -283,7 +283,7 @@ fn render_actions(
             .child(bounds_probe(move |area, _| probe.set(area)));
         actions.push(tooltip(
             button,
-            "Pop out: keep this card open over every page.".into(),
+            "Pop out to keep this open on any page".into(),
         ));
     }
     if context.search.is_empty() {

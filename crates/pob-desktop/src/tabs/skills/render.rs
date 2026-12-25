@@ -41,13 +41,11 @@ impl SkillsTab {
             .is_none_or(|build| build.skills.is_empty());
         let text = if no_groups {
             format!(
-                "This build has no skills. Add a socket group, or copy one in another build and \
-                 press {} here.",
+                "No skills yet. Add a socket group, or paste one with {}.",
                 mod_key("V")
             )
         } else {
-            "Select a socket group to see its gems. Right-click a group for more commands."
-                .to_owned()
+            "Select a socket group to see its gems.".to_owned()
         };
         Panel::new(if no_groups { "No skills" } else { "Gems" })
             .icon(IconName::Gem, super::accent())

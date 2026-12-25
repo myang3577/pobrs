@@ -337,12 +337,12 @@ impl CompareItems {
                     .child(equipment_list),
             )
             .child(
-                Panel::new("Jewels in the tree")
+                Panel::new("Tree jewels")
                     .icon(IconName::Waypoints, muted)
                     .child(self.render_heads(SetKind::Tree, cx))
                     .child(jewel_list)
                     .when(jewels.is_empty(), |panel| {
-                        panel.child(form::muted("No build has a jewel in its tree.", cx))
+                        panel.child(form::muted("Neither build has jewels in its tree.", cx))
                     }),
             )
             .children(previews)

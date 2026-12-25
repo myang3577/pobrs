@@ -50,7 +50,7 @@ impl PlannerSection {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let name = cx.new(|cx| TextInput::new(window, cx).aria_label("Name in the game"));
+        let name = cx.new(|cx| TextInput::new(window, cx).aria_label("Name in game"));
         let author = cx.new(|cx| {
             TextInput::new(window, cx)
                 .aria_label("Author")
