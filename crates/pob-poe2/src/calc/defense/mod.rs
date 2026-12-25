@@ -129,6 +129,7 @@ fn calculate_actor(
     // Pools and reservations first, so that `per Spirit`, `Low<Pool>`, and similar mods see them.
     pools(env, out, None);
     reserve(env, out);
+    let reserved_from = pool_sizes(out);
     resistances(env, out, breakdown.as_deref_mut());
     share_limits(env, out);
     // A conversion can depend on a resistance, and it changes the pools.
@@ -136,8 +137,10 @@ fn calculate_actor(
     pools(env, out, None);
     energy_shield_armor_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
     pools(env, out, breakdown.as_deref_mut());
-    reserve(env, out);
-    share_limits(env, out);
+    if pool_sizes(out) != reserved_from {
+        reserve(env, out);
+        share_limits(env, out);
+    }
     if let Some(b) = out.breakdown() {
         calcs::slots::slots(b, env, &converted, |slot| {
             super::items::colored_item_name(doc, slot, env.weapon_set, &env.parser)
@@ -169,6 +172,11 @@ fn calculate_actor(
         breakdown::capture_rating(b, env, doc, &converted);
     }
     runic_ward::ward(env, out, &converted);
+}
+
+/// Maximum life, mana, and spirit.
+fn pool_sizes(out: &CalcOutput) -> [Option<f64>; 3] {
+    ["Life", "Mana", "Spirit"].map(|pool| out.number(pool))
 }
 
 /// Lets modifiers read the resistances and the reservations.
