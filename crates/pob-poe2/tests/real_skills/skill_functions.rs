@@ -119,6 +119,39 @@ fn eviscerate_strikes_for_each_consumed_frenzy_charge() -> Result<(), String> {
 }
 
 #[test]
+fn eviscerate_uses_both_swords_for_average_burst_damage() -> Result<(), String> {
+    let out = Build::new(&[Group::new(&[("Eviscerate", 20)])])
+        .items(&[
+            ("Weapon 1", "Rarity: NORMAL\nKopis"),
+            ("Weapon 2", "Rarity: NORMAL\nShortsword"),
+        ])
+        .config(r#"<Input name="useFrenzyCharges" boolean="true"/>"#)
+        .calcs()
+        .calculate()?;
+    let hits = num(&out, "AverageBurstHits")?;
+    assert!(hits > 1.0, "{hits}");
+    let main = num(&out, "MainHand.AverageDamage")?;
+    let off = num(&out, "OffHand.AverageDamage")?;
+    assert!(main > off, "{main} {off}");
+    let avg = f64::midpoint(main, off);
+    let burst = num(&out, "AverageBurstDamage")?;
+    assert!(
+        (burst - avg * hits).abs() <= 1e-4,
+        "{burst} vs {}",
+        avg * hits
+    );
+    let lines = &out
+        .output
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("AverageBurstDamage"))
+        .ok_or("no AverageBurstDamage breakdown")?
+        .lines;
+    assert_eq!(lines[0], format!("{avg:.1} ^8(average damage)"));
+    Ok(())
+}
+
+#[test]
 fn infernal_step_flickers_more_for_each_sacrificial_flame() -> Result<(), String> {
     let id = "InfernalStepPlayer";
     let base = skill_stat(id, 1, "passions_rebuke_base_flicker_count", 20)?;
