@@ -120,3 +120,41 @@ fn necrotic_poison_ignores_the_configured_poison_stacks_in_its_breakdown() -> Re
     assert!(lines.contains("chance to hit"), "{lines}");
     Ok(())
 }
+
+#[test]
+fn unbound_avatar_applies_to_comet_only_while_unbound_and_respects_elemental_focus()
+-> Result<(), String> {
+    let build = |groups: &[Group], unbound: bool| {
+        let mut b = Build::new(groups).class("Monk", 10, 2).nodes(&[64031]); // ...and I Shall Rage
+        if unbound {
+            b = b.config(r#"<Input name="Unbound" boolean="true"/>"#);
+        }
+        b.calculate()
+    };
+    let comet = [Group::new(&[("Comet", 20)])];
+    let base = build(&comet, false)?;
+    let base_hit = num(&base, "AverageHit")?;
+    assert!(base_hit > 0.0);
+    assert_eq!(base.output.number("ShockChanceOnHit").unwrap_or(0.0), 0.0);
+
+    let unbound = build(&comet, true)?;
+    let unbound_hit = num(&unbound, "AverageHit")?;
+    assert!(
+        (unbound_hit / base_hit - 1.5).abs() <= 0.001,
+        "{unbound_hit} / {base_hit}"
+    );
+    assert!(unbound.output.number("ShockChanceOnHit").unwrap_or(0.0) > 0.0);
+    assert!(unbound.output.number("IgniteDPS").unwrap_or(0.0) > 0.0);
+
+    let focused = build(
+        &[Group::new(&[("Comet", 20), ("Elemental Focus", 1)])],
+        true,
+    )?;
+    assert!(num(&focused, "AverageHit")? > unbound_hit);
+    assert_eq!(
+        focused.output.number("ShockChanceOnHit").unwrap_or(0.0),
+        0.0
+    );
+    assert_eq!(focused.output.number("IgniteDPS").unwrap_or(0.0), 0.0);
+    Ok(())
+}
