@@ -4,76 +4,129 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_build::GameModParser;
+use pob_core::mod_scalability::Roll;
+use pob_data_gen::game_data::GameDataBundle;
 use serde_json::Value;
 
 use super::Unsupported;
 use super::tables::Files;
-use crate::matrix::{is_parsed, item_line};
 
-/// Tables whose texts are all modifier lines.
-const TEXT_TABLES: [(&str, &str); 3] = [
-    ("data", "charm_empowerments"),
-    ("data", "enchantments"),
-    ("tree", "mastery_effects"),
+/// The tables with modifier lines, and the fields that hold the lines at any depth of a row. A
+/// table without fields has only modifier lines.
+const LINE_TABLES: [(&str, &str, &[&str]); 16] = [
+    ("data", "affinities", &["lines"]),
+    ("data", "bases", &["buff", "implicit"]),
+    ("data", "charm_empowerments", &[]),
+    ("data", "cluster_jewels", &["enchant", "stats"]),
+    ("data", "crucible", &["lines"]),
+    ("data", "enchantments", &[]),
+    ("data", "foulborn", &["mutated"]),
+    ("data", "item_affixes", &["lines"]),
+    ("data", "legion", &["stat_lines"]),
+    ("data", "pantheons", &["lines"]),
+    ("data", "runes", &["bonded", "lines"]),
+    ("data", "tattoos", &["stats"]),
+    ("data", "vestigial_mods", &["lines"]),
+    ("tree", "attribute_options", &["stats"]),
+    ("tree", "mastery_effects", &[]),
+    ("tree", "nodes", &["stats"]),
 ];
-/// Tables with modifier lines in one of [`LINE_FIELDS`].
-const ROW_TABLES: [(&str, &str); 7] = [
-    ("data", "affinities"),
-    ("data", "bases"),
-    ("data", "foulborn"),
-    ("data", "item_affixes"),
-    ("data", "runes"),
-    ("data", "tattoos"),
-    ("tree", "nodes"),
-];
-/// The fields that hold modifier lines, at any depth of a row.
-const LINE_FIELDS: [&str; 5] = ["bonded", "implicit", "lines", "mutated", "stats"];
 
 /// The lines that only `new` has, and those of them that the engine does not parse.
-pub(super) fn unparsed_lines(old: &Files, new: &Files, parser: &GameModParser) -> Unsupported {
-    let old = modifier_lines(old);
-    let added: Vec<String> = modifier_lines(new).difference(&old).cloned().collect();
+pub(super) fn unparsed_lines(
+    old: &Files,
+    new: &Files,
+    parser: &GameModParser,
+    data: &GameDataBundle,
+) -> Unsupported {
+    let old = modifier_lines(old, parser);
+    let added: Vec<String> = modifier_lines(new, parser)
+        .difference(&old)
+        .cloned()
+        .collect();
     Unsupported {
         new: added.len(),
         items: added
             .into_iter()
-            .filter(|line| !is_parsed(parser, &lowest_roll(line)))
+            .filter(|line| !is_parsed(line, parser, data))
             .collect(),
     }
 }
 
-fn modifier_lines(files: &Files) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    for (file, table) in TEXT_TABLES {
-        add_texts(files.table(file, table), &mut out);
+/// Whether the engine reads the lowest roll of an item or passive line in full.
+fn is_parsed(line: &str, parser: &GameModParser, data: &GameDataBundle) -> bool {
+    match parser {
+        GameModParser::Poe1(parser) => {
+            let line = pob_poe1::item::apply_range(line, Roll::One(0.0), 1.0, None);
+            parser.parse_cached(&line).is_complete()
+        }
+        // The engine reads these lines outside the modifier parser.
+        GameModParser::Poe2(_) if line.starts_with("Grants Skill: ") => true,
+        GameModParser::Poe2(parser) => {
+            let line = pob_poe2::item::apply_range(line, 0.0, 1.0);
+            parser.parse_item_line(&line, data).is_complete()
+        }
     }
-    for (file, table) in ROW_TABLES {
-        add_line_fields(files.table(file, table), &mut out);
+}
+
+fn modifier_lines(files: &Files, parser: &GameModParser) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for (file, table, fields) in LINE_TABLES {
+        let table = files.table(file, table);
+        if fields.is_empty() {
+            add_texts(table, &mut out);
+        } else {
+            add_line_fields(table, fields, &mut out);
+        }
     }
     let uniques = files.table("data", "uniques").as_array();
     for unique in uniques.into_iter().flatten() {
-        let text = unique["raw"].as_str().unwrap_or_default();
-        // The lines before `Implicits: <count>` are the name, the base, and the requirements.
-        let lines = text
-            .lines()
-            .skip_while(|line| !line.starts_with("Implicits: "));
-        for line in lines.skip(1).filter_map(|line| item_line(line, None)) {
-            out.insert(line.to_owned());
-        }
+        add_item_lines(unique["raw"].as_str().unwrap_or_default(), parser, &mut out);
     }
     out
 }
 
-/// Adds the lines of the [`LINE_FIELDS`] in `value`.
-fn add_line_fields(value: &Value, out: &mut BTreeSet<String>) {
+/// Adds the modifier lines of all variants of an item text.
+fn add_item_lines(text: &str, parser: &GameModParser, out: &mut BTreeSet<String>) {
+    match parser {
+        GameModParser::Poe1(parser) => {
+            let item = pob_poe1::item::ParsedItem::parse(text, parser);
+            let lines = [
+                item.implicit_mods,
+                item.enchants,
+                item.explicit_mods,
+                item.scourge_mods,
+                item.crucible_mods,
+            ];
+            out.extend(lines.into_iter().flatten().map(|line| line.text));
+        }
+        GameModParser::Poe2(parser) => {
+            let item = pob_poe2::item::parse_item(text, parser);
+            let lines = [
+                item.enchant_lines,
+                item.rune_lines,
+                item.implicit_lines,
+                item.explicit_lines,
+            ];
+            out.extend(lines.into_iter().flatten().map(|line| line.line));
+        }
+    }
+}
+
+/// Adds the lines of the `fields` in `value`.
+fn add_line_fields(value: &Value, fields: &[&str], out: &mut BTreeSet<String>) {
     match value {
-        Value::Array(items) => items.iter().for_each(|item| add_line_fields(item, out)),
+        Value::Array(items) => {
+            for item in items {
+                add_line_fields(item, fields, out);
+            }
+        }
         Value::Object(map) => {
             for (key, value) in map {
-                if LINE_FIELDS.contains(&key.as_str()) {
+                if fields.contains(&key.as_str()) {
                     add_texts(value, out);
                 } else {
-                    add_line_fields(value, out);
+                    add_line_fields(value, fields, out);
                 }
             }
         }
@@ -91,54 +144,34 @@ fn add_texts(value: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
-/// Replaces each range such as `(10-20)` with its first value. The parser reads rolled lines.
-fn lowest_roll(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some((before, after)) = rest.split_once('(') {
-        out.push_str(before);
-        let range = after.split_once(')').and_then(|(range, after)| {
-            // The first character can be the sign of the first value.
-            let dash = range.char_indices().skip(1).find(|(_, c)| *c == '-')?.0;
-            let (low, high) = (&range[..dash], &range[dash + 1..]);
-            (low.parse::<f64>().is_ok() && high.parse::<f64>().is_ok()).then_some((low, after))
-        });
-        if let Some((low, after)) = range {
-            out.push_str(low);
-            rest = after;
-        } else {
-            out.push('(');
-            rest = after;
-        }
-    }
-    out + rest
-}
-
-/// The skill stats that only `new` has, and those of them that have no mapping, with the skills
-/// that use them.
+/// The stats that a skill of `new` has and did not have in `old`, and those of them that have no
+/// mapping, with the skills.
 pub(super) fn unmapped_stats(old: &Files, new: &Files) -> Unsupported {
     let old = skill_stats(old);
-    let mut added = skill_stats(new);
-    added.retain(|stat, _| !old.contains_key(stat));
+    let mut added: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for ((stat, skill), mapped) in skill_stats(new) {
+        if !old.contains_key(&(stat, skill)) {
+            let unmapped_in = added.entry(stat).or_default();
+            unmapped_in.extend((!mapped).then_some(skill));
+        }
+    }
     Unsupported {
         new: added.len(),
         items: added
             .into_iter()
             .filter(|(_, unmapped_in)| !unmapped_in.is_empty())
-            .map(|(stat, unmapped_in)| {
-                let skills: Vec<&str> = unmapped_in.into_iter().collect();
-                format!("`{stat}`: {}", skills.join(", "))
-            })
+            .map(|(stat, unmapped_in)| format!("`{stat}`: {}", unmapped_in.join(", ")))
             .collect(),
     }
 }
 
-/// The stats of all skills. Each has the skills with a stat set that does not map it.
-fn skill_stats(files: &Files) -> BTreeMap<&str, BTreeSet<&str>> {
+/// The stats of all skills by stat and skill, and whether each stat set of the skill maps the stat.
+fn skill_stats(files: &Files) -> BTreeMap<(&str, &str), bool> {
     let shared = files.table("constants", "skill_stat_map");
-    let mut out: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut out = BTreeMap::new();
     let skills = files.table("data", "skills").as_array();
     for skill in skills.into_iter().flatten() {
+        let id = skill["id"].as_str().unwrap_or_default();
         let quality = list(&skill["quality_stats"])
             .iter()
             .chain(list(&skill["alt_quality_stats"]));
@@ -151,10 +184,8 @@ fn skill_stats(files: &Files) -> BTreeMap<&str, BTreeSet<&str>> {
                 .chain(constant.filter_map(|row| row["key"].as_str()))
                 .chain(quality.iter().copied());
             for stat in stats {
-                let entry = out.entry(stat).or_default();
-                if set["stat_map"].get(stat).is_none() && shared.get(stat).is_none() {
-                    entry.extend(skill["id"].as_str());
-                }
+                let mapped = set["stat_map"].get(stat).is_some() || shared.get(stat).is_some();
+                *out.entry((stat, id)).or_insert(true) &= mapped;
             }
         }
     }
@@ -172,25 +203,57 @@ mod tests {
     use pob_core::Game;
     use serde_json::json;
 
-    use super::{Files, GameModParser, lowest_roll, unmapped_stats, unparsed_lines};
+    use super::{
+        Files, GameDataBundle, GameModParser, Unsupported, unmapped_stats, unparsed_lines,
+    };
 
-    #[test]
-    fn ranges_become_their_first_value() {
-        for (line, expected) in [
-            ("(10-20)% increased Damage", "10% increased Damage"),
-            ("Adds (1.5-2) to (3-4) Damage", "Adds 1.5 to 3 Damage"),
-            ("(-30--10)% to Fire Resistance", "-30% to Fire Resistance"),
-            (
-                "Socketed (Red-Blue) Gems (rare)",
-                "Socketed (Red-Blue) Gems (rare)",
-            ),
-        ] {
-            assert_eq!(lowest_roll(line), expected);
-        }
+    fn bundle(game: &str) -> Result<GameDataBundle, serde_json::Error> {
+        serde_json::from_value(pob_fixtures::complete_game_data(
+            json!({"game": game, "upstream_commit": "t", "bases": []}),
+        ))
+    }
+
+    fn uniques(raws: &[&str]) -> Files {
+        let uniques: Vec<_> = raws.iter().map(|raw| json!({"raw": raw})).collect();
+        Files::from_values(BTreeMap::from([("data", json!({"uniques": uniques}))]))
+    }
+
+    /// The unsupported lines of a new unique with the text `raw`.
+    fn new_unique(game: Game, raw: &str) -> Result<Unsupported, serde_json::Error> {
+        Ok(unparsed_lines(
+            &uniques(&[]),
+            &uniques(&[raw]),
+            &GameModParser::empty(game),
+            &bundle(&game.to_string())?,
+        ))
     }
 
     #[test]
-    fn only_new_lines_are_checked() {
+    fn unique_without_an_implicit_count_has_its_lines() -> Result<(), serde_json::Error> {
+        let raw = "Rarity: UNIQUE\nNew\nRuby Ring\nSource: Drops from a boss\nVariant: Old\n\
+                   Variant: Current\nRequires Level 5\n{variant:1}First text\n\
+                   {variant:2}{tags:life}Second text\n";
+        for game in [Game::Poe1, Game::Poe2] {
+            let report = new_unique(game, raw)?;
+            assert_eq!(report.items, ["First text", "Second text"], "{game}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_range_with_a_negative_low_value_parses() -> Result<(), serde_json::Error> {
+        let raw = "Rarity: UNIQUE\nNew\nRuby Ring\nImplicits: 0\n+(-30-30)% to Fire Resistance\n\
+                   (-25-25)% reduced Attack Speed\n";
+        for game in [Game::Poe1, Game::Poe2] {
+            let report = new_unique(game, raw)?;
+            assert_eq!(report.new, 2);
+            assert!(report.items.is_empty(), "{:?}", report.items);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn only_new_lines_are_checked() -> Result<(), serde_json::Error> {
         let files = |affixes: &[&str], unique: &str| {
             Files::from_values(BTreeMap::from([(
                 "data",
@@ -200,17 +263,26 @@ mod tests {
                 }),
             )]))
         };
-        let old = files(&["Old text that nothing parses"], "U\nRing\nImplicits: 0\n");
+        let old = files(
+            &["Old text that nothing parses"],
+            "Rarity: UNIQUE\nU\nRuby Ring\nImplicits: 0\n",
+        );
         let new = files(
             &[
                 "Old text that nothing parses",
                 "(10-20)% increased Attack Speed",
             ],
-            "U\nRing\nRequires Level 5\nImplicits: 0\n{variant:2}{tags:life}New text\n",
+            "Rarity: UNIQUE\nU\nRuby Ring\nRequires Level 5\nImplicits: 0\n{variant:2}{tags:life}New text\n",
         );
-        let report = unparsed_lines(&old, &new, &GameModParser::empty(Game::Poe2));
+        let report = unparsed_lines(
+            &old,
+            &new,
+            &GameModParser::empty(Game::Poe2),
+            &bundle("poe2")?,
+        );
         assert_eq!(report.new, 2);
         assert_eq!(report.items, ["New text"]);
+        Ok(())
     }
 
     #[test]
@@ -235,5 +307,18 @@ mod tests {
         );
         assert_eq!(report.new, 3);
         assert_eq!(report.items, ["`new`: Arc"]);
+    }
+
+    #[test]
+    fn a_new_skill_with_an_old_stat_is_listed() {
+        let files = |ids: &[&str]| {
+            let skills: Vec<_> = ids
+                .iter()
+                .map(|id| json!({"id": id, "stat_sets": [{"stat_keys": ["old"]}]}))
+                .collect();
+            Files::from_values(BTreeMap::from([("data", json!({"skills": skills}))]))
+        };
+        let report = unmapped_stats(&files(&["Arc"]), &files(&["Arc", "Spark"]));
+        assert_eq!(report.items, ["`old`: Spark"]);
     }
 }

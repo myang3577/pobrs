@@ -72,7 +72,8 @@ The game bundle uses the same gem and skill JSON fields as the upstream referenc
 `skills/without_template.toml` lists the client gems that have no `#skill` on purpose: gems that are
 not in the game yet, removed gems, and unused gem effects. The skill export fails for a gem that is
 in neither a template nor this list, and for a listed gem that has a template or that the client no
-longer has. A gem whose name starts with `[DNT` is not released and needs no entry. Upstream's list
+longer has. Its `additional_skills` table does the same for the other skills that an exported gem
+grants. A gem whose name starts with `[DNT` is not released and needs no entry. Upstream's list
 of all gems and their templates is `Export/Skills/SkillGems.txt`.
 
 `skill_stat_map.json` keeps the shape of the output key. `flags` and `keyword_flags` are the

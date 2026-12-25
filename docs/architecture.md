@@ -771,8 +771,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
   app); the export fails when the installed client differs. The client sets this number before it
-  has all files of an update, so each export also checks the bundle index and the bundles of the
-  game tables against the `SHA-256` hashes in `Content.ggpk`. The table layouts come from the
+  has all files of an update, so each export also checks the bundle index and each bundle that it
+  reads against the `SHA-256` hashes in `Content.ggpk`. The table layouts come from the
   vendored JSON schemas in `crates/pob-data-gen/schemas/`, updated at sync time with
   `task update:schema`.
   Images whose bundle the client has not downloaded yet are skipped and listed in the export

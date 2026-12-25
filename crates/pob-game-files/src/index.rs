@@ -84,6 +84,11 @@ impl BundleIndex {
         })
     }
 
+    /// The number of bundles.
+    pub(crate) const fn bundle_count(&self) -> usize {
+        self.bundles.len()
+    }
+
     /// The name of a bundle, without the `Bundles2/` prefix and the `.bundle.bin` suffix.
     pub(crate) fn bundle_name(&self, bundle: u32) -> Option<&str> {
         self.bundles
