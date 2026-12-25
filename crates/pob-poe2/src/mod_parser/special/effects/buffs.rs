@@ -169,7 +169,7 @@ special_lines! {
             enemy(&flag("Condition:Hindered")).with_tag(condition("EnemyInPresence")),
         ],
         "enemies in your presence have fire exposure" => [
-            enemy(&base("FireExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&base("FireExposure", 30.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
         "your hits inflict decay, dealing (%d+) chaos damage per second for %d+ seconds" => [
             list("SkillData", entry(&[("key", "decay".into()), ("value", c.num(1).into()), ("merge", "MAX".into())])),
@@ -321,6 +321,9 @@ special_lines! {
         "gain arcane surge after spending a total of (%d+) life" => [
             aura(&flag("Condition:ArcaneSurge")).with_tag(at_least("LifeSpentRecently", c.num(1))),
         ],
+        "gain arcane surge when you use a mana flask" => [
+            flag("Condition:ArcaneSurge").with_tag(condition("UsingManaFlask")),
+        ],
         "arcane surge grants more life regeneration rate instead of mana regeneration rate" => [
             flag("ArcaneSurgeLifeRegen"),
         ],
@@ -350,8 +353,14 @@ special_lines! {
         "(%d+)%% chance to inflict withered for (%d+) seconds on hit" => [
             flag("Condition:CanWither"),
         ],
+        "spells have a (%d+)%% chance to inflict withered for (%d+) seconds on hit" => [
+            flag("Condition:CanWither"),
+        ],
         "withered you inflict also increase[sd] chaos hit damage taken" => [
             flag("WitheredAddsChaosHitDamageTaken"),
+        ],
+        "withered you inflict also increase[sd] fire hit damage taken" => [
+            flag("WitheredAddsFireHitDamageTaken"),
         ],
         "melee weapon hits inflict (%d+) withered debuffs for (%d+) seconds" => [
             flag("Condition:CanWither"),

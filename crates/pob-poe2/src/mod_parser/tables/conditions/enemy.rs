@@ -98,9 +98,9 @@ phrases! {
         "against enemies affected by (%d+) spider's webs" =>
             Scope::default().tag(at_least("Spider's WebStack", c.num(1)).actor("enemy")),
         "against enemies that are not poisoned" =>
-            Scope::default().tag(at_least("PoisonStacks", 1.0).actor("enemy").upper()),
+            Scope::default().tag(enemy_condition("Poisoned").negated()),
         "on targets that are not poisoned" =>
-            Scope::default().tag(at_least("PoisonStacks", 1.0).actor("enemy").upper()),
+            Scope::default().tag(enemy_condition("Poisoned").negated()),
         "against enemies on consecrated ground" =>
             Scope::default().tag(enemy_condition("OnConsecratedGround")),
         "if (%d+)%% of curse duration expired" =>

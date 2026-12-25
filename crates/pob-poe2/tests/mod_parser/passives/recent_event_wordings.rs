@@ -33,29 +33,37 @@ fn consumed_charges_in_the_past_seconds_count_once() {
 
 #[test]
 fn flasks_used_in_the_past_seconds_count_as_active() {
-    for (line, condition) in [
+    let cases: [(&str, &[&str]); 5] = [
         (
             "30% increased Spell Damage if you've used a Mana Flask in the past 8 seconds",
-            "UsingManaFlask",
+            &["UsingManaFlask", "UsedManaFlaskInPast8Sec"],
         ),
         (
             "20% of Damage is taken from Mana before Life if you've used a Mana Flask in the past 8 seconds",
-            "UsingManaFlask",
+            &["UsingManaFlask", "UsedManaFlaskInPast8Sec"],
         ),
         (
             "10% increased Attack Speed if you've used a Flask in the past 8 seconds",
-            "UsingFlask",
+            &["UsingFlask", "UsedManaFlaskInPast8Sec"],
         ),
         (
             "20% increased Damage if you've used a Life Flask in the past 10 seconds",
-            "UsingLifeFlask",
+            &["UsingLifeFlask"],
         ),
         (
             "30% increased Spell Damage while wielding a Martial Weapon",
-            "UsingMartialWeapon",
+            &["UsingMartialWeapon"],
         ),
-    ] {
-        assert_eq!(single(line).tags, [ModTag::condition(condition)], "{line}");
+    ];
+    for (line, conditions) in cases {
+        let expected = match conditions {
+            [condition] => ModTag::condition(condition),
+            _ => ModTag::ConditionList {
+                var_list: conditions.iter().map(|&var| var.to_owned()).collect(),
+                neg: false,
+            },
+        };
+        assert_eq!(single(line).tags, [expected], "{line}");
     }
     let kill = single(
         "Recover 3% of maximum Life on Kill if you've used a Life Flask in the past 8 seconds",

@@ -120,8 +120,8 @@ fn presence_exposure_lowers_enemy_resistance() -> Result<(), String> {
         ),
     )?;
     assert!((num(&plain, "AverageHit")? - 50.0).abs() < 1e-6);
-    // Exposure lowers the 50% resistance by 20%.
-    assert!((num(&exposed, "AverageHit")? - 70.0).abs() < 1e-6);
+    // Exposure lowers the 50% resistance by 30%.
+    assert!((num(&exposed, "AverageHit")? - 80.0).abs() < 1e-6);
     Ok(())
 }
 

@@ -255,3 +255,37 @@ pub(super) fn trap_and_mine_damage(c: &Captures) -> Vec<Mod> {
         damage("PhysicalMax", c.num(2)),
     ]
 }
+
+/// `hits treat <condition> enemy monster elemental resistance values as inverted`.
+pub(super) fn invert_resistances_of(word: &str) -> Option<Vec<Mod>> {
+    let known = matches!(
+        word,
+        "bleeding"
+            | "blinded"
+            | "chilled"
+            | "cursed"
+            | "curses"
+            | "frozen"
+            | "hindered"
+            | "ignited"
+            | "maimed"
+            | "poisoned"
+            | "shocked"
+    );
+    known.then(|| {
+        let condition = enemy_condition(&capitalize(word));
+        vec![base("HitsInvertEleResChance", 100.0).with_tag(condition)]
+    })
+}
+
+/// `add #% of maximum energy shield to your <type> threshold`. The defence calculation resolves the
+/// stun and ailment thresholds, because Indomitable Will makes them read the mana.
+pub(super) fn threshold_from_energy_shield(kind: &str, percent: f64) -> Mod {
+    if kind == "freeze" {
+        return base("FreezeThreshold", 1.0).with_tag(percent_stat("EnergyShield", percent));
+    }
+    base(
+        &format!("{}ThresholdFromEnergyShield", capitalize(kind)),
+        percent,
+    )
+}

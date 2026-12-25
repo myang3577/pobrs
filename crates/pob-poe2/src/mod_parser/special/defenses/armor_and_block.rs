@@ -5,7 +5,9 @@ use pob_core::mod_db::ModTag;
 use crate::mod_parser::modifiers::{
     allies_aura, base, capitalize, enemy, flag, inc, max, more, pascal_case, set,
 };
-use crate::mod_parser::special::captured::stun_threshold_from_armor;
+use crate::mod_parser::special::captured::{
+    stun_threshold_from_armor, threshold_from_energy_shield,
+};
 use crate::mod_parser::tags::{
     TagFields, at_least, condition, enemy_condition, multiplier, per_stat, percent_stat,
     stat_at_least_stat,
@@ -179,8 +181,10 @@ special_lines! {
                 .with_tag(percent_stat("EnergyShield", c.num(2))),
         ],
         "add (%d+)%% of maximum energy shield to your (%a+) threshold" => [
-            base(&format!("{}Threshold", capitalize(c.text(2))), 1.0)
-                .with_tag(percent_stat("EnergyShield", c.num(1))),
+            threshold_from_energy_shield(c.text(2), c.num(1)),
+        ],
+        "modifiers which add a percentage of maximum energy shield to your stun or ailment threshold add a percentage of maximum mana to your stun or ailment threshold instead" => [
+            flag("IndomitableWill"),
         ],
         "(%d+)%% increased maximum life, mana and energy shield" => [
             inc("Life", c.num(1)),
@@ -290,10 +294,6 @@ special_lines! {
         "stun threshold is based on (%d+)%% of your mana instead of life" => [
             flag("StunThresholdBasedOnManaInsteadOfLife"),
             base("StunThresholdManaPercent", c.num(1)),
-        ],
-        "(%d+)%% of your energy shield is added to your stun threshold" => [
-            flag("AddESToStunThreshold"),
-            base("ESToStunThresholdPercent", c.num(1)),
         ],
         "gain 1 dark whisper every second there is a cursed enemy in your presence" => [
             flag("Condition:CanGainDarkWhispers"),

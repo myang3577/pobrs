@@ -135,9 +135,9 @@ special_lines! {
         ],
         "demonflame has no maximum" => [base("Multiplier:DemonFlameMaximum", 999.0)],
         "enemies in your presence have exposure" => [
-            enemy(&base("FireExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
-            enemy(&base("ColdExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
-            enemy(&base("LightningExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&base("FireExposure", 30.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&base("ColdExposure", 30.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&base("LightningExposure", 30.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
         "inevitable critical hits" => [flag("InevitableCriticalHits")],
         "inevitable attack critical hits" => [

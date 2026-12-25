@@ -167,6 +167,7 @@ special_lines! {
                 .with_tag(skill_type("Attack"))
                 .with_tag(multiplier("EnemyPower")),
         ],
+        "life and mana flasks can be equipped in either slot" => [flag("LifeManaFlaskAnySlot")],
         "instant recovery" => [base("FlaskInstantRecovery", 100.0)],
         "life recovery from flasks is instant" => [base("LifeFlaskInstantRecovery", 100.0)],
         "life flasks used while on low life apply recovery instantly" => [

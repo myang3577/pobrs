@@ -196,6 +196,12 @@ special_lines! {
         "(%d+)%% of fire damage taken as lightning" => [
             base("FireDamageTakenAsLightning", c.num(1)),
         ],
+        "(%d+)%% of non%-fire damage is taken as fire damage" => [
+            base("PhysicalDamageTakenAsFire", c.num(1)),
+            base("ColdDamageTakenAsFire", c.num(1)),
+            base("LightningDamageTakenAsFire", c.num(1)),
+            base("ChaosDamageTakenAsFire", c.num(1)),
+        ],
         "(%d+)%% of fire and lightning damage from hits taken as cold damage during effect" => [
             base("FireDamageFromHitsTakenAsCold", c.num(1)).with_tag(condition("UsingFlask")),
             base("LightningDamageFromHitsTakenAsCold", c.num(1)).with_tag(condition("UsingFlask")),

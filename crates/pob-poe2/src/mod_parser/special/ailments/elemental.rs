@@ -2,7 +2,9 @@
 
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
 
-use crate::mod_parser::modifiers::{base, capitalize, enemy, flag, inc, more, pascal_case, set};
+use crate::mod_parser::modifiers::{
+    base, capitalize, enemy, flag, inc, more, pascal_case, set, skill_data,
+};
 use crate::mod_parser::special::captured::{damage_taken_per_ailment, elemental_ailment_magnitude};
 use crate::mod_parser::tags::{
     TagFields, condition, enemy_condition, multiplier, per_stat, skill_type, stat_at_least,
@@ -212,6 +214,10 @@ special_lines! {
             inc("IgniteFaster", c.num(1)).with_flags(ModFlags::ATTACK),
         ],
         "ignites you inflict deal damage (%d+)%% faster" => [inc("IgniteFaster", c.num(1))],
+        "ignites you inflict deal damage (%d+)%% faster per ignite you have inflicted recently, up to a maximum of (%d+)%%" => [
+            inc("IgniteFaster", c.num(1))
+                .with_tag(multiplier("IgniteAppliedRecently").limit(c.num(2)).limit_total()),
+        ],
         "ignites you inflict on blinded targets deal damage (%d+)%% faster" => [
             inc("IgniteFaster", c.num(1)).with_tag(enemy_condition("Blinded")),
         ],
@@ -236,7 +242,26 @@ special_lines! {
         "enemies ignited by you take chaos damage instead of fire damage from ignite" => [
             flag("IgniteToChaos"),
         ],
-        "ignite you inflict deals chaos damage instead of fire damage" => [flag("IgniteToChaos")],
+        "ignite you inflict deals chaos damage instead of fire damage" => [
+            flag("IgniteToChaos"),
+            skill_data("IgniteToChaos", true.into()),
+        ],
+        "(%a+) damage from (%a+) spells contributes to flammability and ignite magnitudes" => [
+            flag(&format!("{}CanIgnite", capitalize(c.text(1))))
+                .with_tag(skill_type("Spell"))
+                .with_tag(skill_type(&capitalize(c.text(2)))),
+        ],
+        "(%a+) damage from hits also contributes to flammability and ignite magnitudes" => [
+            flag(&format!("{}CanIgnite", capitalize(c.text(1)))),
+        ],
+        "ignite inflicted with (%a+) spells deals chaos damage instead of fire damage" => [
+            flag("IgniteToChaos")
+                .with_tag(skill_type("Spell"))
+                .with_tag(skill_type(&capitalize(c.text(1)))),
+            skill_data("IgniteToChaos", true.into())
+                .with_tag(skill_type("Spell"))
+                .with_tag(skill_type(&capitalize(c.text(1)))),
+        ],
         "enemies chilled by your hits are shocked" => [
             base("ShockBase", game?.base_shock_magnitude).with_tag(enemy_condition("ChilledByYourHits")),
             enemy(&flag("Condition:Shocked").with_tag(condition("ChilledByYourHits"))),

@@ -4,7 +4,7 @@ use pob_core::mod_db::{KeywordFlags, ModFlags};
 
 use crate::mod_parser::modifiers::{base, capitalize, flag};
 use crate::mod_parser::special::captured::{leech_based_on, leech_based_only_on};
-use crate::mod_parser::tags::condition;
+use crate::mod_parser::tags::{condition, enemy_condition};
 
 special_lines! {
     pub(in crate::mod_parser) static LEECH_RULES |c| {
@@ -39,6 +39,11 @@ special_lines! {
         "leeche?s? ([%d%.]+)%% of (%a+) attack damage as life" => [
             base(&format!("{}DamageLifeLeech", capitalize(c.text(2))), c.num(1))
                 .with_flags(ModFlags::ATTACK),
+        ],
+        "leech ([%d%.]+)%% of (%a+) attack damage as life against ignited enemies" => [
+            base(&format!("{}DamageLifeLeech", capitalize(c.text(2))), c.num(1))
+                .with_flags(ModFlags::ATTACK)
+                .with_tag(enemy_condition("Ignited")),
         ],
         "opening blows leech ([%d%.]+)%% of (%a+) attack damage as life" => [
             base(&format!("{}DamageLifeLeech", capitalize(c.text(2))), c.num(1))

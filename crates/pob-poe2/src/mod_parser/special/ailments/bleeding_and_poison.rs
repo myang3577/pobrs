@@ -263,13 +263,13 @@ special_lines! {
                 .with_tag(multiplier("HitsSuppressedRecently")),
         ],
         "inflict fire, cold and lightning exposure on enemies when you suppress their spell damage" => [
-            enemy(&base("FireExposure", 20.0))
+            enemy(&base("FireExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("SuppressedRecently")),
-            enemy(&base("ColdExposure", 20.0))
+            enemy(&base("ColdExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("SuppressedRecently")),
-            enemy(&base("LightningExposure", 20.0))
+            enemy(&base("LightningExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("SuppressedRecently")),
         ],

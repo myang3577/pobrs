@@ -3,6 +3,7 @@
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
 
 use crate::mod_parser::modifiers::{base, enemy, flag, inc, minion, more, set};
+use crate::mod_parser::special::captured::invert_resistances_of;
 use crate::mod_parser::tags::{
     TagFields, condition, enemy_condition, global_effect, multiplier, skill_type,
     stat_at_least_stat,
@@ -88,6 +89,9 @@ special_lines! {
         "treats enemy monster elemental resistance values as inverted" => [
             base("HitsInvertEleResChance", 100.0).with_tag(condition("{Hand}Attack")),
         ],
+        "hits treat (%a+) enemy monster elemental resistance values as inverted" => {
+            invert_resistances_of(c.text(1))
+        },
         "([%+%-]%d+)%% to critical damage bonus if you've shattered an enemy recently" => [
             base("CritMultiplier", c.num(1)).with_tag(condition("ShatteredEnemyRecently")),
         ],

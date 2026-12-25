@@ -9,13 +9,6 @@ use crate::mod_parser::tags::{enemy_condition, multiplier, on_actor};
 
 special_lines! {
     pub(in crate::mod_parser) static JEWELS |c| {
-        "non%-keystone passive skills in medium radius of allocated keystone passive skills can be allocated without being connected to your tree" => [
-            list("AllocateFromNodeRadius", entry(&[
-                ("from", "Keystone".into()),
-                ("radiusIndex", 2.0.into()),
-                ("to", entry(&[("Normal", true.into()), ("Notable", true.into())])),
-            ])),
-        ],
         "passives in radius of ([%a%s']+) can be allocated without being connected to your tree" => [
             jewel_data("fromNothingKeystone", c.text(1).into()),
             list("FromNothingKeystones", entry(&[("key", c.text(1).into()), ("value", true.into())])),

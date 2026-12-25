@@ -75,6 +75,13 @@
     "mods": [{ "name": "CritChance", "type": "BASE", "value": 4, "flags": 16777477 }]
   },
   {
+    "line": "+40 to Stun and Ailment Threshold",
+    "mods": [
+      { "name": "StunThreshold", "type": "BASE", "value": 40 },
+      { "name": "AilmentThreshold", "type": "BASE", "value": 40 }
+    ]
+  },
+  {
     "line": "+7% to Melee Critical Damage Bonus while holding a Shield",
     "mods": [
       {
@@ -83,6 +90,17 @@
         "value": 7,
         "flags": 256,
         "tags": [{ "type": "Condition", "varList": ["UsingShield"] }]
+      }
+    ]
+  },
+  {
+    "line": "+9 maximum Rage if you've used a Skill that Requires Glory in the past 20 seconds",
+    "mods": [
+      {
+        "name": "MaximumRage",
+        "type": "BASE",
+        "value": 9,
+        "tags": [{ "type": "Condition", "var": "UsedGlorySkillInPast20Sec" }]
       }
     ]
   },
@@ -150,6 +168,18 @@
     ]
   },
   {
+    "line": "10% increased Cast Speed if you've used a Mana Flask in the past 8 seconds",
+    "mods": [
+      {
+        "name": "Speed",
+        "type": "INC",
+        "value": 10,
+        "flags": 16,
+        "tags": [{ "type": "Condition", "varList": ["UsingManaFlask", "UsedManaFlaskInPast8Sec"] }]
+      }
+    ]
+  },
+  {
     "line": "10% increased Damage with One Handed Weapons",
     "mods": [{ "name": "Damage", "type": "INC", "value": 10, "flags": 17179869188 }]
   },
@@ -172,6 +202,15 @@
   {
     "line": "12% increased Physical Damage with Ranged Weapons",
     "mods": [{ "name": "PhysicalDamage", "type": "INC", "value": 12, "flags": 8589934596 }]
+  },
+  {
+    "line": "15% of Non-Fire Damage is taken as Fire damage",
+    "mods": [
+      { "name": "PhysicalDamageTakenAsFire", "type": "BASE", "value": 15 },
+      { "name": "ColdDamageTakenAsFire", "type": "BASE", "value": 15 },
+      { "name": "LightningDamageTakenAsFire", "type": "BASE", "value": 15 },
+      { "name": "ChaosDamageTakenAsFire", "type": "BASE", "value": 15 }
+    ]
   },
   {
     "line": "15% reduced Attack Speed with Crossbows",
@@ -311,25 +350,29 @@
     ]
   },
   {
+    "line": "3% increased Life Regeneration rate per Soul",
+    "mods": [
+      {
+        "name": "LifeRegen",
+        "type": "INC",
+        "value": 3,
+        "tags": [{ "type": "Multiplier", "var": "SoulEater" }]
+      }
+    ]
+  },
+  {
     "line": "3% increased Melee Attack Speed",
     "mods": [{ "name": "Speed", "type": "INC", "value": 3, "flags": 257 }]
   },
   {
-    "line": "30% chance to Poison on Hit against Enemies that are not Poisoned",
+    "line": "30% increased Magnitude of Poison you inflict on targets that are not Poisoned",
     "mods": [
       {
-        "name": "PoisonChance",
-        "type": "BASE",
+        "name": "AilmentMagnitude",
+        "type": "INC",
         "value": 30,
-        "tags": [
-          {
-            "type": "MultiplierThreshold",
-            "actor": "enemy",
-            "threshold": 1,
-            "upper": true,
-            "var": "PoisonStacks"
-          }
-        ]
+        "keywordFlags": 2097152,
+        "tags": [{ "actor": "enemy", "neg": true, "type": "ActorCondition", "var": "Poisoned" }]
       }
     ]
   },
@@ -350,6 +393,17 @@
     "mods": [{ "name": "DamageLifeLeech", "type": "BASE", "value": 5, "flags": 2 }]
   },
   {
+    "line": "50% chance to Poison on Hit against Enemies that are not Poisoned",
+    "mods": [
+      {
+        "name": "PoisonChance",
+        "type": "BASE",
+        "value": 50,
+        "tags": [{ "actor": "enemy", "neg": true, "type": "ActorCondition", "var": "Poisoned" }]
+      }
+    ]
+  },
+  {
     "line": "50% more Armour from Equipped Body Armour",
     "mods": [
       {
@@ -367,6 +421,18 @@
   {
     "line": "6% increased Attack Area Damage",
     "mods": [{ "name": "Damage", "type": "INC", "value": 6, "flags": 513 }]
+  },
+  {
+    "line": "6% increased Attack Speed if you've used a Flask in the past 8 seconds",
+    "mods": [
+      {
+        "name": "Speed",
+        "type": "INC",
+        "value": 6,
+        "flags": 1,
+        "tags": [{ "type": "Condition", "varList": ["UsingFlask", "UsedManaFlaskInPast8Sec"] }]
+      }
+    ]
   },
   {
     "line": "6% increased Spell Damage with Spells that cost Life",
@@ -419,6 +485,25 @@
         }
       }
     ]
+  },
+  {
+    "line": "Add 15% of maximum Energy Shield to your Freeze Threshold",
+    "mods": [
+      {
+        "name": "FreezeThreshold",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "percent": 15, "stat": "EnergyShield", "type": "PercentStat" }]
+      }
+    ]
+  },
+  {
+    "line": "Add 7% of maximum Energy Shield to your Ailment Threshold",
+    "mods": [{ "name": "AilmentThresholdFromEnergyShield", "type": "BASE", "value": 7 }]
+  },
+  {
+    "line": "Add 7% of maximum Energy Shield to your Stun Threshold",
+    "mods": [{ "name": "StunThresholdFromEnergyShield", "type": "BASE", "value": 7 }]
   },
   {
     "line": "Adds 1 to 5 Lightning Damage to Attacks with this Weapon per 10 Intelligence",
@@ -526,6 +611,17 @@
     ]
   },
   {
+    "line": "Blind Chilled enemies on Hit",
+    "mods": [
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": { "mod": { "name": "Condition:Blinded", "type": "FLAG", "value": true } },
+        "tags": [{ "actor": "enemy", "type": "ActorCondition", "var": "Chilled" }]
+      }
+    ]
+  },
+  {
     "line": "Body Armour grants 100% increased Thorns damage",
     "mods": [
       {
@@ -588,6 +684,10 @@
     "mods": [{ "name": "CharmChargesGenerated", "type": "BASE", "value": 1 }]
   },
   {
+    "line": "Cold Damage from Hits also Contributes to Flammability and Ignite Magnitudes",
+    "mods": [{ "name": "ColdCanIgnite", "type": "FLAG", "value": true }]
+  },
+  {
     "line": "Companions gain your Strength",
     "mods": [{ "name": "StrengthAddedToCompanions", "type": "FLAG", "value": true }]
   },
@@ -603,6 +703,10 @@
     ]
   },
   {
+    "line": "Consumes all charges when used to grant Bloodwell for 10 seconds",
+    "mods": [{ "name": "Bloodwell", "type": "FLAG", "value": true }]
+  },
+  {
     "line": "Critical Hits with Daggers have a 25% chance to Poison the Enemy",
     "mods": [
       {
@@ -613,6 +717,10 @@
         "tags": [{ "type": "Condition", "var": "CriticalStrike" }]
       }
     ]
+  },
+  {
+    "line": "Critical Hits with Spells apply 2 Stack of Critical Weakness",
+    "mods": [{ "name": "ApplyCriticalWeakness", "type": "FLAG", "value": true }]
   },
   {
     "line": "Damage Penetrates 3% Cold Resistance",
@@ -696,6 +804,47 @@
             "type": "INC",
             "value": -25,
             "tags": [{ "type": "ActorCondition", "var": "AffectedByHazardRecently" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Enemies in your Presence have Exposure",
+    "mods": [
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "FireExposure",
+            "type": "BASE",
+            "value": 30,
+            "tags": [{ "actor": "enemy", "type": "ActorCondition", "var": "EnemyInPresence" }]
+          }
+        }
+      },
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "ColdExposure",
+            "type": "BASE",
+            "value": 30,
+            "tags": [{ "actor": "enemy", "type": "ActorCondition", "var": "EnemyInPresence" }]
+          }
+        }
+      },
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "LightningExposure",
+            "type": "BASE",
+            "value": 30,
+            "tags": [{ "actor": "enemy", "type": "ActorCondition", "var": "EnemyInPresence" }]
           }
         }
       }
@@ -817,6 +966,17 @@
     ]
   },
   {
+    "line": "Gain Arcane Surge when you use a Mana Flask",
+    "mods": [
+      {
+        "name": "Condition:ArcaneSurge",
+        "type": "FLAG",
+        "value": true,
+        "tags": [{ "type": "Condition", "var": "UsingManaFlask" }]
+      }
+    ]
+  },
+  {
     "line": "Grants 1% increased Accuracy per 2% Quality",
     "mods": [
       {
@@ -826,6 +986,10 @@
         "tags": [{ "type": "Multiplier", "div": 2, "var": "QualityOn{SlotName}" }]
       }
     ]
+  },
+  {
+    "line": "Grants up to your maximum Rage on use",
+    "mods": [{ "name": "Condition:CanGainRage", "type": "FLAG", "value": true }]
   },
   { "line": "Has 3 Sockets", "mods": [{ "name": "SocketCount", "type": "BASE", "value": 3 }] },
   {
@@ -871,7 +1035,39 @@
       }
     ]
   },
+  {
+    "line": "Ignite you inflict deals Chaos Damage instead of Fire Damage",
+    "mods": [
+      { "name": "IgniteToChaos", "type": "FLAG", "value": true },
+      { "name": "SkillData", "type": "LIST", "value": { "key": "IgniteToChaos", "value": true } }
+    ]
+  },
+  {
+    "line": "Ignites you inflict deal Damage 10% faster per Ignite you have inflicted Recently, up to a maximum of 200%",
+    "mods": [
+      {
+        "name": "IgniteFaster",
+        "type": "INC",
+        "value": 10,
+        "tags": [
+          { "limit": 200, "limitTotal": true, "type": "Multiplier", "var": "IgniteAppliedRecently" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Ignore Strength Requirements of main hand Weapon",
+    "mods": [{ "name": "IgnoreMainHandStrRequirement", "type": "FLAG", "value": true }]
+  },
   { "line": "Immune to Shock", "mods": [{ "name": "ShockImmune", "type": "FLAG", "value": true }] },
+  {
+    "line": "Increases and Reductions to Light Radius also apply to Area of Effect at 38% of their value",
+    "mods": [{ "name": "LightRadiusAppliesToAreaOfEffect", "type": "BASE", "value": 38 }]
+  },
+  {
+    "line": "Increases and Reductions to Light Radius also apply to Ignite Magnitude",
+    "mods": [{ "name": "LightRadiusAppliesToIgniteMagnitude", "type": "FLAG", "value": true }]
+  },
   {
     "line": "Iron Will",
     "mods": [
@@ -894,6 +1090,18 @@
         "value": 100,
         "flags": 536870912,
         "tags": [{ "type": "Condition", "var": "CriticalStrike" }]
+      }
+    ]
+  },
+  {
+    "line": "Leech 10% of Physical Attack Damage as Life against Ignited Enemies",
+    "mods": [
+      {
+        "name": "PhysicalDamageLifeLeech",
+        "type": "BASE",
+        "value": 10,
+        "flags": 1,
+        "tags": [{ "actor": "enemy", "type": "ActorCondition", "var": "Ignited" }]
       }
     ]
   },
@@ -925,6 +1133,21 @@
         "value": true,
         "flags": 1026,
         "tags": [{ "type": "SlotNumber", "num": 1 }]
+      }
+    ]
+  },
+  {
+    "line": "Life and Mana Flasks can be equipped in either slot",
+    "mods": [{ "name": "LifeManaFlaskAnySlot", "type": "FLAG", "value": true }]
+  },
+  {
+    "line": "Lose 1% of maximum Life per second while you have a Soul",
+    "mods": [
+      {
+        "name": "LifeDegenPercent",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "threshold": 1, "type": "MultiplierThreshold", "var": "SoulEater" }]
       }
     ]
   },
@@ -1016,6 +1239,10 @@
     ]
   },
   {
+    "line": "Modifiers which add a percentage of maximum Energy Shield to your Stun or Ailment Threshold add a percentage of maximum Mana to your Stun or Ailment Threshold instead",
+    "mods": [{ "name": "IndomitableWill", "type": "FLAG", "value": true }]
+  },
+  {
     "line": "Movement Skills Cost no Mana",
     "mods": [{ "name": "ManaCost", "type": "MORE", "value": -100, "keywordFlags": 8 }]
   },
@@ -1034,6 +1261,25 @@
           },
           "onlyAllies": true
         }
+      }
+    ]
+  },
+  {
+    "line": "No Mana Recovery",
+    "mods": [{ "name": "FlaskRecovery", "type": "MORE", "value": -100 }]
+  },
+  {
+    "line": "Non-Channelling Skills deal 6% increased Spell Damage per 100 maximum Life",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 6,
+        "flags": 2,
+        "tags": [
+          { "neg": true, "skillType": "Channel", "type": "SkillType" },
+          { "div": 100, "stat": "Life", "type": "PerStat" }
+        ]
       }
     ]
   },
@@ -1138,6 +1384,10 @@
     ]
   },
   {
+    "line": "Spells have a 25% chance to inflict Withered for 4 seconds on Hit",
+    "mods": [{ "name": "Condition:CanWither", "type": "FLAG", "value": true }]
+  },
+  {
     "line": "Take 100 Fire Damage when you Ignite an Enemy",
     "mods": [
       {
@@ -1207,6 +1457,10 @@
         "tags": [{ "type": "Condition", "neg": true, "var": "FullLife" }]
       }
     ]
+  },
+  {
+    "line": "Withered you inflict also increases Fire Hit Damage Taken",
+    "mods": [{ "name": "WitheredAddsFireHitDamageTaken", "type": "FLAG", "value": true }]
   },
   {
     "line": "You and your Minions take 50% reduced Reflected Damage",

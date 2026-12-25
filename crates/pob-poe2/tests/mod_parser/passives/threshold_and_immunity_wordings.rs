@@ -7,30 +7,33 @@ use crate::{parse_ok, single};
 
 #[test]
 fn a_share_of_energy_shield_adds_to_a_threshold() {
-    for (line, name, percent) in [
+    for (line, name, value, tags) in [
         (
             "Add 8% of maximum Energy Shield to your Stun Threshold",
-            "StunThreshold",
+            "StunThresholdFromEnergyShield",
             8.0,
+            vec![],
         ),
         (
             "Add 12% of maximum Energy Shield to your Ailment Threshold",
-            "AilmentThreshold",
+            "AilmentThresholdFromEnergyShield",
             12.0,
+            vec![],
         ),
         (
             "Add 50% of maximum Energy Shield to your Freeze Threshold",
             "FreezeThreshold",
-            50.0,
+            1.0,
+            vec![percent_stat("EnergyShield", 50.0)],
         ),
     ] {
         let m = single(line);
         assert_eq!(
             (m.name.as_str(), m.mod_type, &m.value),
-            (name, ModType::Base, &ModValue::Number(1.0)),
+            (name, ModType::Base, &ModValue::Number(value)),
             "{line}"
         );
-        assert_eq!(m.tags, [percent_stat("EnergyShield", percent)], "{line}");
+        assert_eq!(m.tags, tags, "{line}");
     }
 }
 
