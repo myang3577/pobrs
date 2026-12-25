@@ -141,3 +141,36 @@ fn jewel_socketed_in_item_increments_base_socketed_in_slot_multiplier() -> Resul
     assert!((delta - 20.0).abs() < 1e-6, "got delta {delta}");
     Ok(())
 }
+
+#[test]
+fn main_hand_jewel_socket_keeps_off_hand_shield_equipped() -> Result<(), String> {
+    use crate::common::real_data::eval_real;
+
+    let items = |with_jewel: bool| {
+        let jewel_slot = if with_jewel {
+            r#"<Slot name="Weapon 1 Jewel Socket 1" itemId="3"/>"#
+        } else {
+            ""
+        };
+        format!(
+            "<Items activeItemSet=\"1\">\
+             <Item id=\"1\">Rarity: RARE\nTest Weapon\nWooden Club\nSockets: J</Item>\
+             <Item id=\"2\">Rarity: RARE\nTest Shield\nSplintered Tower Shield\n50% increased Damage</Item>\
+             <Item id=\"3\">Rarity: RARE\nTest Jewel\nRuby\n+10 to Strength</Item>\
+             <ItemSet id=\"1\">\
+               <Slot name=\"Weapon 1\" itemId=\"1\"/>\
+               <Slot name=\"Weapon 2\" itemId=\"2\"/>\
+               {jewel_slot}\
+             </ItemSet></Items>"
+        )
+    };
+    let without = eval_real("", &items(false), "", "")?;
+    let with = eval_real("", &items(true), "", "")?;
+    assert!(num(&without, "EffectiveBlockChance")? > 0.0);
+    assert_eq!(
+        num(&with, "EffectiveBlockChance")?,
+        num(&without, "EffectiveBlockChance")?
+    );
+    assert_eq!(num(&with, "Str")? - num(&without, "Str")?, 10.0);
+    Ok(())
+}
