@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.15.0](https://github.com/myang3577/pobrs/compare/v0.14.0...v0.15.0) (2026-12-25)
+
+
+### Features
+
+* **desktop:** pick node options in the in-game popup ([#776](https://github.com/myang3577/pobrs/issues/776)) ([ce22ab2](https://github.com/myang3577/pobrs/commit/ce22ab24a55c8c92782dba81ca4c43e9cf869c7b))
+
+
+### Bug Fixes
+
+* **desktop:** Show the keys of the platform and drop the word pin ([#775](https://github.com/myang3577/pobrs/issues/775)) ([4e160be](https://github.com/myang3577/pobrs/commit/4e160becb4d5a76f621792be20cec0118a3a2cb5))
+* **desktop:** Write the text of the app in plain, natural English ([#772](https://github.com/myang3577/pobrs/issues/772)) ([c9310b8](https://github.com/myang3577/pobrs/commit/c9310b8b112f258dba8fdea8ab4de5e65c407c37))
+* **ui:** Make the main action of a toast stand out ([#774](https://github.com/myang3577/pobrs/issues/774)) ([4806e52](https://github.com/myang3577/pobrs/commit/4806e52e9de7b85d8cc1f472657080bcbf8b94e7))
+
 ## [0.14.0](https://github.com/myang3577/pobrs/compare/v0.13.0...v0.14.0) (2026-12-24)
 
 
