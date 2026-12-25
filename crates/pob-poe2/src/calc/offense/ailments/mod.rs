@@ -185,7 +185,10 @@ pub(super) fn can_do_ailment(
         return false;
     }
     let dmg_type = TYPES[index];
-    if default_scales[index] {
+    // Unbound expands the eligible hit damage types, subject to the same ailment restrictions.
+    let unbound = matches!(ailment, "Shock" | "Ignite" | "Chill" | "Freeze")
+        && db.flag(&["AllDamageContributesToElementalAilments"], cfg);
+    if unbound || default_scales[index] {
         return !db.flag(
             &[
                 &format!("{dmg_type}Cannot{ailment}"),

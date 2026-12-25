@@ -280,9 +280,12 @@ fn mitigation_lines(
 ) {
     let source = (parts.source != index || ctx.enemy.resists_of_player[parts.source].is_some())
         .then(|| source_label(ctx, parts.source));
-    let shows = ne(parts.mult, 1.0) || source.is_some() || parts.invert > 0.0;
-    let pen_floor = !parts.cannot_pen_ignore && parts.resist - parts.pen < parts.min_pen;
-    if shows || pen_floor {
+    let shows = ne(parts.mult, 1.0)
+        || parts.pen != 0.0
+        || source.is_some()
+        || parts.invert > 0.0
+        || ne(parts.normal, parts.resist);
+    if shows {
         lines.push(format!("x {} ^8(effective DPS modifier)", f(parts.mult, 3)));
         let name = format!("{}EffMult", TYPES[index]);
         b.set(name, eff_mult(index, parts, source.as_deref()));
@@ -329,7 +332,12 @@ fn multiplier_lines(lines: &mut Vec<String>, effects: &DamageEffects) {
 }
 
 /// The resistance after penetration.
-fn penetration_lines(out: &mut Vec<String>, parts: &Mitigation, (resist, pen): (f64, f64)) {
+fn penetration_lines(
+    out: &mut Vec<String>,
+    parts: &Mitigation,
+    (resist, pen): (f64, f64),
+    uses_resist: bool,
+) {
     let min_pen = parts.min_pen;
     out.push("Effective resistance:".to_owned());
     out.push(format!("{}% ^8(resistance)", d(resist)));
@@ -340,7 +348,7 @@ fn penetration_lines(out: &mut Vec<String>, parts: &Mitigation, (resist, pen): (
     } else if pen > 0.0 {
         out.push(format!("- {}% ^8(penetration)", d(pen)));
     }
-    let total = if !parts.uses_resist {
+    let total = if !uses_resist {
         out.push("x 0% ^8(resistance ignored)".to_owned());
         "= 0%".to_owned()
     } else if resist <= min_pen {
@@ -368,23 +376,24 @@ fn eff_mult(index: usize, parts: &Mitigation, source: Option<&str>) -> Vec<Strin
     } else {
         "resistance"
     };
-    let resist = if parts.invert > 0.0 {
-        parts.resist
-    } else {
-        parts.normal
-    };
-    let pen = if parts.cannot_pen_ignore || physical {
+    let resist = parts.resist;
+    let ignored = !parts.cannot_pen_ignore
+        && parts.ignore_non_negative_ele_res
+        && resist >= 0.0
+        && parts.invert == 0.0;
+    let pen = if parts.cannot_pen_ignore || ignored || physical {
         0.0
     } else {
         parts.pen
     };
+    let uses_resist = parts.uses_resist && !ignored;
     let mut out = Vec::new();
     if let Some(source) = source {
         out.push(format!("Enemy {form}: {}% ^8({source})", d(resist)));
     } else if resist != 0.0 {
         out.push(format!("Enemy {form}: {}%", d(resist)));
     }
-    if parts.invert != 0.0 && parts.uses_resist {
+    if parts.invert != 0.0 && uses_resist {
         out.extend([
             "Effective resistance:".to_owned(),
             format!(
@@ -398,10 +407,10 @@ fn eff_mult(index: usize, parts: &Mitigation, source: Option<&str>) -> Vec<Strin
                 f(parts.invert * 100.0, 0)
             ),
         ]);
-    } else if pen != 0.0 || !parts.uses_resist {
-        penetration_lines(&mut out, parts, (resist, pen));
+    } else if pen != 0.0 || !uses_resist {
+        penetration_lines(&mut out, parts, (resist, pen), uses_resist);
     }
-    if parts.uses_resist {
+    if uses_resist {
         let resist_mult = 1.0 - parts.effective / 100.0;
         let taken = 1.0 + parts.taken_inc / 100.0;
         MultiChain::default()
@@ -429,28 +438,33 @@ fn eff_mult(index: usize, parts: &Mitigation, source: Option<&str>) -> Vec<Strin
 
 #[cfg(test)]
 mod tests {
-    use super::penetration_lines;
+    use super::{eff_mult, penetration_lines};
     use crate::calc::damage::Mitigation;
+
+    fn fire_mitigation(resist: f64, pen: f64, normal: f64) -> Mitigation {
+        Mitigation {
+            resist,
+            min_pen: 0.0,
+            pen,
+            uses_resist: true,
+            cannot_pen_ignore: false,
+            ignore_non_negative_ele_res: false,
+            normal,
+            inverted: 0.0,
+            invert: 0.0,
+            effective: normal,
+            taken_inc: 0.0,
+            taken_more: 1.0,
+            mult: 1.0 - normal / 100.0,
+            source: 3,
+        }
+    }
 
     #[test]
     fn infinite_penetration_shows_infinite_line() {
-        let parts = Mitigation {
-            resist: 50.0,
-            min_pen: 0.0,
-            pen: f64::INFINITY,
-            uses_resist: true,
-            cannot_pen_ignore: false,
-            normal: 0.0,
-            inverted: 0.0,
-            invert: 0.0,
-            effective: 0.0,
-            taken_inc: 0.0,
-            taken_more: 1.0,
-            mult: 1.0,
-            source: 3,
-        };
+        let parts = fire_mitigation(50.0, f64::INFINITY, 0.0);
         let mut out = Vec::new();
-        penetration_lines(&mut out, &parts, (50.0, f64::INFINITY));
+        penetration_lines(&mut out, &parts, (50.0, f64::INFINITY), true);
         assert_eq!(
             out,
             [
@@ -458,6 +472,42 @@ mod tests {
                 "50% ^8(resistance)",
                 "- infinite ^8(penetration)",
                 "= 0% ^8(penetration cannot bring resistances below 0%)",
+            ]
+        );
+    }
+
+    #[test]
+    fn penetration_breakdown_uses_unpenetrated_enemy_resistance() {
+        let parts = fire_mitigation(50.0, 30.0, 20.0);
+        assert_eq!(
+            eff_mult(3, &parts, None),
+            [
+                "Enemy resistance: 50%",
+                "Effective resistance:",
+                "50% ^8(resistance)",
+                "- 30% ^8(penetration)",
+                "= 20%",
+                "Effective DPS modifier:",
+                "x 0.80 ^8(resistance)",
+                "= 0.800",
+            ]
+        );
+    }
+
+    #[test]
+    fn ignored_non_negative_resistance_shows_as_ignored_without_penetration() {
+        let mut parts = fire_mitigation(50.0, 30.0, 0.0);
+        parts.ignore_non_negative_ele_res = true;
+        assert_eq!(
+            eff_mult(3, &parts, None),
+            [
+                "Enemy resistance: 50%",
+                "Effective resistance:",
+                "50% ^8(resistance)",
+                "x 0% ^8(resistance ignored)",
+                "= 0%",
+                "Effective DPS modifier:",
+                "= 1.000 ^8(increased/reduced damage taken)",
             ]
         );
     }

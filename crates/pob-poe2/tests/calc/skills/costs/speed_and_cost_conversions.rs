@@ -94,3 +94,65 @@ Test Crossbow
     assert!((num(&out, "ManaPerSecondCost")? - expected).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn crossbow_skill_keeps_own_cost_when_paired_ammo_skill_has_no_cost() -> Result<(), String> {
+    let (tree, constants) = tree_and_constants(&[])?;
+    let weapon = weapon_base("Test Xbow", "Crossbow", 10.0, 20.0, 1.5, Some(1.0));
+    let mut bolt = skill_with_stat_map(
+        "BoltSkill",
+        Some(1.0),
+        &["Attack", "Damage", "CrossbowSkill"],
+        &["attack", "hit", "projectile"],
+        &json!([]),
+        &json!({}),
+    );
+    bolt["levels"][0]["cost"] = json!({ "Mana": 12.0 });
+    let mut ammo = skill_with_stat_map(
+        "AmmoSkill",
+        Some(1.0),
+        &["CrossbowSkill", "CrossbowAmmoSkill"],
+        &[],
+        &json!([]),
+        &json!({}),
+    );
+    ammo["levels"][0]["cost"] = json!({});
+    let gems = json!([{
+        "id": "BoltGem",
+        "game_id": "BoltGem",
+        "name": "BoltSkill",
+        "granted_effect_id": "BoltSkill",
+        "secondary_granted_effect_id": null,
+        "additional_granted_effect_ids": ["AmmoSkill"],
+        "granted_effect_display_order": [],
+        "is_support": false,
+        "natural_max_level": 20,
+        "tags": [],
+        "req_str": 0, "req_dex": 0, "req_int": 0
+    }]);
+    let items = r#"<Items activeItemSet="1"><Item id="1">Rarity: NORMAL
+Test Xbow</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#;
+    let skills_xml = r#"<Skill mainActiveSkill="1" enabled="true">
+        <Gem nameSpec="BoltSkill" gemId="BoltGem" skillId="BoltSkill" level="1" enabled="true"/></Skill>"#;
+    let preserved = eval_fixture(
+        &tree,
+        &constants,
+        (&gems, &json!([weapon]), &json!([bolt, ammo.clone()])),
+        items,
+        skills_xml,
+        "",
+    )?;
+    assert_eq!(num(&preserved, "ManaCost")?, 12.0);
+
+    ammo["levels"][0]["cost"] = json!({ "Mana": 25.0 });
+    let overridden = eval_fixture(
+        &tree,
+        &constants,
+        (&gems, &json!([weapon]), &json!([bolt, ammo])),
+        items,
+        skills_xml,
+        "",
+    )?;
+    assert_eq!(num(&overridden, "ManaCost")?, 25.0);
+    Ok(())
+}

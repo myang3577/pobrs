@@ -9,13 +9,14 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::super::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots};
 use super::super::extra::{publish_projectiles, shows_max_hit};
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
-use super::super::mechanics::ammo_skill;
+use super::super::mechanics::cost_level_def;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
-    ShowAverage, apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
-    apply_seals, apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
-    is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disable_reason, unarmed_weapon,
+    ShowAverage, apply_cast_speed_to_projectile_speed, apply_light_radius_conversions,
+    apply_projectile_speed_to_damage, apply_seals, apply_spell_damage_to_attacks, average,
+    build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs, prepare_skill_setup,
+    replaced_unarmed_weapon, skill_cfg, skill_disable_reason, unarmed_weapon,
 };
 use super::cull::{Cull, cull_multiplier};
 use super::{breakdown, leech, mod_queries, skill_state};
@@ -60,6 +61,13 @@ pub(in crate::calc::offense) fn evaluate_skill(
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (mut base_db, mut setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
+    let replaced = setup
+        .skill_flags
+        .contains("replaceUnarmed")
+        .then(|| setup.data.get("attackTime").copied())
+        .flatten()
+        .map(replaced_unarmed_weapon);
+    let main_weapon = replaced.as_ref().unwrap_or(main_weapon);
     apply_offense_modifiers(
         env,
         main,
@@ -83,7 +91,7 @@ pub(in crate::calc::offense) fn evaluate_skill(
         group_slot.map(str::to_owned),
     );
     skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
-    let cost_def = ammo_skill(main, data).map_or(level_def, |ammo| skill::level_def(ammo, level));
+    let cost_def = cost_level_def(main, data, level);
     costs::publish_costs(&mut base_db, &mh_cfg, cost_def.map(|l| &l.cost));
     publish_projectiles(&mut base_db, &mh_cfg, &setup, env);
     let is_attack = is_weapon_attack(&mh_cfg);
@@ -148,15 +156,16 @@ fn apply_offense_modifiers(
     apply_cast_speed_to_projectile_speed(db);
     apply_spell_damage_to_attacks(db);
     apply_projectile_speed_to_damage(db);
+    let cfg = skill_cfg(
+        env,
+        main.skill,
+        setup,
+        Some(weapon),
+        None,
+        group_slot.map(str::to_owned),
+    );
+    apply_light_radius_conversions(db, &cfg);
     if !env.is_minion {
-        let cfg = skill_cfg(
-            env,
-            main.skill,
-            setup,
-            Some(weapon),
-            None,
-            group_slot.map(str::to_owned),
-        );
         apply_seals(db, &cfg, main.skill.cast_time, &mut setup.data);
     }
 }

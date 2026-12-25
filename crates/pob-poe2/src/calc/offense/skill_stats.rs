@@ -40,7 +40,7 @@ fn unrounded_duration(
     let base = setup.data.get(spec.base_key).copied().unwrap_or(0.0)
         + db.sum(ModType::Base, &["Duration", spec.stat_name], cfg);
     let is_set = |key: &str| setup.data.get(key).is_some_and(|value| *value != 0.0);
-    let mut names = vec!["Duration", spec.stat_name, "DamagingAilmentDuration"];
+    let mut names = vec!["Duration", spec.stat_name];
     if is_set("mineDurationAppliesToSkill") {
         names.push("MineDuration");
     }
@@ -214,22 +214,9 @@ pub(super) fn record(
         .unwrap_or(0.0)
         != 0.0;
     let duration_mod = if mine {
-        calc_mod(
-            db,
-            cfg,
-            &[
-                "Duration",
-                "PrimaryDuration",
-                "DamagingAilmentDuration",
-                "MineDuration",
-            ],
-        )
+        calc_mod(db, cfg, &["Duration", "PrimaryDuration", "MineDuration"])
     } else {
-        calc_mod(
-            db,
-            cfg,
-            &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
-        )
+        calc_mod(db, cfg, &["Duration", "PrimaryDuration"])
     }
     .max(0.0);
     out.set("DurationMod", duration_mod);

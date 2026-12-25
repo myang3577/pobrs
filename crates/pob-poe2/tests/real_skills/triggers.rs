@@ -156,3 +156,96 @@ fn doedres_undoing_explodes_frogs_from_cursed_ground() -> Result<(), String> {
     assert!(num(&out, "TotalDPS")? > 0.0);
     Ok(())
 }
+
+fn living_skills_in_full_dps(out: &CalcResult) -> Vec<String> {
+    out.output
+        .full_dps_skills
+        .iter()
+        .filter(|row| row.skill_name.starts_with("Living "))
+        .map(|row| row.skill_name.clone())
+        .collect()
+}
+
+#[test]
+fn living_lightning_counts_matching_bolt_only_when_supported_skill_deals_lightning()
+-> Result<(), String> {
+    for (skill, support, kind, weapon) in [
+        ("Fireball", "Living Lightning II", "Spell", None),
+        (
+            "Wind Blast",
+            "Living Lightning I",
+            "Attack",
+            Some(("Weapon 1", "Rarity: NORMAL\nWrapped Quarterstaff")),
+        ),
+    ] {
+        // An unlinked lightning hit must not enable the bolt.
+        let groups = [
+            Group::new(&[(skill, 20), (support, 1)]).in_full_dps(1),
+            Group::new(&[("Spark", 20)]),
+        ];
+        let items: Vec<_> = weapon.into_iter().collect();
+        let without = Build::new(&groups).items(&items).calculate()?;
+        assert_eq!(
+            living_skills_in_full_dps(&without),
+            Vec::<String>::new(),
+            "{skill} / {support}"
+        );
+        let added = format!("Adds 10 to 20 Lightning Damage to {kind}s");
+        let with = Build::new(&groups)
+            .items(&items)
+            .custom_mods(&[&added])
+            .calculate()?;
+        assert_eq!(
+            living_skills_in_full_dps(&with),
+            vec![format!("Living Bolt ({kind})")],
+            "{skill} / {support}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn living_lightning_ignores_bolts_from_superseded_support() -> Result<(), String> {
+    let groups = [Group::new(&[
+        ("Fireball", 20),
+        ("Living Lightning I", 1),
+        ("Living Lightning II", 1),
+    ])
+    .in_full_dps(1)];
+    let without = Build::new(&groups).calculate()?;
+    assert_eq!(living_skills_in_full_dps(&without), Vec::<String>::new());
+    let with = Build::new(&groups)
+        .custom_mods(&["Adds 10 to 20 Lightning Damage to Spells"])
+        .calculate()?;
+    assert_eq!(
+        living_skills_in_full_dps(&with),
+        vec!["Living Bolt (Spell)"]
+    );
+    Ok(())
+}
+
+#[test]
+fn living_lightning_excludes_bolt_when_supported_spell_never_triggers() -> Result<(), String> {
+    let groups = [
+        Group::new(&[("Fireball", 20)]),
+        Group::new(&[
+            ("Cast on Critical", 20),
+            ("Spark", 20),
+            ("Living Lightning II", 1),
+        ])
+        .main(2)
+        .in_full_dps(1),
+    ];
+    let firing = Build::new(&groups).main_group(2).calculate()?;
+    assert_eq!(
+        living_skills_in_full_dps(&firing),
+        vec!["Living Bolt (Spell)"]
+    );
+    let stopped = Build::new(&groups)
+        .main_group(2)
+        .custom_mods(&["Never deal Critical Hits"])
+        .calculate()?;
+    assert_eq!(num(&stopped, "SkillTriggerRate")?, 0.0);
+    assert_eq!(num(&stopped, "FullDPS")?, 0.0);
+    Ok(())
+}

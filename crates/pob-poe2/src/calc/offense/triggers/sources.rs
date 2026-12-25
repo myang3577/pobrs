@@ -209,6 +209,30 @@ impl<'a> TriggerContext<'a> {
             })
     }
 
+    /// Evaluates a source skill with its trigger, excluding `waiting` from trigger lookups.
+    pub(super) fn evaluate_source(
+        &self,
+        instance: &SkillInstance<'_, '_>,
+        waiting: &[SkillKey],
+    ) -> (SourceHits, CalcOutput) {
+        let trigger = self.resolve_limited(instance, waiting);
+        let mut out = CalcOutput::default();
+        let (summary, _) = evaluate_skill(
+            self.env,
+            instance.main,
+            instance.slot,
+            self.data,
+            self.constants,
+            self.action_speed,
+            SkillEvaluation {
+                stats: Some(&mut out),
+                trigger: trigger.as_ref().and_then(Trigger::effect),
+                ..SkillEvaluation::default()
+            },
+        );
+        (summary.hits, out)
+    }
+
     /// Skills that can trigger the last skill of `waiting`.
     pub(super) fn sources(
         &self,
@@ -224,25 +248,11 @@ impl<'a> TriggerContext<'a> {
             if !rule.accepts(self, &main, &skill) {
                 return None;
             }
-            let trigger = self.resolve_limited(&instance, waiting);
-            let mut out = CalcOutput::default();
-            let (summary, _) = evaluate_skill(
-                self.env,
-                &main,
-                slot,
-                self.data,
-                self.constants,
-                self.action_speed,
-                SkillEvaluation {
-                    stats: Some(&mut out),
-                    trigger: trigger.as_ref().and_then(Trigger::effect),
-                    ..SkillEvaluation::default()
-                },
-            );
+            let (hits, out) = self.evaluate_source(&instance, waiting);
             Some(Source {
                 main,
                 skill,
-                hits: summary.hits,
+                hits,
                 out,
             })
         })

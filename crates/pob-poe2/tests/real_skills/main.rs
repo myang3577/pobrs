@@ -2,6 +2,7 @@
 //! port the upstream `spec/System` tests of the skill rules.
 
 mod ailments;
+mod concoctions;
 mod damage;
 mod earthquake;
 mod item_grants;
@@ -138,11 +139,6 @@ impl Group {
             self.main, self.full_dps
         );
         for (index, (name, level)) in self.gems.iter().enumerate() {
-            let gem = data
-                .gems
-                .iter()
-                .find(|gem| gem.name == *name)
-                .ok_or_else(|| format!("no gem {name}"))?;
             let (count, quality) = if index == 0 {
                 (self.count, self.quality)
             } else {
@@ -154,17 +150,27 @@ impl Group {
                 .map_or_else(String::new, |stages| {
                     format!(r#" skillStageCount="{stages}""#)
                 });
+            let (gem_attr, skill_id, display_name) =
+                if let Some(gem) = data.gems.iter().find(|gem| gem.name == *name) {
+                    (
+                        format!(r#" gemId="{}""#, gem.id),
+                        gem.granted_effect_id.as_str(),
+                        *name,
+                    )
+                } else if let Some(skill) = data.skills.iter().find(|s| s.id == *name) {
+                    (String::new(), skill.id.as_str(), skill.name.as_str())
+                } else {
+                    return Err(format!("no gem or skill {name}"));
+                };
             write!(
                 xml,
-                r#"<Gem nameSpec="{name}" gemId="{}" skillId="{}" level="{level}" quality="{quality}" count="{count}"{stages} enabled="true" enableGlobal1="true" enableGlobal2="true">"#,
-                gem.id, gem.granted_effect_id
+                r#"<Gem nameSpec="{display_name}"{gem_attr} skillId="{skill_id}" level="{level}" quality="{quality}" count="{count}"{stages} enabled="true" enableGlobal1="true" enableGlobal2="true">"#,
             )
             .map_err(|err| err.to_string())?;
             if let Some(stat_set) = self.stat_set.filter(|_| index == 0) {
                 write!(
                     xml,
-                    r#"<StatSetIndex grantedEffect="{}" index="{stat_set}"/>"#,
-                    gem.granted_effect_id
+                    r#"<StatSetIndex grantedEffect="{skill_id}" index="{stat_set}"/>"#,
                 )
                 .map_err(|err| err.to_string())?;
             }
@@ -175,7 +181,7 @@ impl Group {
     }
 }
 
-/// A level 1 Ranger with items, socket groups, and configuration.
+/// A level 1 Ranger (or chosen class) with items, socket groups, tree nodes, and configuration.
 #[derive(Default)]
 struct Build {
     /// Slot names and item texts, such as `("Weapon 1", "Rarity: NORMAL\nSimple Dagger")`.
@@ -183,6 +189,10 @@ struct Build {
     groups: Vec<Group>,
     /// The 1-based index of the main socket group.
     main_group: usize,
+    /// Passive tree node IDs to allocate.
+    nodes: Vec<u32>,
+    /// Class name, class ID, and ascendancy class ID.
+    class: Option<(&'static str, u32, u32)>,
     /// The inputs of the configuration, as XML.
     config: String,
     /// The calculation of the Calcs tab, with breakdowns.
@@ -205,6 +215,16 @@ impl Build {
 
     const fn main_group(mut self, main_group: usize) -> Self {
         self.main_group = main_group;
+        self
+    }
+
+    fn nodes(mut self, nodes: &[u32]) -> Self {
+        self.nodes = nodes.to_vec();
+        self
+    }
+
+    const fn class(mut self, name: &'static str, class_id: u32, ascend_class_id: u32) -> Self {
+        self.class = Some((name, class_id, ascend_class_id));
         self
     }
 
@@ -241,9 +261,16 @@ impl Build {
             .iter()
             .map(|group| group.xml(&real.data))
             .collect::<Result<String, _>>()?;
+        let (class_name, class_id, ascend_id) = self.class.unwrap_or(("Ranger", 1, 0));
+        let nodes = self
+            .nodes
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
         let xml = format!(
-            r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="{}"/>
-            <Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree>
+            r#"<PathOfBuilding2><Build level="1" className="{class_name}" mainSocketGroup="{}"/>
+            <Tree activeSpec="1"><Spec classId="{class_id}" ascendClassId="{ascend_id}" nodes="{nodes}"/></Tree>
             <Items activeItemSet="1">{items}<ItemSet id="1">{slots}</ItemSet></Items>
             <Skills activeSkillSet="1"><SkillSet id="1">{groups}</SkillSet></Skills>
             <Config activeConfigSet="1"><ConfigSet id="1">{}</ConfigSet></Config></PathOfBuilding2>"#,

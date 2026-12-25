@@ -29,10 +29,9 @@ pub(super) struct BurstInput<'a> {
     pub average_damage: f64,
     /// Cast time of the skill, in seconds.
     pub cast_time: Option<f64>,
-    /// Whether the skill attacks with its weapons. Upstream then calculates the hands in
-    /// `output.MainHand` and `output.OffHand`, which get `Repeats` only after the burst hits
-    /// (`CalcOffence.lua:2851-2855`, `:3040`) and never the hits of seals (`:1445`).
-    pub hand_passes: bool,
+    /// Whether the skill attacks with both weapons while dual wielding
+    /// (`skillFlags.bothWeaponAttack`).
+    pub both_weapon_attack: bool,
 }
 
 /// `calcLib.mod`: increased and more modifiers of the stats combined.
@@ -295,15 +294,22 @@ pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
         out.set("RepeatCount", repeats);
     }
     let seals = has_damage_seals(input.db, input.cfg);
-    // Seals set the hits first, then `averageBurstHits` and `Repeats` overwrite them
-    // (`CalcOffence.lua:1299`, `2701-2705`).
-    let hits = match input.data.get("averageBurstHits") {
+    let mut hits = match input.data.get("averageBurstHits") {
         Some(hits) => *hits,
-        None if input.hand_passes => 1.0,
         None if repeats > 1.0 => repeats,
         None if seals => seal_max(input.db, input.cfg),
         None => 1.0,
     };
+    if input.both_weapon_attack
+        && input
+            .data
+            .get("doubleHitsWhenDualWielding")
+            .is_some_and(|v| *v != 0.0)
+    {
+        // AverageDamage is the average of both weapons, but each strike hits once with each of
+        // them.
+        hits *= 2.0;
+    }
     let penalty = repeat_penalty(input.db, input.cfg);
     record_seals(input, out);
     out.set("AverageBurstHits", hits);
@@ -349,7 +355,7 @@ mod tests {
                 data: &data,
                 average_damage: 100.0,
                 cast_time: Some(0.7),
-                hand_passes: false,
+                both_weapon_attack: false,
             },
             &mut out,
         );
@@ -405,12 +411,12 @@ mod tests {
     }
 
     #[test]
-    fn burst_hits_prefer_skill_data_then_repeats_then_seals() {
+    fn burst_hits_prefer_skill_data_then_repeats_then_seals_and_double_for_dual_wield() {
         let mut db = unleash_db();
         db.add_list(&[Mod::number("RepeatCount", ModType::Base, 3.0)]);
         let cfg = EvalConfig::default();
         let types = BTreeSet::from(["Spell".to_owned()]);
-        let hits = |data: &BTreeMap<String, f64>, hand_passes: bool| {
+        let hits = |data: &BTreeMap<String, f64>, both_weapon_attack: bool| {
             let mut out = CalcOutput::default();
             record(
                 &BurstInput {
@@ -420,19 +426,21 @@ mod tests {
                     data,
                     average_damage: 100.0,
                     cast_time: Some(0.7),
-                    hand_passes,
+                    both_weapon_attack,
                 },
                 &mut out,
             );
             out.number("AverageBurstHits")
         };
         let average = BTreeMap::from([("averageBurstHits".to_owned(), 7.0)]);
+        let double = BTreeMap::from([
+            ("averageBurstHits".to_owned(), 7.0),
+            ("doubleHitsWhenDualWielding".to_owned(), 1.0),
+        ]);
         assert_eq!(hits(&BTreeMap::new(), false), Some(4.0));
         assert_eq!(hits(&average, false), Some(7.0));
-        // The hands of a weapon attack get neither the repeats nor the seals, as the Living
-        // Lightning minion of upstream shows (`AverageBurstHits` 1 with 3 repeats).
-        assert_eq!(hits(&BTreeMap::new(), true), Some(1.0));
-        assert_eq!(hits(&average, true), Some(7.0));
+        assert_eq!(hits(&double, false), Some(7.0));
+        assert_eq!(hits(&double, true), Some(14.0));
     }
 
     #[test]

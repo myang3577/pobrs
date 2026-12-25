@@ -112,7 +112,7 @@ fn record_burst_and_costs(
     cost_def: Option<&SkillLevelDef>,
     passes: &[HandResult],
     comb: &CombinedHandStats,
-    (cast_time, hand_passes): (Option<f64>, bool),
+    cast_time: Option<f64>,
 ) {
     burst::record(
         &burst::BurstInput {
@@ -122,7 +122,7 @@ fn record_burst_and_costs(
             data: &setup.data,
             average_damage: comb.average_damage,
             cast_time,
-            hand_passes,
+            both_weapon_attack: passes.len() == 2,
         },
         o,
     );
@@ -230,7 +230,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         inp.cost_def,
         inp.passes,
         inp.comb,
-        (inp.main.skill.cast_time, inp.is_attack),
+        inp.main.skill.cast_time,
     );
     hit_stats::record(&inp.hit_stats(), o);
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);

@@ -43,7 +43,7 @@ fn find_warcries<T>(
             );
             let level_def = skill::level_def(entry.skill, level);
             let tick_rate = env.misc.server_tick_rate;
-            let duration_names = ["Duration", "PrimaryDuration", "DamagingAilmentDuration"];
+            let duration_names = ["Duration", "PrimaryDuration"];
             let duration = (setup.data.get("duration").copied().unwrap_or(0.0)
                 + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], &cfg))
                 * mod_mult_full(&db, &cfg, &duration_names).max(0.0);

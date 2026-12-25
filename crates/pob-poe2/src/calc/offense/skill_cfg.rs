@@ -90,7 +90,7 @@ fn attack_or_cast_flags(skill_flags: &BTreeSet<String>, weapon: Option<&Weapon>)
         };
     }
     let mut flags = ModFlags::ATTACK;
-    if has("nonWeaponAttack") || has("shieldAttack") {
+    if has("nonWeaponAttack") || has("shieldAttack") || has("replaceUnarmed") {
         return flags;
     }
     if has("unarmed") {

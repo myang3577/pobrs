@@ -120,3 +120,78 @@ fn necrotic_poison_ignores_the_configured_poison_stacks_in_its_breakdown() -> Re
     assert!(lines.contains("chance to hit"), "{lines}");
     Ok(())
 }
+
+#[test]
+fn unbound_avatar_applies_to_comet_only_while_unbound_and_respects_elemental_focus()
+-> Result<(), String> {
+    let build = |groups: &[Group], unbound: bool| {
+        let mut b = Build::new(groups).class("Monk", 10, 2).nodes(&[64031]); // ...and I Shall Rage
+        if unbound {
+            b = b.config(r#"<Input name="Unbound" boolean="true"/>"#);
+        }
+        b.calculate()
+    };
+    let comet = [Group::new(&[("Comet", 20)])];
+    let base = build(&comet, false)?;
+    let base_hit = num(&base, "AverageHit")?;
+    assert!(base_hit > 0.0);
+    assert_eq!(base.output.number("ShockChanceOnHit").unwrap_or(0.0), 0.0);
+
+    let unbound = build(&comet, true)?;
+    let unbound_hit = num(&unbound, "AverageHit")?;
+    assert!(
+        (unbound_hit / base_hit - 1.5).abs() <= 0.001,
+        "{unbound_hit} / {base_hit}"
+    );
+    assert!(unbound.output.number("ShockChanceOnHit").unwrap_or(0.0) > 0.0);
+    assert!(unbound.output.number("IgniteDPS").unwrap_or(0.0) > 0.0);
+
+    let focused = build(
+        &[Group::new(&[("Comet", 20), ("Elemental Focus", 1)])],
+        true,
+    )?;
+    assert!(num(&focused, "AverageHit")? > unbound_hit);
+    assert_eq!(
+        focused.output.number("ShockChanceOnHit").unwrap_or(0.0),
+        0.0
+    );
+    assert_eq!(focused.output.number("IgniteDPS").unwrap_or(0.0), 0.0);
+    Ok(())
+}
+
+#[test]
+fn swift_affliction_separates_skill_and_ailment_duration_penalties() -> Result<(), String> {
+    // Both skills have 50% reduced and 20% less skill duration. Only Poisonburst applies these
+    // to its poison as well.
+    for (gem, poison_duration) in [
+        ("Poisonburst Arrow", 4.0 * 0.5 * 0.8 * 0.8),
+        ("Gas Arrow", 4.0 * 0.8),
+    ] {
+        let out = Build::new(&[Group::new(&[(gem, 20), ("Swift Affliction I", 1)]).stat_set(2)])
+            .items(&[("Weapon 1", "Rarity: NORMAL\nWarmonger Bow")])
+            .custom_mods(&["50% reduced Skill Effect Duration"])
+            .calculate()?;
+        near(num(&out, "DurationMod")?, 0.4)?;
+        near(num(&out, "PoisonDuration")?, poison_duration)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn radiance_applies_light_radius_increases_and_reductions_to_area_of_effect() -> Result<(), String>
+{
+    let out = Build::new(&[Group::new(&[("RadiancePlayer", 20)])])
+        .custom_mods(&[
+            "30% increased Light Radius",
+            "10% reduced Light Radius",
+            "50% more Light Radius",
+            "20% increased Area of Effect",
+        ])
+        .calculate()?;
+    assert_eq!(num(&out, "AverageHit")?, 0.0);
+    assert_eq!(num(&out, "IgniteChance")?, 100.0);
+    let ignite_dps = num(&out, "IgniteDPS")?;
+    assert!(ignite_dps > 0.0);
+    near(ignite_dps, num(&out, "CombinedDPS")?)?;
+    near(num(&out, "AreaOfEffectMod")?, 1.4)
+}

@@ -227,10 +227,8 @@ fn eternal_life_warning_checks_non_main_skills_and_skips_blasphemy() -> Result<(
             ("Blasphemy", "SupportBlasphemyPlayer"),
         ],
     );
-    assert_eq!(
-        eternal_life_warning_fixture(true, &blasphemy_main)?,
-        Some(false)
-    );
+    // The only other skill (`EternalFlag`) has no base cost, so no skill emits `LifeCost`.
+    assert_eq!(eternal_life_warning_fixture(true, &blasphemy_main)?, None);
     Ok(())
 }
 
@@ -314,5 +312,31 @@ fn only_the_buff_of_the_active_skill_reads_the_buff_effect_of_the_skill() -> Res
     // reads the modifiers of the player (`CalcPerform.lua:2205-2212`).
     let ratio = accuracy_with_buffs(true)? / accuracy_with_buffs(false)?;
     assert!((ratio - 1.45 / 1.15).abs() < 0.002, "ratio {ratio}");
+    Ok(())
+}
+
+#[test]
+fn skill_without_base_cost_ignores_added_costs_but_zero_cost_keeps_them() -> Result<(), String> {
+    let empty = json!([]);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let cost_with = |cost: serde_json::Value| {
+        let mut spell = fire_spell("AddedCostSpell", 100.0, 100.0);
+        spell["levels"][0]["cost"] = cost;
+        spell["stat_sets"][0]["base_mods"] =
+            json!([mod_json("ManaCostBase", "BASE", &json!(15.0), &json!([]))]);
+        eval_fixture(
+            &tree,
+            &constants,
+            (&empty, &empty, &json!([spell])),
+            "",
+            &gem_slot("AddedCostSpell", false),
+            "",
+        )
+    };
+    let no_cost = cost_with(json!({}))?;
+    assert_eq!(no_cost.number("ManaCost"), None);
+
+    let zero_cost = cost_with(json!({ "Mana": 0.0 }))?;
+    assert_eq!(num(&zero_cost, "ManaCost")?, 15.0);
     Ok(())
 }

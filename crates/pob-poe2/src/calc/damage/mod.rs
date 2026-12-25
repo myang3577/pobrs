@@ -128,14 +128,17 @@ fn stage_global(db: &dyn ModStore, cfg: &EvalConfig, tables: &Tables, from: usiz
 }
 
 /// Applies the staged conversions of `from` at once and rounds each share to a whole percent,
-/// as the game stores them.
+/// as the game stores them. Sets every remaining share before adding conversions so a skill
+/// conversion and a global conversion to the same type do not overwrite each other.
 fn apply_staged(tables: &mut Tables, from: usize, staged: Staged) {
-    for (target, kept, shares) in staged {
+    for &(target, kept, _) in &staged {
         if target == from {
             tables.keep[from] = kept;
         } else {
             tables.convert[from][target] = kept;
         }
+    }
+    for (_, _, shares) in staged {
         for (slot, share) in tables.convert[from].iter_mut().zip(shares) {
             *slot += share;
         }

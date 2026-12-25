@@ -12,7 +12,7 @@ use super::super::skill::{self, MainSkill};
 use super::ailments::PoisonKind;
 use super::dot::SkillSummary;
 use super::extra::calculate_minion;
-use super::triggers::{SAVIOR, Trigger, TriggerContext, TriggerEffect};
+use super::triggers::{SAVIOR, Trigger, TriggerContext, TriggerEffect, is_living_lightning_skill};
 use super::{SkillEvaluation, evaluate_skill};
 
 /// Names of the effects of [`FullDpsTotals::best_dot`].
@@ -279,6 +279,13 @@ impl GroupEvaluation<'_> {
     /// Adds a skill of a group and its minion.
     fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
         let slot = rows.group.slot.as_deref();
+        if is_living_lightning_skill(main, self.triggers.data)
+            && !self
+                .triggers
+                .can_trigger_living_bolt(main, rows.index, slot)
+        {
+            return;
+        }
         let trigger = self.triggers.resolve(main, slot);
         let effect = trigger.as_ref().and_then(Trigger::effect);
         let summary = self.evaluate(main, slot, effect);

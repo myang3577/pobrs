@@ -19,8 +19,8 @@ mod weapon;
 
 pub(super) use ailment_chances::enemy_stun;
 pub(super) use conversions::{
-    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
-    apply_spell_damage_to_attacks,
+    apply_cast_speed_to_projectile_speed, apply_light_radius_conversions,
+    apply_projectile_speed_to_damage, apply_spell_damage_to_attacks,
 };
 pub(super) use hit_time::{
     HitTiming, HitTimingInput, detonation, detonation_time, has_fixed_hit_time, has_fixed_use_time,
