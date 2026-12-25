@@ -340,7 +340,7 @@ fn stoic_scepter_data() -> Result<GameDataBundle, serde_json::Error> {
     })))
 }
 
-/// A granted skill section makes only the base implicit an implicit (`baseHasImplicitLine`).
+/// A pasted granted skill section keeps every `Grants Skill:` line in the implicits.
 #[test]
 fn keeps_unsupported_explicits_after_granted_skill_section() -> Result<(), serde_json::Error> {
     let data = stoic_scepter_data()?;
@@ -397,11 +397,16 @@ You can have any number of Companions of different types — Unscalable Value";
         assert!(!has_line_anywhere(&item, "The moon listens"));
         assert_eq!(
             lines(&item.implicit_lines),
-            ["Grants Skill: Level 19 Discipline"]
+            [
+                "Grants Skill: Level 19 Discipline",
+                "Grants Skill: Level 19 Azmerian Wolf",
+            ]
         );
-        assert_eq!(
-            item.explicit_lines.first().map(|m| m.line.as_str()),
-            Some("Grants Skill: Level 19 Azmerian Wolf")
+        assert!(
+            !item
+                .explicit_lines
+                .iter()
+                .any(|m| m.line.contains("Azmerian Wolf"))
         );
     }
     Ok(())
