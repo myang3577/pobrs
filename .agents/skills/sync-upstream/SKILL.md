@@ -65,6 +65,10 @@ local game installs. Leave the `pobrs` PR open for review.
      branch in place of the export of step 4 below. Take the templates of new gems from upstream.
    - **Upstream does not have the patch**: open the `update-game-data` PR first, then sync the logic
      on top of it.
+
+   The export always writes the data of both games. If one game has a new build and the other game
+   has only new commits, the data PR of the new build also comes first, and the sync goes on top.
+
 7. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
    - **Data and assets**: `src/Data/`, `src/TreeData/`, `src/Assets/`, `src/Export/`, and PoE 1
      `fix_ascendancy_positions.py`.
@@ -98,6 +102,10 @@ local game installs. Leave the `pobrs` PR open for review.
    upstream `spec.lua`, keeping pobrs-owned PoE 2 Atlas column names and trailing columns. If an
    upstream patch shifts one of those columns, `convert-schema` fails loudly so you can update
    `poe2-overrides.json`.
+
+   If the sync is on top of a data PR whose patch upstream does not have, do not run this task: it
+   replaces the table layouts that the data PR changed by hand. Edit only the tables that
+   `spec.lua` changed.
 
 4. For a tree version bump, update `target_tree`, `trees`, `tree_art` (PoE 1 only), and
    `default_tree_version` as detailed in [references/data-areas.md](references/data-areas.md). A
