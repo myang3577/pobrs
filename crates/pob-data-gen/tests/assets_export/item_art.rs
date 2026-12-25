@@ -294,7 +294,10 @@ fn client_build_must_match_the_pin() -> Result<(), String> {
 fn skips_not_downloaded_art_and_records_it() -> Result<(), String> {
     let root = fresh_temp_dir("item-art-not-downloaded")?;
     let (config, data_len) = write_poe1_install(&root, Layout::Folder)?;
-    let bundle_path = config.install.install.join("Bundles2/Data.bundle.bin");
+    let bundle_path = config
+        .install
+        .install
+        .join("Bundles2/Folders/Data.bundle.bin");
     let mut bundle = fs::read(&bundle_path).map_err(|err| err.to_string())?;
     // Stored blocks in `write_install` are 64 bytes plus a 2-byte header.
     let last_block_len = ((data_len - 1) % 64) + 1 + 2;
@@ -336,7 +339,10 @@ fn skips_not_downloaded_art_and_records_it() -> Result<(), String> {
 fn not_downloaded_table_still_fails() -> Result<(), String> {
     let root = fresh_temp_dir("item-art-table-not-downloaded")?;
     let (config, _) = write_poe1_install(&root, Layout::Folder)?;
-    let bundle_path = config.install.install.join("Bundles2/Data.bundle.bin");
+    let bundle_path = config
+        .install
+        .install
+        .join("Bundles2/Folders/Data.bundle.bin");
     let len = fs::metadata(&bundle_path)
         .map_err(|err| err.to_string())?
         .len();
@@ -344,7 +350,7 @@ fn not_downloaded_table_still_fails() -> Result<(), String> {
     fs::write(&bundle_path, zeros).map_err(|err| err.to_string())?;
 
     let err = export_item_art(&config).err().unwrap_or_default();
-    assert!(err.contains("is not downloaded"), "{err}");
+    assert!(err.contains("has not finished its update"), "{err}");
     assert!(!config.out_dir.exists());
     let _ = fs::remove_dir_all(&root);
     Ok(())

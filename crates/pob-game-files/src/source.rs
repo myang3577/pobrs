@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use crate::bundle::{BundleHead, FIXED_HEAD_LEN};
 use crate::error::Error;
@@ -72,11 +73,16 @@ impl Source {
 pub struct GameFiles {
     source: Source,
     index: BundleIndex,
+    /// Whether each bundle of the index passed the check of its hash.
+    verified: Vec<Mutex<bool>>,
 }
 
 impl GameFiles {
     /// Opens a game install and reads its bundle index. `path` is a `Content.ggpk` pack, or a
     /// folder that holds `Bundles2` (the Steam client).
+    ///
+    /// For a pack, it checks the bundle index with its `SHA-256`, and the first read of a bundle
+    /// checks that bundle. A Steam folder has no hashes.
     ///
     /// # Errors
     ///
@@ -84,8 +90,18 @@ impl GameFiles {
     /// another error if the install or its bundle index does not read.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let source = Source::open(path)?;
+        if let Source::Ggpk(ggpk) = &source {
+            ggpk.verify(INDEX_PATH)?;
+        }
         let index = BundleIndex::parse(&source.read(INDEX_PATH)?)?;
-        Ok(Self { source, index })
+        let verified = (0..index.bundle_count())
+            .map(|_| Mutex::new(false))
+            .collect();
+        Ok(Self {
+            source,
+            index,
+            verified,
+        })
     }
 
     /// The number of files in the bundle index.
@@ -116,7 +132,8 @@ impl GameFiles {
     ///
     /// # Errors
     ///
-    /// Returns an error if the path is not in the index or its bundle does not read.
+    /// Returns [`Error::UpdateNotFinished`] if the client has not finished the update of the
+    /// bundle, and another error if the path is not in the index or its bundle does not read.
     pub fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         let location = self
             .index
@@ -134,6 +151,7 @@ impl GameFiles {
             .bundle_name(location.bundle)
             .ok_or_else(|| Error::format(format!("no bundle {}", location.bundle)))?;
         let bundle_path = format!("Bundles2/{name}.bundle.bin");
+        self.verify_bundle(location.bundle, &bundle_path)?;
         let fixed = self.source.read_range(&bundle_path, 0..FIXED_HEAD_LEN)?;
         let head_bytes = self
             .source
@@ -146,5 +164,24 @@ impl GameFiles {
             .source
             .read_range(&bundle_path, span.compressed.clone())?;
         head.decompress(&bundle_path, &span, &compressed, &range)
+    }
+
+    /// Checks the hash of a bundle of a pack once. An update writes the index before all bundles,
+    /// and an old bundle can still decompress.
+    fn verify_bundle(&self, bundle: u32, path: &str) -> Result<(), Error> {
+        let Source::Ggpk(ggpk) = &self.source else {
+            return Ok(());
+        };
+        let verified = self
+            .verified
+            .get(to_usize(bundle)?)
+            .ok_or_else(|| Error::format(format!("no bundle {bundle}")))?;
+        let mut verified = verified.lock().unwrap_or_else(PoisonError::into_inner);
+        if !*verified {
+            ggpk.verify(path)?;
+            *verified = true;
+        }
+        drop(verified);
+        Ok(())
     }
 }

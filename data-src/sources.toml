@@ -149,6 +149,12 @@ sources = [
 ]
 
 [[poe1]]
+file = "skills/without_template.toml"
+sources = [
+  { path = "src/Export/Skills/SkillGems.txt", sha = "0db8e9486284fb2e229ee1cd54f5e07e24d5227a" },
+]
+
+[[poe1]]
 file = "timeless/legion.json"
 sources = [
   { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "fe02165824b271187bcc54fcb71e96cedfc96dd2" },
@@ -427,6 +433,12 @@ sources = [
 file = "skills/sup_str.txt"
 sources = [
   { path = "src/Export/Skills/sup_str.txt", sha = "61185f30376eb7d4916b34df19499be2478d0d62" },
+]
+
+[[poe2]]
+file = "skills/without_template.toml"
+sources = [
+  { path = "src/Export/Skills/SkillGems.txt", sha = "3b0574d0ab738939b1370496f3e6f9fc7f8cdf4e" },
 ]
 
 [[poe2]]

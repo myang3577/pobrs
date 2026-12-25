@@ -9,10 +9,14 @@ use std::fs::File;
 use std::path::Path;
 use std::sync::Mutex;
 
+use sha2::{Digest as _, Sha256};
+
 use crate::error::Error;
 use crate::reader::Reader;
 
 const HASH_LEN: usize = 32;
+/// The bytes to read at a time for the `SHA-256` of a file.
+const HASH_CHUNK_LEN: usize = 1 << 20;
 
 /// A read-only `Content.ggpk` pack.
 pub(crate) struct Ggpk {
@@ -36,6 +40,8 @@ struct Entry {
 struct FileData {
     offset: u64,
     len: usize,
+    /// The `SHA-256` that the client expects of the data.
+    hash: [u8; HASH_LEN],
 }
 
 impl Ggpk {
@@ -114,6 +120,29 @@ impl Ggpk {
         let mut out = vec![0; len];
         read_exact_at(&self.file, &mut out, offset)?;
         Ok(out)
+    }
+
+    /// Checks the data of the file `path` with the `SHA-256` of its record.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UpdateNotFinished`] if the data differs, and another error if the path is
+    /// not in the pack or a read fails.
+    pub(crate) fn verify(&self, path: &str) -> Result<(), Error> {
+        let data = self.find_file(path)?;
+        if self.sha256(data)? != data.hash {
+            return Err(Error::UpdateNotFinished(path.to_owned()));
+        }
+        Ok(())
+    }
+
+    fn sha256(&self, data: FileData) -> Result<[u8; HASH_LEN], Error> {
+        let mut hasher = Sha256::new();
+        for start in (0..data.len).step_by(HASH_CHUNK_LEN) {
+            let len = HASH_CHUNK_LEN.min(data.len - start);
+            hasher.update(self.read_at(data.offset + to_u64(start)?, len)?);
+        }
+        Ok(hasher.finalize().into())
     }
 
     fn find_file(&self, path: &str) -> Result<FileData, Error> {
@@ -222,7 +251,7 @@ impl Ggpk {
     }
 
     fn file_data(&self, offset: u64) -> Result<FileData, Error> {
-        let mut head = [0u8; 12];
+        let mut head = [0u8; 12 + HASH_LEN];
         read_exact_at(&self.file, &mut head, offset)?;
         let mut reader = Reader::new(&head);
         let len = reader.len_u32()?;
@@ -230,6 +259,7 @@ impl Ggpk {
             return Err(Error::format(format!("record at {offset} is not a FILE")));
         }
         let name_chars = reader.len_u32()?;
+        let hash = reader.array()?;
         let head_len = 12 + HASH_LEN + name_chars * self.char_width();
         let data_len = len
             .checked_sub(head_len)
@@ -237,6 +267,7 @@ impl Ggpk {
         Ok(FileData {
             offset: offset + to_u64(head_len)?,
             len: data_len,
+            hash,
         })
     }
 }

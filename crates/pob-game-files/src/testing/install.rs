@@ -5,12 +5,16 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use sha2::{Digest as _, Sha256};
+
 use crate::index::path_hash;
 use crate::source::INDEX_PATH;
 
 /// The block size of the synthetic bundles. It is small, so that tests read across blocks.
 const GRANULARITY: usize = 64;
-const DATA_BUNDLE: &str = "Data";
+/// The folder of the data bundle in `Bundles2`. The client keeps most bundles in subfolders.
+const DATA_FOLDER: &str = "Folders";
+const DATA_BUNDLE: &str = "Folders/Data";
 /// The header of a stored (uncompressed) Kraken block.
 const STORED_BLOCK: [u8; 2] = [0x4C, 0x06];
 const HASH_LEN: usize = 32;
@@ -48,7 +52,7 @@ pub fn write_install(dir: &Path, layout: Layout, files: &[(&str, &[u8])]) -> io:
     ];
     match layout {
         Layout::Folder => {
-            fs::create_dir_all(dir.join("Bundles2"))?;
+            fs::create_dir_all(dir.join("Bundles2").join(DATA_FOLDER))?;
             for (path, bytes) in &bundles {
                 fs::write(dir.join(path), bytes)?;
             }
@@ -128,20 +132,19 @@ fn index_bytes(locations: &[(u64, u32, u32)], data: &[u8], paths: &[&str]) -> Ve
     out
 }
 
-/// A pack with a root folder, a `Bundles2` folder, and a `FILE` record for each bundle.
-fn ggpk(version: u32, bundles: &[(&str, Vec<u8>)]) -> Vec<u8> {
+/// A pack with the folders of the index bundle and the data bundle, and a `FILE` record for each.
+fn ggpk(version: u32, [index, data]: &[(&str, Vec<u8>); 2]) -> Vec<u8> {
     let width = if version == 4 { 4 } else { 2 };
     let name_len = |name: &str| (name.chars().count() + 1) * width;
     let folder_len = |name: &str, count: usize| 16 + HASH_LEN + name_len(name) + count * 12;
+    let file_name = |path: &str| path.rsplit('/').next().unwrap_or_default().to_owned();
+    let file_len =
+        |(path, bytes): &(&str, Vec<u8>)| 12 + HASH_LEN + name_len(&file_name(path)) + bytes.len();
     let root_at = 28;
     let bundles_at = root_at + folder_len("", 1);
-    let mut file_at = bundles_at + folder_len("Bundles2", bundles.len());
-    let mut files = Vec::new();
-    for (path, bytes) in bundles {
-        let name = path.trim_start_matches("Bundles2/");
-        files.push((file_at, name, bytes));
-        file_at += 12 + HASH_LEN + name_len(name) + bytes.len();
-    }
+    let data_folder_at = bundles_at + folder_len("Bundles2", 2);
+    let index_at = data_folder_at + folder_len(DATA_FOLDER, 1);
+    let data_at = index_at + file_len(index);
     let mut out = Vec::new();
     push_u32(&mut out, 28);
     out.extend_from_slice(b"GGPK");
@@ -149,15 +152,16 @@ fn ggpk(version: u32, bundles: &[(&str, Vec<u8>)]) -> Vec<u8> {
     out.extend_from_slice(&(root_at as u64).to_le_bytes());
     out.extend_from_slice(&0u64.to_le_bytes());
     folder(&mut out, width, "", &[bundles_at]);
-    let offsets: Vec<usize> = files.iter().map(|(at, _, _)| *at).collect();
-    folder(&mut out, width, "Bundles2", &offsets);
-    for (_, name, bytes) in files {
-        push_u32(&mut out, 12 + HASH_LEN + name_len(name) + bytes.len());
+    folder(&mut out, width, "Bundles2", &[index_at, data_folder_at]);
+    folder(&mut out, width, DATA_FOLDER, &[data_at]);
+    for file in [index, data] {
+        let name = file_name(file.0);
+        push_u32(&mut out, file_len(file));
         out.extend_from_slice(b"FILE");
         push_u32(&mut out, name.chars().count() + 1);
-        out.extend_from_slice(&[0; HASH_LEN]);
-        push_name(&mut out, width, name);
-        out.extend_from_slice(bytes);
+        out.extend_from_slice(&Sha256::digest(&file.1));
+        push_name(&mut out, width, &name);
+        out.extend_from_slice(&file.1);
     }
     out
 }

@@ -11,6 +11,7 @@ mod stat_tags;
 #[cfg(test)]
 mod tests;
 mod unique_json;
+mod without_template;
 
 use std::path::{Path, PathBuf};
 
@@ -21,6 +22,7 @@ use crate::rule_tables::{game_dir, read_text};
 pub(super) use self::directives::validate_directives;
 pub(super) use self::global::GlobalTables;
 pub(crate) use self::stat_map::StatMap;
+pub(super) use self::without_template::WithoutTemplate;
 
 /// The folder of the skill templates of `game` in `data_src`. The skill export runs their
 /// directives on the game tables.
