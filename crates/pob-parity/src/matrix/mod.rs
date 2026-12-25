@@ -22,6 +22,7 @@ use crate::ledger::{self, Entries, EntryKind};
 use crate::verify::format_diff;
 pub(crate) use case::Matrix;
 use cause::Causes;
+pub(crate) use cause::{is_parsed, item_line};
 use evaluate::Outcome;
 
 pub use crate::ledger::{LedgerReport, OutputKeyReport};

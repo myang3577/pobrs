@@ -332,6 +332,23 @@ The matrix does not catch these gaps:
 - A value that `pobrs` has and upstream does not have, unless the base build has it upstream.
 - Values outside `mainOutput`, such as the breakdowns of the Calcs tab, tooltips, and the interface.
 
+### Client patches
+
+The matrix cases come from upstream's data, so they do not have the new lines of a client patch until
+upstream exports the patch. After an export of a new client build, run the patch report:
+
+```sh
+mise exec -- task report:patch -- poe2
+```
+
+It compares `data/` with the commit at which the branch left `origin/main`, and lists:
+
+- the new modifier lines that the engine does not parse. It checks each line alone, so it also lists
+  the parts of a modifier with more than one line;
+- the new skill stats that no stat set and not `skill_stat_map` maps;
+- the added, removed, and changed rows of each table by ID, with the old and new values. It leaves out
+  the numbers that each patch changes, such as `stat_order` and the groups of the passive tree.
+
 ### Scores
 
 Each failing case is in the ledger. A case that differs only in the keys of game-wide entries

@@ -310,6 +310,11 @@ tasks:
     cmds:
       - ./tools/data-gen/check_data_parity.sh
 
+  report:patch:
+    desc: Report the changes of the exported data since origin/main, for poe1 or poe2 (after --)
+    cmds:
+      - ./tools/data-gen/patch_report.sh {{.CLI_ARGS}}
+
   update:schema:
     desc: Regenerate the vendored .datc64 JSON schemas from upstream spec.lua files
     requires:
