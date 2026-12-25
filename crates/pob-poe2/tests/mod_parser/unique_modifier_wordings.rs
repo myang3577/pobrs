@@ -1,6 +1,6 @@
 //! Parser tests for wordings of unique items, keystones, and granted skills.
 
-use pob_core::mod_db::{ModFlags, ModTag, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModType, ModValue};
 use pob_core::mod_parser::tags::percent_stat;
 use pob_poe2::mod_parser::keystone_mods;
 
@@ -190,11 +190,7 @@ fn banner_totem_shield_and_item_wording_variants_parse() {
 
     let totem_cost = single("20% increased Cost Efficiency of Skills used by Totems");
     assert_eq!(totem_cost.name, "CostEfficiency");
-    assert!(
-        totem_cost
-            .keyword_flags
-            .contains(pob_core::mod_db::KeywordFlags::TOTEM)
-    );
+    assert!(totem_cost.keyword_flags.contains(KeywordFlags::TOTEM));
 
     let bleed = single("Unaffected by Bleeding");
     assert_eq!(
@@ -244,12 +240,12 @@ fn banner_totem_shield_and_item_wording_variants_parse() {
     assert!(
         single("15% increased Area of Effect of Totem Skills")
             .keyword_flags
-            .contains(pob_core::mod_db::KeywordFlags::TOTEM)
+            .contains(KeywordFlags::TOTEM)
     );
     assert!(
         single("20% increased Area of Effect of Curses")
             .keyword_flags
-            .contains(pob_core::mod_db::KeywordFlags::CURSE)
+            .contains(KeywordFlags::CURSE)
     );
 }
 
@@ -271,11 +267,7 @@ fn bloodmarked_and_new_keystone_wordings_parse() {
 
     let poison = single("Always Poison on Hit with Attacks");
     assert_eq!(poison.name, "PoisonChance");
-    assert!(
-        poison
-            .keyword_flags
-            .contains(pob_core::mod_db::KeywordFlags::ATTACK)
-    );
+    assert!(poison.keyword_flags.contains(KeywordFlags::ATTACK));
 
     let phys_bleed = single("Physical Spell Hits inflict Bleeding");
     assert_eq!(phys_bleed.name, "BleedChance");
@@ -398,5 +390,38 @@ fn one_zero_unique_defense_and_charm_wordings_parse() {
     assert_eq!(
         single("Grants Wildwood Empowerment bonuses based on your Charms").name,
         "WildwoodEmpowermentsFromCharms"
+    );
+}
+
+#[test]
+fn passives_and_runes_of_patch_1_0_1_parse() {
+    let regen = single("Regenerate Mana equal to 0.5% of maximum Life per second");
+    assert_eq!(regen.name, "ManaRegen");
+    assert_eq!(regen.tags, [percent_stat("Life", 0.5)]);
+
+    let cost = single("Non-Channelling Spells cost an additional 2% of your maximum Mana");
+    assert_eq!(cost.name, "ManaCostBase");
+    assert_eq!(cost.keyword_flags, KeywordFlags::SPELL);
+
+    let traps = single("Skills which Throw Traps have +1 Cooldown use");
+    assert_eq!(traps.name, "AdditionalCooldownUses");
+    assert_eq!(traps.keyword_flags, KeywordFlags::TRAP);
+    let cooldowns = single("Non-Instant Skills with Cooldowns have +1 Cooldown use");
+    assert_eq!(cooldowns.name, "AdditionalCooldownUses");
+    assert_eq!(cooldowns.tags.len(), 2);
+
+    let maximum = parse_ok(
+        "+2% to Maximum Resistances of each Elemental Damage Type you have been Hit with Recently",
+    );
+    for (modifier, element) in maximum.iter().zip(["Fire", "Cold", "Lightning"]) {
+        assert_eq!(modifier.name, format!("{element}ResistMax"));
+        let condition = format!("HitBy{element}DamageRecently");
+        assert_eq!(modifier.tags, [ModTag::condition(&condition)]);
+    }
+    assert_eq!(maximum.len(), 3);
+
+    assert_names(
+        "Minions Leech 8% of Physical Attack Damage as Life",
+        &["MinionModifier"],
     );
 }

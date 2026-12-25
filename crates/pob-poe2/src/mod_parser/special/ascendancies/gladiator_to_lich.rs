@@ -244,7 +244,7 @@ special_lines! {
         "no inherent mana regeneration" => [flag("Condition:NoInherentManaRegen")],
         "%+1 ring slot" => [flag("AdditionalRingSlot")],
         "you can equip up to 2 prospero's coins" => [flag("EnableProsperosCoins")],
-        "regenerate (%D+) equal to (%d+)%% of maximum (%D+) per second" => [
+        "regenerate (%D+) equal to ([%d%.]+)%% of maximum (%D+) per second" => [
             base(&format!("{}Regen", pascal_case(c.text(1))), 1.0)
                 .with_tag(percent_stat(&pascal_case(c.text(3)), c.num(2))),
         ],

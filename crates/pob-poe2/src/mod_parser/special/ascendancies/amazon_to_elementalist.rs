@@ -273,6 +273,12 @@ special_lines! {
             inc("LightningDamageTaken", -c.num(1))
                 .with_tag(condition("HitByLightningDamageRecently")),
         ],
+        "%+(%d+)%% to maximum resistances of each elemental damage type you have been hit with recently" => [
+            base("FireResistMax", c.num(1)).with_tag(condition("HitByFireDamageRecently")),
+            base("ColdResistMax", c.num(1)).with_tag(condition("HitByColdDamageRecently")),
+            base("LightningResistMax", c.num(1))
+                .with_tag(condition("HitByLightningDamageRecently")),
+        ],
         "gain convergence when you hit a unique enemy, no more than once every %d+ seconds" => [
             flag("Condition:CanGainConvergence"),
         ],
