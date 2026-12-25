@@ -83,6 +83,14 @@ struct RawDataAsset {
     #[serde(flatten)]
     asset: RawAsset,
     content_id: String,
+    patches: Vec<RawDataPatch>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawDataPatch {
+    #[serde(flatten)]
+    asset: RawAsset,
+    from_content_id: String,
 }
 
 /// One downloadable release asset with checked fields.
@@ -101,6 +109,16 @@ pub(super) struct DataPart {
     pub(super) asset: Asset,
     /// SHA-256 content ID of the `data/` tree.
     pub(super) content_id: [u8; 32],
+    /// The patches from the data of older releases.
+    pub(super) patches: Vec<DataPatch>,
+}
+
+/// The changes from the `data/` of an older release to the one of a release.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct DataPatch {
+    pub(super) asset: Asset,
+    /// Content ID of the `data/` tree that the patch changes.
+    pub(super) from_content_id: [u8; 32],
 }
 
 /// The split program and data update parts of a release.
@@ -179,10 +197,24 @@ fn parse_parts(raw: &RawParts) -> Result<Parts, UpdateError> {
         program: parse_asset(&raw.program)?,
         data: DataPart {
             asset: parse_asset(&raw.data.asset)?,
-            content_id: parse_sha256(&raw.data.content_id)
-                .map_err(|_| invalid(&format!("data content_id {}", raw.data.content_id)))?,
+            content_id: parse_content_id(&raw.data.content_id)?,
+            patches: raw
+                .data
+                .patches
+                .iter()
+                .map(|patch| {
+                    Ok(DataPatch {
+                        asset: parse_asset(&patch.asset)?,
+                        from_content_id: parse_content_id(&patch.from_content_id)?,
+                    })
+                })
+                .collect::<Result<_, UpdateError>>()?,
         },
     })
+}
+
+fn parse_content_id(hex: &str) -> Result<[u8; 32], UpdateError> {
+    parse_sha256(hex).map_err(|_| invalid(&format!("data content_id {hex}")))
 }
 
 fn parse_asset(raw: &RawAsset) -> Result<Asset, UpdateError> {

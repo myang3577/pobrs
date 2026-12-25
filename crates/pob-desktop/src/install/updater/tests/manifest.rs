@@ -8,7 +8,7 @@ use super::super::{Platform, RELEASE_PUBLIC_KEY, UpdateError};
 use super::{
     DATA_CONTENT_ID, DATA_PAYLOAD, DATA_URL, MACOS_PROGRAM_PAYLOAD, MACOS_PROGRAM_URL, MANIFEST,
     PARTS_MANIFEST, PARTS_SIGNATURE, PARTS_TEST_KEY, SIGNATURE, SLH_SIGNATURE, SLH_TEST_KEY,
-    TEST_KEY, TestResult, version,
+    TEST_KEY, TestResult, data_patch, version,
 };
 
 fn verified(key: &str, manifest: &[u8], signature: &str) -> Result<Option<Release>, UpdateError> {
@@ -68,6 +68,15 @@ fn a_signed_manifest_with_parts_parses_program_and_data_assets() -> TestResult {
     assert_eq!(parts.data.asset.url, DATA_URL);
     assert_eq!(parts.data.asset.size, DATA_PAYLOAD.len() as u64);
     assert_eq!(manifest::to_hex(&parts.data.content_id), DATA_CONTENT_ID);
+    let [patch] = parts.data.patches.as_slice() else {
+        return Err("one data patch".into());
+    };
+    assert_eq!(patch.asset.url, data_patch::URL);
+    assert_eq!(patch.asset.size, data_patch::PAYLOAD.len() as u64);
+    assert_eq!(
+        manifest::to_hex(&patch.from_content_id),
+        data_patch::OLD_CONTENT_ID
+    );
 
     let windows = manifest::release(PARTS_MANIFEST, Platform::WindowsX86_64, &version("0.2.0"))?
         .ok_or("no Windows release")?;
@@ -99,6 +108,20 @@ fn invalid_parts_fields_are_refused() -> TestResult {
         assert!(
             matches!(parsed(&manifest), Err(UpdateError::Manifest(_))),
             "parts.{part}.{field} = {value}"
+        );
+    }
+
+    for (field, value) in [
+        ("url", json!("https://example.com/patch.tar.gz")),
+        ("size", json!(0)),
+        ("from_content_id", json!("short")),
+    ] {
+        let mut manifest: Value = serde_json::from_slice(PARTS_MANIFEST)?;
+        manifest["platforms"]["darwin-aarch64"]["parts"]["data"]["patches"][0][field] =
+            value.clone();
+        assert!(
+            matches!(parsed(&manifest), Err(UpdateError::Manifest(_))),
+            "patches.{field} = {value}"
         );
     }
 

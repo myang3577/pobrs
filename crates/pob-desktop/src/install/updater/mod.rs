@@ -1,12 +1,13 @@
 //! Updates a packaged pobrs from its GitHub releases.
 //!
 //! Verifies `latest.json` against [`RELEASE_PUBLIC_KEY`], downloads split program/data parts with
-//! size and SHA-256 checks (reusing unchanged `data/`), and stages updates in the background.
-//! Installs run only on restart: macOS swaps the verified `.app` bundle, and Windows runs
-//! `pobrs-update.exe` from `<install_dir>/.update/<version>/` (falling back to the NSIS installer
-//! when parts cannot be staged). [`Updater`] runs synchronously on the calling thread.
+//! size and SHA-256 checks (reusing or patching the installed `data/`), and stages updates in the
+//! background. Installs run only on restart: macOS swaps the verified `.app` bundle, and Windows
+//! runs `pobrs-update.exe` from `<install_dir>/.update/<version>/` (falling back to the NSIS
+//! installer when parts cannot be staged). [`Updater`] runs synchronously on the calling thread.
 
 mod archive;
+mod data_patch;
 mod download;
 mod engine;
 mod error;
@@ -119,6 +120,13 @@ pub enum DownloadChoice {
         /// Size of the skipped data part in bytes.
         reused_data_bytes: u64,
     },
+    /// Downloaded the program part and a patch for the installed `data/` folder.
+    ProgramAndPatch {
+        /// Size of the program part in bytes.
+        program_bytes: u64,
+        /// Size of the data patch in bytes.
+        patch_bytes: u64,
+    },
     /// Downloaded both the program part and the data part.
     ProgramAndData {
         /// Size of the program part in bytes.
@@ -143,6 +151,13 @@ impl fmt::Display for DownloadChoice {
             } => write!(
                 f,
                 "parts: program ({program_bytes} bytes), data reused ({reused_data_bytes} bytes skipped)"
+            ),
+            Self::ProgramAndPatch {
+                program_bytes,
+                patch_bytes,
+            } => write!(
+                f,
+                "parts: program ({program_bytes} bytes) + data patch ({patch_bytes} bytes)"
             ),
             Self::ProgramAndData {
                 program_bytes,

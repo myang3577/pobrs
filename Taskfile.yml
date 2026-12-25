@@ -291,6 +291,7 @@ tasks:
     cmds:
       - ./tools/ci/changes_test.sh
       - ./tools/package/data_content_id_test.sh
+      - ./tools/package/data_patches_test.sh
       - ./tools/package/update_manifest_test.sh
 
   probe:tree-zoom:

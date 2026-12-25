@@ -1,39 +1,57 @@
 //! Selects which release assets to download and stages them before restart.
 //!
 //! When the manifest lists split `parts` and the installed `data/.content-id` is readable, both
-//! macOS and Windows download only the program part when the content ID matches and both parts
-//! otherwise. Staging failures fall back to the full platform payload once.
+//! macOS and Windows download the program part. When the installed content ID is not the one of the
+//! release, they also download the patch for that ID, or the data part when there is no patch.
+//! Staging failures fall back to the full platform payload once.
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use super::error::IoContext;
-use super::manifest::{Asset, DataPart, Release};
+use super::manifest::{Asset, DataPatch, Parts, Release};
 use super::staging::{
     DATA_PART_FILE, PART_FILE, PROGRAM_PART_FILE, STAGED_BUNDLE, UpdatePaths, read_content_id,
     remove_path,
 };
 use super::{
-    BundleVerifier, DownloadChoice, Platform, UpdateError, UpdateTransport, archive, download,
-    macos, windows,
+    BundleVerifier, DownloadChoice, Platform, UpdateError, UpdateTransport, archive, data_patch,
+    download, macos, windows,
 };
 
 /// Which release payloads will be downloaded and staged.
 pub(super) enum DownloadPlan<'a> {
     /// Download the full payload (no `parts`, or missing/unreadable `.content-id`).
     Full(&'a Asset),
-    /// Download only the program part and reuse the installed `data/` folder.
-    ProgramOnly {
-        program: &'a Asset,
-        installed_data: PathBuf,
-        reused_data_bytes: u64,
+    /// Download the program part, and get `data/` from `data`.
+    Parts {
+        parts: &'a Parts,
+        data: DataSource<'a>,
     },
-    /// Download both the program part and the data part.
-    ProgramAndData {
-        program: &'a Asset,
-        data: &'a DataPart,
+}
+
+/// Where the `data/` folder of a split update comes from.
+pub(super) enum DataSource<'a> {
+    /// The installed folder, which is the one of the release.
+    Installed(PathBuf),
+    /// The installed folder with the changes of a patch.
+    Patch {
+        installed: PathBuf,
+        patch: &'a DataPatch,
     },
+    /// The data part.
+    Download,
+}
+
+impl DataSource<'_> {
+    const fn download_bytes(&self, parts: &Parts) -> u64 {
+        match self {
+            Self::Installed(_) => 0,
+            Self::Patch { patch, .. } => patch.asset.size,
+            Self::Download => parts.data.asset.size,
+        }
+    }
 }
 
 impl DownloadPlan<'_> {
@@ -41,26 +59,32 @@ impl DownloadPlan<'_> {
     pub(super) const fn download_bytes(&self) -> u64 {
         match self {
             Self::Full(asset) => asset.size,
-            Self::ProgramOnly { program, .. } => program.size,
-            Self::ProgramAndData { program, data } => program.size.saturating_add(data.asset.size),
+            Self::Parts { parts, data } => parts
+                .program
+                .size
+                .saturating_add(data.download_bytes(parts)),
         }
     }
 
     /// The observable summary of this plan.
     pub(super) const fn choice(&self) -> DownloadChoice {
-        match self {
-            Self::Full(asset) => DownloadChoice::Full { bytes: asset.size },
-            Self::ProgramOnly {
-                program,
-                reused_data_bytes,
-                ..
-            } => DownloadChoice::ProgramOnly {
-                program_bytes: program.size,
-                reused_data_bytes: *reused_data_bytes,
+        let (parts, data) = match self {
+            Self::Full(asset) => return DownloadChoice::Full { bytes: asset.size },
+            Self::Parts { parts, data } => (parts, data),
+        };
+        let program_bytes = parts.program.size;
+        match data {
+            DataSource::Installed(_) => DownloadChoice::ProgramOnly {
+                program_bytes,
+                reused_data_bytes: parts.data.asset.size,
             },
-            Self::ProgramAndData { program, data } => DownloadChoice::ProgramAndData {
-                program_bytes: program.size,
-                data_bytes: data.asset.size,
+            DataSource::Patch { patch, .. } => DownloadChoice::ProgramAndPatch {
+                program_bytes,
+                patch_bytes: patch.asset.size,
+            },
+            DataSource::Download => DownloadChoice::ProgramAndData {
+                program_bytes,
+                data_bytes: parts.data.asset.size,
             },
         }
     }
@@ -75,11 +99,6 @@ pub(super) struct StageContext<'a> {
     pub(super) verifier: &'a dyn BundleVerifier,
     pub(super) on_choice: &'a mut dyn FnMut(DownloadChoice),
     pub(super) on_progress: &'a mut dyn FnMut(u64, u64),
-}
-
-enum MacosDataSource<'a> {
-    Clone(PathBuf),
-    Download(&'a Asset),
 }
 
 /// Chooses the full payload or split parts for `release` on `platform`.
@@ -101,18 +120,22 @@ pub(super) fn plan_download<'a>(
     let Some(installed_id) = read_content_id(&installed_data) else {
         return DownloadPlan::Full(&release.full);
     };
-    if installed_id == parts.data.content_id {
-        DownloadPlan::ProgramOnly {
-            program: &parts.program,
-            installed_data,
-            reused_data_bytes: parts.data.asset.size,
+    let data = if installed_id == parts.data.content_id {
+        DataSource::Installed(installed_data)
+    } else if let Some(patch) = parts
+        .data
+        .patches
+        .iter()
+        .find(|patch| patch.from_content_id == installed_id)
+    {
+        DataSource::Patch {
+            installed: installed_data,
+            patch,
         }
     } else {
-        DownloadPlan::ProgramAndData {
-            program: &parts.program,
-            data: &parts.data,
-        }
-    }
+        DataSource::Download
+    };
+    DownloadPlan::Parts { parts, data }
 }
 
 /// Downloads, unpacks, verifies, and marks `release` staged for `ctx.platform`.
@@ -129,32 +152,11 @@ pub(super) fn stage(ctx: &mut StageContext<'_>, release: &Release) -> Result<(),
             stage_full(ctx, release, asset)
         }
         (Platform::MacosAarch64, DownloadPlan::Full(asset)) => stage_full(ctx, release, asset),
-        (
-            Platform::MacosAarch64,
-            DownloadPlan::ProgramOnly {
-                program,
-                installed_data,
-                ..
-            },
-        ) => stage_macos_parts_with_fallback(
-            ctx,
-            release,
-            program,
-            MacosDataSource::Clone(installed_data),
-        ),
-        (Platform::MacosAarch64, DownloadPlan::ProgramAndData { program, data }) => {
-            stage_macos_parts_with_fallback(
-                ctx,
-                release,
-                program,
-                MacosDataSource::Download(&data.asset),
-            )
+        (Platform::MacosAarch64, DownloadPlan::Parts { parts, data }) => {
+            stage_macos_parts_with_fallback(ctx, release, parts, &data)
         }
-        (Platform::WindowsX86_64, DownloadPlan::ProgramOnly { program, .. }) => {
-            stage_windows_parts_with_fallback(ctx, release, program, None)
-        }
-        (Platform::WindowsX86_64, DownloadPlan::ProgramAndData { program, data }) => {
-            stage_windows_parts_with_fallback(ctx, release, program, Some(data))
+        (Platform::WindowsX86_64, DownloadPlan::Parts { parts, data }) => {
+            stage_windows_parts_with_fallback(ctx, release, parts, &data)
         }
     }
 }
@@ -169,11 +171,11 @@ fn prepare_app_data_dir(paths: &UpdatePaths, release: &Release) -> Result<PathBu
 fn stage_macos_parts_with_fallback(
     ctx: &mut StageContext<'_>,
     release: &Release,
-    program: &Asset,
-    data_source: MacosDataSource<'_>,
+    parts: &Parts,
+    data: &DataSource<'_>,
 ) -> Result<(), UpdateError> {
     let dir = prepare_app_data_dir(ctx.paths, release)?;
-    match stage_macos_parts(ctx, &dir, program, data_source) {
+    match stage_macos_parts(ctx, &dir, parts, data) {
         Ok(()) => ctx.paths.mark_staged(release),
         Err(UpdateError::Verification(reason)) => {
             let fallback = DownloadChoice::FallbackToFull {
@@ -196,40 +198,21 @@ fn stage_macos_parts_with_fallback(
 fn stage_macos_parts(
     ctx: &mut StageContext<'_>,
     dir: &Path,
-    program: &Asset,
-    data_source: MacosDataSource<'_>,
+    parts: &Parts,
+    data: &DataSource<'_>,
 ) -> Result<(), UpdateError> {
-    let data_bytes = match &data_source {
-        MacosDataSource::Clone(_) => 0,
-        MacosDataSource::Download(data) => data.size,
-    };
-    let total = program.size.saturating_add(data_bytes);
-    (ctx.on_progress)(0, total);
-
-    let program_part = dir.join(PROGRAM_PART_FILE);
-    download::fetch(ctx.transport, program, &program_part, &mut |done| {
-        (ctx.on_progress)(done, total);
-    })?;
+    let program_part = fetch_program(ctx, dir, parts, data)?;
 
     let unpack = dir.join("unpack");
     let staged_bundle = archive::unpack_program(&program_part, &unpack)?;
     remove_path(&program_part).context("cannot remove the program update archive")?;
 
     let resources = staged_bundle.join("Contents/Resources");
-    match data_source {
-        MacosDataSource::Clone(installed_data) => {
-            macos::clone_or_copy_dir(&installed_data, &resources.join("data"))
-                .context("cannot copy the installed game data")?;
-        }
-        MacosDataSource::Download(data) => {
-            let data_part = dir.join(DATA_PART_FILE);
-            let base = program.size;
-            download::fetch(ctx.transport, data, &data_part, &mut |done| {
-                (ctx.on_progress)(base.saturating_add(done), total);
-            })?;
-            archive::unpack_data(&data_part, &resources)?;
-            remove_path(&data_part).context("cannot remove the data update archive")?;
-        }
+    if let DataSource::Installed(installed) = data {
+        macos::clone_or_copy_dir(installed, &resources.join(archive::DATA_DIR))
+            .context("cannot copy the installed game data")?;
+    } else {
+        fetch_data(ctx, dir, &resources, parts, data)?;
     }
 
     archive::validate_bundle(&staged_bundle)?;
@@ -244,15 +227,15 @@ fn stage_macos_parts(
 fn stage_windows_parts_with_fallback(
     ctx: &mut StageContext<'_>,
     release: &Release,
-    program: &Asset,
-    data: Option<&DataPart>,
+    parts: &Parts,
+    data: &DataSource<'_>,
 ) -> Result<(), UpdateError> {
     // Clear any stale full-installer staging for this version before staging parts.
     let _ = remove_path(&ctx.paths.version_dir(&release.version));
     let Some(win_dir) = windows::version_dir(ctx.exe, &release.version) else {
         return fallback_windows_to_full(ctx, release, "install directory is unknown");
     };
-    match stage_windows_parts(ctx, release, &win_dir, program, data) {
+    match stage_windows_parts(ctx, release, &win_dir, parts, data) {
         Ok(()) => Ok(()),
         Err(
             err @ (UpdateError::Io { .. } | UpdateError::Archive(_) | UpdateError::Verification(_)),
@@ -287,41 +270,76 @@ fn stage_windows_parts(
     ctx: &mut StageContext<'_>,
     release: &Release,
     win_dir: &Path,
-    program: &Asset,
-    data: Option<&DataPart>,
+    parts: &Parts,
+    data: &DataSource<'_>,
 ) -> Result<(), UpdateError> {
     // Create the staging folder inside the install directory first so a read-only install falls
     // back to the full installer before downloading any part.
     remove_path(win_dir).context("cannot clear the Windows update staging folder")?;
     fs::create_dir_all(win_dir).context("cannot create the Windows update staging folder")?;
 
-    let data_bytes = data.map_or(0, |part| part.asset.size);
-    let total = program.size.saturating_add(data_bytes);
-    (ctx.on_progress)(0, total);
-
-    let program_part = win_dir.join(PROGRAM_PART_FILE);
-    download::fetch(ctx.transport, program, &program_part, &mut |done| {
-        (ctx.on_progress)(done, total);
-    })?;
+    let program_part = fetch_program(ctx, win_dir, parts, data)?;
     archive::unpack_windows_program(&program_part, win_dir)?;
     remove_path(&program_part).context("cannot remove the program update archive")?;
 
-    if let Some(data) = data {
-        let data_part = win_dir.join(DATA_PART_FILE);
-        let base = program.size;
-        download::fetch(ctx.transport, &data.asset, &data_part, &mut |done| {
-            (ctx.on_progress)(base.saturating_add(done), total);
-        })?;
-        archive::unpack_data(&data_part, win_dir)?;
-        remove_path(&data_part).context("cannot remove the data update archive")?;
-        if read_content_id(&win_dir.join(windows::DATA_DIR)) != Some(data.content_id) {
+    let has_data = !matches!(data, DataSource::Installed(_));
+    if has_data {
+        fetch_data(ctx, win_dir, win_dir, parts, data)?;
+        if read_content_id(&win_dir.join(windows::DATA_DIR)) != Some(parts.data.content_id) {
             return Err(UpdateError::Verification(
                 "staged data content ID does not match the manifest".to_owned(),
             ));
         }
     }
 
-    windows::write_staged_marker(win_dir, release, data.is_some())
+    windows::write_staged_marker(win_dir, release, has_data)
+}
+
+/// Downloads the program part to `dir` and returns its path.
+fn fetch_program(
+    ctx: &mut StageContext<'_>,
+    dir: &Path,
+    parts: &Parts,
+    data: &DataSource<'_>,
+) -> Result<PathBuf, UpdateError> {
+    let total = parts
+        .program
+        .size
+        .saturating_add(data.download_bytes(parts));
+    (ctx.on_progress)(0, total);
+    let path = dir.join(PROGRAM_PART_FILE);
+    download::fetch(ctx.transport, &parts.program, &path, &mut |done| {
+        (ctx.on_progress)(done, total);
+    })?;
+    Ok(path)
+}
+
+/// Downloads the data part or the patch to `dir`, and writes the data folder of the release to
+/// `<parent>/data`. A source that is the installed folder downloads nothing.
+fn fetch_data(
+    ctx: &mut StageContext<'_>,
+    dir: &Path,
+    parent: &Path,
+    parts: &Parts,
+    data: &DataSource<'_>,
+) -> Result<(), UpdateError> {
+    let asset = match data {
+        DataSource::Installed(_) => return Ok(()),
+        DataSource::Patch { patch, .. } => &patch.asset,
+        DataSource::Download => &parts.data.asset,
+    };
+    let base = parts.program.size;
+    let total = base.saturating_add(asset.size);
+    let path = dir.join(DATA_PART_FILE);
+    download::fetch(ctx.transport, asset, &path, &mut |done| {
+        (ctx.on_progress)(base.saturating_add(done), total);
+    })?;
+    if let DataSource::Patch { installed, .. } = data {
+        data_patch::apply(&path, installed, parent, dir, &parts.data.content_id)?;
+    } else {
+        archive::unpack_data(&path, parent)?;
+    }
+    remove_path(&path).context("cannot remove the data update archive")
 }
 
 fn stage_full(

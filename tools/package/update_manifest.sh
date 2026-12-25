@@ -3,6 +3,7 @@
 # full payload (asset_name, url, sha256, size) for clients without the update parts, and the
 # update parts: its program part and the shared data part with its content ID. The content ID
 # comes from data/.content-id in the data part, and each given build job ID must be equal to it.
+# The data part lists the patches of <dist-dir>/data_patches.json, which data_patches.sh writes.
 #
 # Usage: tools/package/update_manifest.sh <dist-dir> <owner/repo> <tag> <content-id>...
 set -euo pipefail
@@ -71,7 +72,16 @@ for job_id in "$@"; do
   fi
 done
 
-data_json="$(asset_json "$data" | jq --arg content_id "$content_id" '. + {content_id: $content_id}')"
+patches_file="$(one_asset data_patches.json)"
+patches='[]'
+while IFS=$'\t' read -r name from; do
+  patch="$(asset_json "$(one_asset "$name")")"
+  patches="$(jq --argjson patch "$patch" --arg from "$from" \
+    '. + [$patch + {from_content_id: $from}]' <<<"$patches")"
+done < <(jq -r '.[] | [.asset_name, .from_content_id] | @tsv' "$patches_file")
+
+data_json="$(asset_json "$data" | jq --arg content_id "$content_id" --argjson patches "$patches" \
+  '. + {content_id: $content_id, patches: $patches}')"
 
 jq -n \
   --arg version "$version" \

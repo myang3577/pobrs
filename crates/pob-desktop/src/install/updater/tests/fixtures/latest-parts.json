@@ -20,7 +20,16 @@
           "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data.tar.gz",
           "sha256": "75d1a72cea7c3d5577bc89d8d5d9b8ca0465164231b80ed740cbedd028ae3710",
           "size": 598,
-          "content_id": "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624"
+          "content_id": "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624",
+          "patches": [
+            {
+              "asset_name": "pobrs_0.3.0_data_from_0.2.0.tar.gz",
+              "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data_from_0.2.0.tar.gz",
+              "sha256": "e74466a4f4cef03eab3007864dc146bdfdf39420591240bf199cc2e59a35ba08",
+              "size": 475,
+              "from_content_id": "cc1c3164d2c8a723ddf80f0fb1d1b73c9cd847a862625aa18a55bf8f18b966a9"
+            }
+          ]
         }
       }
     },
@@ -41,7 +50,16 @@
           "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data.tar.gz",
           "sha256": "75d1a72cea7c3d5577bc89d8d5d9b8ca0465164231b80ed740cbedd028ae3710",
           "size": 598,
-          "content_id": "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624"
+          "content_id": "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624",
+          "patches": [
+            {
+              "asset_name": "pobrs_0.3.0_data_from_0.2.0.tar.gz",
+              "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data_from_0.2.0.tar.gz",
+              "sha256": "e74466a4f4cef03eab3007864dc146bdfdf39420591240bf199cc2e59a35ba08",
+              "size": 475,
+              "from_content_id": "cc1c3164d2c8a723ddf80f0fb1d1b73c9cd847a862625aa18a55bf8f18b966a9"
+            }
+          ]
         }
       }
     }

@@ -112,6 +112,11 @@ pub(super) fn matches(path: &Path, asset: &Asset) -> io::Result<bool> {
     if file.metadata()?.len() != asset.size {
         return Ok(false);
     }
+    Ok(digest(&mut file)? == asset.sha256)
+}
+
+/// The SHA-256 digest of the rest of `file`.
+pub(super) fn digest(file: &mut File) -> io::Result<[u8; 32]> {
     let mut hasher = Sha256::new();
     let mut buffer = vec![0; CHUNK_BYTES];
     loop {
@@ -122,5 +127,5 @@ pub(super) fn matches(path: &Path, asset: &Asset) -> io::Result<bool> {
             Err(err) => return Err(err),
         }
     }
-    Ok(hasher.finalize().as_slice() == asset.sha256)
+    Ok(hasher.finalize().into())
 }

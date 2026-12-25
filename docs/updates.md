@@ -27,7 +27,8 @@ Restart to Update).
 ## Update parts
 
 The program is about 70 MB and `data/` about 620 MB, so a release also has two update parts per
-platform. An update can then skip the data part when the data did not change.
+platform. An update can then skip the data part when the data did not change, and download only a
+small patch when a few files changed.
 
 - `pobrs_<version>_aarch64.program.tar.gz`: the signed `pobrs.app` without
   `Contents/Resources/data`.
@@ -35,6 +36,8 @@ platform. An update can then skip the data part when the data did not change.
   installer puts in the install folder except `data\` and `uninstall.exe`. macOS does not ship
   `pobrs-update`.
 - `pobrs_<version>_data.tar.gz`: `data/` with `data/.content-id`, one part for both platforms.
+- `pobrs_<version>_data_from_<old version>.tar.gz`: a data patch, with the files of `data/` that
+  changed since an older release (see [Data patches](#data-patches)).
 
 ```json
 "darwin-aarch64": {
@@ -46,7 +49,13 @@ platform. An update can then skip the data part when the data did not change.
     },
     "data": {
       "asset_name": "pobrs_<version>_data.tar.gz", "url": "...", "sha256": "...", "size": 0,
-      "content_id": "<64 hex digits>"
+      "content_id": "<64 hex digits>",
+      "patches": [
+        {
+          "asset_name": "pobrs_<version>_data_from_<old version>.tar.gz",
+          "url": "...", "sha256": "...", "size": 0, "from_content_id": "<64 hex digits>"
+        }
+      ]
     }
   }
 }
@@ -65,6 +74,23 @@ platform. An update can then skip the data part when the data did not change.
 - The macOS job makes the data part from `Contents/Resources/data` of the signed bundle, and
   `tools/package/verify_macos_parts.sh` checks that the program part and the data part, put back
   together, pass `codesign --verify --deep --strict` with `Authority=pobrs Release`.
+
+### Data patches
+
+Most releases change only a few files of `data/`. The upload job runs
+`tools/package/data_patches.sh`, which makes a patch from each of the last five releases:
+
+- It takes the content ID of an older release from its `latest.json`, and the changed files from the
+  Git diff of `data/` between the two tags.
+- A patch holds the changed and new files, the `data/.content-id` of the new release, and
+  `data/.removed`, which lists the removed files (`data/...`), one on each line.
+- It skips a release without `latest.json`, a release whose data has no change or already has a
+  patch, and a patch with more than half the size of the data part.
+
+The updater uses the patch whose `from_content_id` is the installed content ID. It copies the
+installed `data/`, applies the patch to the copy, and computes the content ID of the result. When
+the ID is not `parts.data.content_id`, or the patch does not apply, it downloads the full payload.
+An installed copy without a patch, such as a much older one, downloads the data part.
 
 [Split updates on macOS](#split-updates-on-macos) and
 [Split updates and fast restart on Windows](#split-updates-and-fast-restart-on-windows) describe how
@@ -167,7 +193,8 @@ flowchart TD
 - If the content IDs match, the updater skips `parts.data` and adds `data/` to the staged bundle
   by cloning the installed `data/` folder on APFS (falling back to a recursive copy when cloning
   fails, such as across volumes).
-- If the content IDs differ, the updater downloads and unpacks `parts.data`.
+- If the content IDs differ, the updater downloads and applies a [data patch](#data-patches), or
+  downloads and unpacks `parts.data` when no patch is for the installed ID.
 - If `parts` is absent or `.content-id` is missing or unreadable, the updater downloads the full
   `.app.tar.gz` payload.
 - Every staged macOS bundle must pass `codesign --verify --deep --strict` before `staged.json` is
@@ -182,7 +209,8 @@ flowchart TD
   updater downloads `parts.program` (`pobrs.exe` and `pobrs-update.exe`) and compares the
   installed content ID against `parts.data.content_id`.
 - If the content IDs match, the updater skips `parts.data` and leaves the installed `data\`
-  untouched. If they differ, it also downloads and unpacks `parts.data`.
+  untouched. If they differ, it downloads a [data patch](#data-patches) and applies it to a copy of
+  `data\`, or downloads and unpacks `parts.data` when no patch is for the installed ID.
 - All download and unpack work happens in the background into `<install dir>\.update\<version>\`
   (same volume as the install folder, so renames at restart are fast).
 - At Restart to Update, `pobrs.exe` starts `<install dir>\.update\<version>\pobrs-update.exe`
