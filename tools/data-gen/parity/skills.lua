@@ -286,6 +286,17 @@ return function(game, data_dir, codec, json)
 		return obj({ { "name", str(part.name) }, { "flags", obj(flags) } })
 	end
 
+	-- A part without a name only shows the stage input. The engine derives it from the stage limit.
+	local function named_parts(skill)
+		local parts = {}
+		for _, part in ipairs(skill.parts or {}) do
+			if part.name then
+				parts[#parts + 1] = part
+			end
+		end
+		return parts
+	end
+
 	-- Upstream `color` of a granted effect.
 	local GEM_COLORS = { "red", "green", "blue", "white" }
 
@@ -332,7 +343,7 @@ return function(game, data_dir, codec, json)
 			{ "ignore_minion_types", tostring(skill.ignoreMinionTypes == true) },
 			{ "supported_skills", str(skill.supportGemsOnly and "gems" or "any") },
 			{ "cannot_be_supported", tostring(skill.cannotBeSupported == true) },
-			{ "parts", array(skill.parts or {}, encode_skill_part) },
+			{ "parts", array(named_parts(skill), encode_skill_part) },
 			{ "side_bar", str(skill.hideFromSideBar and "hide" or "show") },
 			{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 			{ "gem_families", array(skill.gemFamily or {}, str) },

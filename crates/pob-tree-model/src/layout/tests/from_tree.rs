@@ -46,15 +46,15 @@ fn poe2_connection(ring: u32, on: u32, orbit: i32) -> Result<TreeGraph, serde_js
 
 #[test]
 fn draws_poe2_connection_orbits_as_arcs_on_the_side_of_the_sign() -> TestResult {
-    // Node 1 is at (100, 200) and node 2 at (100, 38). Orbit 3 has radius 335.
-    let offset = 335.0_f64.mul_add(335.0, -(81.0 * 81.0)).sqrt();
+    // Node 1 is at (100, 200) and node 2 at (100, 36). Orbit 3 has radius 334.
+    let offset = 334.0_f64.mul_add(334.0, -(82.0 * 82.0)).sqrt();
     let west = Some(OrbitArc {
-        center: Point::new(100.0 - offset, 119.0),
-        radius: 335.0,
+        center: Point::new(100.0 - offset, 118.0),
+        radius: 334.0,
     });
     let east = Some(OrbitArc {
-        center: Point::new(100.0 + offset, 119.0),
-        radius: 335.0,
+        center: Point::new(100.0 + offset, 118.0),
+        radius: 334.0,
     });
     let arc = |on, orbit| -> Result<_, Box<dyn std::error::Error>> {
         Ok(poe2_connection(2, on, orbit)?
@@ -71,7 +71,7 @@ fn draws_poe2_connection_orbits_as_arcs_on_the_side_of_the_sign() -> TestResult 
 
 #[test]
 fn draws_a_poe2_connection_straight_when_its_orbit_cannot_reach_both_nodes() -> TestResult {
-    // Node 2 is 335 from node 1, and orbit 1 has radius 82.
+    // Node 2 is 334 from node 1, and orbit 1 has radius 82.
     let graph = poe2_connection(3, 1, 1)?;
     assert_eq!(graph.edges().first().ok_or("no edge")?.arc, None);
     Ok(())

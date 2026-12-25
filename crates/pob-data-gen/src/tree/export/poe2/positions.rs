@@ -3,10 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::Game;
 use pob_game_files::PassiveGraph;
 
-use super::super::super::{TreeClass, TreeGroup, TreeNode, layout::orbit_radii};
+use super::super::super::{Orbits, TreeClass, TreeGroup, TreeNode};
 use super::classes::ClassData;
 use super::nodes::{AscendancyGroupInfo, BuiltGraph};
 use crate::extract::lua_number;
@@ -17,6 +16,7 @@ pub(super) fn place_ascendancies(
     psg: &PassiveGraph,
     built: &mut BuiltGraph,
     class_data: &mut ClassData,
+    orbits: Orbits,
 ) -> Result<(), String> {
     let nodes_by_id: BTreeMap<u32, &TreeNode> =
         built.nodes.iter().map(|node| (node.id, node)).collect();
@@ -28,7 +28,7 @@ pub(super) fn place_ascendancies(
             class_start_id,
             &nodes_by_id,
             &slots,
-            radius,
+            (radius, orbits),
             &built.ascendancy_groups,
             &mut built.groups,
             class_data,
@@ -57,7 +57,7 @@ fn place_class_start_arc(
     class_start_id: u32,
     nodes_by_id: &BTreeMap<u32, &TreeNode>,
     slots: &BTreeMap<u32, u32>,
-    radius: f64,
+    (radius, orbits): (f64, Orbits),
     ascendancy_groups: &BTreeMap<String, AscendancyGroupInfo>,
     groups: &mut BTreeMap<u32, TreeGroup>,
     class_data: &mut ClassData,
@@ -113,7 +113,7 @@ fn place_class_start_arc(
             background.x + direction.cos() * f64::from(distance),
             background.y + direction.sin() * f64::from(distance),
         );
-        translate_groups(info, asc_start_node, groups, slots, inner)?;
+        translate_groups(info, asc_start_node, groups, (slots, orbits), inner)?;
         slot += 1;
     }
     Ok(())
@@ -137,12 +137,13 @@ fn translate_groups(
     info: &AscendancyGroupInfo,
     start: &TreeNode,
     groups: &mut BTreeMap<u32, TreeGroup>,
-    slots: &BTreeMap<u32, u32>,
+    (slots, orbits): (&BTreeMap<u32, u32>, Orbits),
     (inner_x, inner_y): (f64, f64),
 ) -> Result<(), String> {
     let orbit = start.orbit.unwrap_or(0);
     let orbit_index = start.orbit_index.unwrap_or(0);
-    let orbit_radius = *orbit_radii(Game::Poe2)
+    let orbit_radius = *orbits
+        .radii()
         .get(orbit as usize)
         .ok_or_else(|| format!("unknown orbit {orbit}"))?;
     let slot_count = *slots

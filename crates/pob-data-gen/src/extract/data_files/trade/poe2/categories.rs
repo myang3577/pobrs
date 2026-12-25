@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::game_data::BaseItemDef;
+use crate::game_data::{BaseItemDef, SHIELD_TYPES};
 
 const DEFENCE_SUBTYPES: &[&str] = &[
     "Armour",
@@ -234,8 +234,10 @@ impl CategoryIndex {
             .iter()
             .filter(|(_, opts)| {
                 opts.iter().any(|opt| {
-                    opt.eq_ignore_ascii_case(slot)
-                        || (opt == "Staff: Warstaff" && slot == "warstaff")
+                    // A rune names the type of a shield without its defences.
+                    let item_type = opt.split_once(": ").map(|(item_type, _)| item_type);
+                    let shield_type = item_type.filter(|name| SHIELD_TYPES.contains(name));
+                    shield_type.unwrap_or(opt).eq_ignore_ascii_case(slot)
                 })
             })
             .map(|(cat, _)| (*cat).to_owned())

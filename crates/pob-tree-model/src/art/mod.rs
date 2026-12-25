@@ -9,6 +9,7 @@ mod tint;
 
 use pob_core::Game;
 use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt};
+use pob_data_gen::tree::Orbits;
 use rustc_hash::FxHashMap;
 
 pub(crate) use self::nodes::NodeArt;
@@ -88,6 +89,7 @@ struct ImageEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TreeArt {
     game: Game,
+    orbits: Orbits,
     kind: TreeKind,
     images: Vec<ImageEntry>,
     by_path: FxHashMap<String, ImageId>,
@@ -104,7 +106,12 @@ impl TreeArt {
     #[must_use]
     pub fn new(manifest: &GameAssetManifest, version: &str) -> Option<Self> {
         let art = manifest.trees.get(version)?;
-        Some(Self::of_version(manifest, TreeKind::Character, art))
+        Some(Self::of_version(
+            manifest,
+            version,
+            TreeKind::Character,
+            art,
+        ))
     }
 
     /// The art of Atlas tree `version` of `manifest`. `None` when the manifest has no Atlas art
@@ -112,12 +119,18 @@ impl TreeArt {
     #[must_use]
     pub fn atlas(manifest: &GameAssetManifest, version: &str) -> Option<Self> {
         let art = manifest.atlas_trees.get(version)?;
-        Some(Self::of_version(manifest, TreeKind::Atlas, art))
+        Some(Self::of_version(manifest, version, TreeKind::Atlas, art))
     }
 
-    fn of_version(manifest: &GameAssetManifest, kind: TreeKind, art: &TreeVersionArt) -> Self {
+    fn of_version(
+        manifest: &GameAssetManifest,
+        version: &str,
+        kind: TreeKind,
+        art: &TreeVersionArt,
+    ) -> Self {
         let mut tree = Self {
             game: manifest.game,
+            orbits: Orbits::of(manifest.game, version),
             kind,
             images: Vec::new(),
             by_path: FxHashMap::default(),

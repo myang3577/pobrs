@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use pob_build::is_child_expansion_socket;
 use pob_core::Game;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode, node_position};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 
 use crate::{BuildSession, SessionError};
 
@@ -92,7 +92,7 @@ fn positioned_nodes(tree: &PassiveTreeData) -> HashMap<u32, (&TreeNode, (f64, f6
             continue;
         }
         if let Some(group) = node.group_id.and_then(|id| groups.get(&id)) {
-            positions.insert(node.id, (node, node_position(tree.game, group, node)));
+            positions.insert(node.id, (node, tree.orbits().node_position(group, node)));
         }
     }
     positions

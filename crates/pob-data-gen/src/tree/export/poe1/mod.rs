@@ -11,8 +11,8 @@ use std::path::Path;
 use pob_core::Game;
 
 use super::super::{
-    GroupBackground, NodeKind, PassiveTreeData, RawPassiveTreeData, TreeAlternateAscendancy,
-    TreeAscendancy, TreeClass, TreeGroup, TreeNode, layout,
+    GroupBackground, NodeKind, Orbits, PassiveTreeData, RawPassiveTreeData,
+    TreeAlternateAscendancy, TreeAscendancy, TreeClass, TreeGroup, TreeNode,
 };
 use super::graph::{self, Graph, nonempty, parse_id, parse_ids, set_placement};
 use super::{read_json, source::Group};
@@ -30,8 +30,10 @@ pub(super) fn build(
 }
 
 fn convert(version: &str, commit: &str, source: SourceTree) -> Result<PassiveTreeData, String> {
-    let (radii, slots) = layout::orbit_tables(Game::Poe1);
-    if source.constants.orbit_radii != radii || source.constants.skills_per_orbit != slots {
+    let orbits = Orbits::of(Game::Poe1, version);
+    if source.constants.orbit_radii != orbits.radii()
+        || source.constants.skills_per_orbit != orbits.slots()
+    {
         return Err(format!("tree {version} uses a different orbit layout"));
     }
 

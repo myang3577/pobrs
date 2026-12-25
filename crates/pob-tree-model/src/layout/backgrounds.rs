@@ -1,7 +1,7 @@
 //! Art that the tree data places on the tree: group backgrounds, class and ascendancy
 //! backgrounds, and the image-only nodes.
 
-use pob_data_gen::tree::{PassiveTreeData, orbit_position};
+use pob_data_gen::tree::PassiveTreeData;
 use rustc_hash::FxHashSet;
 
 use crate::geometry::{Point, Size};
@@ -99,7 +99,9 @@ pub(super) fn image_nodes(tree: &PassiveTreeData) -> Vec<ImageNode> {
                 .groups
                 .iter()
                 .find(|group| group.id == image.group_id)?;
-            let (x, y) = orbit_position(tree.game, group, image.orbit, image.orbit_index);
+            let (x, y) = tree
+                .orbits()
+                .position(group, image.orbit, image.orbit_index);
             Some(ImageNode {
                 position: Point::new(x, y),
                 image: image.image.clone(),

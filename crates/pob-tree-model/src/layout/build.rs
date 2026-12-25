@@ -4,9 +4,7 @@ use std::sync::Arc;
 
 use pob_build::{expansion_socket_max_size, is_child_expansion_socket};
 use pob_core::Game;
-use pob_data_gen::tree::{
-    NodeKind as DataKind, PassiveTreeData, TreeGroup, TreeNode, node_position, orbit_radius,
-};
+use pob_data_gen::tree::{NodeKind as DataKind, Orbits, PassiveTreeData, TreeGroup, TreeNode};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::ascendancies::ascendancies;
@@ -44,7 +42,7 @@ pub(super) fn edge_arc(
                 .map(|&orbit| (orbit, second_at, first_at))
         });
     match declared {
-        Some((orbit, from, to)) => connection_arc(tree.game, orbit, from, to),
+        Some((orbit, from, to)) => connection_arc(tree.orbits(), orbit, from, to),
         None => shared_orbit_arc(tree, first, second),
     }
 }
@@ -52,8 +50,8 @@ pub(super) fn edge_arc(
 /// The circle of the radius of `orbit` through `from` and `to` (the node that lists the
 /// connection first), with the center to the right of the way from `from` to `to` when `orbit`
 /// is positive. `None` when the radius is unknown or too small to reach both nodes.
-fn connection_arc(game: Game, orbit: i32, from: Point, to: Point) -> Option<OrbitArc> {
-    let radius = orbit_radius(game, orbit.unsigned_abs());
+fn connection_arc(orbits: Orbits, orbit: i32, from: Point, to: Point) -> Option<OrbitArc> {
+    let radius = orbits.radius(orbit.unsigned_abs());
     let (dx, dy) = (to.x - from.x, to.y - from.y);
     let distance = dx.hypot(dy);
     if radius <= 0.0 || distance <= 0.0 || distance >= radius * 2.0 {
@@ -80,7 +78,7 @@ fn shared_orbit_arc(
     if second.group_id != Some(group_id) || second.orbit != Some(orbit) {
         return None;
     }
-    let radius = orbit_radius(tree.game, orbit);
+    let radius = tree.orbits().radius(orbit);
     if radius <= 0.0 {
         return None;
     }
@@ -199,7 +197,7 @@ fn shown_nodes(tree: &PassiveTreeData) -> Vec<(&TreeNode, (f64, f64))> {
         .filter(|node| !(tree.game == Game::Poe1 && is_child_expansion_socket(node.id)))
         .filter_map(|node| {
             let group = groups.get(&node.group_id?)?;
-            Some((node, node_position(tree.game, group, node)))
+            Some((node, tree.orbits().node_position(group, node)))
         })
         .collect()
 }

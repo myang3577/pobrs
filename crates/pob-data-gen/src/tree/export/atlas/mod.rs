@@ -14,8 +14,8 @@ use super::super::atlas::{
     AtlasConnection, AtlasGatewayPair, AtlasTreeData, AtlasVariant, GroupBackgroundOffset,
 };
 use super::super::{
-    GroupBackground, NodeKind, NodeVariant, PassiveTreeData, RawPassiveTreeData, TreeGroup,
-    TreeNode, layout,
+    GroupBackground, NodeKind, NodeVariant, Orbits, PassiveTreeData, RawPassiveTreeData, TreeGroup,
+    TreeNode,
 };
 use super::graph::{self, Graph, nonempty, parse_id, parse_ids, set_placement};
 use super::read_json;
@@ -38,8 +38,10 @@ fn convert(
     source: SourceAtlasTree,
 ) -> Result<AtlasTreeData, String> {
     validate_variant(version, variant, source.ruthless.enabled())?;
-    let (radii, slots) = layout::orbit_tables(Game::Poe1);
-    if source.constants.orbit_radii != radii || source.constants.skills_per_orbit != slots {
+    let orbits = Orbits::of(Game::Poe1, version);
+    if source.constants.orbit_radii != orbits.radii()
+        || source.constants.skills_per_orbit != orbits.slots()
+    {
         return Err(format!(
             "atlas tree {version} uses a different orbit layout"
         ));

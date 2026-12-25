@@ -1,7 +1,6 @@
 //! Tests of the graph of the committed `PoE` 1 Atlas tree.
 
 use pob_core::Game;
-use pob_data_gen::tree::orbit_radii;
 
 use super::TestResult;
 use crate::camera::Camera;
@@ -172,7 +171,9 @@ fn passes_each_export_arc_through_both_of_its_nodes() -> TestResult {
         let arc = arc_of(&graph, connection.from, connection.to)?.ok_or("no arc")?;
         // Each arc follows an orbit of the tree.
         assert!(
-            orbit_radii(Game::Poe1)
+            tree.tree
+                .orbits()
+                .radii()
                 .iter()
                 .any(|r| (r - arc.radius).abs() < 1.0)
         );

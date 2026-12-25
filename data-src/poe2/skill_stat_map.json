@@ -17071,6 +17071,15 @@
     "base": null,
     "skill_flag": null
   },
+  "quality_display_active_skill_base_area_of_effect_radius_is_gem": {
+    "mods": [],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "quality_display_active_skill_base_secondary_area_of_effect_radius_is_gem": {
     "mods": [],
     "groups": [],
@@ -17144,6 +17153,15 @@
     "skill_flag": null
   },
   "quality_display_base_number_of_crossbow_bolts_is_gem": {
+    "mods": [],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "quality_display_base_number_of_projectiles_is_gem": {
     "mods": [],
     "groups": [],
     "div": null,

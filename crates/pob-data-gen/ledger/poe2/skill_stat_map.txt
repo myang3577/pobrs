@@ -1,0 +1,2 @@
+# Upstream has no mapping for the damage penalty of Multitrap, so its Traps deal too much damage. pobrs applies the penalty.
+poe2/skill_stat_map/support_multithrow_damage_+%_final	{"row":[{"base":null,"div":null,"groups":[],"mods":[{"flags":0,"keyword_flags":4096,"mod_type":"MORE","name":"Damage","tags":[],"value":null}],"mult":null,"skill_flag":null,"value":null},null]}

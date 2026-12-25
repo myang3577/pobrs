@@ -6,21 +6,6 @@ use std::f64::consts::TAU;
 use pob_data_gen::game_data::{GameDataBundle, JewelRadiusDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-/// Orbit radii of the `PoE` 2 tree (`constants.orbitRadii`) and the node count of each orbit
-/// (`constants.skillsPerOrbit`).
-const ORBITS: [(f64, u32); 10] = [
-    (0.0, 1),
-    (82.0, 12),
-    (162.0, 24),
-    (335.0, 24),
-    (493.0, 72),
-    (662.0, 72),
-    (846.0, 72),
-    (251.0, 24),
-    (1080.0, 72),
-    (1322.0, 144),
-];
-
 /// All jewel radii in upstream `data.jewelRadii["0_1"]` order, in tree units, from the exported
 /// game data.
 #[must_use]
@@ -61,6 +46,7 @@ impl TreeGeometry {
     pub(super) fn new(tree: &PassiveTreeData) -> Self {
         let centers: HashMap<u32, (f64, f64)> =
             tree.groups.iter().map(|g| (g.id, (g.x, g.y))).collect();
+        let orbits = tree.orbits();
         let mut at = HashMap::new();
         for node in &tree.nodes {
             let placed = node
@@ -70,8 +56,9 @@ impl TreeGeometry {
             let Some((&(gx, gy), (orbit, slot))) = placed else {
                 continue;
             };
-            let Some(&(radius, count)) = ORBITS.get(usize::try_from(orbit).unwrap_or(usize::MAX))
-            else {
+            let index = usize::try_from(orbit).unwrap_or(usize::MAX);
+            let of_orbit = orbits.radii().get(index).zip(orbits.slots().get(index));
+            let Some((&radius, &count)) = of_orbit else {
                 continue;
             };
             let angle = TAU * f64::from(slot) / f64::from(count);
@@ -121,5 +108,33 @@ impl TreeGeometry {
             return false;
         };
         (inner..=outer).contains(&(x - cx).hypot(y - cy))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use pob_data_gen::game_data::GameDataBundle;
+    use pob_data_gen::tree::PassiveTreeData;
+
+    use super::TreeGeometry;
+
+    /// The sets of upstream `nodesInRadius` for a socket whose radii end close to nodes.
+    #[test]
+    fn the_radius_of_a_socket_reaches_the_nodes_of_upstream() -> Result<(), String> {
+        const SOCKET: u32 = 344;
+        const TOTEM_DAMAGE: u32 = 38_124;
+        const BREAKING_POINT: u32 = 7777;
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let tree = PassiveTreeData::from_path(&dir.join("tree-poe2-1_0.json"))?;
+        let data = GameDataBundle::from_path(&dir.join("game-data-poe2.json"))?;
+        let geometry = TreeGeometry::new(&tree);
+        let small = geometry.nodes_in_radius(&tree, &data, SOCKET, 0);
+        let medium = geometry.nodes_in_radius(&tree, &data, SOCKET, 1);
+        assert!(!small.contains(&TOTEM_DAMAGE));
+        assert!(medium.contains(&TOTEM_DAMAGE));
+        assert!(medium.contains(&BREAKING_POINT));
+        Ok(())
     }
 }

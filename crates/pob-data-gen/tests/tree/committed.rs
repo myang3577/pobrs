@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_data_gen::extract::pins::{game_pin, parse_pins};
-use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, NodeKind, PassiveTreeData, node_position};
+use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, NodeKind, PassiveTreeData};
 
 const PINS: &str = include_str!("../../../../docs/upstream-pins.toml");
 
@@ -69,7 +69,7 @@ fn every_pinned_tree_loads_from_the_data_directory() -> Result<(), Box<dyn Error
             }
             for group in &tree.groups {
                 for node in group.nodes.iter().filter_map(|&id| tree.node(id)) {
-                    let (x, y) = node_position(game, group, node);
+                    let (x, y) = tree.orbits().node_position(group, node);
                     let distance = (x - group.x).hypot(y - group.y);
                     assert!(
                         distance <= 1400.0,

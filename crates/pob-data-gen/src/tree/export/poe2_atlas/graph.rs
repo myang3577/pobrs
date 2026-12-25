@@ -2,10 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use pob_core::Game;
 use pob_game_files::PassiveGraph;
 
-use super::super::super::{TreeGroup, layout};
+use super::super::super::{Orbits, TreeGroup};
 
 /// Where the graph places a node, and its links.
 pub(super) struct Placement {
@@ -24,8 +23,9 @@ pub(super) struct Placement {
 /// The groups of the graph, with 1-based IDs in graph order, and the placement of each node.
 pub(super) fn place_nodes(
     graph: &PassiveGraph,
+    orbits: Orbits,
 ) -> Result<(Vec<TreeGroup>, BTreeMap<u32, Placement>), String> {
-    let (_, slots) = layout::orbit_tables(Game::Poe2);
+    let slots = orbits.slots();
     let same_orbits = graph.skills_per_orbit.len() == slots.len()
         && graph
             .skills_per_orbit

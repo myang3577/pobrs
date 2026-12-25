@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_game_files::{GameFiles, PassiveGraph, SpecSchema};
 
-use super::super::{PassiveTreeData, RawPassiveTreeData};
+use super::super::{Orbits, PassiveTreeData, RawPassiveTreeData};
 use crate::assets::game_files::GameInstall;
 
 /// Builds the `PoE` 2 passive tree bundle for `version` from `install`.
@@ -53,7 +53,12 @@ pub(crate) fn build_from_files(
     let attribute_options = classes::build_attribute_options(&tables)?;
     let mut built = nodes::build_graph(&psg, &tables, &class_data.replacements)?;
 
-    positions::place_ascendancies(&psg, &mut built, &mut class_data)?;
+    positions::place_ascendancies(
+        &psg,
+        &mut built,
+        &mut class_data,
+        Orbits::of(Game::Poe2, version),
+    )?;
 
     RawPassiveTreeData {
         game: Game::Poe2,

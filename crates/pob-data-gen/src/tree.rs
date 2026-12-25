@@ -22,7 +22,7 @@ pub use atlas::{
     AtlasConnection, AtlasGatewayPair, AtlasTreeData, AtlasVariant, GroupBackgroundOffset,
 };
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
-pub use layout::{node_position, orbit_position, orbit_radii, orbit_radius};
+pub use layout::Orbits;
 pub use names::TreeNames;
 
 /// Classification of a passive tree node.
@@ -408,6 +408,12 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
 }
 
 impl PassiveTreeData {
+    /// The orbits of the groups of the tree.
+    #[must_use]
+    pub fn orbits(&self) -> Orbits {
+        Orbits::of(self.game, &self.tree_version)
+    }
+
     /// Loads and validates a tree bundle from a JSON file.
     ///
     /// # Errors
