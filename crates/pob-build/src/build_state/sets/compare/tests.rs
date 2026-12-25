@@ -131,7 +131,10 @@ fn a_pinned_build_shows_until_the_user_shows_another_build() -> TestResult {
     assert_eq!(rows[0].summary.level, 10);
 
     state.add_compared_build(&build_xml(20, "1,2", ""), "")?;
-    assert_eq!(listed(&state)?, list(&["Pinned build", "Build 1"], Some(1)));
+    assert_eq!(
+        listed(&state)?,
+        list(&["Before your changes", "Build 1"], Some(1))
+    );
     let later = Arc::new(doc(&state)?.clone());
     state.follow_pinned_build(&later)?;
     assert_eq!(state.compared_build_list()?.active, Some(1));

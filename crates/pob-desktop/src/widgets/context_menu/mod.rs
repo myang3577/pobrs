@@ -57,11 +57,7 @@ pub(crate) fn view_entry<T: 'static>(
 /// The label of the Mod+`key` shortcut: Cmd on macOS, Ctrl elsewhere.
 #[must_use]
 pub(crate) fn mod_key(key: &str) -> SharedString {
-    if cfg!(target_os = "macos") {
-        format!("⌘{key}").into()
-    } else {
-        format!("Ctrl+{key}").into()
-    }
+    platform_keys(&format!("Mod+{key}"))
 }
 
 /// The label of the Delete key, which deletes the selected entry.
@@ -74,13 +70,14 @@ pub(crate) const fn delete_key() -> &'static str {
     }
 }
 
-/// The label of a Ctrl+click, which equips an item in the item lists.
+/// `text` with the keys of this platform in place of each `Mod+` and `Mod+Shift+`: `⌘` and `⇧⌘` on
+/// macOS, `Ctrl+` and `Ctrl+Shift+` elsewhere.
 #[must_use]
-pub(crate) const fn ctrl_click_key() -> &'static str {
+pub(crate) fn platform_keys(text: &str) -> SharedString {
     if cfg!(target_os = "macos") {
-        "⌃Click"
+        text.replace("Mod+Shift+", "⇧⌘").replace("Mod+", "⌘").into()
     } else {
-        "Ctrl+Click"
+        text.replace("Mod+", "Ctrl+").into()
     }
 }
 

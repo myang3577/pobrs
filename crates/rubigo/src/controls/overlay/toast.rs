@@ -239,13 +239,16 @@ fn one_line_toast_card(
                 .text_size(theme.text.compact)
                 .text_color(theme.colors.accent)
         }))
-        .child(
-            Button::new(("toast-dismiss", id.0), "Dismiss")
-                .icon_only(IconName::X)
-                .compact()
-                .flex_none()
-                .on_click(move |_, _, cx| Toasts::remove(id, cx)),
-        )
+        .child(dismiss_button(id))
+}
+
+/// The button that hides the toast `id`.
+fn dismiss_button(id: ToastId) -> Button {
+    Button::new(("toast-dismiss", id.0), "Dismiss")
+        .icon_only(IconName::X)
+        .compact()
+        .flex_none()
+        .on_click(move |_, _, cx| Toasts::remove(id, cx))
 }
 
 /// The button of `action`, which hides the toast.
@@ -265,27 +268,36 @@ fn standard_toast_card(
     action: Option<&ToastAction>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
+    let heading = div()
+        .flex()
+        .w_full()
+        .items_center()
+        .gap(theme.space.xs)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title.to_owned()),
+        )
+        .child(dismiss_button(id));
     card.flex()
         .flex_col()
         .items_start()
         .gap(theme.space.xs)
-        .p(theme.space.md)
+        .px(theme.space.md)
+        .py(theme.space.sm)
+        .child(heading)
         .child(
             div()
-                .text_size(theme.text.toast_title)
-                .font_weight(FontWeight::BOLD)
-                .child(title.to_owned()),
+                .w_full()
+                .text_size(theme.text.compact)
+                .text_color(theme.colors.text_muted)
+                .child(body.to_owned()),
         )
-        .when(!body.is_empty(), |card| card.child(body.to_owned()))
-        .child(
+        .children(action.map(|action| {
             div()
-                .flex()
-                .items_center()
-                .gap(theme.space.xs)
-                .child(
-                    Button::new(("toast-dismiss", id.0), "Dismiss")
-                        .on_click(move |_, _, cx| Toasts::remove(id, cx)),
-                )
-                .children(action.map(|action| action_button(id, action))),
-        )
+                .mt(theme.space.xs)
+                .child(action_button(id, action).primary().compact())
+        }))
 }

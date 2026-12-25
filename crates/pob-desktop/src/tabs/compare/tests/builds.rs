@@ -96,7 +96,7 @@ fn imports_builds_from_a_code_shows_the_chosen_one_and_removes_them(cx: &mut Tes
     let Some(mut test) = CompareTest::open("compare_builds_import", None, cx) else {
         return;
     };
-    assert_eq!(test.shown_label().as_deref(), Some("Pinned build"));
+    assert_eq!(test.shown_label().as_deref(), Some("Before your changes"));
 
     test.import_code(OTHER_XML, "Rival");
     assert!(!test.import_open());
@@ -120,7 +120,7 @@ fn imports_builds_from_a_code_shows_the_chosen_one_and_removes_them(cx: &mut Tes
     assert_eq!(test.labels(), [] as [String; 0]);
     assert_eq!(
         test.shown_label().as_deref(),
-        Some("Pinned build"),
+        Some("Before your changes"),
         "the pinned build shows after the last build"
     );
 }
@@ -153,7 +153,7 @@ fn the_pinned_build_is_this_build_before_the_changes(cx: &mut TestAppContext) {
     test.set_level(70);
     assert_eq!(test.shown_label().as_deref(), Some("Rival"));
     test.click("compare-build-pinned");
-    assert_eq!(test.shown_label().as_deref(), Some("Pinned build"));
+    assert_eq!(test.shown_label().as_deref(), Some("Before your changes"));
     assert_eq!(test.shown_level(), Some(60));
 
     // A new pin while an added build shows is the pin that shows after the removal of that build.
@@ -162,7 +162,7 @@ fn the_pinned_build_is_this_build_before_the_changes(cx: &mut TestAppContext) {
     sidebar.update(test.cx, SidebarPanel::pin_stats);
     test.cx.run_until_parked();
     test.remove("Rival");
-    assert_eq!(test.shown_label().as_deref(), Some("Pinned build"));
+    assert_eq!(test.shown_label().as_deref(), Some("Before your changes"));
     assert_eq!(test.shown_level(), Some(70));
 }
 
@@ -174,7 +174,7 @@ fn the_commands_of_the_page_add_a_build_and_show_the_pinned_build(cx: &mut TestA
     test.compare(OTHER_XML, "Rival");
     test.cx.dispatch_action(CompareWithPinnedBuild);
     test.cx.run_until_parked();
-    assert_eq!(test.shown_label().as_deref(), Some("Pinned build"));
+    assert_eq!(test.shown_label().as_deref(), Some("Before your changes"));
     test.cx.dispatch_action(AddComparedBuild);
     test.cx.run_until_parked();
     assert!(test.import_open());

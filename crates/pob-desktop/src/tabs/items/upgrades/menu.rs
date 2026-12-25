@@ -9,7 +9,7 @@ use super::super::hover::HoverPlace;
 use super::{UpgradeBrowser, UpgradeEvent, UpgradeRow};
 use crate::widgets::context_menu::wiki::item_page;
 use crate::widgets::context_menu::{
-    copy_entry, ctrl_click_key, join_groups, object_menu, view_entry, wiki_entry,
+    copy_entry, join_groups, mod_key, object_menu, view_entry, wiki_entry,
 };
 
 impl UpgradeBrowser {
@@ -75,7 +75,7 @@ impl UpgradeBrowser {
             cx.emit(UpgradeEvent::Copy(raw.clone()));
         });
         let equip = if is_click_slot {
-            equip.shortcut(ctrl_click_key())
+            equip.shortcut(mod_key("Click"))
         } else {
             equip
         };

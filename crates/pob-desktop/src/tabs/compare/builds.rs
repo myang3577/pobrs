@@ -155,11 +155,11 @@ impl CompareTab {
             .flex_none()
             .items_center()
             .justify_center()
-            .child(Icon::new(IconName::Pin).size(px(20.)).color(gold()));
+            .child(Icon::new(IconName::History).size(px(20.)).color(gold()));
         let row = BuildRow {
             selector: "compare-build-pinned".to_owned(),
             art: art.into_any_element(),
-            name: "Pinned build".into(),
+            name: "This build".into(),
             detail: "Before your changes".into(),
             chosen: model.shows_pin(),
             remove: None,
