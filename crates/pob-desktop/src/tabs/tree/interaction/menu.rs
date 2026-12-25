@@ -117,8 +117,8 @@ impl TreeTab {
             return Vec::new();
         };
         unlocked_attributes(&tree.data.attribute_options, &tree.build.marks.allocated)
-            .into_iter()
-            .map(|attr| {
+            .map(|option| {
+                let attr = option.attribute;
                 let tab = tab.clone();
                 let item = MenuItem::action(attr.name(), move |_, cx| {
                     let _ = tab.update(cx, |tab, cx| tab.choose_attribute(id, attr, cx));
@@ -143,7 +143,7 @@ impl TreeTab {
                 "Choose effect...",
                 IconName::Sparkles,
                 tab,
-                move |tab, cx| tab.open_allocated_mastery(id, cx),
+                move |tab, cx| tab.open_choice(id, None, cx),
             ));
         }
         // The tree of a compared build has no other node choices.
@@ -155,7 +155,7 @@ impl TreeTab {
                 "Choose effect...",
                 IconName::Sparkles,
                 tab,
-                move |tab, cx| tab.open_allocated_variant(id, cx),
+                move |tab, cx| tab.open_choice(id, None, cx),
             ));
         }
         let tattoo = matches!(menu.node.choice, Some(NodeChoice::Tattoo { .. }));

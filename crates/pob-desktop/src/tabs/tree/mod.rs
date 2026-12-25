@@ -29,6 +29,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_tree_model::camera::Camera;
+use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::PointerMarks;
 use pob_tree_model::search::MatchStep;
 use rubigo::{TextInput, TextInputEvent};
@@ -45,7 +46,7 @@ pub use self::interaction::keys::{
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;
 use self::model::{BuildTree, OverlayMarks, TreeData};
-use self::overlay::mastery::MasterySelectorState;
+use self::overlay::choice_popup::ChoicePopupState;
 use self::overlay::power_report::PowerReportState;
 use self::overlay::socket_popover::SocketPopoverState;
 use self::overlay::tooltip::LockedTreeTooltip;
@@ -78,6 +79,18 @@ pub enum TreeTabEvent {
 pub(crate) struct LoadedTree {
     pub(crate) data: Arc<TreeData>,
     pub(crate) build: BuildTree,
+}
+
+impl LoadedTree {
+    /// The radii of the nodes as the tree draws them.
+    pub(crate) fn node_radii(&self) -> NodeRadii {
+        let graph = &self.build.graph;
+        if self.data.art.is_some() {
+            NodeRadii::sprites(graph.game(), graph.kind())
+        } else {
+            NodeRadii::PLAIN
+        }
+    }
 }
 
 /// The Tree tab view.
@@ -118,7 +131,7 @@ pub struct TreeTab {
     pub(crate) reset: ResetTreeState,
     pub(crate) power: NodePowerState,
     pub(crate) power_report: PowerReportState,
-    pub(crate) mastery: MasterySelectorState,
+    pub(crate) choice_popup: ChoicePopupState,
     pub(crate) socket_popover: SocketPopoverState,
     pub(crate) choices: ChoicesState,
     pub(crate) timeless: TimelessFinderHost,
@@ -179,13 +192,7 @@ impl TreeTab {
             cx,
         );
         let power_report = PowerReportState::new(cx);
-        let choices = ChoicesState::new(
-            |t: &mut Self| &mut t.choices.attribute,
-            |t: &mut Self| &mut t.choices.variant,
-            |t: &mut Self| &mut t.choices.tattoo,
-            window,
-            cx,
-        );
+        let choices = ChoicesState::new(|t: &mut Self| &mut t.choices.tattoo, window, cx);
         let mut subscriptions = wire_tab_subscriptions(&session, &search_input, window, cx);
         if let TreeRole::Compare { compared, .. } | TreeRole::Compared(compared) = &role {
             subscriptions.push(cx.observe(compared, |tab, _, cx| {
@@ -227,7 +234,7 @@ impl TreeTab {
             reset: ResetTreeState::default(),
             power,
             power_report,
-            mastery: MasterySelectorState::default(),
+            choice_popup: ChoicePopupState::default(),
             socket_popover: SocketPopoverState::default(),
             choices,
             timeless: TimelessFinderHost::default(),
@@ -248,8 +255,7 @@ impl TreeTab {
     /// Whether any tree-owned modal dialog is open.
     #[must_use]
     pub fn has_open_modal(&self) -> bool {
-        self.mastery.is_open()
-            || self.choices.has_open_modal()
+        self.choices.has_open_modal()
             || self.reset.is_open()
             || self.timeless.is_open()
             || self.spec_manager.is_some()
@@ -370,7 +376,6 @@ impl TreeTab {
                 .as_ref()
                 .is_some_and(|b| b.allocated_nodes.contains(&id))
         };
-        self.mastery.sync(generation, build.is_some(), is_alloc);
         self.socket_popover.sync(generation, is_alloc);
         self.sync_power_report(cx);
         self.compare.sync(
@@ -398,6 +403,7 @@ impl TreeTab {
 
     fn load(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
         self.tree = None;
+        self.choice_popup.close();
         self.placed = None;
         self.view.clear_tree();
         self.saved_view.clear();
@@ -464,6 +470,7 @@ impl TreeTab {
         self.refresh_power(cx);
         self.refresh_overlay_marks();
         self.bump_base();
+        self.refresh_choice(cx);
         self.refresh_hover(cx);
         cx.notify();
     }

@@ -87,7 +87,7 @@ fn an_allocated_mastery_menu_chooses_its_effect(cx: &mut TestAppContext) {
         assert!(
             opened
                 .tab
-                .read_with(opened.cx, |tab, _| tab.mastery.is_open())
+                .read_with(opened.cx, |tab, _| tab.choice_popup.is_open())
         );
         Ok(())
     })();

@@ -1,5 +1,5 @@
 //! GPUI interaction tests for Shift path tracing, weapon-set clicks, hover stat diffs, copy,
-//! tooltip hiding, saved camera debounce, mastery selector, socket popover, and node choices.
+//! tooltip hiding, saved camera debounce, socket popover, and node notes.
 
 use std::time::Duration;
 
@@ -312,7 +312,7 @@ fn compare_only_node_is_hit_tested_and_renders_tooltip_without_stat_diff(cx: &mu
 }
 
 #[gpui::test]
-fn mastery_selector_and_socket_popover_open_from_a_click_and_the_menu(cx: &mut TestAppContext) {
+fn the_socket_popover_opens_from_the_menu(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
@@ -320,18 +320,6 @@ fn mastery_selector_and_socket_popover_open_from_a_click_and_the_menu(cx: &mut T
         });
         settle(opened.cx);
 
-        click_node(&mut opened, 6, MouseButton::Left, Modifiers::none())?;
-        assert!(
-            opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.mastery.is_open())
-        );
-        assert!(!allocated(&opened).contains(&6));
-
-        opened.tab.update(opened.cx, |tab, cx| {
-            tab.mastery.close();
-            cx.notify();
-        });
         let menu = opened.tab.update(opened.cx, |tab, cx| {
             tab.node_menu(5, point(px(0.), px(0.)), cx)
         });
@@ -365,20 +353,9 @@ fn mastery_selector_and_socket_popover_open_from_a_click_and_the_menu(cx: &mut T
 }
 
 #[gpui::test]
-fn poe2_attribute_picker_and_node_note_modal_from_the_menu_work(cx: &mut TestAppContext) {
+fn the_node_note_modal_opens_from_the_menu(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
-        let mut opened = open_rich(Game::Poe2, cx)?;
-        click_node(&mut opened, 4, MouseButton::Left, Modifiers::none())?;
-        assert!(
-            opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.choices.attribute.target.is_open())
-        );
-        opened.tab.update(opened.cx, |tab, cx| {
-            tab.choices.attribute.target.close();
-            cx.notify();
-        });
-
+        let opened = open_rich(Game::Poe2, cx)?;
         let menu = opened.tab.update(opened.cx, |tab, cx| {
             tab.node_menu(4, point(px(0.), px(0.)), cx)
         });

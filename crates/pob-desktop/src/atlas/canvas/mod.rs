@@ -28,10 +28,11 @@ use crate::tabs::tree::canvas::view::TreeView;
 use crate::tabs::tree::canvas::{
     self as tree_canvas, CanvasLayers, Frame, Revisions, TreeCanvas, snapped,
 };
-use crate::tabs::tree::overlay::tooltip::LockedTreeTooltip;
-use crate::tabs::tree::overlay::tooltip::NodeTooltip;
+use crate::tabs::tree::overlay::tooltip::{LockedTreeTooltip, NodeTooltip, node_bounds};
 use crate::tabs::tree::tiles::warm;
 use crate::widgets::keywords::TooltipLock;
+use crate::widgets::passive_tooltip::HeaderSlices;
+use crate::widgets::passive_tooltip::choice_popup::ChoiceArt;
 
 /// The unallocated nodes of the path to a node, from the allocated side to the node. Empty when
 /// the node is allocated or no path reaches it. The callback runs inside the update of the
@@ -56,6 +57,8 @@ pub struct AtlasMarks {
 pub enum AtlasCanvasEvent {
     /// The user clicked the node with this id.
     NodeClicked(u32),
+    /// The view moved while a node had a popup.
+    PopupLeft,
 }
 
 /// The Atlas tree canvas view.
@@ -69,6 +72,8 @@ pub struct AtlasTreeCanvas {
     view: TreeView,
     pointer: CanvasPointer,
     tooltip_lock: TooltipLock<LockedTreeTooltip>,
+    /// The node that has the popup of the owner. No tooltip shows with it.
+    popup_node: Option<u32>,
     revisions: Revisions,
     layers: CanvasLayers,
     focus_handle: FocusHandle,
@@ -88,6 +93,7 @@ impl AtlasTreeCanvas {
             view: TreeView::default(),
             pointer: CanvasPointer::default(),
             tooltip_lock: TooltipLock::default(),
+            popup_node: None,
             revisions: Revisions::default(),
             layers: CanvasLayers::default(),
             focus_handle: cx.focus_handle().tab_stop(true),
@@ -149,6 +155,38 @@ impl AtlasTreeCanvas {
     #[cfg(test)]
     pub(crate) fn set_hovered_node_for_test(&mut self, node: Option<u32>, cx: &mut Context<Self>) {
         self.set_hover(node.map(|id| (id, gpui::Point::default())), cx);
+    }
+
+    /// Marks the node that has the popup of the owner.
+    pub(crate) fn set_popup_node(&mut self, node: Option<u32>, cx: &mut Context<Self>) {
+        self.popup_node = node;
+        self.tooltip_lock.clear();
+        self.set_hover(None, cx);
+    }
+
+    /// The bounds in the window of node `id`, and the art of its popup.
+    pub(crate) fn popup_place(&self, id: u32) -> Option<(Bounds<Pixels>, ChoiceArt)> {
+        let node = self.data.graph.node(id)?;
+        let bounds = node_bounds(
+            self.pointer.origin,
+            self.view.camera()?,
+            node,
+            &self.node_radii(),
+        );
+        let manifest = self.data.manifest.as_deref();
+        let view = self.data.node_view(id, None)?;
+        let header = manifest.and_then(|manifest| HeaderSlices::of(manifest, &view, false));
+        Some((bounds, ChoiceArt::new(manifest, header)))
+    }
+
+    /// The radii of the nodes as the canvas draws them.
+    fn node_radii(&self) -> NodeRadii {
+        let graph = &self.data.graph;
+        if self.data.art.is_some() {
+            NodeRadii::sprites(graph.game(), graph.kind())
+        } else {
+            NodeRadii::PLAIN
+        }
     }
 
     /// The camera that the canvas shows, for tests.
@@ -220,6 +258,9 @@ impl AtlasTreeCanvas {
     }
 
     fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
+        if self.popup_node.take().is_some() {
+            cx.emit(AtlasCanvasEvent::PopupLeft);
+        }
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;
         self.set_hover(None, cx);

@@ -178,13 +178,17 @@ impl TreeTab {
         if self.has_open_modal() {
             return;
         }
+        if self.close_popups() {
+            self.set_hover(None, cx);
+            cx.notify();
+            return;
+        }
         if self.search.clear() {
             self.search_input
                 .update(cx, |input, cx| input.set_text("", cx));
             self.save_search(String::new(), cx);
         }
         self.choices.close_all();
-        self.socket_popover.close();
         self.power_report.clear_focus();
         self.refresh_overlay_marks();
         self.tooltip_lock.clear();

@@ -147,7 +147,7 @@ impl AtlasWorkspace {
     /// Whether a dialog of the window is open.
     #[must_use]
     pub const fn has_open_modal(&self) -> bool {
-        self.choice.is_some() || self.rename.is_some()
+        self.rename.is_some()
     }
 
     /// The open atlas tree and the data of its tree, when both are ready.
@@ -236,6 +236,10 @@ impl AtlasWorkspace {
 
     pub(super) fn clear_search_and_pointer(&mut self, cx: &mut Context<Self>) {
         if self.has_open_modal() {
+            return;
+        }
+        if self.choice.is_some() {
+            self.set_choice_target(None, cx);
             return;
         }
         if self.search.clear() {
@@ -346,6 +350,7 @@ impl AtlasWorkspace {
             return;
         };
         let data = Arc::clone(&shown.canvas);
+        self.set_choice_target(None, cx);
         self.data_error = None;
         self.focused_tree = None;
         if let Some(canvas) = &self.canvas {
@@ -356,6 +361,7 @@ impl AtlasWorkspace {
                 &canvas,
                 |this, _, event: &AtlasCanvasEvent, cx| match *event {
                     AtlasCanvasEvent::NodeClicked(id) => this.click_node(id, cx),
+                    AtlasCanvasEvent::PopupLeft => this.set_choice_target(None, cx),
                 },
             ));
             self.canvas = Some(canvas);
@@ -383,11 +389,19 @@ impl AtlasWorkspace {
             matches: self.search.matches.clone(),
             current_match: self.search.current,
         };
+        // The open popup follows the change, and closes when its node is refunded.
+        let choice = self
+            .choice
+            .as_ref()
+            .map(|open| open.node_id)
+            .filter(|&id| planner::is_allocated(&shown.tree, &loadout, id))
+            .and_then(|id| ChoiceTarget::of(&shown.tree, &loadout, id));
         let tree = Arc::clone(&shown.tree);
         canvas.update(cx, |canvas, cx| {
             canvas.set_marks(marks, cx);
             canvas.set_path_preview(path_preview(tree, loadout), cx);
         });
+        self.set_choice_target(choice, cx);
     }
 
     /// Allocates the path to an unallocated node, opens the choice of an allocated choice node,
@@ -405,8 +419,7 @@ impl AtlasWorkspace {
             return;
         }
         if let Some(target) = ChoiceTarget::of(tree, loadout, id) {
-            self.choice = Some(target);
-            cx.notify();
+            self.set_choice_target(Some(target), cx);
             return;
         }
         self.controller
@@ -446,12 +459,11 @@ impl AtlasWorkspace {
     /// The dialog of the window, if one is open.
     #[must_use]
     pub fn dialog(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        self.render_choice(cx).or_else(|| self.render_rename(cx))
+        self.render_rename(cx)
     }
 
     /// Closes the open dialog of the window.
     pub fn close_dialog(&mut self, cx: &mut Context<Self>) {
-        self.choice = None;
         self.rename = None;
         cx.notify();
     }
@@ -494,7 +506,8 @@ impl Render for AtlasWorkspace {
         .min_w_0()
         .h_full()
         .overflow_hidden()
-        .child(body);
+        .child(body)
+        .children(self.render_choice(cx));
         div()
             .debug_selector(|| "atlas-workspace".to_owned())
             .flex()

@@ -29,7 +29,15 @@ const HEADER_ICONS: &[(&str, &str)] = &[
     ("warlordicon", "JudicatorItemSymbol"),
 ];
 
-/// The UI images of the game in upstream `src/Assets/`.
+/// The rings of the options in the popup of a mastery. Upstream has no copy of them.
+const MASTERY_POPUP_RINGS: &[&str] = &[
+    "PassiveMastery/MasteryPassivePopupFrameAllocated",
+    "PassiveMastery/MasteryPassivePopupFrameUnallocated",
+    "PassiveMastery/MasteryPassivePopupFrameUnallocatedSelected",
+    "PassiveMastery/MasteryPassivePopupFrameUnavailable",
+];
+
+/// The UI images of the game in upstream `src/Assets/`, and the rings of the mastery popup.
 #[must_use]
 pub fn poe1_ui_files() -> Vec<UiFile> {
     let separators = RARITIES.map(|rarity| UiFile::in_game(&format!("ItemsSeparator{rarity}")));
@@ -55,5 +63,6 @@ pub fn poe1_ui_files() -> Vec<UiFile> {
                 .iter()
                 .map(|(file_stem, name)| UiFile::renamed(file_stem, name)),
         )
+        .chain(MASTERY_POPUP_RINGS.iter().map(|name| UiFile::in_game(name)))
         .collect()
 }

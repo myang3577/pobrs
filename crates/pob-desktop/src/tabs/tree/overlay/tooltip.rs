@@ -1,15 +1,18 @@
 //! Hover passive tooltip assembly for [`TreeTab`].
 
 use gpui::{
-    AnyElement, App, Context, EntityId, IntoElement, ParentElement, Pixels, Point as GpuiPoint,
-    Window, anchored, deferred, point, px,
+    AnyElement, App, Bounds, Context, EntityId, IntoElement, ParentElement, Pixels,
+    Point as GpuiPoint, Window, anchored, deferred, point, px, size,
 };
 use pob_core::Game;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_session::{BuildSession, BuildView};
+use pob_tree_model::camera::Camera;
+use pob_tree_model::layout::GraphNode;
 use pob_tree_model::path::locked::{locked_nodes, missing_unlock_nodes};
+use pob_tree_model::radii::NodeRadii;
 
-use super::mastery::effects_of_other_masteries;
+use super::choice_popup::effects_of_other_masteries;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::canvas::DeferredMove;
 use crate::tabs::tree::interaction::weapon_set;
@@ -136,13 +139,30 @@ pub(crate) fn beside_pointer(pointer: GpuiPoint<Pixels>, tooltip: impl IntoEleme
     .into_any_element()
 }
 
+/// The bounds in the window of `node`, on a canvas at the window position `origin`.
+pub(crate) fn node_bounds(
+    origin: GpuiPoint<Pixels>,
+    camera: Camera,
+    node: &GraphNode,
+    radii: &NodeRadii,
+) -> Bounds<Pixels> {
+    let center = camera.project(node.position);
+    let diameter = 2. * radii.of(node.kind) * camera.scale;
+    #[expect(clippy::cast_possible_truncation, reason = "view pixels fit f32")]
+    let (center, diameter) = (
+        point(px(center.x as f32), px(center.y as f32)),
+        px(diameter as f32),
+    );
+    Bounds::centered_at(origin + center, size(diameter, diameter))
+}
+
 impl NodeTooltip for TreeTab {
     fn lock_state(&mut self) -> LockState<'_> {
         (&mut self.tooltip_lock, &mut self.pointer.deferred_move)
     }
 
     fn hides_tooltip(&self) -> bool {
-        self.has_open_modal() || self.socket_popover.is_open()
+        self.has_open_modal() || self.socket_popover.is_open() || self.choice_popup.is_open()
     }
 
     fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {

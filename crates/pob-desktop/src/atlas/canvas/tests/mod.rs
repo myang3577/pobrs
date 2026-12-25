@@ -234,7 +234,9 @@ fn check_the_owner_updates_the_canvas_while_a_node_is_hovered(
             cx.subscribe(
                 &canvas,
                 |owner: &mut Owner, _, event: &AtlasCanvasEvent, cx| {
-                    let AtlasCanvasEvent::NodeClicked(id) = *event;
+                    let AtlasCanvasEvent::NodeClicked(id) = *event else {
+                        return;
+                    };
                     owner.allocated.push(id);
                     // The owner is in its own update here. The canvas must not read it.
                     let marks = AtlasMarks {

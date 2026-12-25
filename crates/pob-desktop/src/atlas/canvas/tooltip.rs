@@ -17,7 +17,7 @@ impl NodeTooltip for AtlasTreeCanvas {
     }
 
     fn hides_tooltip(&self) -> bool {
-        self.pointer.is_panning()
+        self.pointer.is_panning() || self.popup_node.is_some()
     }
 
     fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
