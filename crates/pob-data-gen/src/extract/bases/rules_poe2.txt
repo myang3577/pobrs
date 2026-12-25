@@ -68,8 +68,9 @@
 #type Staff
 #socketLimit 4
 #baseMatch BaseType Metadata/Items/Staves/AbstractStaff
-#type Staff
-#subType Warstaff
+
+#section quarterstaff
+#type Quarterstaff
 #socketLimit 4
 #baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Staves/AbstractWarstaff
 
@@ -244,28 +245,38 @@
 #base Metadata/Items/Armours/Boots/BootsDemigods1
 #base Metadata/Items/Armours/Boots/FourBootsDemigod
 
-#section shield
-#type Shield
+#section buckler
+#type Buckler
+#socketLimit 3
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDex%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDexUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDexVerisiumUnique
+
+#section targe
+#type Targe
+#socketLimit 3
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDex%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDexUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDexVerisiumUnique
+
+#section crestshield
+#type Crest Shield
+#socketLimit 3
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrInt%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrIntUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrIntVerisiumUnique
+
+#section towershield
+#type Tower Shield
 #socketLimit 3
 #subType Armour
 #baseMatch Metadata/Items/Armours/Shields/FourShieldStr%d+
 #baseMatch Metadata/Items/Armours/Shields/FourShieldStrUnique
 #baseMatch Metadata/Items/Armours/Shields/FourShieldStrVerisiumUnique
-#subType Evasion
-#baseMatch Metadata/Items/Armours/Shields/FourShieldDex%d+
-#baseMatch Metadata/Items/Armours/Shields/FourShieldDexUnique
-#baseMatch Metadata/Items/Armours/Shields/FourShieldDexVerisiumUnique
-#subType Armour/Evasion
-#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDex%d+
-#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDexUnique
-#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDexVerisiumUnique
-#subType Armour/Energy Shield
-#baseMatch Metadata/Items/Armours/Shields/FourShieldStrInt%d+
-#baseMatch Metadata/Items/Armours/Shields/FourShieldStrIntUnique
-#baseMatch Metadata/Items/Armours/Shields/FourShieldStrIntVerisiumUnique
-#subType
-#base Metadata/Items/Armours/Shields/ShieldDemigods
-#base Metadata/Items/Armours/Shields/FourShieldDemigod
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDemigod
 
 #section quiver
 #type Quiver
@@ -273,6 +284,7 @@
 
 #section traptool
 #type Trap
+#socketLimit 4
 #baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandTraps/AbstractTrapTool
 
 #section amulet

@@ -397,7 +397,7 @@ pub(super) fn support_game_data() -> Result<GameDataBundle, String> {
     ]);
     let bases = json!([weapon_base(
         "Wrapped Quarterstaff",
-        "Staff",
+        "Quarterstaff",
         20.0,
         10.0,
         1.4,

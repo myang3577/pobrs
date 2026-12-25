@@ -19,7 +19,6 @@ phrases! {
         "^claw or dagger attacks [hd][ae][va][el] " => Scope::default()
             .tag(ModTag::ModFlagOr { mod_flags: ModFlags::CLAW | ModFlags::DAGGER }),
         "^dagger attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::DAGGER),
-        "^staff attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::STAFF),
         "^sword attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::SWORD),
         "^sword skills [hd][ae][va][el] " => Scope::default().flags(ModFlags::SWORD),
         "^wand attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::WAND),

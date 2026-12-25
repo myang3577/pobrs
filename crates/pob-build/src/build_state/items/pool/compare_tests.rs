@@ -41,7 +41,7 @@ fn build(game: Game, items: &[(&str, &str)]) -> Result<BuildState, Box<dyn std::
         base("Short Bow", "Bow"),
         base("Withered Wand", "Wand"),
         base("Shortbow", "Bow"),
-        base("Hardwood Targe", "Shield"),
+        base("Hardwood Targe", "Targe"),
         base("Garment", "Body Armour"),
         base("Sleek Jacket", "Body Armour"),
         base("Emerald", "Jewel"),

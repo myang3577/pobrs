@@ -397,8 +397,10 @@ pub fn complete_game_data(tables: Value) -> Value {
     if tables["game"] == "poe2" {
         data["character_melee_skills"] = poe2_character_melee_skills();
         data["character_skill_display_mods"] = json!({
-            "Shield": {
-                "grants skill: parry": {"skill_id": "ParryPlayer", "off_hand_only": false},
+            "Buckler": {
+                "grants skill: parry": {"skill_id": "ParryPlayer", "off_hand_only": false}
+            },
+            "Tower Shield": {
                 "grants skill: raise shield": {"skill_id": "ShieldBlockPlayer", "off_hand_only": false}
             }
         });

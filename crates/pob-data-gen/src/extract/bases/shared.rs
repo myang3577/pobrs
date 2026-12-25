@@ -301,6 +301,7 @@ pub(super) fn base_def_shell(
         item_type: state.item_type.clone(),
         sub_type: state.sub_type.clone(),
         socket_limit: state.socket_limit,
+        jewel_socket_limit: None,
         tags,
         influence_tags: BTreeMap::new(),
         implicit: None,

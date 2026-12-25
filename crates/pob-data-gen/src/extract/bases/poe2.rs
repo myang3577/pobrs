@@ -245,6 +245,10 @@ impl BaseEmitter for Poe2Emitter<'_> {
             (req_level, req_str, req_dex, req_int),
             hidden,
         );
+        if is_bejewelled(tables, &prepared.implicit_mod_keys)? {
+            base.socket_limit = Some(1);
+            base.jewel_socket_limit = Some(1);
+        }
         base.implicit = implicits.text;
         base.implicit_mod_types = implicits.mod_types;
         base.spirit = spirit;
@@ -259,6 +263,21 @@ impl BaseEmitter for Poe2Emitter<'_> {
         base.charm = charm;
         Ok(Some((prepared.base_id, base)))
     }
+}
+
+/// Whether an implicit marks a Bejewelled base, which has one augment socket and one jewel socket.
+fn is_bejewelled(tables: &Poe2Tables, implicit_mod_keys: &[usize]) -> Result<bool, String> {
+    for &mod_key in implicit_mod_keys {
+        let Some(mod_row) = tables.common.mods.row(mod_key) else {
+            continue;
+        };
+        if let Some(row) = col_key(mod_row, "Type")?.and_then(|key| tables.mod_types.row(key))
+            && col_str(row, "Id")? == "DummyBejewelledDescription"
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn collect_tags(

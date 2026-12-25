@@ -3234,6 +3234,50 @@
       "choices": [],
       "effects": [
         {
+          "amount": {
+            "input": "bloodwellChargesConsumed",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "BloodwellChargesConsumed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Flask charges consumed for Bloodwell:",
+      "name": "bloodwellChargesConsumed",
+      "show_all": "everywhere",
+      "tooltip": "Bloodwell grants 1% of Damage as Extra Physical Damage per 10 Flask charges consumed.\nIf not specified, the Flask is assumed to be used at maximum charges.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Bloodwell"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
           "amount": null,
           "enemy": false,
           "modifier": {
@@ -10706,6 +10750,46 @@
         {
           "kind": "ifCond",
           "values": ["UsedVaalSkillRecently"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:UsedGlorySkillInPast20Sec",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Used a Glory Skill in the past 20s?",
+      "name": "conditionUsedGlorySkillInPast20Sec",
+      "show_all": "configurationTab",
+      "tooltip": "You will automatically be considered to have used a Skill that Requires Glory in the past 20 seconds\nif your main skill requires Glory or your Banner is planted,\nbut you can use this option to force it if necessary.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["UsedGlorySkillInPast20Sec"]
         }
       ],
       "zero_applies": false

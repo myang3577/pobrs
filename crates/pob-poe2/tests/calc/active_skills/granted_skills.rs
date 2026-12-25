@@ -401,7 +401,7 @@ fn equipped_weapons_grant_default_attacks_from_game_data() -> Result<(), String>
     let (tree, constants) = tree_and_constants(&[])?;
     let attack = |id: &str| skill_def(id, Some(1.0), &["Attack"], &["attack"], &json!([]));
     let buckler_base = json!({
-        "name": "Leather Buckler", "item_type": "Shield", "sub_type": "Evasion",
+        "name": "Leather Buckler", "item_type": "Buckler", "sub_type": "Evasion",
         "tags": ["shield", "buckler"], "implicit_mod_types": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "granted_skills_have_no_reservation": false,

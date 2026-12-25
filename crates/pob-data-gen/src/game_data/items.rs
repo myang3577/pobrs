@@ -109,6 +109,8 @@ pub struct BaseItemDef {
     pub sub_type: Option<String>,
     /// Maximum number of sockets.
     pub socket_limit: Option<u32>,
+    /// Number of jewel sockets of the base. Only the `PoE` 2 Bejewelled bases have one.
+    pub jewel_socket_limit: Option<u32>,
     /// Sorted item tags.
     pub tags: Vec<String>,
     /// `PoE` 1 influence tag map (for example `shaper -> ring_shaper`).
@@ -220,7 +222,16 @@ fn quality_line_modifiers(line: &str) -> Option<&str> {
     line.strip_prefix("Quality (")?.strip_suffix(" Modifiers)")
 }
 
+/// The item types of shields. `PoE` 2 has an item type for each kind of shield.
+pub const SHIELD_TYPES: [&str; 5] = ["Shield", "Buckler", "Targe", "Crest Shield", "Tower Shield"];
+
 impl BaseItemDef {
+    /// Whether the base is a shield.
+    #[must_use]
+    pub fn is_shield(&self) -> bool {
+        SHIELD_TYPES.contains(&self.item_type.as_str())
+    }
+
     /// Returns `true` when this base comes before `other` as the default of a shared name. Visible
     /// bases come first, then the lowest required level, then the lowest id.
     pub(super) fn is_default_over(&self, other: &Self) -> bool {

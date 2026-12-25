@@ -45,8 +45,9 @@ fn increased_trap_damage_applies_to_the_damage_of_a_thrown_trap() -> Result<(), 
     let base = damage(&[])?;
     assert!(base > 0.0);
     let doubled = damage(&["100% increased Trap Damage"])?;
+    // The damage of each hit is rounded.
     assert!(
-        (doubled - base * 2.0).abs() <= base * 0.01,
+        (doubled - base * 2.0).abs() <= base * 0.02,
         "{doubled} {base}"
     );
     Ok(())

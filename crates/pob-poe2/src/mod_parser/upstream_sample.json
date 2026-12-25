@@ -163,7 +163,7 @@
   },
   {
     "line": "11% increased Damage with Quarterstaves",
-    "mods": [{ "name": "Damage", "type": "INC", "value": 11, "flags": 2097156 }]
+    "mods": [{ "name": "Damage", "type": "INC", "value": 11, "flags": 536870916 }]
   },
   {
     "line": "12% increased Crossbow Reload Speed",
@@ -296,7 +296,7 @@
   },
   {
     "line": "3% increased Attack Speed with Quarterstaves",
-    "mods": [{ "name": "Speed", "type": "INC", "value": 3, "flags": 2097157 }]
+    "mods": [{ "name": "Speed", "type": "INC", "value": 3, "flags": 536870917 }]
   },
   {
     "line": "3% increased Curse Duration per 10 Tribute",
@@ -892,7 +892,7 @@
         "name": "EnemyKnockbackChance",
         "type": "BASE",
         "value": 100,
-        "flags": 2097152,
+        "flags": 536870912,
         "tags": [{ "type": "Condition", "var": "CriticalStrike" }]
       }
     ]

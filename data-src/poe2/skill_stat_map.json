@@ -1229,13 +1229,22 @@
             "var": "DualWielding"
           }
         ]
-      },
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "active_skill_damage_tick_interval_ms": {
+    "mods": [
       {
         "name": "SkillData",
         "mod_type": "LIST",
         "value": {
-          "key": "doubleHitsWhenDualWielding",
-          "value": true
+          "key": "hitTimeOverride"
         },
         "flags": 0,
         "keyword_flags": 0,
@@ -1243,7 +1252,7 @@
       }
     ],
     "groups": [],
-    "div": null,
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -2262,6 +2271,24 @@
     "base": null,
     "skill_flag": null
   },
+  "additive_modifiers_to_light_radius_also_apply_to_area_of_effect": {
+    "mods": [
+      {
+        "name": "LightRadiusAppliesToAreaOfEffect",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": 100,
+    "base": null,
+    "skill_flag": null
+  },
   "additive_thorns_damage_modifiers_apply_to_attack_damage": {
     "mods": [
       {
@@ -2271,6 +2298,52 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "ailment_bearer_elemental_damage_+%_final": {
+    "mods": [
+      {
+        "name": "ElementalDamage",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "type": "Condition",
+            "var": "Unbound"
+          },
+          {
+            "effectName": "Unbound Avatar",
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
+      },
+      {
+        "name": "AllDamageContributesToElementalAilments",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "type": "Condition",
+            "var": "Unbound"
+          },
+          {
+            "effectName": "Unbound Avatar",
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -2839,6 +2912,26 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "archon_of_chayula_tornado_attack_interval_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -3669,6 +3762,26 @@
     "base": null,
     "skill_flag": null
   },
+  "base_aggravate_bleeding_on_attack_hit_chance_%": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "aggravateBleedingOnHitChance"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "base_ailment_damage_+%": {
     "mods": [
       {
@@ -3839,7 +3952,7 @@
   "base_cannot_apply_parried": {
     "mods": [
       {
-        "name": "CannotParry",
+        "name": "Condition:CannotParry",
         "mod_type": "FLAG",
         "value": true,
         "flags": 0,
@@ -5679,6 +5792,25 @@
         ]
       },
       {
+        "name": "CannotEvade",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectCond": "ParryActive",
+            "effectName": "Parry Debuff",
+            "effectType": "Debuff",
+            "type": "GlobalEffect"
+          },
+          {
+            "type": "Condition",
+            "var": "Effective"
+          }
+        ]
+      },
+      {
         "name": "SkillData",
         "mod_type": "LIST",
         "value": {
@@ -5694,7 +5826,13 @@
         "value": true,
         "flags": 0,
         "keyword_flags": 0,
-        "tags": []
+        "tags": [
+          {
+            "neg": true,
+            "type": "Condition",
+            "var": "CannotParry"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -6261,6 +6399,33 @@
       {
         "mods": [
           {
+            "name": "CannotEvade",
+            "mod_type": "FLAG",
+            "value": true,
+            "flags": 0,
+            "keyword_flags": 0,
+            "tags": [
+              {
+                "effectCond": "ParryActive",
+                "effectName": "Parry Debuff",
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ]
+          }
+        ],
+        "div": null,
+        "mult": null,
+        "value": 1,
+        "base": null
+      },
+      {
+        "mods": [
+          {
             "name": "SkillData",
             "mod_type": "LIST",
             "value": {
@@ -6285,7 +6450,13 @@
             "value": true,
             "flags": 0,
             "keyword_flags": 0,
-            "tags": []
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "CannotParry"
+              }
+            ]
           }
         ],
         "div": null,
@@ -6744,6 +6915,46 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "batwing_brume_batstorm_hit_interval_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "blade_pillar_beam_frequency_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -10242,6 +10453,27 @@
     "base": null,
     "skill_flag": null
   },
+  "display_skill_hits_with_both_weapons_when_dual_wielding": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "doubleHitsWhenDualWielding",
+          "value": true
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "display_skill_minions_level_is_corpse_level": {
     "mods": [
       {
@@ -12478,6 +12710,46 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "lightning_storm_hit_frequency_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "lightning_storm_hit_prevention_duration_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "maxHitRatePerEnemy"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -16799,15 +17071,6 @@
     "base": null,
     "skill_flag": null
   },
-  "quality_display_active_skill_base_area_of_effect_radius_is_gem": {
-    "mods": [],
-    "groups": [],
-    "div": null,
-    "mult": null,
-    "value": null,
-    "base": null,
-    "skill_flag": null
-  },
   "quality_display_active_skill_base_secondary_area_of_effect_radius_is_gem": {
     "mods": [],
     "groups": [],
@@ -16881,15 +17144,6 @@
     "skill_flag": null
   },
   "quality_display_base_number_of_crossbow_bolts_is_gem": {
-    "mods": [],
-    "groups": [],
-    "div": null,
-    "mult": null,
-    "value": null,
-    "base": null,
-    "skill_flag": null
-  },
-  "quality_display_base_number_of_projectiles_is_gem": {
     "mods": [],
     "groups": [],
     "div": null,
@@ -17191,6 +17445,26 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "sand_disk_hit_frequency_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -17999,27 +18273,6 @@
     "base": null,
     "skill_flag": null
   },
-  "skill_double_hits_when_dual_wielding": {
-    "mods": [
-      {
-        "name": "SkillData",
-        "mod_type": "LIST",
-        "value": {
-          "key": "doubleHitsWhenDualWielding",
-          "value": true
-        },
-        "flags": 0,
-        "keyword_flags": 0,
-        "tags": []
-      }
-    ],
-    "groups": [],
-    "div": null,
-    "mult": null,
-    "value": null,
-    "base": null,
-    "skill_flag": null
-  },
   "skill_effect_duration_+%": {
     "mods": [
       {
@@ -18608,6 +18861,26 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "solar_orb_base_pulse_frequency_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -19969,6 +20242,24 @@
             "type": "PerStat"
           }
         ]
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "support_blasphemy_curse_effect_+%_final": {
+    "mods": [
+      {
+        "name": "CurseEffect",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
       }
     ],
     "groups": [],
@@ -21895,6 +22186,26 @@
     "base": null,
     "skill_flag": null
   },
+  "twister_hit_interval_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "unique_cospris_malice_cold_spells_triggered": {
     "mods": [
       {
@@ -21996,6 +22307,26 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "voltaic_barrier_damage_interval_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,
@@ -22254,6 +22585,26 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "world_cutter_sand_hit_frequency_ms": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "hitTimeOverride"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 1000,
     "mult": null,
     "value": null,
     "base": null,

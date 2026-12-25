@@ -40,8 +40,8 @@ pub use config_options::{
 #[cfg(feature = "game-files")]
 pub use item_tables::dispatch_item_tables_cli;
 pub use items::{
-    ArmorStats, BaseItemDef, CatalystDef, FlaskStats, ItemTypeDef, PlannerModOrder, TinctureStats,
-    WeaponStats, WeaponTypeDef,
+    ArmorStats, BaseItemDef, CatalystDef, FlaskStats, ItemTypeDef, PlannerModOrder, SHIELD_TYPES,
+    TinctureStats, WeaponStats, WeaponTypeDef,
 };
 use items::{BaseNames, check_catalysts, check_weapon_types, index_bases};
 use jewels::check_jewel_radii;
@@ -218,8 +218,8 @@ pub struct GameDataBundle {
     /// Jewel radii of the client in upstream `data.jewelRadii` order, with
     /// `PassiveTreeJewelDistanceMultiplier` applied.
     pub jewel_radii: Vec<JewelRadiusDef>,
-    /// Weapon types by item type (`data.weaponTypeInfo`). `PoE` 2 also has the `Warstaff` sub type,
-    /// which monsters wield.
+    /// Weapon types by item type (`data.weaponTypeInfo`). `PoE` 2 also has the types that
+    /// only monsters wield.
     pub weapon_types: BTreeMap<String, WeaponTypeDef>,
     /// The item classes of the bases of each item type, with their flags.
     pub item_types: BTreeMap<String, ItemTypeDef>,

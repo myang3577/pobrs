@@ -132,9 +132,18 @@
       "variety_id": "Metadata/Monsters/Monsters/CorpseBeetlePlayerSummoned",
       "limit": "BeetleLimit"
     },
-    { "id": "WaterDjinn", "variety_id": "Metadata/Monsters/MarakethWaterDjinn/WaterDjinn" },
-    { "id": "FireDjinn", "variety_id": "Metadata/Monsters/MarakethTimeDjinn/FireDjinn" },
-    { "id": "SandDjinn", "variety_id": "Metadata/Monsters/MarakethSamdDjinn/SandDjinn" },
+    {
+      "id": "WaterDjinn",
+      "variety_id": "Metadata/Monsters/MarakethWaterDjinn/WaterDjinn"
+    },
+    {
+      "id": "FireDjinn",
+      "variety_id": "Metadata/Monsters/MarakethTimeDjinn/FireDjinn"
+    },
+    {
+      "id": "SandDjinn",
+      "variety_id": "Metadata/Monsters/MarakethSamdDjinn/SandDjinn"
+    },
     {
       "id": "MistRaven",
       "variety_id": "Metadata/Monsters/Daemon/TangmazuRavensDaemon/TangmazuRavensDaemon",
@@ -166,6 +175,11 @@
       "id": "Wardbound",
       "variety_id": "Metadata/Monsters/LeagueExpeditionNew/PlayerSummoned/WardboundMinionPlayerSummoned",
       "limit": "WardboundLimit"
+    },
+    {
+      "id": "SkitteringStone",
+      "variety_id": "Metadata/Monsters/Bugbot/BugbotRockyNoEmergePlayerSummoned",
+      "limit": "ActiveSkitteringStoneLimit"
     }
   ]
 }

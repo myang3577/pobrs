@@ -122,13 +122,9 @@ pub(super) fn is_craft_table(game: Game, source: AffixSource) -> bool {
 }
 
 /// Returns true when the item types of `affix` allow `base`.
-pub(super) fn allows_base(game: Game, affix: &ItemAffixDef, base: &BaseItemDef) -> bool {
+pub(super) fn allows_base(affix: &ItemAffixDef, base: &BaseItemDef) -> bool {
     let sub_type = base.sub_type.as_deref();
-    // PoE 2 lists quarterstaves by their sub type.
-    let item_type = match (game, base.item_type.as_str(), sub_type) {
-        (Game::Poe2, "Staff", Some(sub_type)) => sub_type,
-        (_, item_type, _) => item_type,
-    };
+    let item_type = base.item_type.as_str();
     let rapier = base.tags.iter().any(|tag| tag == "rapier");
     affix.allowed_types.iter().any(|allowed| {
         allowed == item_type

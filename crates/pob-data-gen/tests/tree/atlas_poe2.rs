@@ -107,11 +107,11 @@ fn poe2_atlas_tree_has_seven_trees_with_their_budgets() -> Result<(), Box<dyn Er
 fn poe2_atlas_choice_nodes_are_the_keystones() -> Result<(), String> {
     let atlas = atlas()?;
     let choices: Vec<_> = atlas.choice_nodes().collect();
-    assert_eq!(choices.len(), 47);
+    assert_eq!(choices.len(), 48);
     assert!(choices.iter().all(|node| node.kind == NodeKind::Keystone));
     assert_eq!(
         atlas.tree.count_kind(NodeKind::Keystone),
-        47,
+        48,
         "every keystone is a choice node"
     );
     let rift = atlas.tree.node(63846).ok_or("no Tear Open the Rift")?;

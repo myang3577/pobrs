@@ -58,7 +58,7 @@ special_lines! {
         "quarterstaff skills that consume power charges count as consuming an additional power charge" => [
             base("Multiplier:ExtraConsumablePowerCharges", 1.0)
                 .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("UsingStaff")),
+                .with_tag(condition("UsingQuarterstaff")),
         ],
         "leftmost (%d+) magic utility flasks constantly apply their flask effects to you" => [
             base("ActiveMagicUtilityFlasks", c.num(1)),

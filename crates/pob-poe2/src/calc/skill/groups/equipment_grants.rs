@@ -117,23 +117,14 @@ struct Hand<'a> {
 impl Hand<'_> {
     fn class(&self) -> &str {
         let base = self.base;
-        if base.item_type == "Shield" {
-            return [
-                ("buckler", "Buckler"),
-                ("targe", "Targe"),
-                ("crest", "CrestShield"),
-            ]
-            .into_iter()
-            .find_map(|(tag, class)| base.tags.iter().any(|value| value == tag).then_some(class))
-            .unwrap_or("TowerShield");
+        match base.item_type.as_str() {
+            "Crest Shield" => "CrestShield",
+            "Tower Shield" => "TowerShield",
+            "Quarterstaff" => "Warstaff",
+            "Trap" => "TrapTool",
+            item_type if base.weapon.is_some() || base.is_shield() => item_type,
+            _ => "Unarmed",
         }
-        if base.item_type == "Trap" {
-            return "TrapTool";
-        }
-        if base.weapon.is_some() {
-            return base.sub_type.as_deref().unwrap_or(&base.item_type);
-        }
-        "Unarmed"
     }
 }
 
@@ -221,7 +212,7 @@ fn default_ids<'a>(
         display.apply(&mut main_ids, data);
     }
     let off_display = off.and_then(|hand| hand.skill.as_ref());
-    if off.is_some_and(|hand| hand.base.item_type == "Shield") {
+    if off.is_some_and(|hand| hand.base.is_shield()) {
         off_ids.clear();
         if let Some(display) = off_display.filter(|display| !display.disabled) {
             off_ids.push(&display.display.skill_id);

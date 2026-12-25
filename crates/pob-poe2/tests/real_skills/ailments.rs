@@ -11,10 +11,12 @@ const UNEQUAL_DAGGERS: [(&str, &str); 2] = [
 
 #[test]
 fn full_dps_adds_the_weaker_hand_of_dual_wield_necrotic_poison() -> Result<(), String> {
-    let out = Build::new(&[Group::new(&[("Cobra Lash", 20)]).in_full_dps(2)])
-        .items(&UNEQUAL_DAGGERS)
-        .custom_mods(&["100% chance to Poison on Hit"])
-        .calculate()?;
+    let out = Build::new(&[Group::new(&[("Viper's Bite", 20)])
+        .stat_set(2)
+        .in_full_dps(2)])
+    .items(&UNEQUAL_DAGGERS)
+    .custom_mods(&["100% chance to Poison on Hit"])
+    .calculate()?;
     assert!(num(&out, "PoisonStacksMax")?.is_infinite());
     let main = num(&out, "MainHand.PoisonDPS")?;
     let off = num(&out, "OffHand.PoisonDPS")?;
@@ -100,7 +102,7 @@ fn explosive_spear_ignites_only_with_its_frenzy_charged_fake_hit() -> Result<(),
 
 #[test]
 fn necrotic_poison_ignores_the_configured_poison_stacks_in_its_breakdown() -> Result<(), String> {
-    let out = Build::new(&[Group::new(&[("Cobra Lash", 20)])])
+    let out = Build::new(&[Group::new(&[("Viper's Bite", 20)]).stat_set(2)])
         .items(&UNEQUAL_DAGGERS[..1])
         .custom_mods(&["100% chance to Poison on Hit"])
         .config(r#"<Input name="multiplierPoisonOnEnemy" number="4"/>"#)

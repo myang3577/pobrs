@@ -1,6 +1,6 @@
 {
   "game": "poe2",
-  "client_build": 334416,
+  "client_build": 335043,
   "bases": {
     "Metadata/Items/Amulets/FourAmulet1": "items/Amulets/Basetypes/CrimsonAmulet.webp",
     "Metadata/Items/Amulets/FourAmulet10": "items/Amulets/Basetypes/GoldAmulet.webp",
@@ -29,6 +29,8 @@
     "Metadata/Items/Amulets/FourAmuletUnique1VerisiumUnique2": "items/Amulets/Basetypes/BloodstoneAmulet.webp",
     "Metadata/Items/Amulets/FourAmuletUnique1VerisiumUnique3": "items/Amulets/Basetypes/BloodstoneAmulet.webp",
     "Metadata/Items/Amulets/FourAmuletUnique2": "items/Amulets/Basetypes/BloodstoneAmulet.webp",
+    "Metadata/Items/Amulets/FourAmuletVampire1": "items/Amulets/RogueExileAmulet1.webp",
+    "Metadata/Items/Amulets/FourAmuletVampire2": "items/Amulets/RogueExileAmulet2.webp",
     "Metadata/Items/Archnemesis/ArchnemesisMod": "items/Rings/Ring1.webp",
     "Metadata/Items/Armours/BodyArmours/BodyDemigods1": "items/Armours/BodyArmours/DemigodsArmour.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDemigod": "items/Armours/BodyArmours/Basetypes/BodyStr01.webp",
@@ -53,6 +55,7 @@
     "Metadata/Items/Armours/BodyArmours/FourBodyDex15VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyDex15.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDex1Verisium": "items/Armours/BodyArmours/Basetypes/BodyDex01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDex1VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyDex01.webp",
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex1VerisiumUnique2": "items/Armours/BodyArmours/Basetypes/BodyDex01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDex2": "items/Armours/BodyArmours/Basetypes/BodyDex02.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDex2Cruel": "items/Armours/BodyArmours/Basetypes/BodyDex02.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDex2Verisium": "items/Armours/BodyArmours/Basetypes/BodyDex02.webp",
@@ -141,6 +144,7 @@
     "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8Endgame": "items/Armours/BodyArmours/Basetypes/BodyDexInt08.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8EndgameVerisium": "items/Armours/BodyArmours/Basetypes/BodyDexInt08.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8Verisium": "items/Armours/BodyArmours/Basetypes/BodyDexInt08.webp",
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyDexInt08.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDexInt9": "items/Armours/BodyArmours/Basetypes/BodyDexInt09.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDexInt9Verisium": "items/Armours/BodyArmours/Basetypes/BodyDexInt09.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyDexIntGamble": "items/Armours/BodyArmours/Basetypes/BodyDexInt02.webp",
@@ -212,6 +216,7 @@
     "Metadata/Items/Armours/BodyArmours/FourBodyStr10Endgame": "items/Armours/BodyArmours/Basetypes/BodyStr10.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStr10EndgameVerisium": "items/Armours/BodyArmours/Basetypes/BodyStr10.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStr10Verisium": "items/Armours/BodyArmours/Basetypes/BodyStr10.webp",
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr10VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyStr10.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStr11": "items/Armours/BodyArmours/Basetypes/BodyStr11.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStr11Verisium": "items/Armours/BodyArmours/Basetypes/BodyStr11.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStr12": "items/Armours/BodyArmours/Basetypes/BodyStr12.webp",
@@ -265,6 +270,7 @@
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex1": "items/Armours/BodyArmours/Basetypes/BodyStrDex01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10": "items/Armours/BodyArmours/Basetypes/BodyStrDex10.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10Verisium": "items/Armours/BodyArmours/Basetypes/BodyStrDex10.webp",
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyStrDex10.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex11": "items/Armours/BodyArmours/Basetypes/BodyStrDex11.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex11Verisium": "items/Armours/BodyArmours/Basetypes/BodyStrDex11.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex11VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyStrDex11.webp",
@@ -322,6 +328,7 @@
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex8VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyStrDex08.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex9": "items/Armours/BodyArmours/Basetypes/BodyStrDex09.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex9Verisium": "items/Armours/BodyArmours/Basetypes/BodyStrDex09.webp",
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex9VerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyStrDex09.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexGamble": "items/Armours/BodyArmours/Basetypes/BodyStrDex01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt1": "items/Armours/BodyArmours/Basetypes/BodyStr01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt1Verisium": "items/Armours/BodyArmours/Basetypes/BodyStr01.webp",
@@ -346,6 +353,7 @@
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexIntBaseVerisium": "items/Armours/BodyArmours/Basetypes/BodyStr01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexIntBaseVerisiumUnique1": "items/Armours/BodyArmours/Basetypes/BodyStr01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexUnique1": "items/Armours/BodyArmours/Basetypes/BodyStrDex02.webp",
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDexVerisium1Unique1": "items/Armours/BodyArmours/Basetypes/BodyStrDex02.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrGamble": "items/Armours/BodyArmours/Basetypes/BodyStr01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrInt1": "items/Armours/BodyArmours/Basetypes/BodyIntStr01.webp",
     "Metadata/Items/Armours/BodyArmours/FourBodyStrInt10": "items/Armours/BodyArmours/Basetypes/BodyIntStr10.webp",
@@ -450,6 +458,7 @@
     "Metadata/Items/Armours/Boots/FourBootsDexInt1Endgame": "items/Armours/Boots/Basetypes/BootsDexInt01.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexInt1EndgameVerisium": "items/Armours/Boots/Basetypes/BootsDexInt01.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexInt1Verisium": "items/Armours/Boots/Basetypes/BootsDexInt01.webp",
+    "Metadata/Items/Armours/Boots/FourBootsDexInt1VerisiumUnique1": "items/Armours/Boots/Basetypes/BootsDexInt01.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexInt2": "items/Armours/Boots/Basetypes/BootsDexInt02.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexInt2Cruel": "items/Armours/Boots/Basetypes/BootsDexInt02.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexInt2Endgame": "items/Armours/Boots/Basetypes/BootsDexInt02.webp",
@@ -474,6 +483,7 @@
     "Metadata/Items/Armours/Boots/FourBootsDexInt6Verisium": "items/Armours/Boots/Basetypes/BootsDexInt06.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexIntGamble": "items/Armours/Boots/Basetypes/BootsDexInt01.webp",
     "Metadata/Items/Armours/Boots/FourBootsDexUnique1": "items/Armours/Boots/Basetypes/BootsDex08.webp",
+    "Metadata/Items/Armours/Boots/FourBootsDexUnique1VerisiumUnique1": "items/Armours/Boots/Basetypes/BootsDex08.webp",
     "Metadata/Items/Armours/Boots/FourBootsInt1": "items/Armours/Boots/Basetypes/BootsInt01.webp",
     "Metadata/Items/Armours/Boots/FourBootsInt1Verisium": "items/Armours/Boots/Basetypes/BootsInt01.webp",
     "Metadata/Items/Armours/Boots/FourBootsInt1VerisiumUnique1": "items/Armours/Boots/Basetypes/BootsInt01.webp",
@@ -541,8 +551,10 @@
     "Metadata/Items/Armours/Boots/FourBootsStr6Endgame": "items/Armours/Boots/Basetypes/BootsStr06.webp",
     "Metadata/Items/Armours/Boots/FourBootsStr6EndgameVerisium": "items/Armours/Boots/Basetypes/BootsStr06.webp",
     "Metadata/Items/Armours/Boots/FourBootsStr6Verisium": "items/Armours/Boots/Basetypes/BootsStr06.webp",
+    "Metadata/Items/Armours/Boots/FourBootsStr6VerisiumUnique1": "items/Armours/Boots/Basetypes/BootsStr06.webp",
     "Metadata/Items/Armours/Boots/FourBootsStr7": "items/Armours/Boots/Basetypes/BootsStr07.webp",
     "Metadata/Items/Armours/Boots/FourBootsStr7Verisium": "items/Armours/Boots/Basetypes/BootsStr07.webp",
+    "Metadata/Items/Armours/Boots/FourBootsStr7VerisiumUnique1": "items/Armours/Boots/Basetypes/BootsStr07.webp",
     "Metadata/Items/Armours/Boots/FourBootsStr8": "items/Armours/Boots/Basetypes/BootsStr08.webp",
     "Metadata/Items/Armours/Boots/FourBootsStr8Verisium": "items/Armours/Boots/Basetypes/BootsStr08.webp",
     "Metadata/Items/Armours/Boots/FourBootsStrDex1": "items/Armours/Boots/Basetypes/BootsStrDex01.webp",
@@ -573,6 +585,7 @@
     "Metadata/Items/Armours/Boots/FourBootsStrDex5Verisium": "items/Armours/Boots/Basetypes/BootsStrDex05.webp",
     "Metadata/Items/Armours/Boots/FourBootsStrDex6": "items/Armours/Boots/Basetypes/BootsStrDex06.webp",
     "Metadata/Items/Armours/Boots/FourBootsStrDex6Verisium": "items/Armours/Boots/Basetypes/BootsStrDex06.webp",
+    "Metadata/Items/Armours/Boots/FourBootsStrDex6VerisiumUnique1": "items/Armours/Boots/Basetypes/BootsStrDex06.webp",
     "Metadata/Items/Armours/Boots/FourBootsStrDexGamble": "items/Armours/Boots/Basetypes/BootsStrDex01.webp",
     "Metadata/Items/Armours/Boots/FourBootsStrDexInt1": "items/Armours/Boots/Basetypes/BootsStr01.webp",
     "Metadata/Items/Armours/Boots/FourBootsStrDexInt1Verisium": "items/Armours/Boots/Basetypes/BootsStr01.webp",
@@ -714,6 +727,7 @@
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt3EndgameVerisium": "items/Armours/Gloves/Basetypes/GlovesDexInt03.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt3Verisium": "items/Armours/Gloves/Basetypes/GlovesDexInt03.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt3VerisiumUnique1": "items/Armours/Gloves/Basetypes/GlovesDexInt03.webp",
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt3VerisiumUnique2": "items/Armours/Gloves/Basetypes/GlovesDexInt03.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt4": "items/Armours/Gloves/Basetypes/GlovesDexInt04.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt4Endgame": "items/Armours/Gloves/Basetypes/GlovesDexInt04.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt4EndgameVerisium": "items/Armours/Gloves/Basetypes/GlovesDexInt04.webp",
@@ -802,6 +816,7 @@
     "Metadata/Items/Armours/Gloves/FourGlovesStr7VerisiumUnique1": "items/Armours/Gloves/Basetypes/GlovesStr07.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesStr8": "items/Armours/Gloves/Basetypes/GlovesStr08.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesStr8Verisium": "items/Armours/Gloves/Basetypes/GlovesStr08.webp",
+    "Metadata/Items/Armours/Gloves/FourGlovesStr8VerisiumUnique1": "items/Armours/Gloves/Basetypes/GlovesStr08.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesStrDex1": "items/Armours/Gloves/Basetypes/GlovesStrDex01.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesStrDex1Cruel": "items/Armours/Gloves/Basetypes/GlovesStrDex01.webp",
     "Metadata/Items/Armours/Gloves/FourGlovesStrDex1Endgame": "items/Armours/Gloves/Basetypes/GlovesStrDex01.webp",
@@ -952,6 +967,7 @@
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt6VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetDexInt06.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt7": "items/Armours/Helmets/Basetypes/HelmetDexInt07.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt7Verisium": "items/Armours/Helmets/Basetypes/HelmetDexInt07.webp",
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt7VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetDexInt07.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt8": "items/Armours/Helmets/Basetypes/HelmetDexInt08.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt8Verisium": "items/Armours/Helmets/Basetypes/HelmetDexInt08.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt8VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetDexInt08.webp",
@@ -1007,6 +1023,7 @@
     "Metadata/Items/Armours/Helmets/FourHelmetStr1": "items/Armours/Helmets/Basetypes/HelmetStr01.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStr10": "items/Armours/Helmets/Basetypes/HelmetStr10.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStr10Verisium": "items/Armours/Helmets/Basetypes/HelmetStr10.webp",
+    "Metadata/Items/Armours/Helmets/FourHelmetStr10VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetStr10.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStr11": "items/Armours/Helmets/Basetypes/HelmetStr11.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStr11Verisium": "items/Armours/Helmets/Basetypes/HelmetStr11.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStr1Cruel": "items/Armours/Helmets/Basetypes/HelmetStr01.webp",
@@ -1080,6 +1097,7 @@
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex6Endgame": "items/Armours/Helmets/Basetypes/HelmetStrDex06.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex6EndgameVerisium": "items/Armours/Helmets/Basetypes/HelmetStrDex06.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex6Verisium": "items/Armours/Helmets/Basetypes/HelmetStrDex06.webp",
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex6VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetStrDex06.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex7": "items/Armours/Helmets/Basetypes/HelmetStrDex07.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex7Verisium": "items/Armours/Helmets/Basetypes/HelmetStrDex07.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex7VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetStrDex07.webp",
@@ -1129,6 +1147,7 @@
     "Metadata/Items/Armours/Helmets/FourHelmetStrInt6VerisiumUnique3": "items/Armours/Helmets/Basetypes/HelmetIntStr06.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrInt7": "items/Armours/Helmets/Basetypes/HelmetIntStr07.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrInt7Verisium": "items/Armours/Helmets/Basetypes/HelmetIntStr07.webp",
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt7VerisiumUnique1": "items/Armours/Helmets/Basetypes/HelmetIntStr07.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrInt8": "items/Armours/Helmets/Basetypes/HelmetIntStr08.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrInt8Verisium": "items/Armours/Helmets/Basetypes/HelmetIntStr08.webp",
     "Metadata/Items/Armours/Helmets/FourHelmetStrIntGamble": "items/Armours/Helmets/Basetypes/HelmetIntStr01.webp",
@@ -1188,6 +1207,7 @@
     "Metadata/Items/Armours/Shields/FourShieldDex9Endgame": "items/Offhand/Shields/Buckler09.webp",
     "Metadata/Items/Armours/Shields/FourShieldDex9EndgameVerisium": "items/Offhand/Shields/Buckler09.webp",
     "Metadata/Items/Armours/Shields/FourShieldDex9Verisium": "items/Offhand/Shields/Buckler09.webp",
+    "Metadata/Items/Armours/Shields/FourShieldDex9VerisiumUnique1": "items/Offhand/Shields/Buckler09.webp",
     "Metadata/Items/Armours/Shields/FourShieldDexGamble": "items/Offhand/Shields/Buckler01.webp",
     "Metadata/Items/Armours/Shields/FourShieldStr1": "items/Offhand/Shields/Tower01.webp",
     "Metadata/Items/Armours/Shields/FourShieldStr10": "items/Offhand/Shields/Tower10.webp",
@@ -1299,6 +1319,7 @@
     "Metadata/Items/Armours/Shields/FourShieldStrInt10Verisium": "items/Offhand/Shields/Crest10.webp",
     "Metadata/Items/Armours/Shields/FourShieldStrInt11": "items/Offhand/Shields/Crest11.webp",
     "Metadata/Items/Armours/Shields/FourShieldStrInt11Verisium": "items/Offhand/Shields/Crest11.webp",
+    "Metadata/Items/Armours/Shields/FourShieldStrInt11VerisiumUnique1": "items/Offhand/Shields/Crest11.webp",
     "Metadata/Items/Armours/Shields/FourShieldStrInt1Cruel": "items/Offhand/Shields/Crest01.webp",
     "Metadata/Items/Armours/Shields/FourShieldStrInt1Verisium": "items/Offhand/Shields/Crest01.webp",
     "Metadata/Items/Armours/Shields/FourShieldStrInt1VerisiumUnique1": "items/Offhand/Shields/Crest01.webp",
@@ -1526,6 +1547,8 @@
     "Metadata/Items/Currency/CurrencyBreachUpgradeUniqueLightning": "items/Currency/Breach/BreachUpgraderLightning.webp",
     "Metadata/Items/Currency/CurrencyBreachUpgradeUniquePhysical": "items/Currency/Breach/BreachUpgraderPhysical.webp",
     "Metadata/Items/Currency/CurrencyConflictOrb": "items/Currency/ConflictOrbRank1.webp",
+    "Metadata/Items/Currency/CurrencyConquerorsBloodboundEssence": "items/Currency/Essence/BloodboundEssence.webp",
+    "Metadata/Items/Currency/CurrencyConquerorsSanguarEssence": "items/Currency/Essence/SanguarEssence.webp",
     "Metadata/Items/Currency/CurrencyConvertStrongboxToNormal": "items/Currency/CurrencyConvertToNormal.webp",
     "Metadata/Items/Currency/CurrencyConvertToNormal": "items/Currency/CurrencyConvertToNormal.webp",
     "Metadata/Items/Currency/CurrencyCorrupt": "items/Currency/CurrencyVaal.webp",
@@ -2719,6 +2742,7 @@
     "Metadata/Items/Gem/SupportGemTireless": "items/Gems/New/NewSupport/TirelessSupportGem.webp",
     "Metadata/Items/Gem/SupportGemTitanicArrows": "items/Gems/New/NewSupport/TitanicArrowsSupportGem.webp",
     "Metadata/Items/Gem/SupportGemTotemicAegis": "items/Gems/New/NewSupport/BlankRedSupportGem.webp",
+    "Metadata/Items/Gem/SupportGemToxicResidue": "items/Gems/New/NewSupport/ToxicResidueSupportGem.webp",
     "Metadata/Items/Gem/SupportGemTremors": "items/Gems/New/NewSupport/UnstableEarthSupportGem.webp",
     "Metadata/Items/Gem/SupportGemTrickstersShard": "items/Gems/New/NewSupport/Lineage/TrickstersShard.webp",
     "Metadata/Items/Gem/SupportGemTulsAvalanche": "items/Gems/New/NewSupport/Lineage/TulsProgeny.webp",
@@ -3571,6 +3595,7 @@
     "Metadata/Items/Gems/SupportGemRuthless": "items/Gems/New/NewSupport/RuthlessSupportGem.webp",
     "Metadata/Items/Gems/SupportGemSandCoated": "items/Gems/New/NewSupport/SandReaveSupportGem.webp",
     "Metadata/Items/Gems/SupportGemSandstorm": "items/Gems/New/NewSupport/SandstormSupportGem.webp",
+    "Metadata/Items/Gems/SupportGemScatteredFragments": "items/Gems/New/NewSupport/ScatteredFragmentsSupportGem.webp",
     "Metadata/Items/Gems/SupportGemScattershot": "items/Gems/New/NewSupport/MultipleProjectilesSupportGem.webp",
     "Metadata/Items/Gems/SupportGemScattershotTwo": "items/Gems/New/NewSupport/MultipleProjectilesSupportGem.webp",
     "Metadata/Items/Gems/SupportGemScouringFlame": "items/Gems/New/NewSupport/ExpeditionScouringFlameGem.webp",
@@ -4332,6 +4357,8 @@
     "Metadata/Items/QuestItems/Gallows/Conquerors/MarakethCastleTreasuryKey": "items/QuestItems/FaustusLockboxKey.webp",
     "Metadata/Items/QuestItems/Gallows/Conquerors/PinnacleCastleTreasuryKey": "items/QuestItems/FaustusLockboxKey.webp",
     "Metadata/Items/QuestItems/Gallows/Conquerors/ReforgingHammer": "items/QuestItems/ReforgingHammer.webp",
+    "Metadata/Items/QuestItems/Gallows/Endgame/AbyssUnderworldBoatTokenLeftEye": "items/QuestItems/CoalescedEssence3.webp",
+    "Metadata/Items/QuestItems/Gallows/Endgame/AbyssUnderworldBoatTokenRightEye": "items/QuestItems/CoalescedEssence4.webp",
     "Metadata/Items/QuestItems/Gallows/Endgame/BreachPinnacleKey": "items/QuestItems/BreachlordSac.webp",
     "Metadata/Items/QuestItems/Gallows/Endgame/Breachstone": "items/Currency/Breach/Breachstone.webp",
     "Metadata/Items/QuestItems/Gallows/Endgame/ConquerorsEzomyteKeyQuest": "items/Currency/ConquerorsofWraeclast/SevirasFirstSignet.webp",
@@ -4625,6 +4652,7 @@
     "Metadata/Items/SoulCores/EmergentPossibility": "items/Currency/Expedition2/ExpeditionScienceAncientAugment.webp",
     "Metadata/Items/SoulCores/EmergentProtection": "items/Currency/Expedition2/ExpeditionValorAncientAugment.webp",
     "Metadata/Items/SoulCores/EmergentVigour": "items/Currency/Expedition2/ExpeditionReligionAncientAugment.webp",
+    "Metadata/Items/SoulCores/IdolBat": "items/Currency/TormentedSpiritSocketables/IdolofBat.webp",
     "Metadata/Items/SoulCores/IdolCorrupted1": "items/Currency/TormentedSpiritSocketables/RitualCorruptedIdol1.webp",
     "Metadata/Items/SoulCores/IdolCorrupted2": "items/Currency/TormentedSpiritSocketables/RitualCorruptedIdol2.webp",
     "Metadata/Items/SoulCores/IdolCorrupted3": "items/Currency/TormentedSpiritSocketables/RitualCorruptedIdol3.webp",
@@ -5011,6 +5039,9 @@
     "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger9Endgame": "items/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger09.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerGamble": "items/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger01.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerUnique1": "items/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger13.webp",
+    "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerVerisium1": "items/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger01.webp",
+    "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerVerisium2": "items/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger02.webp",
+    "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerVerisium8": "items/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger08.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Flails/FourFlail1": "items/Weapons/OneHandWeapons/Flails/Flail01.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Flails/FourFlail10": "items/Weapons/OneHandWeapons/Flails/Flail10.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Flails/FourFlail11": "items/Weapons/OneHandWeapons/Flails/Flail11.webp",
@@ -5165,6 +5196,9 @@
     "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSword9Endgame": "items/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword09.webp",
     "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordDemigod": "items/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword01.webp",
     "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordGamble": "items/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword01.webp",
+    "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordVerisium1a": "items/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword01.webp",
+    "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordVerisium1b": "items/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword01.webp",
+    "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordVerisium3": "items/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword03.webp",
     "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/StormBladeOneHand": "items/Weapons/OneHandWeapons/OneHandSwords/OneHandSwordStormBlade.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre1": "items/Weapons/OneHandWeapons/Scepters/Basetypes/Sceptre01.webp",
     "Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre10": "items/Weapons/OneHandWeapons/Scepters/Basetypes/Sceptre10.webp",
@@ -5275,6 +5309,7 @@
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowGamble": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow01.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowUnique1": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow06.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium1": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow01.webp",
+    "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium10": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow10.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium2a": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow02.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium2b": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow02.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium3": "items/Weapons/TwoHandWeapons/Crossbows/2HCrossbow03.webp",
@@ -5497,6 +5532,7 @@
     "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSwordVerisium3c": "items/Weapons/TwoHandWeapons/TwoHandSwords/Basetypes/2HSword03.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSwordVerisium3d": "items/Weapons/TwoHandWeapons/TwoHandSwords/Basetypes/2HSword03.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSwordVerisium6": "items/Weapons/TwoHandWeapons/TwoHandSwords/Basetypes/2HSword06.webp",
+    "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSwordVerisium6b": "items/Weapons/TwoHandWeapons/TwoHandSwords/Basetypes/2HSword06.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/StormBladeTwoHand": "items/Weapons/TwoHandWeapons/TwoHandSwords/TwoHandSwordStormBlade.webp",
     "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/TwoHandSwordDev": "items/Weapons/TwoHandWeapons/TwoHandSwords/TwoHandSword1.webp",
     "Metadata/items/Gems/SkillGemStaffConsecrate": "items/Gems/New/BlankGem.webp",
@@ -5612,6 +5648,14 @@
       "width": 1,
       "height": 1
     },
+    "Metadata/Items/Amulets/FourAmuletVampire1": {
+      "width": 1,
+      "height": 1
+    },
+    "Metadata/Items/Amulets/FourAmuletVampire2": {
+      "width": 1,
+      "height": 1
+    },
     "Metadata/Items/Archnemesis/ArchnemesisMod": {
       "width": 1,
       "height": 1
@@ -5705,6 +5749,10 @@
       "height": 3
     },
     "Metadata/Items/Armours/BodyArmours/FourBodyDex1VerisiumUnique1": {
+      "width": 2,
+      "height": 3
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex1VerisiumUnique2": {
       "width": 2,
       "height": 3
     },
@@ -6060,6 +6108,10 @@
       "width": 2,
       "height": 3
     },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8VerisiumUnique1": {
+      "width": 2,
+      "height": 3
+    },
     "Metadata/Items/Armours/BodyArmours/FourBodyDexInt9": {
       "width": 2,
       "height": 3
@@ -6344,6 +6396,10 @@
       "width": 2,
       "height": 3
     },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr10VerisiumUnique1": {
+      "width": 2,
+      "height": 3
+    },
     "Metadata/Items/Armours/BodyArmours/FourBodyStr11": {
       "width": 2,
       "height": 3
@@ -6553,6 +6609,10 @@
       "height": 3
     },
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10Verisium": {
+      "width": 2,
+      "height": 3
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10VerisiumUnique1": {
       "width": 2,
       "height": 3
     },
@@ -6784,6 +6844,10 @@
       "width": 2,
       "height": 3
     },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex9VerisiumUnique1": {
+      "width": 2,
+      "height": 3
+    },
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexGamble": {
       "width": 2,
       "height": 3
@@ -6877,6 +6941,10 @@
       "height": 3
     },
     "Metadata/Items/Armours/BodyArmours/FourBodyStrDexUnique1": {
+      "width": 2,
+      "height": 3
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDexVerisium1Unique1": {
       "width": 2,
       "height": 3
     },
@@ -7296,6 +7364,10 @@
       "width": 2,
       "height": 2
     },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt1VerisiumUnique1": {
+      "width": 2,
+      "height": 2
+    },
     "Metadata/Items/Armours/Boots/FourBootsDexInt2": {
       "width": 2,
       "height": 2
@@ -7389,6 +7461,10 @@
       "height": 2
     },
     "Metadata/Items/Armours/Boots/FourBootsDexUnique1": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexUnique1VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -7660,11 +7736,19 @@
       "width": 2,
       "height": 2
     },
+    "Metadata/Items/Armours/Boots/FourBootsStr6VerisiumUnique1": {
+      "width": 2,
+      "height": 2
+    },
     "Metadata/Items/Armours/Boots/FourBootsStr7": {
       "width": 2,
       "height": 2
     },
     "Metadata/Items/Armours/Boots/FourBootsStr7Verisium": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr7VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -7785,6 +7869,10 @@
       "height": 2
     },
     "Metadata/Items/Armours/Boots/FourBootsStrDex6Verisium": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex6VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -8352,6 +8440,10 @@
       "width": 2,
       "height": 2
     },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt3VerisiumUnique2": {
+      "width": 2,
+      "height": 2
+    },
     "Metadata/Items/Armours/Gloves/FourGlovesDexInt4": {
       "width": 2,
       "height": 2
@@ -8701,6 +8793,10 @@
       "height": 2
     },
     "Metadata/Items/Armours/Gloves/FourGlovesStr8Verisium": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr8VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -9304,6 +9400,10 @@
       "width": 2,
       "height": 2
     },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt7VerisiumUnique1": {
+      "width": 2,
+      "height": 2
+    },
     "Metadata/Items/Armours/Helmets/FourHelmetDexInt8": {
       "width": 2,
       "height": 2
@@ -9521,6 +9621,10 @@
       "height": 2
     },
     "Metadata/Items/Armours/Helmets/FourHelmetStr10Verisium": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr10VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -9816,6 +9920,10 @@
       "width": 2,
       "height": 2
     },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex6VerisiumUnique1": {
+      "width": 2,
+      "height": 2
+    },
     "Metadata/Items/Armours/Helmets/FourHelmetStrDex7": {
       "width": 2,
       "height": 2
@@ -10009,6 +10117,10 @@
       "height": 2
     },
     "Metadata/Items/Armours/Helmets/FourHelmetStrInt7Verisium": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt7VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -10245,6 +10357,10 @@
       "height": 2
     },
     "Metadata/Items/Armours/Shields/FourShieldDex9Verisium": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/Armours/Shields/FourShieldDex9VerisiumUnique1": {
       "width": 2,
       "height": 2
     },
@@ -10689,6 +10805,10 @@
       "height": 3
     },
     "Metadata/Items/Armours/Shields/FourShieldStrInt11Verisium": {
+      "width": 2,
+      "height": 3
+    },
+    "Metadata/Items/Armours/Shields/FourShieldStrInt11VerisiumUnique1": {
       "width": 2,
       "height": 3
     },
@@ -11597,6 +11717,14 @@
       "height": 1
     },
     "Metadata/Items/Currency/CurrencyConflictOrb": {
+      "width": 1,
+      "height": 1
+    },
+    "Metadata/Items/Currency/CurrencyConquerorsBloodboundEssence": {
+      "width": 1,
+      "height": 1
+    },
+    "Metadata/Items/Currency/CurrencyConquerorsSanguarEssence": {
       "width": 1,
       "height": 1
     },
@@ -16372,6 +16500,10 @@
       "width": 1,
       "height": 1
     },
+    "Metadata/Items/Gem/SupportGemToxicResidue": {
+      "width": 1,
+      "height": 1
+    },
     "Metadata/Items/Gem/SupportGemTremors": {
       "width": 1,
       "height": 1
@@ -19780,6 +19912,10 @@
       "width": 1,
       "height": 1
     },
+    "Metadata/Items/Gems/SupportGemScatteredFragments": {
+      "width": 1,
+      "height": 1
+    },
     "Metadata/Items/Gems/SupportGemScattershot": {
       "width": 1,
       "height": 1
@@ -22824,6 +22960,14 @@
       "width": 2,
       "height": 2
     },
+    "Metadata/Items/QuestItems/Gallows/Endgame/AbyssUnderworldBoatTokenLeftEye": {
+      "width": 2,
+      "height": 2
+    },
+    "Metadata/Items/QuestItems/Gallows/Endgame/AbyssUnderworldBoatTokenRightEye": {
+      "width": 2,
+      "height": 2
+    },
     "Metadata/Items/QuestItems/Gallows/Endgame/BreachPinnacleKey": {
       "width": 2,
       "height": 2
@@ -23993,6 +24137,10 @@
       "height": 1
     },
     "Metadata/Items/SoulCores/EmergentVigour": {
+      "width": 1,
+      "height": 1
+    },
+    "Metadata/Items/SoulCores/IdolBat": {
       "width": 1,
       "height": 1
     },
@@ -25540,6 +25688,18 @@
       "width": 1,
       "height": 3
     },
+    "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerVerisium1": {
+      "width": 1,
+      "height": 3
+    },
+    "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerVerisium2": {
+      "width": 1,
+      "height": 3
+    },
+    "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDaggerVerisium8": {
+      "width": 1,
+      "height": 3
+    },
     "Metadata/Items/Weapons/OneHandWeapons/Flails/FourFlail1": {
       "width": 2,
       "height": 3
@@ -26156,6 +26316,18 @@
       "width": 2,
       "height": 3
     },
+    "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordVerisium1a": {
+      "width": 2,
+      "height": 3
+    },
+    "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordVerisium1b": {
+      "width": 2,
+      "height": 3
+    },
+    "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSwordVerisium3": {
+      "width": 2,
+      "height": 3
+    },
     "Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/StormBladeOneHand": {
       "width": 2,
       "height": 3
@@ -26593,6 +26765,10 @@
       "height": 4
     },
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium1": {
+      "width": 2,
+      "height": 4
+    },
+    "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium10": {
       "width": 2,
       "height": 4
     },
@@ -27484,6 +27660,10 @@
       "width": 2,
       "height": 4
     },
+    "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSwordVerisium6b": {
+      "width": 2,
+      "height": 4
+    },
     "Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/StormBladeTwoHand": {
       "width": 2,
       "height": 4
@@ -27721,6 +27901,9 @@
     ],
     "Cadiro's Gambit": [
       "items/Quivers/Uniques/PerandusTurnstile.webp"
+    ],
+    "Caged Mammoth": [
+      "items/Armours/Gloves/Basetypes/GlovesStr07.webp"
     ],
     "Calgyra's Arc": [
       "items/Offhand/Shields/Uniques/CalgyrasArc.webp"
@@ -28018,6 +28201,9 @@
     ],
     "Gamblesprint": [
       "items/Armours/Boots/Uniques/Gamblesprint.webp"
+    ],
+    "Gatecrasher": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/ImpactCrossbow.webp"
     ],
     "Geofri's Sanctuary": [
       "items/Armours/BodyArmours/Uniques/GeofrisSanctuary.webp"
@@ -29025,6 +29211,9 @@
     ],
     "Yriel's Fostering": [
       "items/Armours/BodyArmours/Uniques/YrielsFostering.webp"
+    ],
+    "Zalatl's Ire": [
+      "items/Offhand/Talismans/Uniques/VaalWolfTalisman.webp"
     ],
     "Zerphi's Genesis": [
       "items/Belts/Uniques/ZerphisGenesis.webp"

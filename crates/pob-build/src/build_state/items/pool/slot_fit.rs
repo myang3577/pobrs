@@ -3,7 +3,7 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::constants::GameConstants;
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, SHIELD_TYPES};
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::slots::{check_slot_available, equip_slots, equipment_slots, equipment_socket};
@@ -26,9 +26,11 @@ fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
     }
 }
 
-/// Item types that the off hand takes, besides one handed weapons. `PoE` 2 sceptres have no
+/// Whether the off hand takes `item_type`, which is not a weapon type. `PoE` 2 sceptres have no
 /// weapon type.
-const OFF_HAND_TYPES: [&str; 4] = ["Shield", "Quiver", "Focus", "Sceptre"];
+fn is_off_hand_type(item_type: &str) -> bool {
+    SHIELD_TYPES.contains(&item_type) || matches!(item_type, "Quiver" | "Focus" | "Sceptre")
+}
 
 /// Whether `item_type` is a weapon type of `data`, and whether it takes one hand. Without game
 /// data, no item type is known to be a weapon type.
@@ -53,7 +55,7 @@ fn slot_accepts_type(
     match base_slot {
         "Weapon 1" => takes_main_hand(item_type, base, data),
         "Weapon 2" => {
-            OFF_HAND_TYPES.contains(&item_type)
+            is_off_hand_type(item_type)
                 || (weapon_hands(data, item_type) == Some(true)
                     && !(game == Game::Poe2 && item_type == "Spear"))
         }
@@ -168,9 +170,7 @@ pub(super) fn accepted_build_slots<'a>(
         {
             return Some(poe2_socket_accepts(doc, parent, raw, game_data));
         }
-        if kind.is_some_and(|kind| {
-            weapon_hands(data, kind).is_none() && !OFF_HAND_TYPES.contains(&kind)
-        }) {
+        if kind.is_some_and(|kind| weapon_hands(data, kind).is_none() && !is_off_hand_type(kind)) {
             return None;
         }
         off_hand_compatible(doc, game_data?, slot, raw)

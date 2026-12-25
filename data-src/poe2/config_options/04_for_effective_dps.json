@@ -1437,6 +1437,50 @@
       "effects": [
         {
           "amount": {
+            "input": "multiplierPoisonsConverted",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:PoisonsConverted",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Poisons converted:",
+      "name": "multiplierPoisonsConverted",
+      "show_all": "configurationTab",
+      "tooltip": "Number of regular Poisons converted to Necrotic Poison by Acidic Concoction.\nIf you hit multiple enemies, use the highest number converted on a single enemy.\nThis increases the Gas Cloud's damage and area of effect.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Acidic Concoction"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
             "input": "decayInflictedPerSecond",
             "offset": 0,
             "scale": 1
@@ -2053,7 +2097,7 @@
       "label": "Is the enemy Pinned?",
       "name": "conditionEnemyPinned",
       "show_all": "everywhere",
-      "tooltip": "Pinned enemies cannot move and cannot evade 4 seconds.\n They are also Light Stunned when they become pinned.",
+      "tooltip": "Pinned enemies cannot move, be moved or Evade. They are Light Stunned when they become Pinned.\nPin lasts 3 seconds on enemies by default.",
       "visibility": [],
       "zero_applies": false
     },
@@ -3767,7 +3811,7 @@
                 "var": "CanApplyFireExposure"
               }
             ],
-            "value": 20
+            "value": 30
           },
           "replaces": false,
           "requires": null,
@@ -3781,7 +3825,7 @@
       "label": "Is the enemy Exposed to Fire?",
       "name": "conditionEnemyFireExposure",
       "show_all": "everywhere",
-      "tooltip": "This applies -20% Fire Resistance to the enemy.",
+      "tooltip": "This applies -30% Fire Resistance to the enemy.",
       "visibility": [
         {
           "kind": "ifFlag",
@@ -3812,7 +3856,7 @@
                 "var": "CanApplyColdExposure"
               }
             ],
-            "value": 20
+            "value": 30
           },
           "replaces": false,
           "requires": null,
@@ -3826,7 +3870,7 @@
       "label": "Is the enemy Exposed to Cold?",
       "name": "conditionEnemyColdExposure",
       "show_all": "everywhere",
-      "tooltip": "This applies -20% Cold Resistance to the enemy.",
+      "tooltip": "This applies -30% Cold Resistance to the enemy.",
       "visibility": [
         {
           "kind": "ifFlag",
@@ -3857,7 +3901,7 @@
                 "var": "CanApplyLightningExposure"
               }
             ],
-            "value": 20
+            "value": 30
           },
           "replaces": false,
           "requires": null,
@@ -3871,7 +3915,7 @@
       "label": "Is the enemy Exposed to Lightning?",
       "name": "conditionEnemyLightningExposure",
       "show_all": "everywhere",
-      "tooltip": "This applies -20% Lightning Resistance to the enemy.",
+      "tooltip": "This applies -30% Lightning Resistance to the enemy.",
       "visibility": [
         {
           "kind": "ifFlag",

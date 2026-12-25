@@ -316,7 +316,7 @@ mod tests {
         let poe1 = rules_for_game(Game::Poe1)?;
         let poe2 = rules_for_game(Game::Poe2)?;
         assert_eq!(poe1.len(), 23);
-        assert_eq!(poe2.len(), 29);
+        assert_eq!(poe2.len(), 33);
         Ok(())
     }
 

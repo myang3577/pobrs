@@ -28,7 +28,7 @@ fn unarmed_as_though(env: &Env) -> Option<&'static str> {
     if env.gear.weapon.is_some() || env.gear.offhand.is_some() {
         None
     } else if env.applied_keystones.contains(&HOLLOW_PALM_TECHNIQUE_ID) {
-        Some("Staff")
+        Some("Quarterstaff")
     } else {
         env.db
             .flag(&["CanAttackAsOneHandMaceUnarmed"], &EvalConfig::default())

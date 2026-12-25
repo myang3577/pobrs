@@ -218,19 +218,9 @@ pub(super) fn augment_types(
     } else {
         None
     };
-    let item_type = base.item_type.to_lowercase();
-    let sub_type = base.sub_type.as_deref().map(str::to_lowercase);
-    let specific = match sub_type.as_deref() {
-        Some("warstaff") => "quarterstaff".to_owned(),
-        Some("armour") if item_type == "shield" => "tower shield".to_owned(),
-        Some("evasion") if item_type == "shield" => "buckler".to_owned(),
-        Some("armour/evasion") if item_type == "shield" => "targe".to_owned(),
-        Some("armour/energy shield") if item_type == "shield" => "crest shield".to_owned(),
-        _ => item_type,
-    };
     AugmentTypes {
         broad,
-        specific,
+        specific: base.item_type.to_lowercase(),
         soul_cores,
     }
 }

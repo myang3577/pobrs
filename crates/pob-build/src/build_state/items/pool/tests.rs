@@ -269,7 +269,7 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
     game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test",
         "bases": [base("Rattling Sceptre", "Sceptre", &["onehand"]),
-            base("Long Quarterstaff", "Staff", &["twohand"]),
+            base("Long Quarterstaff", "Quarterstaff", &["twohand"]),
             base("Feral Talisman", "Talisman", &["twohand"])]
     })))?;
     let mut poe2 = BuildState::new();

@@ -154,8 +154,8 @@ bit_flags! {
         FLAIL = 0x800_0000;
         /// Spear weapon type (`PoE 2`).
         SPEAR = 0x1000_0000;
-        /// Warstaff weapon type (`PoE 2`).
-        WARSTAFF = 0x2000_0000;
+        /// Quarterstaff weapon type (`PoE 2`).
+        QUARTERSTAFF = 0x2000_0000;
         /// Talisman weapon type (`PoE 2`).
         TALISMAN = 0x4000_0000;
         /// Trap weapon type (`PoE 2`).
@@ -301,7 +301,7 @@ const POE2_MOD_FLAG_NAMES: [(&str, u64); 12] = [
     ("Crossbow", 0x400_0000),
     ("Flail", 0x800_0000),
     ("Spear", 0x1000_0000),
-    ("Warstaff", 0x2000_0000),
+    ("Quarterstaff", 0x2000_0000),
     ("Talisman", 0x4000_0000),
     ("Trap", 0x8000_0000),
     ("WeaponMelee", 0x1_0000_0000),

@@ -7824,8 +7824,7 @@
                         "Duration",
                         "PrimaryDuration",
                         "SecondaryDuration",
-                        "TertiaryDuration",
-                        "DamagingAilmentDuration"
+                        "TertiaryDuration"
                       ],
                       "mod_name_is_list": true,
                       "skip_side_bar_index": false
@@ -8055,8 +8054,7 @@
                         "RepeatCount",
                         "Duration",
                         "PrimaryDuration",
-                        "SecondaryDuration",
-                        "DamagingAilmentDuration"
+                        "SecondaryDuration"
                       ],
                       "mod_name_is_list": true,
                       "skip_side_bar_index": false
@@ -19018,7 +19016,8 @@
                       "mod_name": [
                         "StunThreshold",
                         "StunThresholdManaPercent",
-                        "StunThresholdEnergyShieldPercent"
+                        "StunThresholdEnergyShieldPercent",
+                        "StunThresholdFromEnergyShield"
                       ],
                       "mod_name_is_list": true,
                       "skip_side_bar_index": false
@@ -19484,8 +19483,13 @@
                 {
                   "entries": [
                     {
+                      "breakdown": "AilmentThreshold",
                       "gear_only": false,
-                      "mod_name": ["AilmentThreshold"],
+                      "skip_side_bar_index": false
+                    },
+                    {
+                      "gear_only": false,
+                      "mod_name": ["AilmentThreshold", "AilmentThresholdFromEnergyShield"],
                       "mod_name_is_list": true,
                       "skip_side_bar_index": false
                     }

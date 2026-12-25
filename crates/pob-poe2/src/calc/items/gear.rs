@@ -331,14 +331,12 @@ pub(super) fn add_armor(
 }
 
 /// Sets the conditions of the active off-hand armor (`CalcPerform.lua:272-277`).
-fn record_offhand_condition(env: &mut Env, item_type: &str) {
-    match item_type {
-        "Shield" => {
-            env.gear.has_shield = true;
-            env.db.state.set_condition("UsingShield", true);
-        }
-        "Focus" => env.db.state.set_condition("UsingFocus", true),
-        _ => {}
+fn record_offhand_condition(env: &mut Env, base: &BaseItemDef) {
+    if base.is_shield() {
+        env.gear.has_shield = true;
+        env.db.state.set_condition("UsingShield", true);
+    } else if base.item_type == "Focus" {
+        env.db.state.set_condition("UsingFocus", true);
     }
 }
 
@@ -362,7 +360,7 @@ pub(super) fn record_base_equipment(
     }
     if let Some(armor) = base.armor.as_ref() {
         if hand_condition == Some("OffHandAttack") {
-            record_offhand_condition(env, &base.item_type);
+            record_offhand_condition(env, base);
         }
         if armor.block_chance > 0.0 {
             let local_base = locals.get("BlockChance", ModType::Base);

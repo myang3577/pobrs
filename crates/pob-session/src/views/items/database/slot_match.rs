@@ -1,12 +1,13 @@
 //! Which slots take an item of the item databases.
 
 use pob_core::Game;
+use pob_data_gen::game_data::SHIELD_TYPES;
 
 use super::CatalogItem;
 
-/// Item types that the off hand takes, besides one handed weapons. `PoE` 2 sceptres have no
-/// weapon type.
-const OFF_HAND_TYPES: &[&str] = &["Shield", "Quiver", "Focus", "Sceptre"];
+/// Item types that the off hand takes, besides shields and one handed weapons. `PoE` 2 sceptres
+/// have no weapon type.
+const OFF_HAND_TYPES: &[&str] = &["Quiver", "Focus", "Sceptre"];
 const WICKERMAN_SLOTS: &[&str] = &["Arm", "Body", "Head", "Leg"];
 const PREFIX_SLOT_TYPES: &[(&str, &str)] = &[
     ("Ring ", "Ring"),
@@ -22,6 +23,7 @@ fn matches_weapon_slot(game: Game, slot: &str, item: &CatalogItem) -> bool {
     }
     let item_type = item.item_type.as_str();
     OFF_HAND_TYPES.contains(&item_type)
+        || SHIELD_TYPES.contains(&item_type)
         || (item.weapon_type.as_ref().is_some_and(|kind| kind.one_hand)
             && !(game == Game::Poe2 && item_type == "Spear"))
 }

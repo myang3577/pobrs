@@ -35,7 +35,7 @@ fn eval_weapon(item_type: &str, lines: &str, mods: &str) -> Result<CalcOutput, S
 fn weapon_types_set_conditions() -> Result<(), String> {
     let mods = "+10 to Strength while wielding a Quarterstaff&#10;+100 to Strength while Unarmed";
     let strength = |kind| num(&eval_weapon(kind, "", mods)?, "Str");
-    assert_eq!(strength("Staff")?, 17.0);
+    assert_eq!(strength("Quarterstaff")?, 17.0);
     assert_eq!(strength("One Hand Mace")?, 7.0);
     Ok(())
 }

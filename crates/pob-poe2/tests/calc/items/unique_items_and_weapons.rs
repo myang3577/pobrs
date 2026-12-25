@@ -377,7 +377,7 @@ fn trap_weapon_is_two_handed_ranged_and_blocks_offhand() -> Result<(), String> {
                     "attack_rate_base": 1.8, "range": 120.0 }
             },
             {
-                "name": "Splintered Tower Shield", "item_type": "Shield", "sub_type": "Armour",
+                "name": "Splintered Tower Shield", "item_type": "Tower Shield", "sub_type": "Armour",
                 "tags": ["armour", "default", "shield"], "implicit_mod_types": [],
                 "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
                 "hidden": false, "granted_skills_have_no_reservation": false,

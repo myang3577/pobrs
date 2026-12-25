@@ -199,9 +199,8 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     let mut focus = plain_base("Antler Focus", "Focus", &["armour", "focus"]);
     focus["armour"] = armor;
     let sword = weapon_base("Broadsword", "One Handed Sword", 1.0, 5.0, 1.2, None);
-    let shield = |name: &str, sub_type: &str| {
-        let mut base = plain_base(name, "Shield", &["armour", "shield"]);
-        base["sub_type"] = json!(sub_type);
+    let shield = |name: &str, item_type: &str| {
+        let mut base = plain_base(name, item_type, &["armour", "shield"]);
         base["armour"] = body["armour"].clone();
         base
     };
@@ -227,10 +226,10 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
         sword,
         body,
         focus,
-        shield("Splintered Tower Shield", "Armour"),
-        shield("Leather Buckler", "Evasion"),
-        shield("Hardwood Targe", "Armour/Evasion"),
-        shield("Blazon Crest Shield", "Armour/Energy Shield"),
+        shield("Splintered Tower Shield", "Tower Shield"),
+        shield("Leather Buckler", "Buckler"),
+        shield("Hardwood Targe", "Targe"),
+        shield("Blazon Crest Shield", "Crest Shield"),
         wand,
     ]);
     let data = serde_json::from_value(rune_data(&bases, &runes)).map_err(|e| e.to_string())?;

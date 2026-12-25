@@ -8,7 +8,7 @@ use crate::common::standard_constants;
 
 #[test]
 fn shield_override_applies_the_targe_bonus_once_per_soul_core_slot() -> Result<(), String> {
-    let mut shield = plain_base("Hardwood Targe", "Shield", &["armour", "targe"]);
+    let mut shield = plain_base("Hardwood Targe", "Targe", &["armour", "targe"]);
     shield["sub_type"] = json!("Armour/Evasion");
     shield["armour"] = energy_shield_armor();
     let mut body = plain_base("Rusted Cuirass", "Body Armour", &["armour"]);

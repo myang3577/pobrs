@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::Game;
+use pob_data_gen::game_data::SHIELD_TYPES;
 use pob_format::search::{LineTest, SearchQuery, Subject};
 
 use super::CatalogItem;
@@ -247,14 +248,7 @@ impl CharacterLimits {
     }
 }
 
-const ARMOR_TYPES: &[&str] = &[
-    "Body Armour",
-    "Boots",
-    "Focus",
-    "Gloves",
-    "Helmet",
-    "Shield",
-];
+const ARMOR_TYPES: &[&str] = &["Body Armour", "Boots", "Focus", "Gloves", "Helmet"];
 const JEWELRY_TYPES: &[&str] = &["Amulet", "Belt", "Ring"];
 /// Groups of item types that the type filter lists before the item types.
 const TYPE_GROUPS: &[&str] = &[
@@ -275,7 +269,7 @@ fn matches_type(item: &CatalogItem, filter: &str) -> bool {
     };
     match filter {
         "" => true,
-        "Armour" => ARMOR_TYPES.contains(&item_type),
+        "Armour" => ARMOR_TYPES.contains(&item_type) || SHIELD_TYPES.contains(&item_type),
         "Jewellery" => JEWELRY_TYPES.contains(&item_type),
         "One Handed Melee" => melee(true),
         "Two Handed Melee" => melee(false),

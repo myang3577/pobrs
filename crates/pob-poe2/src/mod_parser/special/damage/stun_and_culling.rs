@@ -13,7 +13,7 @@ special_lines! {
         "knocks enemies back on hit" => [flag("Knockback")],
         "knocks back enemies if you get a critical hit with a q?u?a?r?t?e?r?staff" => [
             base("EnemyKnockbackChance", 100.0)
-                .with_flags(ModFlags::STAFF)
+                .with_flags(ModFlags::QUARTERSTAFF)
                 .with_tag(condition("CriticalStrike")),
         ],
         "knocks back enemies if you get a critical hit with a bow" => [

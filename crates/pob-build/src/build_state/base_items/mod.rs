@@ -1,8 +1,8 @@
 //! Base item and unique item lists for the item creator.
 
 use pob_data_gen::game_data::{
-    BaseItemDef, GameDataBundle, RareTemplateDef, RuneDef, RuneSlotMods, UniqueItemDef,
-    WeaponTypeDef,
+    BaseItemDef, GameDataBundle, RareTemplateDef, RuneDef, RuneSlotMods, SHIELD_TYPES,
+    UniqueItemDef, WeaponTypeDef,
 };
 
 use super::BuildState;
@@ -159,7 +159,8 @@ fn default_slot(item_type: &str, main_hand: bool) -> Option<&'static str> {
         "Charm" => "Charm 1",
         "Prospero's Coin" => "Prospero's Coin 1",
         "Graft" => "Graft 1",
-        "Shield" | "Quiver" | "Focus" => "Weapon 2",
+        "Quiver" | "Focus" => "Weapon 2",
+        shield if SHIELD_TYPES.contains(&shield) => "Weapon 2",
         _ => return None,
     };
     Some(slot)
