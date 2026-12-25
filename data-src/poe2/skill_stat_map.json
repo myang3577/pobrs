@@ -20727,6 +20727,24 @@
     "base": null,
     "skill_flag": null
   },
+  "support_multithrow_damage_+%_final": {
+    "mods": [
+      {
+        "name": "Damage",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 4096,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "support_no_fear_damage_+%_final_per_second_up_to_30%": {
     "mods": [
       {
