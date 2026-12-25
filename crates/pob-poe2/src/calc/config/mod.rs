@@ -22,6 +22,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::ConfigMods;
 
 pub(super) use self::charges::calculate as calculate_charges;
+pub(super) use self::enemy::abyssal_wasting;
 pub(super) use self::enemy::exposure::{record_config_exposure_effect, record_exposure_effect};
 pub(super) use self::enemy::modifiers::apply_enemy_modifiers;
 pub(super) use self::enemy::{

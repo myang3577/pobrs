@@ -4,19 +4,31 @@
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillOrigin};
 
+/// The gem with the game ID of a gem instance. It has priority over the saved skill, which can have
+/// an older ID (`SkillsTab.lua:329-351`). The skill only selects between variants with the same
+/// game ID.
+fn gem_of_game_id<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
+    let id = gem.gem_id.as_deref()?;
+    let has_skill = |def: &&GemDef| gem.skill_id.as_ref() == Some(&def.granted_effect_id);
+    let mut variants = data.gems.iter().filter(|def| def.game_id == id);
+    data.gem_by_id(id)
+        .filter(|def| def.game_id == id && has_skill(def))
+        .or_else(|| variants.clone().find(has_skill))
+        .or_else(|| variants.next())
+}
+
 /// Resolves the gem definition of a gem instance, if available.
 pub(in crate::calc) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
-    let by_id = gem.gem_id.as_deref().and_then(|id| {
-        data.gem_by_id(id)
-            .or_else(|| data.gems.iter().find(|def| def.game_id == id))
-    });
-    // Gems of different variants can have the same game ID.
-    let of_variant = |def: &&GemDef| {
+    if let Some(def) = gem_of_game_id(data, gem) {
+        return Some(def);
+    }
+    let by_id = gem.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
+    let has_skill = |def: &&GemDef| {
         gem.skill_id
             .as_ref()
             .is_none_or(|id| *id == def.granted_effect_id)
     };
-    by_id.filter(of_variant).or_else(|| {
+    by_id.filter(has_skill).or_else(|| {
         let named = data.gem_by_name(&gem.name_spec);
         let Some(skill_id) = gem.skill_id.as_deref() else {
             return match gem.gem_id {
@@ -46,6 +58,9 @@ pub(in crate::calc) fn gem_skill<'a>(
     data: &'a GameDataBundle,
     gem: &GemSpec,
 ) -> Option<&'a SkillDef> {
+    if let Some(def) = gem_of_game_id(data, gem) {
+        return data.skill_for_gem(def);
+    }
     let by_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
     by_id.or_else(|| data.skill_for_gem(gem_def(data, gem)?))
 }

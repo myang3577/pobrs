@@ -6,7 +6,7 @@ use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::game_data::{BaseItemDef, FlaskStats};
 
 use crate::item::{Item, LineFlag, Rarity};
-use crate::mod_parser::ModParser;
+use crate::mod_parser::{ModParser, ParseResult};
 
 /// The local modifiers of a flask or a charm (`calcLocal`).
 struct Local(Vec<Mod>);
@@ -151,7 +151,10 @@ pub(super) fn usage(
         item.active_lines()
             .into_iter()
             .filter(|line| !line.has(LineFlag::Disabled))
-            .flat_map(|line| parser.parse_mod(&line.text()).mods)
+            .map(|line| parser.parse_mod(&line.text()))
+            // A line with unread text gives no modifiers (`Item.lua:3015`).
+            .filter(ParseResult::is_complete)
+            .flat_map(|parsed| parsed.mods)
             .collect(),
     );
     let values = Values::of(item, stats, is_charm, &local);

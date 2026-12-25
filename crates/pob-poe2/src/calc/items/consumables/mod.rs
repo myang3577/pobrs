@@ -65,7 +65,12 @@ pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseIt
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        for m in env.parser.parse_mod(&line.text()).mods {
+        let parsed = env.parser.parse_mod(&line.text());
+        // A line with unread text gives no modifiers (`Item.lua:3015`).
+        if !parsed.is_complete() {
+            continue;
+        }
+        for m in parsed.mods {
             let Some(val) = m.value.as_number() else {
                 continue;
             };

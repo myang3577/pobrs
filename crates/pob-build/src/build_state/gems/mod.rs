@@ -114,7 +114,8 @@ fn gem_color(data: &GameDataBundle, def: &GemDef) -> &'static str {
 ///
 /// When `gem_id` lookup does not match and `skill_id` matches a skill in `data` that no gem grants
 /// (such as an item-granted skill whose display name collides with a gem name), returns `None`
-/// instead of falling back to `gem_by_name`.
+/// instead of falling back to `gem_by_name`. The game ID comes last: it finds a gem whose name and
+/// skill changed after the save.
 pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Option<&'a GemDef> {
     if let Some(gem) = pick.gem_id.and_then(|id| data.gem_by_id(id)) {
         return Some(gem);
@@ -131,7 +132,11 @@ pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Op
             return None;
         }
     }
-    data.gem_by_name(pick.name.trim())
+    data.gem_by_name(pick.name.trim()).or_else(|| {
+        data.gems
+            .iter()
+            .find(|gem| Some(gem.game_id.as_str()) == pick.gem_id)
+    })
 }
 
 /// The gem color (see [`GemOption::color`]) of the gem definition of `gem`, resolved like
@@ -202,11 +207,7 @@ pub fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a Skil
         .as_deref()
         .and_then(|id| data.skill_by_id(id))
         .or_else(|| {
-            let gem_def = gem
-                .gem_id
-                .as_deref()
-                .and_then(|id| data.gem_by_id(id))
-                .or_else(|| data.gem_by_name(&gem.name_spec))?;
+            let gem_def = spec_gem(data, gem)?;
             data.skill_for_gem(gem_def)
         })
 }

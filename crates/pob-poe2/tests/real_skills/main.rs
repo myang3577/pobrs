@@ -1,6 +1,7 @@
 //! Calculations of `PoE` 2 skills with the exported game data of the workspace (`data/`). The tests
 //! port the upstream `spec/System` tests of the skill rules.
 
+mod abyssal_wasting;
 mod ailments;
 mod concoctions;
 mod damage;

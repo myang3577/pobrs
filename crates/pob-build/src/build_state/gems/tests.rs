@@ -276,3 +276,25 @@ fn gem_color_reads_exported_skill_color_instead_of_attribute_weights() -> Result
     assert_eq!(gem_spec_color(&game_data.data, &spec), Some("dex"));
     Ok(())
 }
+
+#[test]
+fn the_game_id_finds_a_gem_that_has_a_new_name_and_skill() -> Result<(), Failure> {
+    let mut game_data = game_data(Game::Poe2)?;
+    let mut acidic = gem("Acidic Concoction", false, [0, 100, 0], 20);
+    acidic["game_id"] = json!("Game/PoisonousConcoction");
+    acidic["granted_effect_id"] = json!("AcidicConcoctionPlayer");
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "gems": [acidic],
+        "skills": [skill("AcidicConcoctionPlayer", 0)],
+    })))?;
+    let spec = GemSpec {
+        name_spec: "Poisonous Concoction".to_owned(),
+        gem_id: Some("Game/PoisonousConcoction".to_owned()),
+        skill_id: Some("PoisonousConcoctionPlayer".to_owned()),
+        ..GemSpec::default()
+    };
+    let found = gem_skill(&game_data.data, &spec).map(|skill| skill.id.as_str());
+    assert_eq!(found, Some("AcidicConcoctionPlayer"));
+    Ok(())
+}

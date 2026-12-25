@@ -2,6 +2,8 @@
 //! Fulminating Shock, and Shattering Exposure (`TestAttacks_spec.lua`, `TestAilments_spec.lua`,
 //! `TestDebuffs_spec.lua`).
 
+use pob_poe2::calc::group_active_skill_entries;
+
 use super::{Build, Group, near, num, real_data};
 
 #[test]
@@ -152,4 +154,22 @@ fn shattering_concoction_scales_exposure_on_another_skill_with_quality() -> Resu
     // 0% base Fire Resist with -30% / -39% Exposure gives 1.30 and 1.39 effective multipliers.
     near(fire_res(0)?, 1.30)?;
     near(fire_res(20)?, 1.39)
+}
+
+#[test]
+fn a_saved_gem_keeps_its_skill_after_a_new_name_and_skill_id() -> Result<(), String> {
+    let data = &real_data()?.data;
+    let mut doc = Build::new(&[Group::new(&[("Acidic Concoction", 20)])]).document()?;
+    let group = &mut doc.skill_sets[0].groups[0];
+    group.gems[0].name_spec = "Poisonous Concoction".to_owned();
+    group.gems[0].gem_id =
+        Some("Metadata/Items/Gem/SkillGemAscendancyPoisonousConcoction".to_owned());
+    group.gems[0].skill_id = Some("PoisonousConcoctionPlayer".to_owned());
+    let skills = group_active_skill_entries(data, group);
+    assert!(
+        skills
+            .iter()
+            .any(|(_, skill)| skill.id == "AcidicConcoctionPlayer")
+    );
+    Ok(())
 }
