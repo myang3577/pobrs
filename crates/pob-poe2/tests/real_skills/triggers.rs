@@ -247,5 +247,6 @@ fn living_lightning_excludes_bolt_when_supported_spell_never_triggers() -> Resul
         .calculate()?;
     assert_eq!(num(&stopped, "SkillTriggerRate")?, 0.0);
     assert_eq!(num(&stopped, "FullDPS")?, 0.0);
+    assert_eq!(living_skills_in_full_dps(&stopped), Vec::<String>::new());
     Ok(())
 }

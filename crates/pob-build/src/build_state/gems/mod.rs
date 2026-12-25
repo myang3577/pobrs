@@ -109,28 +109,33 @@ fn gem_color(data: &GameDataBundle, def: &GemDef) -> &'static str {
         .map_or("none", GemColor::attribute)
 }
 
-/// The gem definition of `pick`. The gem id wins, then the skill id, then the name, because two
-/// gems can share one name, such as an active and a support gem.
+/// The gem definition of `pick`. A gem with both the gem id and the skill id wins, then the skill
+/// id, then the gem id, then the name, because two gems can share one name, such as an active and a
+/// support gem. The gem id alone is not enough: upstream saves the game ID, and the game ID of
+/// Siege Ballista is the gem id of Artillery Ballista.
 ///
 /// When `gem_id` lookup does not match and `skill_id` matches a skill in `data` that no gem grants
 /// (such as an item-granted skill whose display name collides with a gem name), returns `None`
 /// instead of falling back to `gem_by_name`. The game ID comes last: it finds a gem whose name and
 /// skill changed after the save.
 pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Option<&'a GemDef> {
-    if let Some(gem) = pick.gem_id.and_then(|id| data.gem_by_id(id)) {
-        return Some(gem);
+    let by_id = pick.gem_id.and_then(|id| data.gem_by_id(id));
+    let grants = |gem: &&GemDef| pick.skill_id.is_none_or(|id| gem.granted_effect_id == id);
+    let found = by_id
+        .filter(grants)
+        .or_else(|| {
+            pick.skill_id
+                .and_then(|_| data.gems.iter().find(|gem| grants(gem)))
+        })
+        .or(by_id);
+    if found.is_some() {
+        return found;
     }
-    if let Some(skill_id) = pick.skill_id {
-        if let Some(gem) = data
-            .gems
-            .iter()
-            .find(|gem| gem.granted_effect_id == skill_id)
-        {
-            return Some(gem);
-        }
-        if data.skill_by_id(skill_id).is_some() {
-            return None;
-        }
+    if pick
+        .skill_id
+        .is_some_and(|id| data.skill_by_id(id).is_some())
+    {
+        return None;
     }
     data.gem_by_name(pick.name.trim()).or_else(|| {
         data.gems

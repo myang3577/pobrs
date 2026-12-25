@@ -173,3 +173,27 @@ fn a_saved_gem_keeps_its_skill_after_a_new_name_and_skill_id() -> Result<(), Str
     );
     Ok(())
 }
+
+#[test]
+fn a_saved_ballista_keeps_its_skill_with_the_id_of_the_app_or_of_upstream() -> Result<(), String> {
+    // The ID of Artillery Ballista is the game ID of Siege Ballista.
+    let data = &real_data()?.data;
+    for (skill, gem_id) in [
+        ("ArtilleryBallistaPlayer", "SkillGemArtilleryBallista"),
+        ("ArtilleryBallistaPlayer", "SkillGemRipwireBallista"),
+        ("SiegeBallistaPlayer", "SkillGemSiegeBallista"),
+        ("SiegeBallistaPlayer", "SkillGemArtilleryBallista"),
+    ] {
+        let mut doc = Build::new(&[Group::new(&[(skill, 20)])]).document()?;
+        let group = &mut doc.skill_sets[0].groups[0];
+        group.gems[0].gem_id = Some(format!("Metadata/Items/Gems/{gem_id}"));
+        group.gems[0].skill_id = Some(skill.to_owned());
+        let skills = group_active_skill_entries(data, group);
+        assert_eq!(
+            skills.first().map(|(_, skill)| skill.id.as_str()),
+            Some(skill),
+            "{gem_id}"
+        );
+    }
+    Ok(())
+}

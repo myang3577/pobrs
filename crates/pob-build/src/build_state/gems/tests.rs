@@ -298,3 +298,27 @@ fn the_game_id_finds_a_gem_that_has_a_new_name_and_skill() -> Result<(), Failure
     assert_eq!(found, Some("AcidicConcoctionPlayer"));
     Ok(())
 }
+
+#[test]
+fn the_skill_selects_between_a_gem_id_and_the_same_game_id_of_another_gem() -> Result<(), Failure> {
+    let mut game_data = game_data(Game::Poe2)?;
+    let mut siege = gem("Siege Ballista", false, [0, 100, 0], 20);
+    siege["game_id"] = json!("Gems/Artillery Ballistafalse");
+    let mut artillery = gem("Artillery Ballista", false, [0, 100, 0], 20);
+    artillery["game_id"] = json!("Gems/Ripwire Ballista");
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "gems": [artillery, siege],
+        "skills": [skill("Artillery BallistaId", 0), skill("Siege BallistaId", 0)],
+    })))?;
+    for name in ["Artillery Ballista", "Siege Ballista"] {
+        let pick = GemPick {
+            name,
+            gem_id: Some("Gems/Artillery Ballistafalse"),
+            skill_id: Some(&format!("{name}Id")),
+        };
+        let found = picked_gem(&game_data.data, &pick).map(|gem| gem.name.as_str());
+        assert_eq!(found, Some(name));
+    }
+    Ok(())
+}

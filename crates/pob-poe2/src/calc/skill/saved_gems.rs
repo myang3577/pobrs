@@ -7,12 +7,16 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillOrigin};
 /// The gem with the game ID of a gem instance. It has priority over the saved skill, which can have
 /// an older ID (`SkillsTab.lua:329-351`). The skill only selects between variants with the same
 /// game ID.
+///
+/// `pobrs` saves the ID of the gem instead, and it can be the game ID of another gem: Artillery
+/// Ballista has the ID that is the game ID of Siege Ballista. So a gem with the ID and the skill
+/// comes first.
 fn gem_of_game_id<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
     let id = gem.gem_id.as_deref()?;
     let has_skill = |def: &&GemDef| gem.skill_id.as_ref() == Some(&def.granted_effect_id);
     let mut variants = data.gems.iter().filter(|def| def.game_id == id);
     data.gem_by_id(id)
-        .filter(|def| def.game_id == id && has_skill(def))
+        .filter(has_skill)
         .or_else(|| variants.clone().find(has_skill))
         .or_else(|| variants.next())
 }

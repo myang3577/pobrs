@@ -1,20 +1,20 @@
-# Client data: GameConstants.TrapBaseLimit (7) overrides upstream Modules/CalcSetup.lua:1000 (reads characterConstants, nil, so 0)
+# Client data: GameConstants.TrapBaseLimit (7) overrides upstream Modules/CalcSetup.lua:1021 (reads characterConstants, nil, so 0)
 poe2/output/ActiveTrapLimit
-# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6337 (the enemy is stunned for 0.5 seconds, not 0.35).
+# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6361 (the enemy is stunned for 0.5 seconds, not 0.35).
 poe2/output/EnemyStunDuration
-# Client data: GameConstants.Value of BaseRageLossPerMinute overrides upstream CalcPerform.lua:1018 (rage decays 5 per second, not 10).
+# Client data: GameConstants.Value of BaseRageLossPerMinute overrides upstream CalcPerform.lua:1032 (rage decays 5 per second, not 10).
 poe2/output/InherentRageLoss
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1031 (rage starts to decay after 4 seconds, not 2).
 poe2/output/InherentRageLossDelay
 # Only failing cases miss MainHand values because upstream selects another active skill: granted skills of multiple-choice nodes with no option selected (PassiveTree.lua:616-629) and wS-S5R5EYZfC/wand_stale_last (upstream selects Punch only on its first calculation after a tree load).
 poe2/output/MainHand
-# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6337 (the enemy is stunned for 0.5 seconds, not 0.35).
+# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6361 (the enemy is stunned for 0.5 seconds, not 0.35).
 poe2/output/MainHand.EnemyStunDuration
-# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6337 (the enemy is stunned for 0.5 seconds, not 0.35).
+# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6361 (the enemy is stunned for 0.5 seconds, not 0.35).
 poe2/output/Minion.EnemyStunDuration
-# Client data: GameConstants.Value of BaseRageLossPerMinute overrides upstream CalcPerform.lua:1018 (rage decays 5 per second, not 10).
+# Client data: GameConstants.Value of BaseRageLossPerMinute overrides upstream CalcPerform.lua:1032 (rage decays 5 per second, not 10).
 poe2/output/Minion.InherentRageLoss
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1031 (rage starts to decay after 4 seconds, not 2).
 poe2/output/Minion.InherentRageLossDelay
-# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6337 (the enemy is stunned for 0.5 seconds, not 0.35).
+# Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6361 (the enemy is stunned for 0.5 seconds, not 0.35).
 poe2/output/OffHand.EnemyStunDuration

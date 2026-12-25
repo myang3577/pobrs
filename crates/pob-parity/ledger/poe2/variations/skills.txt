@@ -1,6 +1,6 @@
 # Upstream only selects Punch on its first calculation after tree load: CalcSetup.lua checks CanExplode before mutating WeaponSet1 onto node.modList and restarts initEnv without re-clamping mainSocketGroup; later calculations select CrushingFearPlayer.
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
-# Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
+# Upstream Gems.lua:18471-18474 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3089-3091 computes Speed = 1 / 0 = inf.
 poe2/variations/skills/xaCkR1jc6SCN/base
-# Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
+# Upstream Gems.lua:18471-18474 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3089-3091 computes Speed = 1 / 0 = inf.
 poe2/variations/skills/xaCkR1jc6SCN/dory

@@ -208,6 +208,7 @@ pub(super) fn collect(
             include_alt_quality: false,
             minion: Some(minion),
             granted_by_support: false,
+            use_default_curse_stats: false,
             level_db: &env.db,
         };
         let group_gems = summon.main.group_gems;

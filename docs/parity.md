@@ -305,7 +305,7 @@ the ledgered failures.
 poe1/mods/#% increased Damage
 # Client data: Mods.Stat1Value overrides upstream Data/ModItem.lua:1234. Keys: Life, Minion.Life
 poe2/mods/Added Life
-# Client data: GameConstants.TrapBaseLimit overrides upstream Modules/CalcSetup.lua:1000
+# Client data: GameConstants.TrapBaseLimit overrides upstream Modules/CalcSetup.lua:1021
 poe2/output/ActiveTrapLimit
 ```
 
@@ -429,7 +429,7 @@ each base and each case in a new process, as the matrix capture does. The captur
 case stops upstream. Capture the matrix first, because a variation can have a matrix case as base.
 
 Do not add a case where two items disable each other, such as two rings with "Can't use other
-Rings". Upstream disables the first key of `pairs(itemDisablers)` (`CalcSetup.lua:997-1015`), and
+Rings". Upstream disables the first key of `pairs(itemDisablers)` (`CalcSetup.lua:1466-1483`), and
 the LuaJIT order of string keys changes between processes, so the golden of such a case is random.
 
 Failing variations go in the same ledger as the matrix, in `<game>/variations/<kind>.txt`, with the

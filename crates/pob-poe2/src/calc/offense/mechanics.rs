@@ -143,6 +143,7 @@ pub(super) fn apply_crossbow_ammo_mods(
             include_alt_quality,
             minion: None,
             granted_by_support: false,
+            use_default_curse_stats: false,
             level_db: db,
         },
     );

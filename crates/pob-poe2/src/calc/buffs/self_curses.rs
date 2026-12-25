@@ -58,7 +58,7 @@ fn apply_curse(
     if env.db.sum(ModType::Base, &["AvoidCurse"], &cfg) >= 100.0 {
         return;
     }
-    let setup = skill::build_skill_with_curse_defaults(
+    let setup = skill::build_skill(
         curse,
         None,
         &[],
@@ -70,9 +70,9 @@ fn apply_curse(
             include_alt_quality: false,
             minion: None,
             granted_by_support: false,
+            use_default_curse_stats,
             level_db: &env.db,
         },
-        use_default_curse_stats,
     );
     let mut curse_db = ModDB::new();
     curse_db.add_list(&setup.mods);

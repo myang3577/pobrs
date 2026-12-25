@@ -307,11 +307,14 @@ struct EntryMergeCtx<'a> {
     types: &'a BTreeSet<String>,
     constants: &'a Poe2Constants,
     options: BuildOptions<'a>,
-    use_default_curse_stats: bool,
 }
 
 /// Switches of a skill build.
 #[derive(Debug, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each flag is an independent switch"
+)]
 pub(in crate::calc) struct BuildOptions<'a> {
     /// Collect the global stat mods of the entries.
     pub collect_globals: bool,
@@ -321,6 +324,8 @@ pub(in crate::calc) struct BuildOptions<'a> {
     pub minion: Option<MinionUse<'a>>,
     /// The gem is a support gem that grants the skill, so supports do not change its level.
     pub granted_by_support: bool,
+    /// Apply the default curse stats of the keyword (`CalcTools.lua:240-247`).
+    pub use_default_curse_stats: bool,
     /// The modifiers of the player that change the level of the supports.
     pub level_db: &'a dyn ModStore,
 }
@@ -361,7 +366,7 @@ fn merge_entry_stat_sets(
             ctx.base,
             actor_level,
         );
-        if is_active_skill && ctx.use_default_curse_stats {
+        if is_active_skill && ctx.options.use_default_curse_stats {
             apply_default_curse_stats(&entry_skill.id, &mut stats);
         }
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
@@ -450,31 +455,6 @@ pub(super) fn build_skill(
     env_level_bonus: f64,
     options: BuildOptions<'_>,
 ) -> SkillSetup {
-    build_skill_with_curse_defaults(
-        skill,
-        gem,
-        group_gems,
-        data,
-        constants,
-        env_level_bonus,
-        options,
-        false,
-    )
-}
-
-/// Builds an active skill, applying keyword default curse stats when `use_default_curse_stats` is
-/// set (`CalcTools.lua:240-247`).
-#[expect(clippy::too_many_arguments, reason = "Skill build inputs.")]
-pub(super) fn build_skill_with_curse_defaults(
-    skill: &SkillDef,
-    gem: Option<&GemSpec>,
-    group_gems: &[GemSpec],
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-    env_level_bonus: f64,
-    options: BuildOptions<'_>,
-    use_default_curse_stats: bool,
-) -> SkillSetup {
     let mut setup = selected_stat_set(skill, gem, &options);
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {
@@ -539,7 +519,6 @@ pub(super) fn build_skill_with_curse_defaults(
         types: &types,
         constants,
         options,
-        use_default_curse_stats,
     };
     for (entry_skill, entry_level, entry_quality, is_active) in all {
         merge_entry_stat_sets(
@@ -564,7 +543,7 @@ pub(super) fn build(
     include_alt_quality: bool,
     level_db: &dyn ModStore,
 ) -> SkillSetup {
-    build_skill_with_curse_defaults(
+    build_skill(
         main.skill,
         main.gem,
         main.group_gems,
@@ -576,9 +555,9 @@ pub(super) fn build(
             include_alt_quality,
             minion: main.minion,
             granted_by_support: main.granted_by_support,
+            use_default_curse_stats: main.use_default_curse_stats,
             level_db,
         },
-        main.use_default_curse_stats,
     )
 }
 

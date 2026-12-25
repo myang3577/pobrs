@@ -233,7 +233,7 @@ fn build_skill(
     collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
     let bonus = level_bonus(env, main, data, constants);
-    let mut setup = skill::build_skill_with_curse_defaults(
+    let mut setup = skill::build_skill(
         main.skill,
         main.gem,
         main.group_gems,
@@ -245,9 +245,9 @@ fn build_skill(
             include_alt_quality: env.gemling_quality(),
             minion: None,
             granted_by_support: main.granted_by_support,
+            use_default_curse_stats: main.use_default_curse_stats,
             level_db: &env.db,
         },
-        main.use_default_curse_stats,
     );
     setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
