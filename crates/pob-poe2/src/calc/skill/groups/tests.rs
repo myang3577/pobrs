@@ -408,6 +408,7 @@ fn item_skill_has_a_level_that_the_attributes_allow() -> Result<(), String> {
 fn gems_of_different_variants_can_have_the_same_game_id() -> Result<(), String> {
     let mut variant = sigil_gem();
     variant["id"] = "SkillGemSigilVariant".into();
+    variant["game_id"] = "SkillGemSigil".into();
     variant["name"] = "Siege Sigil".into();
     variant["granted_effect_id"] = "SiegeSigilPlayer".into();
     let data: GameDataBundle =
