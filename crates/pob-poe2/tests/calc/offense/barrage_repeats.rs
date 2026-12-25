@@ -40,9 +40,9 @@ fn dps_multiplier(types: &[&str], sequential: bool) -> Result<f64, String> {
 
 #[test]
 fn barrageable_sequential_skill_gets_the_repeats_multiplier() -> Result<(), String> {
-    // Six projectiles at 52% damage give `DPS` more 3.12, which upstream rounds to 1.03.
+    // Five repeats at 52% damage add 260% more DPS on top of the original attack (3.60x).
     let multiplier = dps_multiplier(&["Spell", "Damage", "Fire", "Barrageable"], true)?;
-    assert!((multiplier - 1.03).abs() < 1e-9, "{multiplier}");
+    assert!((multiplier - 3.6).abs() < 1e-9, "{multiplier}");
     Ok(())
 }
 

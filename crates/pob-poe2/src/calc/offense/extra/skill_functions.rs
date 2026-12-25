@@ -2,23 +2,20 @@
 //! `preDamageFunc` of `Data/Skills` upstream, and corpse and monster explosions.
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType, ModValue};
+use pob_data_gen::constants::Poe2Constants;
 
 use super::projectiles::projectile_count;
 use crate::calc::damage::TYPES;
 use crate::calc::offense::skill_stats;
 use crate::calc::setup::Env;
-use crate::calc::skill::{MainSkill, MonsterExplosion, SkillSetup, explode_sources};
+use crate::calc::skill::{self, MainSkill, MonsterExplosion, SkillSetup, explode_sources};
 
 /// Skills whose hit time and channel time are `channelPercentOfAttackTime` of their attack time.
 /// Other skills with that stat, such as Plasma Blast, keep their normal hit rate.
 const CHANNEL_PERCENT_SKILLS: [&str; 3] =
     ["SnipePlayer", "GatheringStormPlayer", "PerfectStrikePlayer"];
 /// Skills that channel for one attack time for each stage, and hit when the channel ends.
-const HIT_AFTER_STAGES_SKILLS: [&str; 3] = [
-    "DetonatingArrowPlayer",
-    "FlameblastPlayer",
-    "SuperchargedSlamPlayer",
-];
+const HIT_AFTER_STAGES_SKILLS: [&str; 2] = ["FlameblastPlayer", "SuperchargedSlamPlayer"];
 /// Skills that channel for one use time for each stage, and hit at their normal rate.
 const CHANNEL_STAGES_SKILLS: [&str; 2] = ["TemperWeaponPlayer", "IncineratePlayer"];
 
@@ -94,6 +91,8 @@ fn apply_current_resource(db: &mut ModDB<'_>, setup: &SkillSetup) {
 pub(in crate::calc::offense) fn apply_skill_functions(
     env: &Env,
     main: &MainSkill<'_>,
+    constants: &Poe2Constants,
+    level: u32,
     base_db: &mut ModDB<'_>,
     base_cfg: &EvalConfig,
     setup: &mut SkillSetup,
@@ -103,12 +102,16 @@ pub(in crate::calc::offense) fn apply_skill_functions(
     let id = main.skill.id.as_str();
     let channel_percent = setup.data.get("channelPercentOfAttackTime").copied();
     let bone_volley = (id == "BonestormPlayer").then(|| projectile_count(base_db, base_cfg, setup));
+    let stage = stage.unwrap_or(0.0);
+    if id == "DetonatingArrowPlayer" {
+        apply_detonating_arrow(env, main, constants, level, base_db, setup, stage);
+        return;
+    }
     let mut set = |key: &str, value: f64| setup.data.insert(key.to_owned(), value);
     let mut set_times = |times: f64| {
         set("hitTimeMultiplier", times);
         set("channelTimeMultiplier", times);
     };
-    let stage = stage.unwrap_or(0.0);
     match id {
         _ if HIT_AFTER_STAGES_SKILLS.contains(&id) => set_times(stage),
         _ if CHANNEL_STAGES_SKILLS.contains(&id) => {
@@ -169,6 +172,48 @@ pub(in crate::calc::offense) fn apply_skill_functions(
         }
         _ => {}
     }
+}
+
+fn apply_detonating_arrow(
+    env: &Env,
+    main: &MainSkill<'_>,
+    constants: &Poe2Constants,
+    level: u32,
+    base_db: &mut ModDB<'_>,
+    setup: &mut SkillSetup,
+    stage: f64,
+) {
+    let stages = if setup.stat_set_index == 0 {
+        stage
+    } else if let Some(arrow) = main.skill.stat_sets.first() {
+        // The explosion only occurs at full charge and has no stage cap of its own.
+        let quality = main.gem.and_then(|g| g.quality).unwrap_or(0) + setup.support_quality_bonus;
+        let stats = skill::instance_stats(
+            main.skill,
+            arrow,
+            level,
+            quality,
+            env.gemling_quality(),
+            constants.game_constants.skill_damage_base_effectiveness,
+            main.minion.map(|m| f64::from(m.level)),
+        );
+        let stages = stats
+            .get("detonating_arrow_max_number_of_stages")
+            .copied()
+            .unwrap_or(0.0);
+        let source = format!("Skill:{}", main.skill.id);
+        base_db.add_mod(
+            Mod::number("Multiplier:DetonatingArrowStage", ModType::Base, stages)
+                .with_source(&source),
+        );
+        stages
+    } else {
+        0.0
+    };
+    setup.data.insert("hitTimeMultiplier".to_owned(), stages);
+    setup
+        .data
+        .insert("channelTimeMultiplier".to_owned(), stages);
 }
 
 fn apply_flicker_strike(base_db: &mut ModDB<'_>, base_cfg: &EvalConfig, setup: &mut SkillSetup) {

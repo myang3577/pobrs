@@ -161,7 +161,15 @@ fn prepare_skill_setup<'a>(
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
-    apply_skill_functions(env, main, &mut base_db, &base_cfg, &mut setup);
+    apply_skill_functions(
+        env,
+        main,
+        constants,
+        level,
+        &mut base_db,
+        &base_cfg,
+        &mut setup,
+    );
     // The stages of the skill change its data.
     setup.apply_skill_data(&base_db, &base_cfg);
     let enemy_life = constants.monster_tables.life.at_level(env.enemy_level);
@@ -250,8 +258,8 @@ fn apply_minion_damage(db: &mut ModDB<'_>, cfg: &EvalConfig) {
 }
 
 /// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
-/// that Barrage empowers (`CalcOffence.lua:1114-1118`). Upstream passes the multiplier as a
-/// percentage, so six repeated projectiles at half damage give `DPS` more 3, which is 1.03.
+/// that Barrage empowers (`CalcOffence.lua:1276-1282`). The original attack is already included
+/// at full damage.
 fn apply_barrage_repeats(db: &mut ModDB<'_>, setup: &SkillSetup, cfg: &EvalConfig) {
     let repeats = db.sum(ModType::Base, &["BarrageRepeats"], cfg);
     if !setup.types.contains("Barrageable")
@@ -267,7 +275,7 @@ fn apply_barrage_repeats(db: &mut ModDB<'_>, setup: &SkillSetup, cfg: &EvalConfi
     let repeat_damage = (1.0 + db.sum(ModType::Inc, &["BarrageRepeatDamage"], cfg) / 100.0)
         * db.more(&["BarrageRepeatDamage"], cfg);
     db.add_list(&[
-        Mod::number("DPS", ModType::More, (1.0 + repeats) * repeat_damage)
+        Mod::number("DPS", ModType::More, repeats * repeat_damage * 100.0)
             .with_source("Barrage Repeats"),
     ]);
 }
