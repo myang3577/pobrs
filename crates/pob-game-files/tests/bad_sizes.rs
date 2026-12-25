@@ -103,7 +103,7 @@ fn bundle_reads_must_fit_the_bundle_file() -> TestResult {
     let game = GameFiles::open(&dir)?;
     // A head of about 16 GiB of block sizes, in a file of 60 bytes.
     let head = bundle_head(1, u32::MAX, 64);
-    fs::write(dir.join("Bundles2/Data.bundle.bin"), head)?;
+    fs::write(dir.join("Bundles2/Folders/Data.bundle.bin"), head)?;
     let err = format_error(game.read("Data/Mods.datc64"));
     assert!(err.contains("past the end"), "{err}");
     let _ = fs::remove_dir_all(&dir);

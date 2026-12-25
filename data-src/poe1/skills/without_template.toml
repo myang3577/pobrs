@@ -467,3 +467,7 @@ WinterOrbAltX = "Winter Orb"
 WinterOrbAltY = "Winter Orb"
 WintertideBrandAltX = "Wintertide Brand"
 WintertideBrandAltY = "Wintertide Brand"
+
+# The skills that an exported gem grants in addition to its main skill and that have no `#skill`, by
+# the ID of the granted effect.
+[additional_skills]

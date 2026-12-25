@@ -149,3 +149,15 @@ UnsteadyTempoSupport = "Unsteady Tempo"
 Unusable = "Removed Skill"
 UnyieldingSupport = "Unyielding"
 VolatilePowerSupport = "Volatile Power"
+
+# The skills that an exported gem grants in addition to its main skill and that have no `#skill`, by
+# the ID of the granted effect.
+[additional_skills]
+CommandDeathFromAbovePlayer = "Supporting Fire"
+CommandSkeletalArsonistPlayer = "Skeletal Arsonist"
+CommandSkeletalBrutesPlayer = "Skeletal Brute"
+CommandSkeletalFrostMagePlayer = "Skeletal Frost Mage"
+CommandSkeletalReaversPlayer = "Skeletal Reaver"
+CommandSkeletalSniperPlayer = "Skeletal Sniper"
+CommandSkeletalStormMagePlayer = "Skeletal Storm Mage"
+ConcussiveRunesPlayer = "Concussive Runes"
