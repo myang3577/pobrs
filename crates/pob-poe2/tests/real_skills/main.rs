@@ -4,6 +4,7 @@
 mod ailments;
 mod damage;
 mod earthquake;
+mod item_grants;
 mod leech;
 mod skill_functions;
 mod traps;
@@ -27,6 +28,18 @@ struct RealData {
     data: GameDataBundle,
     constants: Poe2Constants,
     parser: pob_poe2::mod_parser::ModParser,
+}
+
+impl RealData {
+    const fn game(&self) -> Poe2GameData<'_> {
+        Poe2GameData {
+            tree: &self.tree,
+            data: &self.data,
+            constants: &self.constants,
+            parser: &self.parser,
+            conquest_source: None,
+        }
+    }
 }
 
 /// The exported data, loaded once for each test process.
@@ -213,7 +226,7 @@ impl Build {
         self
     }
 
-    fn calculate(&self) -> Result<CalcResult, String> {
+    fn document(&self) -> Result<BuildDocument, String> {
         let real = real_data()?;
         let mut items = String::new();
         let mut slots = String::new();
@@ -236,14 +249,12 @@ impl Build {
             <Config activeConfigSet="1"><ConfigSet id="1">{}</ConfigSet></Config></PathOfBuilding2>"#,
             self.main_group, self.config
         );
-        let doc = BuildDocument::parse(&xml).map_err(|err| err.to_string())?;
-        let game = Poe2GameData {
-            tree: &real.tree,
-            data: &real.data,
-            constants: &real.constants,
-            parser: &real.parser,
-            conquest_source: None,
-        };
+        BuildDocument::parse(&xml).map_err(|err| err.to_string())
+    }
+
+    fn calculate(&self) -> Result<CalcResult, String> {
+        let doc = self.document()?;
+        let game = real_data()?.game();
         let request = CalcRequest {
             purpose: if self.calcs {
                 CalcPurpose::Calcs

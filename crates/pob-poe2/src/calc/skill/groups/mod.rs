@@ -9,6 +9,7 @@ mod equipment_legacy_tests;
 mod explode;
 mod item_skills;
 mod list;
+mod skill_names;
 mod slot_supports;
 #[cfg(test)]
 mod slot_tests;

@@ -10,6 +10,7 @@ use crate::item::{Item, LineFlag, ModLine, Rarity};
 use crate::mod_parser::ModParser;
 
 use super::equipment_grants::EquipmentGrants;
+use super::skill_names::{skill_named, triggered_version_named};
 
 /// Slots in the order in which upstream reads the skills of their items.
 const SLOTS: [&str; 25] = [
@@ -119,33 +120,6 @@ fn skill_line(line: &str) -> Option<SkillLine> {
     Some(SkillLine::Triggers(name.to_owned()))
 }
 
-fn is_triggered_version(skill: &SkillDef) -> bool {
-    !skill.is_support && skill.skill_types.iter().any(|t| t == "InbuiltTrigger")
-}
-
-/// The skills of the gems with the name `name`, which is in lower case.
-fn skills_named<'a>(
-    data: &'a GameDataBundle,
-    name: &str,
-) -> impl DoubleEndedIterator<Item = &'a SkillDef> {
-    data.gems.iter().filter_map(move |gem| {
-        data.skill_for_gem(gem).filter(|skill| {
-            gem.name.eq_ignore_ascii_case(name) || skill.name.eq_ignore_ascii_case(name)
-        })
-    })
-}
-
-/// The skill that `Grants Skill: <name>` grants (`gemIdLookup`, `ModParser.lua:2181-2194`). A
-/// support and a triggered version can have the name of another skill.
-pub(in crate::calc) fn skill_named<'a>(
-    data: &'a GameDataBundle,
-    name: &str,
-) -> Option<&'a SkillDef> {
-    skills_named(data, name)
-        .rfind(|skill| !skill.is_support && !is_triggered_version(skill))
-        .or_else(|| skills_named(data, name).next())
-}
-
 /// The skills that the lines of `item` grant, each with its level and whether supports can
 /// support it.
 fn skills_of_lines<'a>(
@@ -159,7 +133,7 @@ fn skills_of_lines<'a>(
         parsed
             .iter()
             .any(triggers)
-            .then(|| skills_named(data, granted).find(|skill| is_triggered_version(skill)))
+            .then(|| triggered_version_named(data, granted))
             .flatten()
     };
     parsed
@@ -498,7 +472,8 @@ mod tests {
         );
 
         assert_eq!(
-            super::skill_named(&data, "load armour piercing rounds").map(|s| s.id.as_str()),
+            super::super::skill_names::skill_named(&data, "load armour piercing rounds")
+                .map(|s| s.id.as_str()),
             Some("ArmourPiercingBoltsAmmoPlayer")
         );
         Ok(())
