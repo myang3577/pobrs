@@ -25,6 +25,7 @@ use pob_core::Game;
 
 use self::dat::Dat;
 use self::encode::EncodedSkills;
+use self::gem_list::ExtractedGem;
 use self::poe1::Poe1Skills;
 use self::poe2::Poe2Skills;
 use self::rules::{GlobalTables, WithoutTemplate, templates_dir, validate_directives};
@@ -57,7 +58,7 @@ fn extract_skills(install: &OpenInstall, data_src: &Path) -> Result<EncodedSkill
         }
         Ok::<(), String>(())
     };
-    let gems = match install.game {
+    let (missing, gems) = match install.game {
         Game::Poe1 => {
             let dat = Dat::load(install, &poe1::TABLES)?;
             let path = "Metadata/StatDescriptions/skillpopup_stat_filters.txt";
@@ -69,17 +70,31 @@ fn extract_skills(install: &OpenInstall, data_src: &Path) -> Result<EncodedSkill
             let mut directives = Poe1Skills::new(&dat, &filters);
             read_templates(&poe1::TEMPLATES, &mut directives)?;
             let gems = directives.gems();
-            without_template.check(&gems.without_template(&dat, &poe1::GEM_LIST)?)?;
-            gems.read_list(&dat, &poe1::GEM_LIST)?
+            (
+                gems.without_template(&dat, &poe1::GEM_LIST)?,
+                gems.read_list(&dat, &poe1::GEM_LIST)?,
+            )
         }
         Game::Poe2 => {
             let dat = Dat::load(install, &poe2::TABLES)?;
             let mut directives = Poe2Skills::new(&dat)?;
             read_templates(&poe2::TEMPLATES, &mut directives)?;
             let gems = directives.gems();
-            without_template.check(&gems.without_template(&dat, &poe2::GEM_LIST)?)?;
-            gems.read_list(&dat, &poe2::GEM_LIST)?
+            (
+                gems.without_template(&dat, &poe2::GEM_LIST)?,
+                gems.read_list(&dat, &poe2::GEM_LIST)?,
+            )
         }
     };
-    encode::encode(install.game, &globals, gems, out.finish())
+    let skills = out.finish();
+    let mut missing_skills = BTreeMap::new();
+    for ExtractedGem { gem, .. } in gems.values() {
+        for id in &gem.additional_granted_effect_ids {
+            if !skills.contains_key(id) {
+                missing_skills.insert(id.clone(), gem.name.clone());
+            }
+        }
+    }
+    without_template.check(&missing, &missing_skills)?;
+    encode::encode(install.game, &globals, gems, skills)
 }
