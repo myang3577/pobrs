@@ -20,7 +20,7 @@ use gpui::{
 };
 use pob_build::MonsterLibrary;
 use pob_core::build_xml::BuildDocument;
-use rubigo::{Button, Icon, IconName, Theme};
+use rubigo::{Button, Theme};
 
 use baseline::StatBaseline;
 use breakdown_popover::SidebarBreakdownState;
@@ -228,11 +228,11 @@ impl SidebarPanel {
             .border_color(theme.colors.hairline)
             .text_size(theme.text.compact)
             .text_color(theme.colors.text_muted)
-            .child(Icon::new(IconName::History).color(theme.colors.text_muted))
-            .child(div().flex_1().child("Recent changes"))
+            .child(div().flex_1().min_w_0().truncate().child("Recent changes"))
             .child(
                 Button::new("sidebar-pin", "Compare from here")
                     .compact()
+                    .flex_none()
                     .tooltip("Show only the changes you make from now on")
                     .on_click(cx.listener(|view, _, _, cx| view.pin_stats(cx))),
             )
