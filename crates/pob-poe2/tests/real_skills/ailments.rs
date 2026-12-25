@@ -158,3 +158,21 @@ fn unbound_avatar_applies_to_comet_only_while_unbound_and_respects_elemental_foc
     assert_eq!(focused.output.number("IgniteDPS").unwrap_or(0.0), 0.0);
     Ok(())
 }
+
+#[test]
+fn swift_affliction_separates_skill_and_ailment_duration_penalties() -> Result<(), String> {
+    // Both skills have 50% reduced and 20% less skill duration. Only Poisonburst applies these
+    // to its poison as well.
+    for (gem, poison_duration) in [
+        ("Poisonburst Arrow", 4.0 * 0.5 * 0.8 * 0.8),
+        ("Gas Arrow", 4.0 * 0.8),
+    ] {
+        let out = Build::new(&[Group::new(&[(gem, 20), ("Swift Affliction I", 1)]).stat_set(2)])
+            .items(&[("Weapon 1", "Rarity: NORMAL\nWarmonger Bow")])
+            .custom_mods(&["50% reduced Skill Effect Duration"])
+            .calculate()?;
+        near(num(&out, "DurationMod")?, 0.4)?;
+        near(num(&out, "PoisonDuration")?, poison_duration)?;
+    }
+    Ok(())
+}
