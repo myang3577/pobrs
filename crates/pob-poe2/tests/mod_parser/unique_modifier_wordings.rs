@@ -420,6 +420,16 @@ fn passives_and_runes_of_patch_1_0_1_parse() {
     }
     assert_eq!(maximum.len(), 3);
 
+    let chain = single("Projectiles have 45% additional chance to Chain");
+    assert_eq!(
+        (chain.name.as_str(), chain.value),
+        ("ChainChance", ModValue::Number(45.0))
+    );
+    assert_names(
+        "Hulking Form",
+        &["Life", "DamageGainAsPhysical", "AreaOfEffect"],
+    );
+
     assert_names(
         "Minions Leech 8% of Physical Attack Damage as Life",
         &["MinionModifier"],

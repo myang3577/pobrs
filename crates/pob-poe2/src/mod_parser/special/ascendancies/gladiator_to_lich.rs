@@ -7,8 +7,8 @@ use crate::mod_parser::modifiers::{
     pascal_case, set, skill_data, skill_mod,
 };
 use crate::mod_parser::tags::{
-    TagFields, at_least, condition, enemy_condition, global_effect, multiplier, per_stat,
-    percent_stat, skill_type,
+    TagFields, at_least, condition, enemy_condition, global_effect, global_limit, multiplier,
+    per_stat, percent_stat, skill_type,
 };
 
 special_lines! {
@@ -242,6 +242,14 @@ special_lines! {
                 .with_tag(at_least("RemovablePowerCharge", 1.0)),
         ],
         "no inherent mana regeneration" => [flag("Condition:NoInherentManaRegen")],
+        // The keyword text of the client gives the effect. At most one applies.
+        "hulking form" => [
+            inc("Life", 7.0).with_tag(global_limit(7.0, "HulkingFormLife")),
+            base("DamageGainAsPhysical", 10.0).with_tag(global_limit(10.0, "HulkingFormDamage")),
+            inc("AreaOfEffect", 10.0)
+                .with_flags(ModFlags::ATTACK)
+                .with_tag(global_limit(10.0, "HulkingFormArea")),
+        ],
         "%+1 ring slot" => [flag("AdditionalRingSlot")],
         "you can equip up to 2 prospero's coins" => [flag("EnableProsperosCoins")],
         "regenerate (%D+) equal to ([%d%.]+)%% of maximum (%D+) per second" => [
