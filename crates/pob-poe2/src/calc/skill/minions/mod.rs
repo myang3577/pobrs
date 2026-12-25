@@ -142,6 +142,7 @@ impl<'a> Minion<'a> {
                 stat_set_index: self.skill.stat_set_index,
             }),
             granted_by_support: false,
+            from_item: false,
             use_default_curse_stats: false,
         }
     }

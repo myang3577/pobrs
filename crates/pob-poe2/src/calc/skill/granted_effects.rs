@@ -2,9 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::GemSpec;
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SideBar, SkillDef};
 
+use super::super::setup::weapon_sets;
 use super::{MainSkill, gem_def, gem_skill, link_supports};
 
 /// The gem definition that lists the effects of `gem`. A gem instance without a gem id, such as
@@ -199,6 +200,7 @@ pub(super) fn active_skills<'a>(
                         group_gems: gems,
                         minion: None,
                         granted_by_support,
+                        from_item: false,
                         use_default_curse_stats: false,
                     };
                     (index, main)
@@ -266,4 +268,43 @@ pub fn has_global_effect(effect: &SkillDef) -> bool {
             }))
             .any(|template| template.tags.iter().any(|t| t.tag_type == "GlobalEffect"))
     })
+}
+
+/// Returns the active skill set, falling back to the first skill set.
+pub(in crate::calc) fn active_skill_set(doc: &BuildDocument) -> Option<&SkillSet> {
+    doc.skill_sets
+        .iter()
+        .find(|set| set.id == doc.active_skill_set)
+        .or_else(|| doc.skill_sets.first())
+}
+
+/// Like [`active_skill_set`], for a change of the set.
+pub(in crate::calc) fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
+    let active = doc.active_skill_set;
+    let index = doc.skill_sets.iter().position(|set| set.id == active);
+    doc.skill_sets.get_mut(index.unwrap_or(0))
+}
+
+/// Enabled skill groups in the active skill set, of both weapon sets.
+pub(in crate::calc) fn enabled_groups(doc: &BuildDocument) -> impl Iterator<Item = &SkillGroup> {
+    active_skill_set(doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+        .filter(|group| group.enabled)
+}
+
+/// Skill groups in active-set order and whether they are enabled and use `weapon_set`.
+pub(in crate::calc) fn groups_with_activity(
+    doc: &BuildDocument,
+    weapon_set: u32,
+) -> impl Iterator<Item = (&SkillGroup, bool)> {
+    active_skill_set(doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+        .map(move |group| {
+            (
+                group,
+                group.enabled && weapon_sets::in_use(doc, group, weapon_set),
+            )
+        })
 }

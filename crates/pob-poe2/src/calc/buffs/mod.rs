@@ -22,8 +22,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use crate::mod_parser::with_gem_types;
-
 use export::ExportedSkill;
 pub(in crate::calc) use export::{SkillExports, finish as finish_party_exports};
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
@@ -215,10 +213,15 @@ fn level_bonus(
     }
     let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(main.group_gems, data, main.skill, &mut types);
-    let cfg = with_gem_types(
+    let gem = main.gem.and_then(|gem| skill::gem_def(data, gem));
+    let Some(cfg) = skill::effect_level_cfg(
+        main.skill,
+        gem,
         skill_cfg(main.skill, &types),
-        main.gem.and_then(|gem| skill::gem_def(data, gem)),
-    );
+        main.from_item,
+    ) else {
+        return 0.0;
+    };
     env.db.sum(ModType::Base, &["GemLevel"], &cfg)
 }
 

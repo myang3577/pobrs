@@ -66,6 +66,7 @@ fn minion<'a>(
         group_gems: &[],
         minion: None,
         granted_by_support: false,
+        from_item: false,
         use_default_curse_stats: false,
     };
     let doc = BuildDocument::parse("<PathOfBuilding2><Build/></PathOfBuilding2>")

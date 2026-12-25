@@ -1,5 +1,6 @@
 //! Support gem linking, level/quality bonuses, and gem stat-set matching (`CalcActiveSkill.lua`).
 
+mod effect_levels;
 mod gem_states;
 #[cfg(test)]
 mod tests;
@@ -12,6 +13,7 @@ use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
 
+pub(in crate::calc) use self::effect_levels::effect_level_cfg;
 pub use self::gem_states::gem_states;
 use super::super::stat_map;
 use super::{
@@ -439,10 +441,19 @@ pub(in crate::calc) fn with_global_quality(
     }
     let mut boosted = doc.clone();
     for set in &mut boosted.skill_sets {
-        let gems = set.groups.iter_mut().flat_map(|group| &mut group.gems);
-        for gem in gems.filter(|gem| gem_def(data, gem).is_some()) {
-            let quality = (i64::from(gem.quality.unwrap_or(0)) + bonus).max(0);
-            gem.quality = Some(u32::try_from(quality).unwrap_or(u32::MAX));
+        for group in &mut set.groups {
+            let from_item = group
+                .source
+                .as_deref()
+                .is_some_and(|source| source.starts_with("Item:"));
+            for gem in &mut group.gems {
+                let eligible = gem_def(data, gem).is_some()
+                    || (from_item && gem_skill(data, gem).is_some_and(|s| s.levels.len() > 1));
+                if eligible {
+                    let quality = (i64::from(gem.quality.unwrap_or(0)) + bonus).max(0);
+                    gem.quality = Some(u32::try_from(quality).unwrap_or(u32::MAX));
+                }
+            }
         }
     }
     Some(boosted)
