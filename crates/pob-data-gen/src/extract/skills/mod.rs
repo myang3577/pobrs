@@ -27,7 +27,7 @@ use self::dat::Dat;
 use self::encode::EncodedSkills;
 use self::poe1::Poe1Skills;
 use self::poe2::Poe2Skills;
-use self::rules::{GlobalTables, templates_dir, validate_directives};
+use self::rules::{GlobalTables, WithoutTemplate, templates_dir, validate_directives};
 use self::template::{Directives, Template};
 use crate::assets::game_files::OpenInstall;
 use crate::constants::SkillStatMapping;
@@ -43,6 +43,7 @@ pub(in crate::extract) fn read_skill_stat_map(
 
 fn extract_skills(install: &OpenInstall, data_src: &Path) -> Result<EncodedSkills, String> {
     let globals = GlobalTables::read(data_src, install.game)?;
+    let without_template = WithoutTemplate::read(data_src, install.game)?;
     let templates = templates_dir(data_src, install.game);
     let mut out = Template::new(&globals);
     let mut read_templates = |names: &[&'static str], directives: &mut dyn Directives| {
@@ -67,13 +68,17 @@ fn extract_skills(install: &OpenInstall, data_src: &Path) -> Result<EncodedSkill
             let filters = decode_utf16_le(&bytes)?;
             let mut directives = Poe1Skills::new(&dat, &filters);
             read_templates(&poe1::TEMPLATES, &mut directives)?;
-            directives.gems().read_list(&dat, &poe1::GEM_LIST)?
+            let gems = directives.gems();
+            without_template.check(&gems.without_template(&dat, &poe1::GEM_LIST)?)?;
+            gems.read_list(&dat, &poe1::GEM_LIST)?
         }
         Game::Poe2 => {
             let dat = Dat::load(install, &poe2::TABLES)?;
             let mut directives = Poe2Skills::new(&dat)?;
             read_templates(&poe2::TEMPLATES, &mut directives)?;
-            directives.gems().read_list(&dat, &poe2::GEM_LIST)?
+            let gems = directives.gems();
+            without_template.check(&gems.without_template(&dat, &poe2::GEM_LIST)?)?;
+            gems.read_list(&dat, &poe2::GEM_LIST)?
         }
     };
     encode::encode(install.game, &globals, gems, out.finish())

@@ -344,7 +344,7 @@ fn not_downloaded_table_still_fails() -> Result<(), String> {
     fs::write(&bundle_path, zeros).map_err(|err| err.to_string())?;
 
     let err = export_item_art(&config).err().unwrap_or_default();
-    assert!(err.contains("is not downloaded"), "{err}");
+    assert!(err.contains("has not finished its update"), "{err}");
     assert!(!config.out_dir.exists());
     let _ = fs::remove_dir_all(&root);
     Ok(())

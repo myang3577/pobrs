@@ -12,6 +12,8 @@ use crate::index::{BundleIndex, FileLocation};
 use crate::reader::to_usize;
 
 pub(crate) const INDEX_PATH: &str = "Bundles2/_.index.bin";
+/// The folder of the bundle index and the bundles of the game tables. Its subfolders hold the art.
+const TABLE_BUNDLES: &str = "Bundles2";
 
 /// Where the `Bundles2` folder is.
 enum Source {
@@ -78,12 +80,18 @@ impl GameFiles {
     /// Opens a game install and reads its bundle index. `path` is a `Content.ggpk` pack, or a
     /// folder that holds `Bundles2` (the Steam client).
     ///
+    /// For a pack, it checks the bundle index and the bundles of the game tables with their
+    /// `SHA-256`. A Steam folder has no hashes.
+    ///
     /// # Errors
     ///
     /// Returns [`Error::UpdateNotFinished`] if the client has not finished its update, and
     /// another error if the install or its bundle index does not read.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let source = Source::open(path)?;
+        if let Source::Ggpk(ggpk) = &source {
+            ggpk.verify_folder(TABLE_BUNDLES)?;
+        }
         let index = BundleIndex::parse(&source.read(INDEX_PATH)?)?;
         Ok(Self { source, index })
     }

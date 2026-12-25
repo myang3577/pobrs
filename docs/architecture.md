@@ -746,8 +746,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   parses the table constructors of the templates with the constants of
   `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys, the `skill_types` bundle
   key from the client `ActiveSkillType` table (data parity does not compare it), and the `PoE` 2
-  skill icon paths that the asset export reads. Data parity encodes the pinned upstream Lua files and
-  compares each gem, skill, level, stat set, stat set level, and icon path with the Rust export.
+  skill icon paths that the asset export reads. It fails for a released client gem that has no
+  template and is not in `data-src/<game>/skills/without_template.toml`. Data parity encodes the
+  pinned upstream Lua files and compares each gem, skill, level, stat set, stat set level, and
+  icon path with the Rust export.
   `task data:parity` also runs `pob-data-gen check-sources` against `data-src/sources.toml` to flag
   any upstream source blob that changed since the last port, and compares each extracted table
   field by field against upstream's Lua export.
@@ -768,7 +770,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
-  app); the export fails when the installed client differs. The table layouts come from the
+  app); the export fails when the installed client differs. The client sets this number before it
+  has all files of an update, so each export also checks the bundle index and the bundles of the
+  game tables against the `SHA-256` hashes in `Content.ggpk`. The table layouts come from the
   vendored JSON schemas in `crates/pob-data-gen/schemas/`, updated at sync time with
   `task update:schema`.
   Images whose bundle the client has not downloaded yet are skipped and listed in the export

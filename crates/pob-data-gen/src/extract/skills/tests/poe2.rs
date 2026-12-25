@@ -368,3 +368,16 @@ fn gem_colour_and_totem_id_come_from_the_client_tables() -> Result<(), String> {
     assert_eq!(skill["skill_totem_id"], 25);
     Ok(())
 }
+
+#[test]
+fn a_client_gem_that_no_template_exports_is_reported() -> Result<(), String> {
+    let dat = ice_blast(3, &[1, 27])?;
+    let mut directives = Poe2Skills::new(&dat)?;
+    let missing = directives.gems().without_template(&dat, &GEM_LIST)?;
+    assert_eq!(missing.keys().collect::<Vec<_>>(), ["IceBlastPlayer"]);
+    directives.start_template("act_int");
+    export(Game::Poe2, TEMPLATE, &mut directives, &dat, &GEM_LIST)?;
+    let missing = directives.gems().without_template(&dat, &GEM_LIST)?;
+    assert!(missing.is_empty(), "{missing:?}");
+    Ok(())
+}

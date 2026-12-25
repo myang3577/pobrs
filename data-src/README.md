@@ -20,6 +20,7 @@ Each game has its own folder (`poe1/`, `poe2/`).
 | File                                   | Upstream source                                                                                           | Output                                                                              |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `skills/*.txt`                         | `Export/Skills/*.txt`                                                                                     | `gems` and `skills` of `game-data-<game>.json`                                      |
+| `skills/without_template.toml`         | the gems without a template in `Export/Skills/SkillGems.txt`                                              | none (the export checks the client gems against it)                                 |
 | `global.toml`                          | the `ModFlag`, `KeywordFlag`, and `SkillType` tables of `Data/Global.lua`                                 | the flags and skill types of `gems` and `skills`                                    |
 | `skill_stat_map.json`                  | `Data/SkillStatMap.lua`                                                                                   | `skill_stat_map` of `constants-<game>.json`                                         |
 | `minions/minions.json`                 | `Export/Minions/Minions.txt`                                                                              | `minions` of `game-data-<game>.json`                                                |
@@ -67,6 +68,12 @@ skill export reads. Keep the final definition when upstream repeats a skill id. 
 directives read the game files. Rust parses the other lines as Lua table constructors.
 The parser resolves flags and skill types through `global.toml` and skips function bodies.
 The game bundle uses the same gem and skill JSON fields as the upstream reference export.
+
+`skills/without_template.toml` lists the client gems that have no `#skill` on purpose: gems that are
+not in the game yet, removed gems, and unused gem effects. The skill export fails for a gem that is
+in neither a template nor this list, and for a listed gem that has a template or that the client no
+longer has. A gem whose name starts with `[DNT` is not released and needs no entry. Upstream's list
+of all gems and their templates is `Export/Skills/SkillGems.txt`.
 
 `skill_stat_map.json` keeps the shape of the output key. `flags` and `keyword_flags` are the
 numbers of the `ModFlag` and `KeywordFlag` sums, and a `SkillType` tag names the skill type.

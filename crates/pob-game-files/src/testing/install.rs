@@ -5,6 +5,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use sha2::{Digest as _, Sha256};
+
 use crate::index::path_hash;
 use crate::source::INDEX_PATH;
 
@@ -155,7 +157,7 @@ fn ggpk(version: u32, bundles: &[(&str, Vec<u8>)]) -> Vec<u8> {
         push_u32(&mut out, 12 + HASH_LEN + name_len(name) + bytes.len());
         out.extend_from_slice(b"FILE");
         push_u32(&mut out, name.chars().count() + 1);
-        out.extend_from_slice(&[0; HASH_LEN]);
+        out.extend_from_slice(&Sha256::digest(bytes));
         push_name(&mut out, width, name);
         out.extend_from_slice(bytes);
     }

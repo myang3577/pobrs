@@ -9,6 +9,9 @@ use crate::game_data::{GemDef, GemListing};
 
 /// Gems whose name keeps " Support", to fix name collisions such as Barrage (`fullNameGems`).
 const FULL_NAME_GEMS: [&str; 1] = ["Metadata/Items/Gems/SupportGemBarrage"];
+/// Start of the name of a gem that is not released ("do not translate"), such as `[DNT] Soul Link`
+/// and `[DNT-UNUSED] Axe Chop`.
+const NOT_RELEASED: &str = "[DNT";
 
 /// The state of a whole skill export: the gem effects that a `#skill` exports, and the names of
 /// the gem effects that the gems use (`gems`, `trueGemNames`).
@@ -131,6 +134,26 @@ impl ExportedGems {
                 if self.effects.contains(&id) && (!list.once || read.insert(id)) {
                     let gem = (list.read)(dat, self, &GemRows::read(skill_gem, gem_effect)?)?;
                     gems.insert(gem.gem.id.clone(), gem);
+                }
+            }
+        }
+        Ok(gems)
+    }
+
+    /// The gem effects of the released `SkillGems` that no `#skill` exports, with the names of
+    /// their gems.
+    pub(super) fn without_template(
+        &self,
+        dat: &Dat,
+        list: &GemList,
+    ) -> Result<BTreeMap<String, String>, String> {
+        let mut gems = BTreeMap::new();
+        for skill_gem in dat.rows("SkillGems")? {
+            for gem_effect in skill_gem.links(list.effects, "GemEffects")? {
+                let id = gem_effect.str("Id")?;
+                let name = base_item(skill_gem)?.str("Name")?;
+                if !self.effects.contains(&id) && !name.starts_with(NOT_RELEASED) {
+                    gems.insert(id, name);
                 }
             }
         }

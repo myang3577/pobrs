@@ -74,6 +74,31 @@ fn unfinished_update_is_a_clear_error() -> TestResult {
     Ok(())
 }
 
+/// The index and the changed bundle read, so only the hash of the pack shows the old bytes.
+#[test]
+fn pack_with_a_bundle_that_differs_from_its_hash_is_not_finished() -> TestResult {
+    for (name, layout) in [("v3", Layout::GgpkV3), ("v4", Layout::GgpkV4)] {
+        let dir = temp_dir(&format!("hash-{name}"))?;
+        write_install(&dir, layout, &[("Data/Mods.datc64", b"new mods")])?;
+        let path = install_path(&dir, layout);
+        GameFiles::open(&path)?;
+        let mut pack = fs::read(&path)?;
+        let at = pack
+            .windows(8)
+            .position(|bytes| bytes == b"new mods")
+            .ok_or("the pack has no table")?;
+        pack[at..at + 3].copy_from_slice(b"old");
+        fs::write(&path, pack)?;
+        let err = GameFiles::open(&path).err();
+        assert!(
+            matches!(&err, Some(Error::UpdateNotFinished(name)) if name == "Bundles2/Data.bundle.bin"),
+            "{name}: {err:?}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+    Ok(())
+}
+
 #[test]
 fn block_that_is_not_downloaded_is_a_clear_error() -> TestResult {
     let dir = temp_dir("unfinished-block")?;
