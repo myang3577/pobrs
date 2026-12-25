@@ -96,6 +96,9 @@ Applies to `skills/*.txt`, `global.toml`, and `skill_stat_map.json`:
   template or stat map. The skill exporter reports the location of unsupported syntax.
 - A `#skill` or `#set` that the client no longer has fails the export: remove or rename it in the
   template.
+- A new client gem without a `#skill` also fails the export. Upstream `src/Export/Skills/SkillGems.txt`
+  lists all gems and their templates. Port the template, or add the gem to
+  `data-src/<game>/skills/without_template.toml` when upstream has no template for it.
 - Port `src/Data/SkillStatMap.lua` by stat ID into `skill_stat_map.json`. Keep explicit `null` for
   unused scaling fields and `skill_flag`.
 - `mise exec -- task data:parity` encodes upstream `Data/SkillStatMap.lua` with
