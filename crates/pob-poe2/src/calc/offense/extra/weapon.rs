@@ -63,6 +63,8 @@ pub(in crate::calc) fn weapon_disable_reason(
     if shield_attack {
         return reason;
     }
+    // The weapon types of a shield skill name its shields, which the check above covers.
+    let accepts = |kind, as_though| has_type("RequiresShield") || accepts(skill, kind, as_though);
     let main_hand_unusable = Some("Main Hand weapon is not usable with this skill");
     if uses_main_hand_martial_weapon(setup, env) {
         return if env.gear.weapon.is_none() {
@@ -77,7 +79,7 @@ pub(in crate::calc) fn weapon_disable_reason(
         .weapon
         .as_ref()
         .map_or(UNARMED, |w| w.kind.as_str());
-    if !accepts(skill, main_hand, as_though) {
+    if !accepts(main_hand, as_though) {
         reason = main_hand_unusable;
     }
     if has_type("MainHandOnly") || setup.skill_flags.contains("forceMainHand") {
@@ -85,7 +87,7 @@ pub(in crate::calc) fn weapon_disable_reason(
     }
     let off_hand_unusable = "Off Hand weapon is not usable with this skill";
     match &env.gear.offhand {
-        Some(offhand) if !accepts(skill, &offhand.kind, None) => reason.or(Some(off_hand_unusable)),
+        Some(offhand) if !accepts(&offhand.kind, None) => reason.or(Some(off_hand_unusable)),
         Some(offhand)
             if has_type("DualWieldRequiresDifferentTypes") && offhand.kind == main_hand =>
         {

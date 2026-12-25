@@ -271,6 +271,9 @@ pub struct TreeNode {
     /// `PoE 2` detached quest reward node (upstream `isQuestReward`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub quest_reward: bool,
+    /// `PoE 2` node that a quest flag controls (upstream `isQuestFlagNode`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest_flag: bool,
     /// `PoE 2` notable that applies to body armour or weapon mastery (upstream `applyToArmour`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub apply_to_armour: bool,

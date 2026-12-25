@@ -98,6 +98,8 @@ pub struct TreeNodeView {
     pub variant_requirement: Option<VariantRequirement>,
     /// `PoE` 2 node that can only be allocated to a weapon set (`isOnlyWeaponSet`).
     pub only_weapon_set: bool,
+    /// `PoE` 2 node that a quest flag controls (`isQuestFlagNode`).
+    pub quest_flag: bool,
     /// What the user can choose on the node.
     pub choice: Option<NodeChoice>,
 }
@@ -208,6 +210,7 @@ pub fn tree_node_view(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64
             .filter(|_| !node.unlock_nodes.is_empty()),
         variant_requirement: node.variant_requirement,
         only_weapon_set: node.only_weapon_set,
+        quest_flag: node.quest_flag,
         choice: None,
     }
 }

@@ -48,6 +48,7 @@ fn base_node(kind: TreeNodeKind) -> TreeNodeView {
         choice: None,
         granted_skills: Vec::new(),
         only_weapon_set: false,
+        quest_flag: false,
         unlock_ascendancy: None,
         variant_requirement: None,
     }

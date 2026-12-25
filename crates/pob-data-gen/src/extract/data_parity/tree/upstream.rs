@@ -197,6 +197,8 @@ pub(super) struct UpstreamNode {
     is_free_allocate: bool,
     #[serde(default, rename = "isQuestReward")]
     is_quest_reward: bool,
+    #[serde(default, rename = "isQuestFlagNode")]
+    is_quest_flag_node: bool,
     #[serde(default, rename = "applyToArmour")]
     apply_to_armour: bool,
     #[serde(default, rename = "isOnlyWeaponSet")]
@@ -429,6 +431,7 @@ pub(super) fn convert_node(node: &UpstreamNode, graph_ids: &BTreeSet<u32>) -> Tr
         string_id: node.string_id.clone().filter(|text| !text.is_empty()),
         free_allocate: node.is_free_allocate,
         quest_reward: node.is_quest_reward,
+        quest_flag: node.is_quest_flag_node,
         apply_to_armour: node.apply_to_armour,
         only_weapon_set: node.is_only_weapon_set,
         hide_connection: node.is_hide_connection,

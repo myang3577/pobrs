@@ -65,6 +65,7 @@ pub(crate) fn cluster_graph_view(
                 flavor_text: Vec::new(),
                 unlock_ascendancy: None,
                 only_weapon_set: false,
+                quest_flag: false,
                 choice: None,
                 variant_requirement: None,
             })

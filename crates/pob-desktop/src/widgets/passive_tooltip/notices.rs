@@ -13,6 +13,8 @@ use crate::widgets::context_menu::platform_keys;
 
 pub(super) const COMPARE_ONLY_NOTICE: &str = "Only in the other build";
 const ONLY_WEAPON_SET_WARNING: &str = "This node can only be allocated to a weapon set, but you are not in weapon set allocation mode.";
+const QUEST_FLAG_WARNING: &str =
+    "This node depends on a quest and may have special requirements in the game.";
 
 /// Whether the tooltip warns that a weapon-set-only node cannot be allocated in base mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +57,21 @@ pub(super) fn render_only_weapon_set_warning(
             section(theme)
                 .text_color(colors::danger())
                 .child(ONLY_WEAPON_SET_WARNING)
+                .into_any_element(),
+        )
+    })
+}
+
+pub(super) fn render_quest_flag_warning(
+    node: &TreeNodeView,
+    theme: &Theme,
+) -> Option<(f32, AnyElement)> {
+    node.quest_flag.then(|| {
+        (
+            estimate_block_height(2),
+            section(theme)
+                .text_color(colors::warn())
+                .child(QUEST_FLAG_WARNING)
                 .into_any_element(),
         )
     })

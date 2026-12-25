@@ -16,7 +16,8 @@ use super::columns::estimate_block_height;
 use super::diffs::{render_diff_blocks, render_gold_section};
 use super::notices::{
     render_compare_only_notice, render_hide_tips, render_note_lines,
-    render_only_weapon_set_warning, render_tattoo_tip, render_unlock_warnings, render_warnings,
+    render_only_weapon_set_warning, render_quest_flag_warning, render_tattoo_tip,
+    render_unlock_warnings, render_warnings,
 };
 use crate::widgets::colors;
 use crate::widgets::keywords::KeywordText;
@@ -418,6 +419,9 @@ pub(super) fn build_body_blocks(
         blocks.push(b);
     }
     if let Some(b) = render_only_weapon_set_warning(tooltip.only_weapon_set_warning, theme) {
+        blocks.push(b);
+    }
+    if let Some(b) = render_quest_flag_warning(node, theme) {
         blocks.push(b);
     }
     if let Some(b) = render_unlock_warnings(&tooltip.missing_unlock_nodes, theme) {

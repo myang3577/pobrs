@@ -56224,7 +56224,8 @@
       },
       "unlock_nodes": [],
       "string_id": "AscendancyWitch2Small10",
-      "free_allocate": false
+      "free_allocate": false,
+      "quest_flag": true
     },
     {
       "id": 13279,
@@ -92414,7 +92415,8 @@
       },
       "unlock_nodes": [],
       "string_id": "AscendancyHuntress3Small7",
-      "free_allocate": false
+      "free_allocate": false,
+      "quest_flag": true
     },
     {
       "id": 30115,
@@ -103360,7 +103362,8 @@
       },
       "unlock_nodes": [],
       "string_id": "AscendancyMonk3Notable10",
-      "free_allocate": false
+      "free_allocate": false,
+      "quest_flag": true
     },
     {
       "id": 34570,
@@ -113549,7 +113552,8 @@
       },
       "unlock_nodes": [],
       "string_id": "AscendancyHuntress3Notable8",
-      "free_allocate": false
+      "free_allocate": false,
+      "quest_flag": true
     },
     {
       "id": 38814,
@@ -160669,7 +160673,8 @@
       },
       "unlock_nodes": [],
       "string_id": "AscendancyMonk3Small10",
-      "free_allocate": false
+      "free_allocate": false,
+      "quest_flag": true
     },
     {
       "id": 60267,

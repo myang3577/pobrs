@@ -50,7 +50,8 @@ fn enabled_mod_lines(item: &Item) -> impl Iterator<Item = &ModLine> {
 /// Item types that the lines of an item add (`Item.lua:1279-1280`): the override of
 /// `This item gains bonuses from Socketed Items as though it was a <type>` and each type of
 /// `... from Socketed Soul Cores as though it was also a <type>`. A later override replaces an
-/// earlier one (`Item.lua:2780`).
+/// earlier one (`Item.lua:2780`). An item that acts as a `Shield` gets the bonuses of shields that
+/// cannot parry, which are those of a tower shield.
 fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
     const OVERRIDE: &str = "this item gains bonuses from socketed items as though it was ";
     const SOUL_CORE: &str =
@@ -60,19 +61,23 @@ fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
         let rest = rest.strip_prefix('a').unwrap_or(rest);
         rest.strip_prefix(' ').unwrap_or(rest).to_owned()
     };
+    let is_shield = base.tags.iter().any(|tag| tag == "shield");
     let mut type_override = None;
     let mut soul_cores = Vec::new();
     for line in enabled_mod_lines(item) {
         let lower = line.text().to_lowercase();
         if let Some(rest) = lower.strip_prefix(OVERRIDE) {
-            type_override = Some(named(rest));
+            type_override = match named(rest).as_str() {
+                "shield" => Some("tower shield".to_owned()),
+                kind => Some(kind.to_owned()),
+            };
         } else if let Some(rest) = lower.strip_prefix(SOUL_CORE) {
-            let kind = named(rest);
-            soul_cores.push(if kind == "shield" {
-                "targe".to_owned()
-            } else {
-                kind
-            });
+            // A shield already gets the bonuses of its own type.
+            match named(rest).as_str() {
+                "shield" if is_shield => {}
+                "shield" => soul_cores.push("tower shield".to_owned()),
+                kind => soul_cores.push(kind.to_owned()),
+            }
         }
     }
     augment_types(base, type_override, soul_cores)
