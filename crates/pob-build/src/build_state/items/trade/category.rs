@@ -187,6 +187,9 @@ fn slot_category(
     if game == Game::Poe1 && slot.contains("Abyssal") {
         return jewel(game, TradeJewelType::Abyss);
     }
+    if slot.contains("Jewel") {
+        return jewel(game, jewel_type);
+    }
     if slot.starts_with("Weapon ") {
         return match (game, item_type) {
             (_, None) => Some(("weapon.one", "1HWeapon")),
@@ -202,7 +205,6 @@ fn slot_category(
         (_, "Amulet") => Some(("accessory.amulet", "Amulet")),
         (_, "Ring 1" | "Ring 2" | "Ring 3") => Some(("accessory.ring", "Ring")),
         (_, "Belt") => Some(("accessory.belt", "Belt")),
-        (_, slot) if slot.contains("Jewel") => jewel(game, jewel_type),
         (Game::Poe1, slot) if slot.starts_with("Flask") => Some(("flask", "Flask")),
         (Game::Poe2, "Flask 1") => Some(("flask.life", "LifeFlask")),
         (Game::Poe2, "Flask 2") => Some(("flask.mana", "ManaFlask")),
@@ -256,6 +258,19 @@ mod tests {
         assert_eq!(
             of(Game::Poe2, Some("Weapon 1"), Some("Quarterstaff"), base),
             Some(("weapon.warstaff", "Quarterstaff"))
+        );
+        assert_eq!(
+            of(Game::Poe2, Some("Weapon 1 Jewel Socket 1"), None, base),
+            Some(("jewel", "BaseJewel"))
+        );
+        assert_eq!(
+            of(
+                Game::Poe2,
+                Some("Weapon 1 Jewel Socket 1"),
+                Some("Jewel"),
+                base
+            ),
+            Some(("jewel", "BaseJewel"))
         );
         assert_eq!(
             of(Game::Poe2, None, None, TradeJewelType::Radius),
