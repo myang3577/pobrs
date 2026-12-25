@@ -13,10 +13,10 @@ use super::super::mechanics::ammo_skill;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
-    ShowAverage, apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
-    apply_seals, apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
-    is_trap_or_mine, outputs, prepare_skill_setup, replaced_unarmed_weapon, skill_cfg,
-    skill_disable_reason, unarmed_weapon,
+    ShowAverage, apply_cast_speed_to_projectile_speed, apply_light_radius_conversions,
+    apply_projectile_speed_to_damage, apply_seals, apply_spell_damage_to_attacks, average,
+    build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs, prepare_skill_setup,
+    replaced_unarmed_weapon, skill_cfg, skill_disable_reason, unarmed_weapon,
 };
 use super::cull::{Cull, cull_multiplier};
 use super::{breakdown, leech, mod_queries, skill_state};
@@ -156,15 +156,16 @@ fn apply_offense_modifiers(
     apply_cast_speed_to_projectile_speed(db);
     apply_spell_damage_to_attacks(db);
     apply_projectile_speed_to_damage(db);
+    let cfg = skill_cfg(
+        env,
+        main.skill,
+        setup,
+        Some(weapon),
+        None,
+        group_slot.map(str::to_owned),
+    );
+    apply_light_radius_conversions(db, &cfg);
     if !env.is_minion {
-        let cfg = skill_cfg(
-            env,
-            main.skill,
-            setup,
-            Some(weapon),
-            None,
-            group_slot.map(str::to_owned),
-        );
         apply_seals(db, &cfg, main.skill.cast_time, &mut setup.data);
     }
 }

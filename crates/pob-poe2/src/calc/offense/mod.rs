@@ -39,8 +39,9 @@ use self::extra::calculate_minion;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_far_shot,
-    apply_monster_explosion, apply_projectile_speed_to_damage, apply_skill_functions,
-    apply_spell_damage_to_attacks, apply_warcry_damage_mods, has_normal_speed, max_stages,
+    apply_light_radius_conversions, apply_monster_explosion, apply_projectile_speed_to_damage,
+    apply_skill_functions, apply_spell_damage_to_attacks, apply_warcry_damage_mods,
+    has_normal_speed, max_stages,
 };
 pub(super) use self::extra::{disable_setup, skill_disable_reason, weapon_disable_reason};
 use self::full_dps::compute_full_dps;

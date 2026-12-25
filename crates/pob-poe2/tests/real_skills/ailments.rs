@@ -176,3 +176,22 @@ fn swift_affliction_separates_skill_and_ailment_duration_penalties() -> Result<(
     }
     Ok(())
 }
+
+#[test]
+fn radiance_applies_light_radius_increases_and_reductions_to_area_of_effect() -> Result<(), String>
+{
+    let out = Build::new(&[Group::new(&[("RadiancePlayer", 20)])])
+        .custom_mods(&[
+            "30% increased Light Radius",
+            "10% reduced Light Radius",
+            "50% more Light Radius",
+            "20% increased Area of Effect",
+        ])
+        .calculate()?;
+    assert_eq!(num(&out, "AverageHit")?, 0.0);
+    assert_eq!(num(&out, "IgniteChance")?, 100.0);
+    let ignite_dps = num(&out, "IgniteDPS")?;
+    assert!(ignite_dps > 0.0);
+    near(ignite_dps, num(&out, "CombinedDPS")?)?;
+    near(num(&out, "AreaOfEffectMod")?, 1.4)
+}
