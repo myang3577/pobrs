@@ -119,9 +119,10 @@ old version.
 2. Handle expected patch-driven failures:
    - **Removed or renamed skills**: a `#skill` or `#set` in `data-src/<game>/skills/*.txt` that no
      longer exists in the client fails the export. Remove or rename the entry in `data-src/`.
-   - **New gems**: a released client gem without a `#skill` fails the export. Add a `#skill` with its
-     rules to the template of its attribute. If the gem is not usable in the game yet, add it to
-     `data-src/<game>/skills/without_template.toml` instead, and name it in the PR.
+   - **New gems**: a released client gem without a `#skill`, or a new additional skill of a gem,
+     fails the export. Add a `#skill` with its rules to the template of its attribute. If the gem is
+     not usable in the game yet, add it to `data-src/<game>/skills/without_template.toml` instead,
+     and name it in the PR.
    - **New uniques or bases**: add new unique item texts in `data-src/<game>/uniques/` if desired
      (or wait for the next `sync-upstream` pass).
    - **Trade data refresh**: `export_trade.sh` fetches GGG's live `/api/trade/data/stats` and
@@ -166,12 +167,16 @@ old version.
 1. Report the changes of the data for each updated game:
 
    ```sh
-   mise exec -- task report:patch -- poe2 >"$(mktemp -d)/patch-report.md"
+   report="$(mktemp -d)/patch-report.md"
+   mise exec -- task report:patch -- poe2 >"$report"
+   echo "$report"
    ```
 
 2. Check the **Changes** against the GGG patch notes of each version between the two client builds.
    A change in only one of them is an exporter bug, a server-side change, or a change that GGG does
    not list. Find out which. Explain each removed row: a shifted column can also remove rows.
+   The report does not read `data/trade-*.json`, `data/display-*.json`, and the PoE 1 Ruthless tree
+   and Atlas. Check them with `git diff --stat -- data`, and read the diff of each one that changed.
 3. Sort each entry of **Not supported yet**:
    - **Not for a build**: map, monster, and drop modifiers. No action.
    - **A part of a longer modifier**: the report checks each line alone. Check the full modifier.
@@ -179,6 +184,7 @@ old version.
      `data-src/<game>/skill_stat_map.json`, with a test.
    - **New mechanic**: do not guess its rules. If upstream supports it, port it in the sync. If not,
      list it in the PR as not supported yet.
+4. After an edit in `data-src/`, run `task export:data` and the report again.
 
 ### 7. Triage `task data:parity` differences (when upstream checkouts are available)
 

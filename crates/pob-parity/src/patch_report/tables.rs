@@ -10,27 +10,28 @@ use pob_core::Game;
 use pob_data_gen::{default_atlas_tree_version, default_tree_version};
 use serde_json::{Map, Value};
 
-/// Keys that a patch renumbers, or that only index other tables.
-const IGNORED: [&str; 10] = [
+/// Tables that only place the nodes of a tree.
+const IGNORED_TABLES: [&str; 1] = ["groups"];
+/// Keys that a patch renumbers, or that repeat other keys (`in_edges` repeats `out_edges`).
+const IGNORED: [&str; 8] = [
     "bonded_stat_order",
     "client_build",
     "group_id",
-    "groups",
     "in_edges",
-    "out_edges",
     "planner_mod_order",
     "stat_order",
     "timeless_index",
     "upstream_commit",
 ];
-/// Fields that identify a row of a list, by priority.
-const ID_FIELDS: [&str; 4] = ["id", "base_id", "unique", "name"];
+/// Fields that identify a row of a list, by priority. `unique` rows also need `original`.
+const ID_FIELDS: [&str; 5] = ["id", "base_id", "unique", "name", "base_name"];
 /// Tables with one row for each text of the game. The report gives only the number of changes.
-const COUNTED: [&str; 4] = [
+const COUNTED: [&str; 5] = [
     "lines",
     "mod_scalability",
     "reminder_texts",
-    "stat_descriptions",
+    "scopes",
+    "value_names",
 ];
 /// The most characters of a value in the report.
 const VALUE_LEN: usize = 120;
@@ -94,7 +95,7 @@ pub(super) fn changed_tables(old: &Files, new: &Files) -> BTreeMap<String, Chang
         let new_tables = tables(new_file);
         for key in old_tables.keys().chain(new_tables.keys()) {
             let name = format!("{file}/{key}");
-            if IGNORED.contains(key) || out.contains_key(&name) {
+            if IGNORED.contains(key) || IGNORED_TABLES.contains(key) || out.contains_key(&name) {
                 continue;
             }
             let table = |tables: &BTreeMap<&str, &Value>| {
@@ -109,11 +110,12 @@ pub(super) fn changed_tables(old: &Files, new: &Files) -> BTreeMap<String, Chang
     out
 }
 
-/// The top-level tables of a file. The Atlas file nests its nodes in `tree`.
+/// The top-level tables of a file. The Atlas file nests its nodes in `tree`, and the game data
+/// nests three tables in `stat_descriptions`.
 fn tables(file: &Value) -> BTreeMap<&str, &Value> {
     let mut out = BTreeMap::new();
     for (key, value) in file.as_object().into_iter().flatten() {
-        if key == "tree" {
+        if key == "tree" || key == "stat_descriptions" {
             out.extend(tables(value));
         } else {
             out.insert(key.as_str(), value);
@@ -129,7 +131,10 @@ fn rows(table: &Value) -> Rows {
             let mut rows = Rows::new();
             for row in list {
                 let field = ID_FIELDS.iter().find(|field| !row[**field].is_null());
-                let id = plain(field.map_or(row, |field| &row[*field]));
+                let mut id = plain(field.map_or(row, |field| &row[*field]));
+                if field == Some(&"unique") {
+                    let _ = write!(id, ": {}", plain(&row["original"]));
+                }
                 let mut unique = id.clone();
                 let mut number = 2;
                 while rows.contains_key(&unique) {
@@ -140,7 +145,23 @@ fn rows(table: &Value) -> Rows {
             }
             rows
         }
-        Value::Object(map) => map.clone().into_iter().collect(),
+        Value::Object(map) => {
+            let mut rows = Rows::new();
+            for (key, row) in map {
+                // A scope of the stat descriptions has a list of descriptions.
+                match row["descriptions"].as_array() {
+                    Some(descriptions) => rows.extend(
+                        descriptions
+                            .iter()
+                            .map(|row| (format!("{key}: {}", row["stats"]), row.clone())),
+                    ),
+                    None => {
+                        rows.insert(key.clone(), row.clone());
+                    }
+                }
+            }
+            rows
+        }
         scalar => Rows::from([("value".to_owned(), scalar.clone())]),
     }
 }
@@ -177,8 +198,8 @@ fn compare_rows(old: &Rows, new: &Rows) -> Changes {
     changes
 }
 
-/// The changed values of a row by field path. The path has `[]` for each list index, so that a
-/// change in all levels of a skill is one entry.
+/// The changed values of a row by field path. The path has `[]` for the index of a level and of a
+/// long list of numbers, so that a change in all levels of a skill is one entry.
 #[derive(Default)]
 struct Fields {
     paths: BTreeMap<String, (String, usize)>,
@@ -191,20 +212,20 @@ impl Fields {
         }
         match (old, new) {
             (Value::Object(old), Value::Object(new)) => self.compare_objects(path, old, new),
-            (Value::Array(old), Value::Array(new))
-                if old.len() == new.len() && old.iter().chain(new).any(|item| !is_scalar(item)) =>
-            {
-                for (old, new) in old.iter().zip(new) {
-                    self.compare(&format!("{path}[]"), old, new);
+            (Value::Array(old), Value::Array(new)) if is_compared_by_index(old, new) => {
+                let joined = path.ends_with("levels") || old.iter().all(is_scalar);
+                for (index, (old, new)) in old.iter().zip(new).enumerate() {
+                    let index = if joined {
+                        String::new()
+                    } else {
+                        index.to_string()
+                    };
+                    self.compare(&format!("{path}[{index}]"), old, new);
                 }
             }
             _ => {
-                let text = || {
-                    list_change(old, new)
-                        .unwrap_or_else(|| format!("{} → {}", short(old), short(new)))
-                };
                 let entry = self.paths.entry(path.to_owned());
-                entry.or_insert_with(|| (text(), 0)).1 += 1;
+                entry.or_insert_with(|| (value_change(old, new), 0)).1 += 1;
             }
         }
     }
@@ -221,8 +242,20 @@ impl Fields {
             } else {
                 format!("{path}.{key}")
             };
-            let value = |map: &Map<String, Value>| map.get(key).cloned().unwrap_or_default();
-            self.compare(&path, &value(old), &value(new));
+            let value = |map: &Map<String, Value>| {
+                let value = map.get(key).cloned().unwrap_or_default();
+                // The order of the links of a tree node has no meaning.
+                match value {
+                    Value::Array(ids) if key == "out_edges" => {
+                        ids.iter().map(ToString::to_string).collect()
+                    }
+                    value => value,
+                }
+            };
+            let (old, new) = (value(old), value(new));
+            if key != "out_edges" || list_change(&old, &new).is_some() {
+                self.compare(&path, &old, &new);
+            }
         }
     }
 
@@ -239,6 +272,42 @@ impl Fields {
             }
         };
         self.paths.into_iter().map(line).collect()
+    }
+}
+
+/// Whether the entries of two lists with the same length are compared one by one: entries with
+/// fields, and the numbers of a list that is too long to show.
+fn is_compared_by_index(old: &[Value], new: &[Value]) -> bool {
+    let mut entries = old.iter().chain(new);
+    old.len() == new.len()
+        && (entries.any(|item| !is_scalar(item))
+            || (old.iter().chain(new).all(Value::is_number)
+                && Value::from(new).to_string().len() > VALUE_LEN))
+}
+
+fn value_change(old: &Value, new: &Value) -> String {
+    if let (Some(old), Some(new)) = (old.as_str(), new.as_str())
+        && (old.contains('\n') || new.contains('\n'))
+        && let Some(change) = list_change(&old.lines().collect(), &new.lines().collect())
+    {
+        return change;
+    }
+    list_change(old, new).unwrap_or_else(|| {
+        let (old, new) = (old.to_string(), new.to_string());
+        let start = change_start(&old, &new);
+        format!("{} → {}", shorten(&old, start), shorten(&new, start))
+    })
+}
+
+/// Where the shown part of two texts starts: at the start, or shortly before the first difference
+/// if that is not in the shown part.
+fn change_start(old: &str, new: &str) -> usize {
+    let same = old.chars().zip(new.chars()).take_while(|(a, b)| a == b);
+    let same = same.count();
+    if same < VALUE_LEN * 3 / 4 {
+        0
+    } else {
+        same - VALUE_LEN / 4
     }
 }
 
@@ -272,11 +341,17 @@ fn plain(value: &Value) -> String {
 }
 
 fn short(value: &Value) -> String {
-    let text = value.to_string();
-    match text.char_indices().nth(VALUE_LEN) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text,
+    shorten(&value.to_string(), 0)
+}
+
+/// At most [`VALUE_LEN`] characters of `text` from the character `start`.
+fn shorten(text: &str, start: usize) -> String {
+    let mut out = String::from(if start > 0 { "…" } else { "" });
+    out.extend(text.chars().skip(start).take(VALUE_LEN));
+    if text.chars().count() > start + VALUE_LEN {
+        out.push('…');
     }
+    out
 }
 
 pub(super) fn render_table(out: &mut String, name: &str, changes: &Changes) {
@@ -304,71 +379,4 @@ pub(super) fn render_table(out: &mut String, name: &str, changes: &Changes) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeMap;
-
-    use serde_json::{Value, json};
-
-    use super::{Files, changed_tables, render_table};
-
-    fn report(old: Value, new: Value) -> String {
-        let files = |value| Files::from_values(BTreeMap::from([("data", value)]));
-        let mut out = String::new();
-        for (name, changes) in &changed_tables(&files(old), &files(new)) {
-            render_table(&mut out, name, changes);
-        }
-        out
-    }
-
-    #[test]
-    fn rows_compare_by_id_and_levels_join() {
-        let level = |damage: i32| json!({"damage": damage, "level": 1});
-        let old = json!({
-            "game": "poe2",
-            "upstream_commit": "a",
-            "gems": [{"id": "Old", "name": "Old Gem"}, {"id": "Arc", "name": "Ark"}],
-            "skills": [{"id": "Arc", "levels": [level(1), level(2)], "stat_order": [1]}],
-        });
-        let new = json!({
-            "game": "poe2",
-            "upstream_commit": "b",
-            "gems": [{"id": "Arc", "name": "Arc"}, {"id": "New", "name": "New Gem"}],
-            "skills": [{"id": "Arc", "levels": [level(3), level(4)], "stat_order": [2]}],
-        });
-        assert_eq!(
-            report(old, new),
-            "\n### `data/gems`: 1 added, 1 removed, 1 changed\n\n\
-             - Added: New (New Gem)\n- Removed: Old (Old Gem)\n\
-             - Changed: Arc\n  - `name`: \"Ark\" → \"Arc\"\n\
-             \n### `data/skills`: 0 added, 0 removed, 1 changed\n\n\
-             - Changed: Arc\n  - `levels[].damage`: 1 → 3 (and 1 more)\n"
-        );
-    }
-
-    #[test]
-    fn a_new_order_number_alone_is_not_a_change() {
-        let table = |order: i32| json!({"item_affixes": [{"id": "A", "stat_order": [order]}]});
-        assert_eq!(report(table(1), table(2)), "");
-    }
-
-    #[test]
-    fn a_text_list_shows_only_the_entries_that_differ() {
-        let table = |tags: &[&str]| json!({"gems": [{"id": "A", "tags": tags}]});
-        assert_eq!(
-            report(table(&["area", "trap"]), table(&["area", "spell"])),
-            "\n### `data/gems`: 0 added, 0 removed, 1 changed\n\n\
-             - Changed: A\n  - `tags`: − \"trap\", + \"spell\"\n"
-        );
-    }
-
-    #[test]
-    fn rows_with_the_same_name_stay_apart() {
-        let old = json!({"rares": [{"name": "Ring", "raw": "a"}, {"name": "Ring", "raw": "b"}]});
-        let new = json!({"rares": [{"name": "Ring", "raw": "a"}, {"name": "Ring", "raw": "c"}]});
-        assert_eq!(
-            report(old, new),
-            "\n### `data/rares`: 0 added, 0 removed, 1 changed\n\n\
-             - Changed: Ring #2\n  - `raw`: \"b\" → \"c\"\n"
-        );
-    }
-}
+mod tests;

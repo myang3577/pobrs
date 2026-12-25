@@ -345,9 +345,11 @@ It compares `data/` with the commit at which the branch left `origin/main`, and 
 
 - the new modifier lines that the engine does not parse. It checks each line alone, so it also lists
   the parts of a modifier with more than one line;
-- the new skill stats that no stat set and not `skill_stat_map` maps;
-- the added, removed, and changed rows of each table by ID, with the old and new values. It leaves out
-  the numbers that each patch changes, such as `stat_order` and the groups of the passive tree.
+- the stats that a skill did not have before and that no stat set and not `skill_stat_map` maps;
+- the added, removed, and changed rows of each table by ID, with the old and new values. For the
+  tables with one row for each text of the game, such as the stat descriptions, it gives only the
+  counts. It leaves out the numbers that each patch changes, such as `stat_order` and the groups of
+  the passive tree.
 
 ### Scores
 

@@ -121,19 +121,32 @@ fn malformed_global_tables_report_the_table_or_entry() -> Result<(), String> {
 
 #[test]
 fn the_list_of_gems_without_a_template_must_match_the_client() -> Result<(), String> {
-    let list = WithoutTemplate::parse("[gems]\nOld = \"Old Gem\"\nPlaytest = \"Playtest Slam\"\n")?;
+    let list = WithoutTemplate::parse(
+        "[gems]\nOld = \"Old Gem\"\nPlaytest = \"Playtest Slam\"\n[additional_skills]\nCommand = \"Archer\"\n",
+    )?;
     let client = |ids: &[&str]| -> BTreeMap<String, String> {
         ids.iter()
             .map(|id| ((*id).to_owned(), format!("{id} Gem")))
             .collect()
     };
-    list.check(&client(&["Old", "Playtest"]))?;
-    let err = list.check(&client(&["New", "Playtest"])).err();
-    let err = err.unwrap_or_default();
+    list.check(&client(&["Old", "Playtest"]), &client(&["Command"]))?;
+    let err = list
+        .check(
+            &client(&["New", "Playtest"]),
+            &client(&["Command", "Runes"]),
+        )
+        .err()
+        .unwrap_or_default();
     assert!(
         err.contains("add a #skill, or list them):\n  New = \"New Gem\""),
         "{err}"
     );
+    assert!(
+        err.contains("[additional_skills] entries without a skill template"),
+        "{err}"
+    );
+    assert!(err.contains("Runes = \"Runes Gem\""), "{err}");
+    assert!(!err.contains("Command"), "{err}");
     assert!(err.contains("(remove them):\n  Old = \"Old Gem\""), "{err}");
     assert!(!err.contains("Playtest"), "{err}");
     for game in [Game::Poe1, Game::Poe2] {
