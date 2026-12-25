@@ -323,6 +323,12 @@ jobs:
           pattern: pobrs-*
           path: dist
           merge-multiple: true
+      - name: Make the data patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: ./tools/package/data_patches.sh dist "$REPO" "$TAG"
       - name: Generate update manifest
         env:
           REPO: ${{ github.repository }}
@@ -381,6 +387,7 @@ jobs:
             echo "Expected 6 release payload assets, found ${#payloads[@]}: ${payloads[*]}" >&2
             exit 1
           fi
-          gh release upload "$TAG" "${payloads[@]}" --repo "$REPO" --clobber
+          patches=(dist/*_data_from_*.tar.gz)
+          gh release upload "$TAG" "${payloads[@]}" "${patches[@]}" --repo "$REPO" --clobber
           gh release upload "$TAG" dist/latest.json dist/latest.json.minisig \
             --repo "$REPO" --clobber

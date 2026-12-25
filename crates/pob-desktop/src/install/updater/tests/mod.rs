@@ -10,6 +10,7 @@
 //! `COPYFILE_DISABLE=1 tar -czf`, as the release pipeline makes it.
 
 mod archive;
+mod data_patch;
 mod download;
 mod flow;
 mod install;
@@ -51,7 +52,7 @@ const TEST_KEY: &str = "RWQMfQbgiDmb9jws8yfAdqnWkP8wWLrBB+vvi9OVfF/UNWwvqlBaGdeI
 /// The public key of the test-only SLH-DSA key pair that signed `latest.json.slh.minisig`.
 const SLH_TEST_KEY: &str = "U0zsYGGxVJCsbNpFhNqsSo9z6GjC37XpU94KRIeuCMdbRLUBuymntc9P";
 /// The public key of the test-only Ed25519 key pair that signed `latest-parts.json.minisig`.
-const PARTS_TEST_KEY: &str = "RWR5qZgLzudalFvogkxY6P4ISeNCif9OVzemMeGM4Xm1NNkzwWdUQ1o7";
+const PARTS_TEST_KEY: &str = "RWS9MbZuPd61211QQiJOO2gQCsdS0fZ29bJccam+h7gt52Mz4Ni7L265";
 const MACOS_URL: &str =
     "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.app.tar.gz";
 const MACOS_PROGRAM_URL: &str = "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.program.tar.gz";
@@ -159,6 +160,7 @@ impl MockTransport {
             Served::Body(MACOS_PROGRAM_PAYLOAD.to_vec()),
         );
         transport.serve(DATA_URL, Served::Body(DATA_PAYLOAD.to_vec()));
+        transport.serve(data_patch::URL, Served::Body(data_patch::PAYLOAD.to_vec()));
         transport.serve(WINDOWS_URL, Served::Body(WINDOWS_PAYLOAD.to_vec()));
         transport.serve(
             WINDOWS_PROGRAM_URL,

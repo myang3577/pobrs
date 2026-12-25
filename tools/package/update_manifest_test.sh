@@ -39,6 +39,11 @@ printf 'win program' >"$dist/pobrs_1.2.3_x64.program.tar.gz"
 printf '{}\n' >"$root/parts/data/assets/a.json"
 id="$("$package_dir/data_content_id.sh" "$root/parts/data")"
 tar -C "$root/parts" -czf "$dist/pobrs_1.2.3_data.tar.gz" data
+printf 'patch' >"$dist/pobrs_1.2.3_data_from_1.2.2.tar.gz"
+old_id=1111111111111111111111111111111111111111111111111111111111111111
+jq -n --arg id "$old_id" \
+  '[{asset_name: "pobrs_1.2.3_data_from_1.2.2.tar.gz", from_content_id: $id}]' \
+  >"$dist/data_patches.json"
 
 manifest="$("$script" "$dist" owner/pobrs v1.2.3 "$id" "$id")"
 field() { jq -r "$1" <<<"$manifest"; }
@@ -65,15 +70,25 @@ check "Windows program part sha256" \
 check "data part content_id" "$id" "$(field '.platforms."darwin-aarch64".parts.data.content_id')"
 check "data part url" "$base/pobrs_1.2.3_data.tar.gz" \
   "$(field '.platforms."darwin-aarch64".parts.data.url')"
+check "data patch" \
+  "pobrs_1.2.3_data_from_1.2.2.tar.gz $base/pobrs_1.2.3_data_from_1.2.2.tar.gz 5 $old_id" \
+  "$(field '.platforms."darwin-aarch64".parts.data.patches[] | "\(.asset_name) \(.url) \(.size) \(.from_content_id)"')"
 check "one data part for both platforms" true \
   "$(field '.platforms."darwin-aarch64".parts.data == .platforms."windows-x86_64".parts.data')"
-check "fields of each part" "asset_name content_id sha256 size url|asset_name sha256 size url" \
+check "fields of each part" \
+  "asset_name content_id patches sha256 size url|asset_name sha256 size url" \
   "$(field '.platforms."darwin-aarch64".parts | "\(.data | keys | join(" "))|\(.program | keys | join(" "))"')"
 
 check_fails "different build job content ID" "$script" "$dist" owner/pobrs v1.2.3 "$id" \
   0000000000000000000000000000000000000000000000000000000000000000
 check_fails "tag without v" "$script" "$dist" owner/pobrs 1.2.3 "$id"
 check_fails "asset of another version" "$script" "$dist" owner/pobrs v1.2.4 "$id"
+mv "$dist/pobrs_1.2.3_data_from_1.2.2.tar.gz" "$root/patch"
+check_fails "missing data patch" "$script" "$dist" owner/pobrs v1.2.3 "$id"
+mv "$root/patch" "$dist/pobrs_1.2.3_data_from_1.2.2.tar.gz"
+mv "$dist/data_patches.json" "$root/list"
+check_fails "missing list of the data patches" "$script" "$dist" owner/pobrs v1.2.3 "$id"
+mv "$root/list" "$dist/data_patches.json"
 rm "$dist/pobrs_1.2.3_x64.program.tar.gz"
 check_fails "missing Windows program part" "$script" "$dist" owner/pobrs v1.2.3 "$id"
 

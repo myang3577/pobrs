@@ -15,7 +15,7 @@ use super::windows::{APP_EXE, HELPER_EXE};
 /// The folder in a staging folder that receives the archive before its check.
 const UNPACK_DIR: &str = "unpack";
 /// The top-level folder inside the shared data part archive.
-const DATA_DIR: &str = "data";
+pub(super) const DATA_DIR: &str = "data";
 
 /// Unpacks the full archive at `payload` into `<dir>/pobrs.app` and checks the bundle. On an
 /// error, nothing of the archive stays in `dir`.
@@ -230,7 +230,7 @@ fn for_each_tar_entry(
 
 /// The path of an entry below `<prefix>/`, without `.` parts, or `None` when it is outside or
 /// has a root, a prefix, or `..`.
-fn prefixed_path(name: &Path, prefix: &str) -> Option<PathBuf> {
+pub(super) fn prefixed_path(name: &Path, prefix: &str) -> Option<PathBuf> {
     let mut parts = PathBuf::new();
     for component in name.components() {
         match component {
