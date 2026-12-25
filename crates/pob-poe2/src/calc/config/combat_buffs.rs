@@ -20,6 +20,7 @@ pub(super) fn apply(env: &mut Env) {
             .with_source("Chaotic Might"),
         );
     }
+    apply_bloodwell(env, effect);
     if env.db.flag(&["Adrenaline"], &cfg) || has_condition(env, "Adrenaline", &cfg) {
         let source = "Adrenaline";
         let speed = (25.0 * effect).floor();
@@ -50,6 +51,30 @@ pub(super) fn apply(env: &mut Env) {
     apply_soul_eater(&mut env.db);
     apply_unraveling(&mut env.db);
     apply_incision(env);
+}
+
+/// Extra physical damage granted by Bloodwell per flask charge consumed (`Misc.lua:230`).
+const BLOODWELL_MAGNITUDE_PER_CHARGE: f64 = 0.1;
+
+fn apply_bloodwell(env: &mut Env, effect: f64) {
+    let cfg = EvalConfig::default();
+    if !env.db.flag(&["Bloodwell"], &cfg) {
+        return;
+    }
+    let max_charges = env
+        .db
+        .state
+        .multipliers
+        .get("ManaFlask2MaxCharges")
+        .copied()
+        .unwrap_or(0.0);
+    let charges = match env.db.override_val(&["BloodwellChargesConsumed"], &cfg) {
+        Some(ModValue::Number(value)) => value.min(max_charges),
+        _ => max_charges,
+    };
+    let gain = (charges * BLOODWELL_MAGNITUDE_PER_CHARGE * effect).floor();
+    env.db
+        .add_mod(Mod::number("DamageGainAsPhysical", ModType::Base, gain).with_source("Bloodwell"));
 }
 
 fn apply_mysticism(db: &mut ModDB<'_>, base_more: f64) {
@@ -221,6 +246,84 @@ mod tests {
             .find(|m| m.name == "AilmentThreshold")
             .and_then(|m| m.value.as_number());
         assert_eq!(threshold, Some(75.0));
+        Ok(())
+    }
+
+    #[test]
+    fn bloodwell_scales_with_consumed_mana_flask_charges_and_buff_effect() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let parser = crate::mod_parser::ModParser::empty();
+        let eval = |consumed: Option<f64>, buff_effect: f64| {
+            let mut env = Env::new(&constants, &parser);
+            env.db.add_mod(Mod::flag("Bloodwell"));
+            env.db.state.set_multiplier("ManaFlask2MaxCharges", 250.0);
+            if let Some(charges) = consumed {
+                env.db.add_mod(Mod::number(
+                    "BloodwellChargesConsumed",
+                    ModType::Override,
+                    charges,
+                ));
+            }
+            if buff_effect != 0.0 {
+                env.db
+                    .add_mod(Mod::number("BuffEffectOnSelf", ModType::Inc, buff_effect));
+            }
+            apply(&mut env);
+            env.db.sum(
+                ModType::Base,
+                &["DamageGainAsPhysical"],
+                &EvalConfig::default(),
+            )
+        };
+        assert_eq!(eval(None, 0.0), 25.0);
+        assert_eq!(eval(Some(123.0), 0.0), 12.0);
+        assert_eq!(eval(Some(400.0), 0.0), 25.0);
+        assert_eq!(eval(Some(123.0), 50.0), 18.0);
+        Ok(())
+    }
+
+    #[test]
+    fn zero_recovery_mana_flask_sets_used_recently_without_active_effect() -> Result<(), String> {
+        use crate::calc::config::flasks::apply_active_flasks_buffs;
+        use crate::calc::items::{ActiveConsumable, ConsumableKind, ConsumableRarity};
+
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let parser = crate::mod_parser::ModParser::empty();
+        let run = |recovery_more: f64| {
+            let mut env = Env::new(&constants, &parser);
+            env.gear.active_flasks.push(ActiveConsumable {
+                item_id: 1,
+                slot: "Flask 2".to_owned(),
+                base_name: "Anemic Flask".to_owned(),
+                title: "Cradle of Blood".to_owned(),
+                kind: ConsumableKind::Mana,
+                rarity: ConsumableRarity::UniqueOrRelic,
+                quality: 0.0,
+                duration: 3.0,
+                base_recovery: 333.0,
+                local_effect_inc: 0.0,
+                recovery_inc: 0.0,
+                recovery_more,
+                rate_inc: 0.0,
+                instant_perc: 0.0,
+                duration_inc: 0.0,
+                duration_more: 1.0,
+                life_effect_not_removed: false,
+                mana_effect_not_removed: false,
+                buff_mods: Vec::new(),
+                item_mods: Vec::new(),
+            });
+            apply_active_flasks_buffs(&mut env);
+            let cfg = EvalConfig::default();
+            (
+                env.db.get_condition("UsingFlask", &cfg),
+                env.db.get_condition("UsingAnemicFlask", &cfg),
+                env.db.get_condition("UsingManaFlask", &cfg),
+                env.db.get_condition("UsedManaFlaskInPast8Sec", &cfg),
+            )
+        };
+        assert_eq!(run(0.0), (false, false, false, true));
+        assert_eq!(run(1.0), (true, true, true, false));
         Ok(())
     }
 }

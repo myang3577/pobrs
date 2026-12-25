@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::calc_mode::{ConditionFlags, PlayerCombat};
-use pob_core::mod_db::{ModDB, ModStore};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
 
 use crate::calc::Poe2GameData;
 use crate::calc::config::usage::used_multipliers;
@@ -44,11 +44,25 @@ pub(in crate::calc) fn add_player_lists(
     out: &mut CalcOutput,
 ) {
     let used = used_multipliers(env, doc, game, out, &PlayerCombat::multipliers());
+    let mut flags = CONDITION_FLAGS.player_labels(&env.db, SHRINE_FLAGS);
+    if env.db.flag(&["Bloodwell"], &EvalConfig::default()) {
+        // Upstream inserts Bloodwell between Chaotic Might and Tailwind (`Calcs.lua:808`).
+        let pos = flags
+            .iter()
+            .position(|label| {
+                !matches!(
+                    label.as_str(),
+                    "Fortify" | "Onslaught" | "Unholy Might" | "Chaotic Might"
+                )
+            })
+            .unwrap_or(flags.len());
+        flags.insert(pos, "Bloodwell".to_owned());
+    }
     let combat = PlayerCombat {
         stat: &|name| out.number(name).unwrap_or(0.0),
         used: &used,
         skill: Vec::new(),
-        flags: CONDITION_FLAGS.player_labels(&env.db, SHRINE_FLAGS),
+        flags,
     }
     .list();
     let effects = &env.effects;
@@ -81,5 +95,43 @@ pub(in crate::calc) fn add_minion_lists(env: &Env, out: &mut CalcOutput) {
     if let Some(b) = out.breakdowns.as_mut() {
         let buffs = env.effects.skill_buffs(&env.db, &out.numbers);
         b.set_breakdown("SkillBuffs", buffs);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+    use pob_core::mod_db::{Mod, ModStore};
+
+    use super::add_player_lists;
+    use crate::calc::Poe2GameData;
+    use crate::calc::output::CalcOutput;
+    use crate::calc::setup::Env;
+    use crate::calc::tests::{constants, game_data, ranger_tree};
+
+    #[test]
+    fn bloodwell_appears_between_chaotic_might_and_tailwind_in_combat_list() -> Result<(), String> {
+        let tree = ranger_tree(&[])?;
+        let data = game_data(r#"{"game":"poe2","upstream_commit":"t"}"#)?;
+        let constants = constants()?;
+        let parser = crate::mod_parser::ModParser::empty();
+        let game = Poe2GameData::new(&tree, &data, &constants, &parser);
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding2><Build level="1" className="Ranger"/></PathOfBuilding2>"#,
+        )
+        .map_err(|e| e.to_string())?;
+        let mut env = Env::new(&constants, &parser);
+        env.db.add_list(&[
+            Mod::flag("ChaoticMight"),
+            Mod::flag("Bloodwell"),
+            Mod::flag("Tailwind"),
+        ]);
+        let mut out = CalcOutput::default();
+        add_player_lists(&env, &doc, game, &mut out);
+        assert_eq!(
+            out.strings.get("CombatList").map(String::as_str),
+            Some("Chaotic Might, Bloodwell, Tailwind")
+        );
+        Ok(())
     }
 }
