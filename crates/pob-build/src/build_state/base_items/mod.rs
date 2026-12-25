@@ -44,6 +44,8 @@ pub struct UniqueItemOption {
     pub item: UniqueItemDef,
     /// Upstream metadata path of the item's base, when the game data has it.
     pub base_id: Option<String>,
+    /// Subtype of the item's base, such as `Life` or `Mana` for flasks.
+    pub sub_type: Option<String>,
     /// The lines of the text that give the base of a variant, when the variants have different
     /// bases.
     pub base_lines: Vec<String>,
@@ -60,6 +62,8 @@ pub struct RareItemOption {
     pub item: RareTemplateDef,
     /// Upstream metadata path of the item's base, when the game data has it.
     pub base_id: Option<String>,
+    /// Subtype of the item's base, such as `Life` or `Mana` for flasks.
+    pub sub_type: Option<String>,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
     pub default_slot: Option<String>,
     /// The weapon type of the item type (`data.weaponTypeInfo`). Absent for other item types.
@@ -322,13 +326,21 @@ pub(in crate::build_state) fn base_facts(
     )
 }
 
+fn base_sub_type(base_name: &str, data: &GameDataBundle) -> Option<String> {
+    data.base_by_name(base_name)
+        .and_then(|base| base.sub_type.clone())
+}
+
 impl UniqueItemOption {
     fn from_def(def: &UniqueItemDef, data: &GameDataBundle) -> Self {
+        let base_lines = variant_base_lines(&def.raw, data);
         let (base_id, default_slot, weapon_type) = base_facts(&def.item_type, &def.base_name, data);
+        let sub_type = base_sub_type(&def.base_name, data);
         Self {
             item: def.clone(),
             base_id,
-            base_lines: variant_base_lines(&def.raw, data),
+            sub_type,
+            base_lines,
             default_slot,
             weapon_type,
         }
@@ -341,6 +353,7 @@ impl RareItemOption {
         Self {
             item: def.clone(),
             base_id,
+            sub_type: base_sub_type(&def.base_name, data),
             default_slot,
             weapon_type,
         }

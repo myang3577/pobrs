@@ -358,5 +358,46 @@ fn limbs_and_viscera_fit_the_slot_of_their_base() -> TestResult {
         slots(Game::Poe2, "Prospero's Coin", &data(Game::Poe2, coin)?),
         ["Prospero's Coin 1", "Prospero's Coin 2"]
     );
+    let anemic = base("Anemic Flask", "Flask", Some("Mana"), &["flask"]);
+    assert_eq!(
+        slots(Game::Poe2, "Anemic Flask", &data(Game::Poe2, anemic)?),
+        ["Flask 2"]
+    );
+    let life_flask = base("Ultimate Life Flask", "Flask", Some("Life"), &["flask"]);
+    assert_eq!(
+        slots(
+            Game::Poe2,
+            "Ultimate Life Flask",
+            &data(Game::Poe2, life_flask)?
+        ),
+        ["Flask 1"]
+    );
+    Ok(())
+}
+
+#[test]
+fn poe2_item_flag_check_ignores_disabled_lines() -> TestResult {
+    let gd = crate::tests::game_data(Game::Poe2)?;
+    let parser = gd.poe2_parser()?;
+    let active = new_raw_item(
+        1,
+        "Rarity: UNIQUE\nTest Belt\nHeavy Belt\nImplicits: 0\nHas no Attribute Requirements",
+    );
+    assert!(super::slot_fit::poe2_item_has_flag(
+        &active,
+        &gd.data,
+        parser,
+        "NoAttributeRequirements"
+    ));
+    let disabled = new_raw_item(
+        2,
+        "Rarity: UNIQUE\nTest Belt\nHeavy Belt\nImplicits: 0\n{disabled}Has no Attribute Requirements",
+    );
+    assert!(!super::slot_fit::poe2_item_has_flag(
+        &disabled,
+        &gd.data,
+        parser,
+        "NoAttributeRequirements"
+    ));
     Ok(())
 }

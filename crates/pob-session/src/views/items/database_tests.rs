@@ -16,6 +16,7 @@ fn unique(name: &str, base: &str, item_type: &str) -> CatalogItem {
         base_name: base.to_owned(),
         base_id: None,
         item_type: item_type.to_owned(),
+        sub_type: None,
         raw: format!("Rarity: UNIQUE\n{name}\n{base}\n+10 to {name} Power"),
         league: None,
         source: None,
@@ -322,6 +323,12 @@ fn matches_catalog_items_to_slots() {
     let life = unique("A", "Ultimate Life Flask", "Flask");
     assert!(catalog_item_matches_slot(Game::Poe2, "Flask 1", &life));
     assert!(!catalog_item_matches_slot(Game::Poe2, "Flask 2", &life));
+    let anemic = CatalogItem {
+        sub_type: Some("Mana".to_owned()),
+        ..unique("Cradle of Blood", "Anemic Flask", "Flask")
+    };
+    assert!(!catalog_item_matches_slot(Game::Poe2, "Flask 1", &anemic));
+    assert!(catalog_item_matches_slot(Game::Poe2, "Flask 2", &anemic));
     let head = CatalogItem {
         default_slot: Some("Head".to_owned()),
         ..unique("A", "B", "Viscera")
