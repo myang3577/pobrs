@@ -1,5 +1,6 @@
 //! Argument handling of the `pob-parity` binary.
 
+use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -10,6 +11,7 @@ use pob_core::Game;
 use crate::bench::{BenchOptions, run_bench};
 use crate::check::{CheckOptions, check};
 use crate::matrix::list_gaps;
+use crate::patch_report::{PatchReportOptions, patch_report};
 use crate::synthetic;
 use crate::verify::{
     DiffOptions, VerifyOptions, diff_build, render_markdown, verify_corpus, write_ledger,
@@ -21,6 +23,7 @@ const USAGE: &str = "usage: pob-parity verify --corpus <dir> --data <dir> --ledg
     pob-parity gaps --corpus <dir> --data <dir> --game <poe1|poe2>\n\
     pob-parity write-ledger --corpus <dir> --data <dir> --ledger <dir>\n\
     pob-parity bench --corpus <dir> --data <dir> --game <poe1|poe2>\n\
+    pob-parity patch-report --game <poe1|poe2> --old <dir> --new <dir>\n\
     pob-parity generate-synthetic --out <dir>";
 
 /// Text to print and whether the command succeeded.
@@ -44,26 +47,13 @@ fn load_game_data(game: Game, data: &Path) -> Result<GameData, String> {
     GameData::load_from_dir(game, data).map_err(|err| err.to_string())
 }
 
-/// Runs the command line.
-///
-/// # Errors
-///
-/// Returns a message for invalid arguments and unreadable inputs or outputs.
-pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
-    let Some((command, rest)) = args.split_first() else {
-        return Err(USAGE.to_owned());
-    };
-    let command = command.to_string_lossy();
-    let allowed: &[&str] = match &*command {
-        "verify" | "write-ledger" => &["--corpus", "--data", "--ledger"],
-        "check" => &["--repository", "--corpus", "--data"],
-        "diff" => &["--corpus", "--data", "--build"],
-        "bench" | "gaps" => &["--corpus", "--data", "--game"],
-        "generate-synthetic" => &["--out"],
-        _ => return Err(USAGE.to_owned()),
-    };
-    let mut values = std::collections::BTreeMap::new();
-    let mut iter = rest.iter();
+/// Reads the values of the flags in `allowed`. Each flag is required.
+fn parse_flags<'a>(
+    args: &'a [OsString],
+    allowed: &[&str],
+) -> Result<BTreeMap<String, &'a OsString>, String> {
+    let mut values = BTreeMap::new();
+    let mut iter = args.iter();
     while let Some(flag) = iter.next() {
         let name = flag.to_string_lossy();
         if !allowed.contains(&name.as_ref()) || values.contains_key(name.as_ref()) {
@@ -82,6 +72,29 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
             return Err(format!("missing {flag}\n{USAGE}"));
         }
     }
+    Ok(values)
+}
+
+/// Runs the command line.
+///
+/// # Errors
+///
+/// Returns a message for invalid arguments and unreadable inputs or outputs.
+pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
+    let Some((command, rest)) = args.split_first() else {
+        return Err(USAGE.to_owned());
+    };
+    let command = command.to_string_lossy();
+    let allowed: &[&str] = match &*command {
+        "verify" | "write-ledger" => &["--corpus", "--data", "--ledger"],
+        "check" => &["--repository", "--corpus", "--data"],
+        "diff" => &["--corpus", "--data", "--build"],
+        "bench" | "gaps" => &["--corpus", "--data", "--game"],
+        "patch-report" => &["--game", "--old", "--new"],
+        "generate-synthetic" => &["--out"],
+        _ => return Err(USAGE.to_owned()),
+    };
+    let values = parse_flags(rest, allowed)?;
     let path = |key: &str| -> PathBuf { PathBuf::from(values[key]) };
     let (text, success) = match &*command {
         "verify" => {
@@ -128,6 +141,14 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
                 corpus: path("--corpus"),
                 data: path("--data"),
                 game: parse_game(values["--game"])?,
+            })?,
+            true,
+        ),
+        "patch-report" => (
+            patch_report(&PatchReportOptions {
+                game: parse_game(values["--game"])?,
+                old: path("--old"),
+                new: path("--new"),
             })?,
             true,
         ),

@@ -8,6 +8,7 @@ pub mod diff;
 pub mod ledger;
 pub mod matrix;
 mod parallel;
+pub mod patch_report;
 pub mod snapshot;
 pub mod synthetic;
 pub mod verify;
