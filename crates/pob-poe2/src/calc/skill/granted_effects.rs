@@ -199,6 +199,7 @@ pub(super) fn active_skills<'a>(
                         group_gems: gems,
                         minion: None,
                         granted_by_support,
+                        use_default_curse_stats: false,
                     };
                     (index, main)
                 })

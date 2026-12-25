@@ -169,7 +169,8 @@ fn visit_indexed_skills(
             continue;
         }
         let env = env.of_group(doc, group);
-        for (skill_index, main) in skill::group_active_skills(group, data).enumerate() {
+        for (skill_index, mut main) in skill::group_active_skills(group, data).enumerate() {
+            main.use_default_curse_stats = skill::is_default_item_curse(doc, group, &main, data);
             let pos = SkillPos {
                 group: group_index,
                 skill: skill_index,
@@ -229,7 +230,7 @@ fn build_skill(
     collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
     let bonus = level_bonus(env, main, data, constants);
-    let mut setup = skill::build_skill(
+    let mut setup = skill::build_skill_with_curse_defaults(
         main.skill,
         main.gem,
         main.group_gems,
@@ -243,6 +244,7 @@ fn build_skill(
             granted_by_support: main.granted_by_support,
             level_db: &env.db,
         },
+        main.use_default_curse_stats,
     );
     setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).

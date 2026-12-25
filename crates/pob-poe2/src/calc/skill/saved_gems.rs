@@ -2,9 +2,48 @@
 //! `SkillsTab:ProcessSocketGroup`).
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillOrigin};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillOrigin};
 
-use super::{gem_def, gem_skill};
+/// Resolves the gem definition of a gem instance, if available.
+pub(in crate::calc) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
+    let by_id = gem.gem_id.as_deref().and_then(|id| {
+        data.gem_by_id(id)
+            .or_else(|| data.gems.iter().find(|def| def.game_id == id))
+    });
+    // Gems of different variants can have the same game ID.
+    let of_variant = |def: &&GemDef| {
+        gem.skill_id
+            .as_ref()
+            .is_none_or(|id| *id == def.granted_effect_id)
+    };
+    by_id.filter(of_variant).or_else(|| {
+        let named = data.gem_by_name(&gem.name_spec);
+        let Some(skill_id) = gem.skill_id.as_deref() else {
+            return match gem.gem_id {
+                Some(_) => named,
+                None => gem_of_name(data, &gem.name_spec),
+            };
+        };
+        // An active gem and a support gem can have the same name.
+        named
+            .filter(|def| def.granted_effect_id == skill_id)
+            .or_else(|| {
+                data.gems
+                    .iter()
+                    .find(|def| def.granted_effect_id == skill_id)
+            })
+            .or(named)
+    })
+}
+
+/// Resolves the skill of a gem instance.
+pub(in crate::calc) fn gem_skill<'a>(
+    data: &'a GameDataBundle,
+    gem: &GemSpec,
+) -> Option<&'a SkillDef> {
+    let by_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
+    by_id.or_else(|| data.skill_for_gem(gem_def(data, gem)?))
+}
 
 /// The gem of a saved gem that has only a name (`SkillsTab:FindSkillGem`): the one socketable gem
 /// with the name, or `None` when two gems have it, such as the active and the support Unleash.

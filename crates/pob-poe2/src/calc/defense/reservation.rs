@@ -262,13 +262,7 @@ fn grants_without_reservation(
     data: &GameDataBundle,
     parser: &crate::mod_parser::ModParser,
 ) -> bool {
-    let Some(id) = group
-        .source
-        .as_deref()
-        .and_then(|source| source.strip_prefix("Item:"))
-        .and_then(|rest| rest.split(':').next())
-        .and_then(|id| id.parse::<u32>().ok())
-    else {
+    let Some(id) = skill::group_source_item_id(group) else {
         return false;
     };
     doc.items
