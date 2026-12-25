@@ -125,11 +125,6 @@ impl Group {
             self.main, self.full_dps
         );
         for (index, (name, level)) in self.gems.iter().enumerate() {
-            let gem = data
-                .gems
-                .iter()
-                .find(|gem| gem.name == *name)
-                .ok_or_else(|| format!("no gem {name}"))?;
             let (count, quality) = if index == 0 {
                 (self.count, self.quality)
             } else {
@@ -141,17 +136,27 @@ impl Group {
                 .map_or_else(String::new, |stages| {
                     format!(r#" skillStageCount="{stages}""#)
                 });
+            let (gem_attr, skill_id, display_name) =
+                if let Some(gem) = data.gems.iter().find(|gem| gem.name == *name) {
+                    (
+                        format!(r#" gemId="{}""#, gem.id),
+                        gem.granted_effect_id.as_str(),
+                        *name,
+                    )
+                } else if let Some(skill) = data.skills.iter().find(|s| s.id == *name) {
+                    (String::new(), skill.id.as_str(), skill.name.as_str())
+                } else {
+                    return Err(format!("no gem or skill {name}"));
+                };
             write!(
                 xml,
-                r#"<Gem nameSpec="{name}" gemId="{}" skillId="{}" level="{level}" quality="{quality}" count="{count}"{stages} enabled="true" enableGlobal1="true" enableGlobal2="true">"#,
-                gem.id, gem.granted_effect_id
+                r#"<Gem nameSpec="{display_name}"{gem_attr} skillId="{skill_id}" level="{level}" quality="{quality}" count="{count}"{stages} enabled="true" enableGlobal1="true" enableGlobal2="true">"#,
             )
             .map_err(|err| err.to_string())?;
             if let Some(stat_set) = self.stat_set.filter(|_| index == 0) {
                 write!(
                     xml,
-                    r#"<StatSetIndex grantedEffect="{}" index="{stat_set}"/>"#,
-                    gem.granted_effect_id
+                    r#"<StatSetIndex grantedEffect="{skill_id}" index="{stat_set}"/>"#,
                 )
                 .map_err(|err| err.to_string())?;
             }
