@@ -153,7 +153,11 @@ fn stat_filter_json(filter: &TradeStatFilter) -> Value {
 
 /// The filters of the trade site for `options` (`trade_filters` and `socket_filters`), and
 /// the number of option filters.
-fn trade_and_socket_filters(game: Game, options: &TradeQueryOptions) -> (Map<String, Value>, i64) {
+fn trade_and_socket_filters(
+    game: Game,
+    options: &TradeQueryOptions,
+    kind: QueryKind<'_>,
+) -> (Map<String, Value>, i64) {
     let mut filters = Map::new();
     let mut count = 0;
     let mut trade = Map::new();
@@ -194,7 +198,7 @@ fn trade_and_socket_filters(game: Game, options: &TradeQueryOptions) -> (Map<Str
             if let Some(sockets) = sockets {
                 socket.insert("rune_sockets".to_owned(), json!({ "min": sockets }));
             }
-            if let Some(ward) = options.min_ward.filter(|&ward| ward > 0) {
+            if let Some(ward) = min_ward(options, kind) {
                 socket.insert("ward".to_owned(), json!({ "min": ward }));
             }
             "equipment_filters"
@@ -208,6 +212,24 @@ fn trade_and_socket_filters(game: Game, options: &TradeQueryOptions) -> (Map<Str
         );
     }
     (filters, i64::try_from(count).unwrap_or(i64::MAX))
+}
+
+/// The lowest Runic Ward of the options, if the items of `kind` can have it.
+fn min_ward(options: &TradeQueryOptions, kind: QueryKind<'_>) -> Option<u32> {
+    options.min_ward.filter(|&ward| ward > 0 && has_ward(kind))
+}
+
+/// Whether the items of `kind` can have Runic Ward.
+fn has_ward(kind: QueryKind<'_>) -> bool {
+    let (QueryKind::Category(category)
+    | QueryKind::Unique {
+        category: Some(category),
+        ..
+    }) = kind
+    else {
+        return false;
+    };
+    category.starts_with("armour.") && !matches!(category, "armour.quiver" | "armour.buckler")
 }
 
 /// The `type_filters` group of `kind`, if it has one.
@@ -227,7 +249,7 @@ fn option_filters(
     options: &TradeQueryOptions,
     kind: QueryKind<'_>,
 ) -> (Map<String, Value>, i64) {
-    let (mut filters, mut count) = trade_and_socket_filters(game, options);
+    let (mut filters, mut count) = trade_and_socket_filters(game, options, kind);
     if let Some(types) = type_filters(kind) {
         filters.insert("type_filters".to_owned(), types);
     }

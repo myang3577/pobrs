@@ -4,7 +4,7 @@ use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_core::mod_db::{Mod, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillOrigin};
 
-use super::skill_names::skill_named;
+use super::items::skill_named;
 use super::{GrantedGroups, active_set_index, grant_first_gem, has_first_skill};
 use crate::calc::setup::Env;
 use crate::calc::skill::granted_skill_level;

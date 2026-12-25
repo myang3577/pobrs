@@ -33,20 +33,24 @@ pub(in crate::calc) fn apply_debuff(env: &mut Env, cfg: &EvalConfig) {
         Mod::number("DamageTakenOverTime", ModType::Inc, per_stack * stacks)
             .with_source("Withered"),
     );
-    if let Some(per_stack) = env.db.max_val(&["WitherChaosHitEffectStack"], cfg) {
+    if let Some(per_stack) = env.db.max_val(&["WitherPlayerEffectStack"], cfg) {
         let player_limit = match env.enemy_db.override_val(&["WitheredStacksFromYou"], cfg) {
             Some(ModValue::Number(limit)) => limit.max(0.0),
             _ => 10.0,
         };
-        env.enemy_db.add_mod(
-            Mod::number(
-                "ChaosDamageTaken",
-                ModType::Inc,
-                per_stack * stacks.min(player_limit),
-            )
-            .with_flags(ModFlags::HIT)
-            .with_source("Withered"),
-        );
+        let bonus = per_stack * stacks.min(player_limit);
+        for (flag, stat) in [
+            ("WitheredAddsChaosHitDamageTaken", "ChaosDamageTaken"),
+            ("WitheredAddsFireHitDamageTaken", "FireDamageTaken"),
+        ] {
+            if env.db.flag(&[flag], cfg) {
+                env.enemy_db.add_mod(
+                    Mod::number(stat, ModType::Inc, bonus)
+                        .with_flags(ModFlags::HIT)
+                        .with_source("Withered"),
+                );
+            }
+        }
     }
 }
 
@@ -74,12 +78,9 @@ impl Effects {
                 Mod::flag(CAN_WITHER).with_source("Withered"),
             ]);
         }
-        if let Some(effect) = self
-            .player
-            .filter(|_| env.has_flag("WitheredAddsChaosHitDamageTaken"))
-        {
+        if let Some(effect) = self.player {
             env.db.add_mod(
-                Mod::number("WitherChaosHitEffectStack", ModType::Max, effect)
+                Mod::number("WitherPlayerEffectStack", ModType::Max, effect)
                     .with_source("Withered"),
             );
         }
@@ -118,8 +119,11 @@ mod tests {
     use super::{Effects, Env, EvalConfig, Mod, ModFlags, ModStore, ModType, apply_debuff};
     use crate::calc::tests::constants;
 
-    #[test]
-    fn player_stack_override_limits_only_the_chaos_hit_bonus() -> Result<(), String> {
+    fn eval_wither(
+        flag: &str,
+        total: f64,
+        player_limit: Option<f64>,
+    ) -> Result<(f64, f64, f64), String> {
         let constants = constants()?;
         let cfg = EvalConfig::default();
         let hit_cfg = EvalConfig {
@@ -127,30 +131,50 @@ mod tests {
             ..EvalConfig::default()
         };
         let parser = crate::mod_parser::ModParser::empty();
-        for (total, player_limit, bonus) in [(10.0, 4.0, 24.0), (1.0, 4.0, 6.0), (10.0, 0.0, 0.0)] {
-            let mut env = Env::new(&constants, &parser);
-            env.db.add_mod(Mod::flag("WitheredAddsChaosHitDamageTaken"));
-            Effects {
-                all: Some(6.0),
-                player: Some(6.0),
-            }
-            .apply(&mut env);
-            env.enemy_db.state.set_multiplier("WitheredStack", total);
+        let mut env = Env::new(&constants, &parser);
+        env.db.add_mod(Mod::flag(flag));
+        Effects {
+            all: Some(6.0),
+            player: Some(6.0),
+        }
+        .apply(&mut env);
+        env.enemy_db.state.set_multiplier("WitheredStack", total);
+        if let Some(limit) = player_limit {
             env.enemy_db.add_mod(Mod::number(
                 "WitheredStacksFromYou",
                 ModType::Override,
-                player_limit,
+                limit,
             ));
-            apply_debuff(&mut env, &cfg);
-            let hit = env
-                .enemy_db
-                .sum(ModType::Inc, &["ChaosDamageTaken"], &hit_cfg);
-            let dot = env
-                .enemy_db
-                .sum(ModType::Inc, &["DamageTakenOverTime"], &cfg);
-            assert!((hit - bonus).abs() < f64::EPSILON);
+        }
+        apply_debuff(&mut env, &cfg);
+        Ok((
+            env.enemy_db
+                .sum(ModType::Inc, &["ChaosDamageTaken"], &hit_cfg),
+            env.enemy_db
+                .sum(ModType::Inc, &["FireDamageTaken"], &hit_cfg),
+            env.enemy_db
+                .sum(ModType::Inc, &["DamageTakenOverTime"], &cfg),
+        ))
+    }
+
+    #[test]
+    fn player_stack_override_limits_only_the_chaos_hit_bonus() -> Result<(), String> {
+        for (total, player_limit, bonus) in [(10.0, 4.0, 24.0), (1.0, 4.0, 6.0), (10.0, 0.0, 0.0)] {
+            let (chaos_hit, fire_hit, dot) =
+                eval_wither("WitheredAddsChaosHitDamageTaken", total, Some(player_limit))?;
+            assert!((chaos_hit - bonus).abs() < f64::EPSILON);
+            assert_eq!(fire_hit, 0.0);
             assert!((dot - total * 6.0).abs() < f64::EPSILON);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn blackflame_adds_fire_hit_damage_taken_without_affecting_chaos_hits() -> Result<(), String> {
+        let (chaos_hit, fire_hit, dot) = eval_wither("WitheredAddsFireHitDamageTaken", 10.0, None)?;
+        assert_eq!(chaos_hit, 0.0);
+        assert_eq!(fire_hit, 60.0);
+        assert_eq!(dot, 60.0);
         Ok(())
     }
 }

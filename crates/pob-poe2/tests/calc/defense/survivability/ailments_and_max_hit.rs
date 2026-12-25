@@ -362,3 +362,25 @@ fn max_hit_overwhelm_cap_taken_as_and_enemy_damage_mult() -> Result<(), String> 
     );
     Ok(())
 }
+
+#[test]
+fn config_generic_exposure_applies_30_percent_in_shipped_data() -> Result<(), String> {
+    use crate::common::real_data::eval_real;
+
+    let skills = "<Skill mainActiveSkill=\"1\" enabled=\"true\">\
+        <Gem nameSpec=\"Fireball\" skillId=\"FireballPlayer\" level=\"1\" enabled=\"true\"/>\
+        </Skill>";
+    let base_cfg = r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyFireResist" number="50"/><Input name="customMods" string="10% chance to Inflict Fire Exposure on Hit"/>"#;
+    let base = eval_real("", "", skills, base_cfg)?;
+    let exposed = eval_real(
+        "",
+        "",
+        skills,
+        &format!(r#"{base_cfg}<Input name="conditionEnemyFireExposure" boolean="true"/>"#),
+    )?;
+    let ratio = exposed.number("AverageHit").ok_or("no exposed hit")?
+        / base.number("AverageHit").ok_or("no base hit")?;
+    // 50% Fire Resist -> 20% with 30% Exposure: (1 - 0.20) / (1 - 0.50) = 1.6.
+    assert!((ratio - 1.6).abs() < 1e-4, "ratio={ratio}");
+    Ok(())
+}

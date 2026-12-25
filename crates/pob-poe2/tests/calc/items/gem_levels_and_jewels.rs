@@ -5,7 +5,7 @@ use pob_core::mod_db::{ModType, ModValue};
 use serde_json::json;
 
 use super::equipment_and_skill_gates::plain_base;
-use crate::common::{calc_jewel_build, eval_build, eval_simple, skill_def};
+use crate::common::{active_gem, calc_jewel_build, eval_build_with_gems, eval_simple, skill_def};
 
 fn gem_level_of(corrupt_level: i32, level: u32) -> Result<f64, String> {
     let mut skill = skill_def("Lvl", Some(1.0), &["Spell"], &["spell"], &json!([]));
@@ -47,7 +47,8 @@ fn gem_level_adds_level_modifiers_past_the_levels_of_the_skill() -> Result<(), S
         <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items>";
     let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Lvl" skillId="Lvl" level="1" enabled="true"/></Skill>"#;
     let bases = json!([plain_base("Iron Ring", "Ring")]);
-    let out = eval_build(&json!([skill]), &bases, items, block, "")?;
+    let gems = json!([active_gem("Lvl", &["spell"])]);
+    let out = eval_build_with_gems(&json!([skill]), &gems, &bases, items, block, "")?;
     assert_eq!(out.number("GemLevel"), Some(8.0));
     Ok(())
 }

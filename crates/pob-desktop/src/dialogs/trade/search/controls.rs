@@ -81,6 +81,7 @@ pub(super) struct SearchControls {
     weight_stat: Entity<Select>,
     weight: Entity<NumberField>,
     max_price: Entity<NumberField>,
+    min_ward: Entity<NumberField>,
     mirrored: bool,
     corrupted: bool,
     added: Entity<Select>,
@@ -113,6 +114,12 @@ impl SearchControls {
                 .clearable()
                 .range(0.0, 1_000_000.0)
                 .aria_label("Max price in Divine Orbs", cx)
+        });
+        let min_ward = cx.new(|cx| {
+            NumberField::new(None, window, cx)
+                .clearable()
+                .range(0.0, 100_000.0)
+                .aria_label("Min Runic Ward", cx)
         });
         let added_labels: Vec<&str> = match game {
             Game::Poe1 => ELDRITCH.iter().map(|(label, _, _)| *label).collect(),
@@ -147,6 +154,7 @@ impl SearchControls {
             weight_stat,
             weight,
             max_price,
+            min_ward,
             mirrored: true,
             corrupted: true,
             added,
@@ -230,6 +238,11 @@ impl SearchControls {
                 amount,
                 currency: Some("divine".to_owned()),
             }),
+            min_ward: self
+                .min_ward
+                .read(cx)
+                .value()
+                .and_then(|ward| format!("{ward:.0}").parse().ok()),
             result_mods: TradeResultMods { anoints, added },
             ..TradeQueryOptions::default()
         }
@@ -339,6 +352,10 @@ impl TradeSearchDialog {
                 row()
                     .child(label("Max price (divine):"))
                     .child(field(&controls.max_price))
+                    .when(controls.game == Game::Poe2, |row| {
+                        row.child(label("Min Runic Ward:"))
+                            .child(field(&controls.min_ward))
+                    })
                     .child(check(
                         "trade-mirrored",
                         "Mirrored items",

@@ -150,7 +150,7 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
             env.game_constants.player_ailment_threshold_life_factor * 100.0,
         )
         .with_tag(ModTag::PercentStat(PercentStatTag {
-            stat: "Life".to_owned(),
+            stat: "LifeBeforeChaosInoculation".to_owned(),
             percent: Some(1.0),
             ..PercentStatTag::default()
         })),

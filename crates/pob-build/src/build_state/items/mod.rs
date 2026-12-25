@@ -40,8 +40,8 @@ pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::{ItemRanking, ItemRankingSnapshot, RankingPlace};
 pub use pool::{
     ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,
-    compatible_build_item_slots, compatible_item_slots, equip_slots, equipment_slots,
-    first_equipped_slots,
+    belt_allows_any_flask_slot, compatible_build_item_slots, compatible_item_slots, equip_slots,
+    equipment_slots, first_equipped_slots,
 };
 pub use reader::{CardCharacter, ItemReader};
 

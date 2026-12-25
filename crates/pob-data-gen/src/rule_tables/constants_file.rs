@@ -35,6 +35,9 @@ struct ConstantsFile<'a> {
     game: Game,
     game_constants: BTreeMap<&'a str, Box<RawValue>>,
     gold_respec_prices: Vec<Box<RawValue>>,
+    /// Only `PoE` 2 has Hollow Palm Technique.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hollow_palm_added_phys: Option<Vec<Vec<Box<RawValue>>>>,
     /// Only `PoE` 2 has the Inevitable Critical passive.
     #[serde(skip_serializing_if = "Option::is_none")]
     inevitable_crit_damage_bonus_per_reroll: Option<Box<RawValue>>,
@@ -237,6 +240,17 @@ fn encode(
         game,
         game_constants: exact_f64_map(&misc.game_constants)?,
         gold_respec_prices: exact_table("goldRespecPrices", &misc.gold_respec_prices)?,
+        hollow_palm_added_phys: match game {
+            Game::Poe1 => None,
+            Game::Poe2 => Some(
+                misc.hollow_palm_added_phys
+                    .as_ref()
+                    .ok_or("PoE 2 constants require hollow_palm_added_phys")?
+                    .iter()
+                    .map(|damage| exact_numbers(damage))
+                    .collect::<Result<_, _>>()?,
+            ),
+        },
         inevitable_crit_damage_bonus_per_reroll,
         map_level_multipliers,
         monster_constants: template_numbers(&misc.monster_constants)?,
@@ -359,6 +373,7 @@ mod tests {
             )])),
             totem_life_mult: Some(BTreeMap::from([(15, 1.2)])),
             inevitable_crit_damage_bonus_per_reroll: Some(10.0),
+            hollow_palm_added_phys: Some(vec![[11.0, 17.0]]),
             map_levels: Some(MapLevels {
                 life: BTreeMap::from([(66, 1.01)]),
                 boss_life: BTreeMap::from([(1, 1.5)]),
@@ -455,7 +470,8 @@ mod tests {
                 r#""base_max_mana":30,"min_damage":2,"max_damage":8,"unarmed_attack_rate":1.65}],"#,
                 r#""game":"poe2","#,
                 r#""game_constants":{"EnduranceChargeDuration":0.10000000000000001},"#,
-                r#""gold_respec_prices":[0,25],"inevitable_crit_damage_bonus_per_reroll":10,"#,
+                r#""gold_respec_prices":[0,25],"hollow_palm_added_phys":[[11,17]],"#,
+                r#""inevitable_crit_damage_bonus_per_reroll":10,"#,
                 r#""monster_constants":{"stun_base_duration_override_ms":100},"#,
                 r#""monster_tables":{"monsterLifeTable":[22,7.3099999427795002]},"#,
                 r#""player_minion_intrinsic_stats":{"stun_base_duration_override_ms":50},"#,

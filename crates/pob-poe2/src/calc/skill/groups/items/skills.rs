@@ -10,7 +10,7 @@ use crate::item::{Item, LineFlag, ModLine, Rarity};
 use crate::mod_parser::ModParser;
 
 use super::equipment_grants::EquipmentGrants;
-use super::skill_names::{skill_named, triggered_version_named};
+use super::names::{skill_named, triggered_version_named};
 
 /// Slots in the order in which upstream reads the skills of their items.
 const SLOTS: [&str; 25] = [
@@ -42,14 +42,14 @@ const SLOTS: [&str; 25] = [
 ];
 
 /// Weapon slots of each weapon set.
-pub(super) const WEAPON_SLOTS: [[&str; 2]; 3] = [
+pub(in crate::calc::skill::groups) const WEAPON_SLOTS: [[&str; 2]; 3] = [
     ["Weapon 1", "Weapon 2"],
     ["Weapon 1 Swap", "Weapon 2 Swap"],
     ["Weapon 1 Set 3", "Weapon 2 Set 3"],
 ];
 
 /// A skill that an item grants.
-pub(super) struct ItemSkill<'a> {
+pub(in crate::calc::skill::groups) struct ItemSkill<'a> {
     pub skill: &'a SkillDef,
     pub level: u32,
     /// Source of the socket group of the skill, `Item:<id>:<item name>` for an item.
@@ -61,7 +61,7 @@ pub(super) struct ItemSkill<'a> {
     pub legacy: Option<LegacyGrant<'a>>,
 }
 
-pub(super) struct LegacyGrant<'a> {
+pub(in crate::calc::skill::groups) struct LegacyGrant<'a> {
     pub source: String,
     pub slot: &'a str,
     pub skill_id: &'a str,
@@ -69,7 +69,7 @@ pub(super) struct LegacyGrant<'a> {
 
 impl ItemSkill<'_> {
     /// Whether the skill is the default attack of a weapon, which every build with the weapon has.
-    pub(super) fn is_default_attack(&self) -> bool {
+    pub(in crate::calc::skill::groups) fn is_default_attack(&self) -> bool {
         self.source == DEFAULT_ATTACK_SOURCE
     }
 }
@@ -158,7 +158,7 @@ fn skills_of_lines<'a>(
 }
 
 /// Source of the socket group of a skill of `item` (`modSource`, `Item.lua:1427-1429`).
-pub(super) fn item_source(item: &RawItem, parser: &ModParser) -> String {
+pub(in crate::calc::skill::groups) fn item_source(item: &RawItem, parser: &ModParser) -> String {
     let parsed = Item::from_raw_item(item, None, parser);
     let without_variant = |name: &str| match name.split_once(" (") {
         Some((name, rest)) if rest.ends_with(')') => name.to_owned(),
@@ -175,7 +175,7 @@ pub(super) fn item_source(item: &RawItem, parser: &ModParser) -> String {
 
 /// The part of a group source that names the item: `Item:<id>:` for an item. Upstream names the
 /// item too, which the build file of another version can spell in another way.
-pub(super) fn source_key(source: &str) -> &str {
+pub(in crate::calc::skill::groups) fn source_key(source: &str) -> &str {
     source
         .strip_prefix("Item:")
         .and_then(|rest| rest.find(':'))
@@ -202,7 +202,7 @@ fn can_grant_skills(item: &RawItem) -> bool {
 }
 
 /// The items of the active item set.
-pub(super) struct SlotItems<'a, 'f> {
+pub(in crate::calc::skill::groups) struct SlotItems<'a, 'f> {
     pub doc: &'a BuildDocument,
     pub data: &'a GameDataBundle,
     pub parser: &'a ModParser,
@@ -214,14 +214,14 @@ pub(super) struct SlotItems<'a, 'f> {
 
 impl<'a> SlotItems<'a, '_> {
     /// The item in `slot`, also when it does not count.
-    pub(super) fn equipped(&self, slot: &str) -> Option<&'a RawItem> {
+    pub(in crate::calc::skill::groups) fn equipped(&self, slot: &str) -> Option<&'a RawItem> {
         let set = active_item_set(self.doc)?;
         let entry = set.slots.iter().find(|entry| entry.name == slot)?;
         self.doc.items.iter().find(|item| item.id == entry.item_id)
     }
 
     /// Whether the item in `slot` counts.
-    pub(super) fn is_valid(&self, slot: &str) -> bool {
+    pub(in crate::calc::skill::groups) fn is_valid(&self, slot: &str) -> bool {
         if weapon_slot_set(slot).is_some_and(|set| set > self.weapon_set_count) {
             return false;
         }
@@ -241,7 +241,7 @@ impl<'a> SlotItems<'a, '_> {
 
     /// The skills that the items of available weapon sets grant. An item that another item turns
     /// off grants its skills, as upstream.
-    pub(super) fn granted_skills(&self) -> Vec<ItemSkill<'a>> {
+    pub(in crate::calc::skill::groups) fn granted_skills(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for slot in SLOTS {
             let Some(item) = self
@@ -317,7 +317,7 @@ pub(in crate::calc) fn resolve_byrnabas_storm_caster<'a>(
     target.and_then(|id| data.skill_by_id(id)).unwrap_or(skill)
 }
 
-pub(super) fn item_grants<'a>(
+pub(in crate::calc::skill::groups) fn item_grants<'a>(
     (data, parser): (&'a GameDataBundle, &ModParser),
     raw: &RawItem,
     slot: &'a str,
@@ -410,7 +410,7 @@ mod tests {
 
     #[test]
     fn byrnabas_resolves_storm_caster_element_from_group_or_immunity() -> Result<(), String> {
-        use super::super::tests::skill_entry;
+        use super::super::super::tests::skill_entry;
         use pob_data_gen::game_data::GameDataBundle;
 
         let data: GameDataBundle =
@@ -472,7 +472,7 @@ mod tests {
         );
 
         assert_eq!(
-            super::super::skill_names::skill_named(&data, "load armour piercing rounds")
+            super::super::names::skill_named(&data, "load armour piercing rounds")
                 .map(|s| s.id.as_str()),
             Some("ArmourPiercingBoltsAmmoPlayer")
         );

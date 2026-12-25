@@ -65,7 +65,8 @@ impl Values {
         Self {
             is_charm,
             quality,
-            recovery: 1.0 + local.value("FlaskRecovery", ModType::Inc) / 100.0,
+            recovery: (1.0 + local.value("FlaskRecovery", ModType::Inc) / 100.0)
+                * local.value("FlaskRecovery", ModType::More),
             instant: local.value("FlaskInstantRecovery", ModType::Base) / 100.0,
             duration,
             charges_max: (stats.charges_max + local.value("FlaskCharges", ModType::Base))

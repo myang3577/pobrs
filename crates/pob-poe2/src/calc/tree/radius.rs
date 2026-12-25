@@ -46,7 +46,7 @@ pub(in crate::calc) enum RadiusLine {
     Grant(NodeClass, String),
     /// `Grants all bonuses of Unallocated Small Passive Skills in Radius`.
     GrantUnallocated,
-    /// `#% increased Effect of <class> Passive Skills in Radius`.
+    /// `#% increased/reduced Effect of <class> Passive Skills in Radius`.
     Effect(NodeClass, f64),
     /// `Glorifying the defilement of N souls in tribute to <conqueror>` (Abyss) or
     /// `Remembrancing N songworthy deeds by the line of <conqueror>` (Kalguur).
@@ -95,9 +95,30 @@ impl RadiusLine {
             let (name, rest) = rest.split_once(" passive skills also grant ")?;
             return Some(Self::Grant(class(name)?, rest.to_owned()));
         }
-        let (percent, rest) = lower.split_once("% increased effect of ")?;
-        let name = rest.strip_suffix(" passive skills in radius")?;
-        Some(Self::Effect(class(name)?, percent.parse().ok()?))
+        Self::parse_effect(&lower)
+    }
+
+    fn parse_effect(lower: &str) -> Option<Self> {
+        let (percent, rest, sign) = if let Some((p, r)) = lower.split_once("% increased effect of ")
+        {
+            (p, r, 1.0)
+        } else {
+            let (p, r) = lower.split_once("% reduced effect of ")?;
+            (p, r, -1.0)
+        };
+        if percent.is_empty() || !percent.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let class = match rest.strip_suffix(" passive skills in radius")? {
+            "small" => NodeClass::Small,
+            "notable" => NodeClass::Notable,
+            "attribute" => NodeClass::Attribute,
+            _ => return None,
+        };
+        if sign < 0.0 && class != NodeClass::Small {
+            return None;
+        }
+        Some(Self::Effect(class, sign * percent.parse::<f64>().ok()?))
     }
 
     /// Returns the conqueror of a timeless jewel line.
@@ -348,8 +369,7 @@ impl RadiusJewels {
                     RadiusLine::Grant(c, text) if *c == class => {
                         effects.lines.push((text.clone(), source.clone()));
                     }
-                    // The last jewel wins, as in upstream.
-                    RadiusLine::Effect(c, value) if *c == class => percent = *value,
+                    RadiusLine::Effect(c, value) if *c == class => percent += *value,
                     _ => {}
                 }
             }
@@ -373,7 +393,12 @@ impl RadiusJewels {
         }
         // Hulking Form small-node and radius notable scaling skip quest reward nodes
         // (`CalcSetup.lua:394, 401`).
-        if percent > 0.0 && node.ascendancy_name.is_none() && !node.quest_reward {
+        let scales = match class {
+            NodeClass::Small => percent != 0.0,
+            NodeClass::Notable => percent > 0.0,
+            _ => false,
+        };
+        if scales && node.ascendancy_name.is_none() && !node.quest_reward {
             effects.scale = 1.0 + percent / 100.0;
         }
         effects

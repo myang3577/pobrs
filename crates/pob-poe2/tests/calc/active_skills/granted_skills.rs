@@ -462,3 +462,42 @@ fn equipped_weapons_grant_default_attacks_from_game_data() -> Result<(), String>
     );
     Ok(())
 }
+
+#[test]
+fn item_granted_skill_without_gem_gains_matching_skill_levels() -> Result<(), String> {
+    use crate::common::real_data::shipped;
+
+    let shipped = shipped()?;
+    let game = Poe2GameData::new(
+        &shipped.tree,
+        &shipped.data,
+        &shipped.constants,
+        &shipped.parser,
+    );
+    let xml = "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
+         <Items activeItemSet=\"1\">\
+           <Item id=\"1\">Rarity: RARE\nNew Item\nRazor Quarterstaff\n\
+             Grants Skill: Level 19 Elemental Discharge\n\
+             +3 to Level of all Spell Skills\n\
+             +1 to Level of all Cold Skills</Item>\
+           <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet>\
+         </Items>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"/></Skills></PathOfBuilding2>";
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    let synced = with_granted_groups(&doc, &game)
+        .map_err(|e| e.to_string())?
+        .unwrap_or(doc);
+    let idx = synced.skill_sets[0]
+        .groups
+        .iter()
+        .position(|g| {
+            g.gems.iter().any(|gem| {
+                gem.skill_id.as_deref() == Some("TriggeredElementalDischargeOnConsumeIgnitePlayer")
+            })
+        })
+        .ok_or("missing Elemental Discharge granted group")?;
+    let states = gem_states(&synced, game, idx).map_err(|e| e.to_string())?;
+    assert_eq!(states.gems[0].level, 22);
+    Ok(())
+}

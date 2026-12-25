@@ -39,6 +39,10 @@ pub(crate) struct Misc {
     pub(crate) totem_life_mult: Option<BTreeMap<u32, f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) inevitable_crit_damage_bonus_per_reroll: Option<f64>,
+    /// The lowest and the highest physical damage that Hollow Palm Technique adds, by skill level
+    /// from 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hollow_palm_added_phys: Option<Vec<[f64; 2]>>,
     /// Only the `PoE` 1 engine reads the monster multipliers by map level.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub(crate) map_levels: Option<MapLevels>,
@@ -107,6 +111,7 @@ pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
         player_minion_intrinsic_stats: None,
         totem_life_mult: None,
         inevitable_crit_damage_bonus_per_reroll: None,
+        hollow_palm_added_phys: None,
         map_levels: None,
     };
     match game {
@@ -138,6 +143,8 @@ pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
             )?);
             misc.inevitable_crit_damage_bonus_per_reroll =
                 inevitable_crit_bonus(&table("PassiveSkills")?, &stats)?;
+            misc.hollow_palm_added_phys =
+                Some(hollow_palm_damage(&table("FlatPhysicalDamageValues")?)?);
         }
     }
     Ok(misc)
@@ -154,6 +161,23 @@ fn number(row: DatRow<'_>, column: &str) -> Result<f64, String> {
 
 fn column(table: &DatTable, name: &str) -> Result<Vec<f64>, String> {
     table.rows().map(|row| number(row, name)).collect()
+}
+
+/// The damage of each level. The levels must follow each other from 1.
+fn hollow_palm_damage(table: &DatTable) -> Result<Vec<[f64; 2]>, String> {
+    table
+        .rows()
+        .enumerate()
+        .map(|(index, row)| {
+            let level = col_int(row, "Level")?;
+            if usize::try_from(level) != Ok(index + 1) {
+                return Err(format!(
+                    "FlatPhysicalDamageValues row {index} has level {level}"
+                ));
+            }
+            Ok([number(row, "MinPhys")?, number(row, "MaxPhys")?])
+        })
+        .collect()
 }
 
 /// `Value / Divisor` of each constant. A later row with the same ID replaces an earlier one, and a

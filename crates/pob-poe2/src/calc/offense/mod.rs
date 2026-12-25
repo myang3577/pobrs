@@ -23,8 +23,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType, Mo
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
-use crate::mod_parser::with_gem_types;
-
 pub(in crate::calc) use self::accuracy::{distance_penalty, enemy_evasion, raw_hit_chance};
 pub(super) use self::ailments::DamagingAilmentOut;
 pub(in crate::calc) use self::ailments::enemy_dot_parts;
@@ -47,7 +45,10 @@ pub(super) use self::extra::{disable_setup, skill_disable_reason, weapon_disable
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, ShowAverage, average};
 pub(in crate::calc) use self::hands::{HandResult, PassContext};
-use self::hands::{apply_replace_unarmed, replaced_unarmed_weapon, unarmed_weapon};
+use self::hands::{
+    apply_replace_unarmed, facebreaker_weapon, hollow_palm_mods, replaced_unarmed_weapon,
+    unarmed_weapon,
+};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
 pub(in crate::calc) use self::mechanics::{ReloadStats, inherent_damage, is_self_cast};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy};
@@ -111,9 +112,11 @@ fn prepare_skill_setup<'a>(
         None,
         group_slot.map(str::to_owned),
     );
-    let level_cfg = with_gem_types(
-        base_cfg.clone(),
+    let level_cfg = skill::effect_level_cfg(
+        main.skill,
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
+        base_cfg.clone(),
+        main.from_item,
     );
     // The skill without a gem, the unarmed attack that upstream adds when no group has a main
     // skill, gets no gem level modifiers (`CalcSetup.lua:2503-2515`).
@@ -122,7 +125,7 @@ fn prepare_skill_setup<'a>(
     } else if main.gem.is_none() {
         f64::from(main.default_level.saturating_sub(1))
     } else {
-        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg)
+        level_cfg.map_or(0.0, |cfg| base_db.sum(ModType::Base, &["GemLevel"], &cfg))
     };
     let mut setup = skill::build(
         main,
@@ -135,23 +138,14 @@ fn prepare_skill_setup<'a>(
     setup.level_bonus = level_bonus;
     let level = apply_replace_unarmed(env, main, main_weapon, constants, &mut setup, level_bonus);
     if setup.skill_flags.contains("totem") {
-        let totem = skill::totems::totem_monster(
-            main,
-            data,
-            constants,
-            &base_db,
-            level_bonus,
-            env.gemling_quality(),
-        );
-        setup.mods.extend(totem.limit);
-        setup.data.insert("totemLevel".to_owned(), totem.level);
-        setup
-            .data
-            .insert("totemLifeMult".to_owned(), totem.life_mult);
+        apply_totem_monster(env, main, (data, constants), &base_db, &mut setup);
     }
     setup.apply_scalars(&base_db);
     setup.mods.extend(extra_skill_mods(&base_db, &base_cfg));
     base_db.add_list(&setup.mods);
+    base_db.add_list(&hollow_palm_mods(
+        &base_db, &base_cfg, main.skill, level, constants,
+    ));
     // A minion skill first takes the `SkillData` of the player (`CalcActiveSkill.lua:921-923`).
     if let Some(player) = env.db.state.actors.get("player") {
         setup.apply_skill_data(*player, &base_cfg);
@@ -192,6 +186,29 @@ fn prepare_skill_setup<'a>(
         env.config.text("repeatMode"),
     );
     (base_db, setup, level)
+}
+
+/// Adds the limit, the level, and the life multiplier of the totem of the skill.
+fn apply_totem_monster(
+    env: &Env<'_>,
+    main: &MainSkill<'_>,
+    (data, constants): (&GameDataBundle, &Poe2Constants),
+    db: &ModDB<'_>,
+    setup: &mut SkillSetup,
+) {
+    let totem = skill::totems::totem_monster(
+        main,
+        data,
+        constants,
+        db,
+        setup.level_bonus,
+        env.gemling_quality(),
+    );
+    setup.mods.extend(totem.limit);
+    setup.data.insert("totemLevel".to_owned(), totem.level);
+    setup
+        .data
+        .insert("totemLifeMult".to_owned(), totem.life_mult);
 }
 
 /// A skill of the player, without a trigger.

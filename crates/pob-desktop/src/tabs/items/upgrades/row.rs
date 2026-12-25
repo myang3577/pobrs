@@ -11,8 +11,8 @@ use pob_build::trade::TradeSlot;
 use pob_core::Game;
 use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
-use pob_session::views::items::database::database_row_name;
 use pob_session::views::items::database::upgrades::{UpgradeItem, UpgradeOrigin, change_text};
+use pob_session::views::items::database::{SlotRules, database_row_name};
 use rubigo::{Button, Icon, IconName, TextTooltip, Theme};
 
 use super::super::detail::{active_item_art, art_box, game_manifest};
@@ -107,7 +107,7 @@ impl UpgradeBrowser {
     }
 
     /// The drag of `item`.
-    fn row_drag(&self, item: &UpgradeItem) -> DraggedItem {
+    fn row_drag(&self, item: &UpgradeItem, cx: &App) -> DraggedItem {
         let slots = item.slots.clone().unwrap_or_default();
         match item.origin {
             UpgradeOrigin::Build(id) => DraggedItem::Pool {
@@ -126,7 +126,7 @@ impl UpgradeBrowser {
                 slots,
             },
             UpgradeOrigin::Database(_) => DraggedItem::Catalog {
-                game: self.game,
+                rules: SlotRules::of(self.game, self.session.read(cx).build()),
                 item: Arc::new(item.item.clone()),
             },
         }
@@ -241,7 +241,7 @@ impl UpgradeBrowser {
         let name = Self::render_name(item, best, cx);
         let changes = self.render_changes(&item.item.raw, cx);
         let equip = self.render_equip(item, row, cx);
-        let drag = self.row_drag(item);
+        let drag = self.row_drag(item, cx);
         let selector = format!("upgrade-row-{}", database_row_name(&item.item));
         let theme = Theme::get(cx);
         let element = div()

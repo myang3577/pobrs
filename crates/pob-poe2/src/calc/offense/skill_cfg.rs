@@ -253,6 +253,7 @@ pub(super) fn apply_use_conditions(env: &mut Env, setup: &SkillSetup, disabled: 
             uses && has("minion") && has("duration"),
         ),
         ("UsedVaalSkillRecently", used_type("Vaal")),
+        ("UsedGlorySkillInPast20Sec", used_type("CanGainGlory")),
         ("HitRecently", hits),
         ("HitSpellRecently", hits && has("spell")),
         ("HaveTotem", has("totem")),

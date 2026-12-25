@@ -2,7 +2,7 @@ use pob_build::trade::{TradeItemBase, TradeSlot};
 use pob_core::Game;
 
 use super::upgrades::{UpgradeItem, UpgradeOrder, UpgradeOrigin, UpgradeSource, change_text};
-use super::{CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, item_filter};
+use super::{CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, SlotRules, item_filter};
 use crate::library::SharedItemView;
 
 fn database_item(raw: &str, item_type: &str) -> UpgradeItem {
@@ -36,8 +36,8 @@ fn a_shared_item_takes_its_type_from_an_item_with_the_same_base() {
     assert_eq!(item.item.base_name, "Gold Ring");
     assert_eq!(item.item.item_type, "Ring");
     assert_eq!(item.item.default_slot.as_deref(), Some("Ring 1"));
-    assert!(item.fits(Game::Poe1, &slot("Ring 1")));
-    assert!(!item.fits(Game::Poe1, &slot("Ring 2")));
+    assert!(item.fits(SlotRules::of(Game::Poe1, None), &slot("Ring 1")));
+    assert!(!item.fits(SlotRules::of(Game::Poe1, None), &slot("Ring 2")));
 }
 
 #[test]
@@ -49,12 +49,14 @@ fn a_jewel_fits_tree_sockets_and_the_sockets_of_items() {
     let tree = TradeSlot::Socket(7);
     let gear = slot("Body Armour Jewel Socket 1");
     let belt = slot("Belt Abyssal Socket 1");
-    let fits = |item: &UpgradeItem| [&tree, &gear, &belt].map(|place| item.fits(Game::Poe2, place));
+    let fits = |item: &UpgradeItem| {
+        [&tree, &gear, &belt].map(|place| item.fits(SlotRules::of(Game::Poe2, None), place))
+    };
     assert_eq!(fits(&unique), [true, false, false]);
     assert_eq!(fits(&rare), [true, true, false]);
     assert_eq!(fits(&abyssal), [true, true, true]);
     assert_eq!(fits(&ring), [false, false, false]);
-    assert!(ring.fits(Game::Poe2, &slot("Ring 2")));
+    assert!(ring.fits(SlotRules::of(Game::Poe2, None), &slot("Ring 2")));
 }
 
 #[test]
@@ -101,7 +103,11 @@ fn a_magic_trade_result_passes_the_filters_of_its_base() {
             slot: slot.to_owned(),
             ..DatabaseFilters::default()
         };
-        item_filter(&filters, &CharacterLimits::default(), Game::Poe1)(&item)
+        item_filter(
+            &filters,
+            &CharacterLimits::default(),
+            SlotRules::of(Game::Poe1, None),
+        )(&item)
     };
     assert!(passes("Helmet", ""));
     assert!(passes("", "Helmet"));
@@ -117,14 +123,14 @@ fn a_trade_result_fits_the_place_of_its_search_and_shows_its_price() {
     let ring = trade("Rarity: RARE\nDoom Bite\nGold Ring", &gold, &slot("Ring 2"));
     assert_eq!(ring.origin_text(), "trade, 3 divine");
     assert_eq!(ring.item.item_type, "Ring");
-    assert!(ring.fits(Game::Poe1, &slot("Ring 2")));
-    assert!(!ring.fits(Game::Poe1, &slot("Ring 1")));
+    assert!(ring.fits(SlotRules::of(Game::Poe1, None), &slot("Ring 2")));
+    assert!(!ring.fits(SlotRules::of(Game::Poe1, None), &slot("Ring 1")));
 
     let socket = TradeSlot::Socket(7);
     let cobalt = trade_base("Cobalt Jewel", "Jewel", None);
     let jewel = trade("Rarity: RARE\nEye\nCobalt Jewel", &cobalt, &socket);
-    assert!(jewel.fits(Game::Poe1, &socket));
-    assert!(!jewel.fits(Game::Poe1, &slot("Ring 2")));
+    assert!(jewel.fits(SlotRules::of(Game::Poe1, None), &socket));
+    assert!(!jewel.fits(SlotRules::of(Game::Poe1, None), &slot("Ring 2")));
 }
 
 #[test]

@@ -97,6 +97,7 @@
     "BaseShieldRegenCooldownTimeMs": 4000,
     "GiganticMagnitude": 20,
     "EndgameStartLevel": 65,
+    "BloodwellMagnitudePerChargesMultiplier": 0.1,
     "TrapBaseLimit": 5
   },
   "character_constants": {
@@ -161,6 +162,10 @@
       "ailment_threshold_+%": 50
     }
   },
+  "hollow_palm_added_phys": [
+    [11, 17],
+    [18, 27]
+  ],
   "gold_respec_prices": [
     15, 19, 25, 31, 39, 46, 60, 73, 85, 98, 113, 128, 145, 163, 182, 211, 225, 241, 257, 273, 290,
     308, 326, 344, 364, 384, 404, 425, 447, 470, 493, 517, 542, 567, 593, 620, 648, 676, 706, 736,

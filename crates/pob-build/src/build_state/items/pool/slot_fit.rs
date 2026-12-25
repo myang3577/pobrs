@@ -63,7 +63,12 @@ pub(super) fn poe2_item_has_flag(
         })
 }
 
-fn poe2_belt_allows_any_flask_slot(doc: &BuildDocument, game_data: &GameData) -> bool {
+/// Whether the belt of the build lets both flask slots take Life and Mana Flasks (`PoE` 2).
+#[must_use]
+pub fn belt_allows_any_flask_slot(doc: &BuildDocument, game_data: &GameData) -> bool {
+    if doc.game != Game::Poe2 {
+        return false;
+    }
     let Ok(parser) = game_data.poe2_parser() else {
         return false;
     };
@@ -73,6 +78,36 @@ fn poe2_belt_allows_any_flask_slot(doc: &BuildDocument, game_data: &GameData) ->
         .is_some_and(|belt| {
             poe2_item_has_flag(belt, &game_data.data, parser, "LifeManaFlaskAnySlot")
         })
+}
+
+/// The flask slots of the active item set whose flask needs a belt that the build does not have
+/// (`ItemSlotControl.lua:133-135`).
+pub(in crate::build_state) fn misplaced_flask_slots(
+    doc: &BuildDocument,
+    game_data: &GameData,
+) -> Vec<&'static str> {
+    if doc.game != Game::Poe2 {
+        return Vec::new();
+    }
+    let slots: Vec<_> = ["Flask 1", "Flask 2"]
+        .into_iter()
+        .filter(|slot| {
+            active_item_set_ref(doc)
+                .and_then(|set| set.slots.iter().find(|entry| entry.name == *slot))
+                .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id))
+                .is_some_and(|item| {
+                    let name = raw_base_name(&item.text);
+                    let base = resolve_base(&name, &game_data.data);
+                    base.is_some_and(|base| base.item_type == "Flask")
+                        && !slot_accepts_poe2_flask(slot, &name, base, false)
+                })
+        })
+        .collect();
+    if slots.is_empty() || belt_allows_any_flask_slot(doc, game_data) {
+        Vec::new()
+    } else {
+        slots
+    }
 }
 
 /// Whether the off hand takes `item_type`, which is not a weapon type. `PoE` 2 sceptres have no
@@ -213,8 +248,8 @@ pub(super) fn accepted_build_slots<'a>(
     slots: impl Iterator<Item = &'a str>,
 ) -> Vec<&'a str> {
     let data = game_data.map(|game_data| &game_data.data);
-    let belt_allows_any_flask = doc.game == Game::Poe2
-        && game_data.is_some_and(|gd| poe2_belt_allows_any_flask_slot(doc, gd));
+    let belt_allows_any_flask =
+        game_data.is_some_and(|game_data| belt_allows_any_flask_slot(doc, game_data));
     accepted_slots(doc.game, raw, data, slots, |slot, kind| {
         if let Some((parent, _)) = equipment_socket(doc.game, slot)
             && doc.game == Game::Poe2

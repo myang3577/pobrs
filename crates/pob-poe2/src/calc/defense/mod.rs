@@ -176,7 +176,7 @@ fn calculate_actor(
 }
 
 /// Maximum of the pool `res`, with its modifiers.
-fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
+fn pool(db: &dyn ModStore, res: &str, ignore_override: bool) -> calcs::pools::Pool {
     let c = cfg();
     let convert = db
         .sum(
@@ -199,7 +199,10 @@ fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
         value: 0.0,
     };
     let min = if res == "Spirit" { 0.0 } else { 1.0 };
-    pool.value = match db.override_val(&[res], &c) {
+    let override_val = (!ignore_override)
+        .then(|| db.override_val(&[res], &c))
+        .flatten();
+    pool.value = match override_val {
         Some(ModValue::Number(n)) => n,
         _ => round(
             (pool.base * (1.0 - convert / 100.0) + pool.extra)
@@ -218,21 +221,32 @@ fn pools(
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
+    let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
+    out.set_flag("ChaosInoculation", chaos_inoculation);
     for res in ["Life", "Mana", "Spirit"] {
         let c = cfg();
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
-        let pool = pool(&env.db, res);
+        // Apply Chaos Inoculation after computing Life so thresholds read pre-CI Life.
+        let pool = pool(&env.db, res, res == "Life" && chaos_inoculation);
         if let Some(b) = out.breakdown() {
             calcs::pools::pool(b, res, &pool);
         }
         out.set(res, pool.value);
     }
-    let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
-    out.set_flag("ChaosInoculation", chaos_inoculation);
+    let life_before_ci = out.number("Life").unwrap_or(0.0);
+    out.set("LifeBeforeChaosInoculation", life_before_ci);
+    env.db
+        .state
+        .set_stat("LifeBeforeChaosInoculation", life_before_ci);
     if chaos_inoculation {
         out.set("Life", 1.0);
+        if let Some(b) = out.breakdown() {
+            b.entry("Life")
+                .lines
+                .push("= 1 ^8(Chaos Inoculation)".to_owned());
+        }
         env.db.state.set_condition("FullLife", true);
     }
     for name in ["Life", "Mana", "Spirit"] {

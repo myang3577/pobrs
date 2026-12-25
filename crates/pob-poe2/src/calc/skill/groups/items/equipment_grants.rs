@@ -5,9 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{BaseItemDef, CharacterSkillDisplayMod, GameDataBundle};
 
-use super::item_skills::{
-    ItemSkill, LegacyGrant, SlotItems, WEAPON_SLOTS, item_grants, item_source,
-};
+use super::skills::{ItemSkill, LegacyGrant, SlotItems, WEAPON_SLOTS, item_grants, item_source};
 use crate::calc::items::find_base;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
@@ -144,7 +142,7 @@ impl<'a> SlotItems<'a, '_> {
     }
 
     /// The default skills of the main hand and off hand of each available weapon set.
-    pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
+    pub(in crate::calc::skill::groups) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for (&[main, off], _) in WEAPON_SLOTS.iter().zip(1..=self.weapon_set_count) {
             let main_item = self.hand(main);

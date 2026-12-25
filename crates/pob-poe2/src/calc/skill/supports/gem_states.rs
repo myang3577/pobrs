@@ -38,10 +38,17 @@ pub fn gem_states(
     let (Some(own), Some(group)) = (group(doc), group(changed.as_ref())) else {
         return Ok(GroupGemStates::default());
     };
+    let from_item = super::super::group_source_item_id(group).is_some();
+    let actives = active_skills(&group.gems, game.data)
+        .map(|(index, mut main)| {
+            main.from_item = from_item;
+            (index, main)
+        })
+        .collect();
     let gems = GroupGems {
         env: env.of_group(&changed, group),
         group,
-        actives: active_skills(&group.gems, game.data).collect(),
+        actives,
         game,
     };
     let pairs = own.gems.iter().zip(&group.gems).enumerate();

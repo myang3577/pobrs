@@ -121,17 +121,54 @@ pub(super) fn is_craft_table(game: Game, source: AffixSource) -> bool {
     }
 }
 
+/// The base type of an item class ID that essences use in their list of item types.
+fn class_type(class: &str) -> &str {
+    match class {
+        "Warstaff" => "Quarterstaff",
+        "TowerShield" => "Tower Shield",
+        "CrestShield" => "Crest Shield",
+        "TrapTool" => "Trap",
+        class => class,
+    }
+}
+
 /// Returns true when the item types of `affix` allow `base`.
 pub(super) fn allows_base(affix: &ItemAffixDef, base: &BaseItemDef) -> bool {
     let sub_type = base.sub_type.as_deref();
     let item_type = base.item_type.as_str();
     let rapier = base.tags.iter().any(|tag| tag == "rapier");
     affix.allowed_types.iter().any(|allowed| {
-        allowed == item_type
+        class_type(allowed) == item_type
             || *allowed == base.name
             || (rapier && allowed == "Thrusting One Handed Sword")
             || allowed
                 .split_once(": ")
                 .is_some_and(|(kind, sub)| kind == item_type && Some(sub) == sub_type)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_fixtures::item_base;
+    use serde_json::json;
+
+    use super::allows_base;
+
+    #[test]
+    fn essences_name_poe2_item_classes() -> Result<(), serde_json::Error> {
+        let affix = serde_json::from_value(json!({
+            "id": "EssenceFire", "affix_type": "prefix", "source": "essence", "affix_name": "",
+            "lines": [], "level": 1, "group": "", "mod_tags": [], "weight_keys": [],
+            "weight_vals": [], "allowed_types": ["Warstaff", "TowerShield"]
+        }))?;
+        for (item_type, allowed) in [
+            ("Quarterstaff", true),
+            ("Tower Shield", true),
+            ("Staff", false),
+        ] {
+            let base = serde_json::from_value(item_base("Test Base", item_type, &[]))?;
+            assert_eq!(allows_base(&affix, &base), allowed, "{item_type}");
+        }
+        Ok(())
+    }
 }

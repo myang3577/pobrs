@@ -31,8 +31,17 @@ fn query(
     weights: &[TradeModWeight],
     options: &TradeQueryOptions,
 ) -> Result<Value, BuildError> {
+    category_query(game, "accessory.ring", weights, options)
+}
+
+fn category_query(
+    game: Game,
+    category: &str,
+    weights: &[TradeModWeight],
+    options: &TradeQueryOptions,
+) -> Result<Value, BuildError> {
     let target = QueryTarget {
-        kind: QueryKind::Category("accessory.ring"),
+        kind: QueryKind::Category(category),
         min_weight: 12.5,
         weights,
     };
@@ -181,9 +190,10 @@ fn poe2_filters_the_lowest_number_of_augment_sockets() -> TestResult {
 #[test]
 fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
     let weights = forty_weights();
-    let run = |game, sockets, min_ward| {
-        query(
+    let run_in = |category, game, sockets, min_ward| {
+        category_query(
             game,
+            category,
             &weights,
             &TradeQueryOptions {
                 min_ward,
@@ -192,6 +202,7 @@ fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
             },
         )
     };
+    let run = |game, sockets, min_ward| run_in("armour.chest", game, sockets, min_ward);
     let base = run(Game::Poe2, None, None)?;
     let ward_only = run(Game::Poe2, None, Some(150))?;
     assert_eq!(
@@ -212,6 +223,11 @@ fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
     );
     assert_eq!(
         run(Game::Poe1, None, Some(150))?["filters"].get("equipment_filters"),
+        None
+    );
+    // A ring has no Runic Ward, so the filter would find nothing.
+    assert_eq!(
+        run_in("accessory.ring", Game::Poe2, None, Some(150))?["filters"].get("equipment_filters"),
         None
     );
     Ok(())

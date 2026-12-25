@@ -81,7 +81,8 @@ impl SkillExports {
     /// Exports the buffs of a skill, in the order of its buff list.
     pub(super) fn add_buffs(&mut self, ctx: &SkillContext<'_>, buffs: &[SkillBuff<'_>]) {
         for buff in buffs {
-            if !meets_effect_condition(ctx.env, buff.first, ctx.cfg) || !enemy_cond_holds(ctx, buff)
+            if !meets_effect_condition(ctx.env, ctx.skill_db, buff.first, ctx.cfg)
+                || !enemy_cond_holds(ctx, buff)
             {
                 continue;
             }

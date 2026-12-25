@@ -15,7 +15,7 @@ pub use self::filters::{
     CharacterLimits, DatabaseFilters, NO_LEAGUE, RequirementFilter, SearchMode, SourceFilter,
     item_filter, league_options, slot_filters_for_game, sources_for_game, type_options,
 };
-pub use self::slot_match::catalog_item_matches_slot;
+pub use self::slot_match::{SlotRules, catalog_item_matches_slot};
 use super::card::{ItemRarity, item_rarity};
 use super::without_parenthesized_suffix;
 

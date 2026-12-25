@@ -312,13 +312,14 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
     Ok(())
 }
 
+fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> serde_json::Value {
+    json!({ "name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
+        "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "granted_skills_have_no_reservation": false, "implicit_mod_types": [] })
+}
+
 #[test]
 fn limbs_and_viscera_fit_the_slot_of_their_base() -> TestResult {
-    let base = |name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]| {
-        json!({ "name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
-            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
-            "implicit_mod_types": [] })
-    };
     let data = |game: Game, base: serde_json::Value| {
         serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": game, "upstream_commit": "test", "bases": [base]
@@ -399,5 +400,52 @@ fn poe2_item_flag_check_ignores_disabled_lines() -> TestResult {
         parser,
         "NoAttributeRequirements"
     ));
+    Ok(())
+}
+
+#[test]
+fn waistgate_allows_poe2_life_and_mana_flasks_in_either_slot() -> TestResult {
+    let mut gd = crate::tests::game_data(Game::Poe2)?;
+    gd.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "bases": [
+            base("Heavy Belt", "Belt", None, &["belt"]),
+            base("Ultimate Life Flask", "Flask", Some("Life"), &["flask"]),
+            base("Ultimate Mana Flask", "Flask", Some("Mana"), &["flask"]),
+            base("Anemic Flask", "Flask", Some("Mana"), &["flask"]),
+        ]
+    })))?;
+    let mut state = BuildState::new();
+    state.load_game_data(gd);
+    state.import_build(
+        "<PathOfBuilding2><Build level=\"60\" className=\"Warrior\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1\"/></Tree>\
+         </PathOfBuilding2>",
+    )?;
+    let life_id = state.add_item("Rarity: NORMAL\nUltimate Life Flask")?;
+    let mana_id = state.add_item("Rarity: NORMAL\nUltimate Mana Flask")?;
+    let anemic_id = state.add_item("Rarity: UNIQUE\nCradle of Blood\nAnemic Flask")?;
+    let belt_id = state.add_item(
+        "Rarity: UNIQUE\nWaistgate\nHeavy Belt\nImplicits: 0\n\
+         Life and Mana Flasks can be equipped in either slot",
+    )?;
+
+    assert!(state.equip_pool_item(life_id, "Flask 2").is_err());
+    assert!(state.equip_pool_item(mana_id, "Flask 1").is_err());
+    assert!(state.equip_pool_item(anemic_id, "Flask 1").is_err());
+
+    state.equip_pool_item(belt_id, "Belt")?;
+    state.equip_pool_item(life_id, "Flask 2")?;
+    state.equip_pool_item(mana_id, "Flask 1")?;
+    state.equip_pool_item(anemic_id, "Flask 1")?;
+
+    // Without the belt, the slots lose the flasks that they do not take.
+    state.unequip_slot("Belt")?;
+    let flasks: Vec<_> = doc(&state)?.item_sets[0]
+        .slots
+        .iter()
+        .filter(|slot| slot.name.starts_with("Flask") && slot.item_id != 0)
+        .collect();
+    assert!(flasks.is_empty(), "{flasks:?}");
     Ok(())
 }

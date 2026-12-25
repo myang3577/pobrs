@@ -7,7 +7,7 @@ use pob_data_gen::game_data::SHIELD_TYPES;
 use pob_format::search::{LineTest, SearchQuery, Subject};
 
 use super::CatalogItem;
-use super::slot_match::catalog_item_matches_slot;
+use super::slot_match::{SlotRules, catalog_item_matches_slot};
 use crate::BuildView;
 use crate::views::items::card::item_modifier_text;
 
@@ -347,15 +347,15 @@ fn matches_query(item: &CatalogItem, query: &SearchQuery, mode: SearchMode) -> b
     }
 }
 
-/// The test that an item of a build of `game` passes each filter of `filters`.
+/// The test that an item of a build with `rules` passes each filter of `filters`.
 pub fn item_filter<'a>(
     filters: &'a DatabaseFilters,
     limits: &'a CharacterLimits,
-    game: Game,
+    rules: SlotRules,
 ) -> impl Fn(&CatalogItem) -> bool + 'a {
     let query = SearchQuery::parse(&filters.query);
     move |item| {
-        catalog_item_matches_slot(game, &filters.slot, item)
+        catalog_item_matches_slot(rules, &filters.slot, item)
             && matches_type(item, &filters.item_type)
             && matches_league(item, &filters.league)
             && filters.source.matches(item)

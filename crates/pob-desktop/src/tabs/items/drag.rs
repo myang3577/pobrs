@@ -4,9 +4,8 @@
 use std::sync::Arc;
 
 use gpui::{App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
-use pob_core::Game;
 use pob_session::views::items::BuildItemView;
-use pob_session::views::items::database::{CatalogItem, catalog_item_matches_slot};
+use pob_session::views::items::database::{CatalogItem, SlotRules, catalog_item_matches_slot};
 
 use crate::widgets::sets::DragGhost;
 
@@ -24,8 +23,8 @@ pub(crate) enum DraggedItem {
     },
     /// An item of a database. It copies.
     Catalog {
-        /// Game of the item.
-        game: Game,
+        /// What decides the slots that accept it.
+        rules: SlotRules,
         /// The item.
         item: Arc<CatalogItem>,
     },
@@ -74,7 +73,9 @@ impl DraggedItem {
     pub(crate) fn fits_slot(&self, slot: &str, can_add: bool) -> bool {
         match self {
             Self::Pool { slots, .. } => slots.iter().any(|entry| entry == slot),
-            Self::Catalog { game, item } => can_add && catalog_item_matches_slot(*game, slot, item),
+            Self::Catalog { rules, item } => {
+                can_add && catalog_item_matches_slot(*rules, slot, item)
+            }
             Self::Shared { slots, .. } | Self::Trade { slots, .. } => {
                 can_add && slots.iter().any(|entry| entry == slot)
             }

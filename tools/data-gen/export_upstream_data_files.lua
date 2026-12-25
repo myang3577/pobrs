@@ -24,6 +24,7 @@ local function misc()
 		gameConstants = object(misc.gameConstants),
 		goldRespecPrices = misc.goldRespecPrices,
 		playerMinionIntrinsicStats = misc.playerMinionIntrinsicStats and object(misc.playerMinionIntrinsicStats),
+		hollowPalmAddedPhys = misc.hollowPalmAddedPhys,
 		inevitableCritDamageBonusPerReroll = misc.inevitableCritDamageBonusPerReroll,
 	}
 	for key, value in pairs(misc) do

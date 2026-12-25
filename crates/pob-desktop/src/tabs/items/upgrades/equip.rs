@@ -2,8 +2,8 @@
 
 use gpui::App;
 use pob_build::trade::TradeSlot;
-use pob_session::views::items::database::catalog_item_matches_slot;
 use pob_session::views::items::database::upgrades::{UpgradeItem, UpgradeOrigin};
+use pob_session::views::items::database::{SlotRules, catalog_item_matches_slot};
 use pob_session::views::items::pool::resolve_ctrl_click_slot;
 
 use super::UpgradeBrowser;
@@ -42,7 +42,11 @@ impl UpgradeBrowser {
                 Some(slots) => slots.iter().any(|known| known == slot),
                 None => {
                     build.equipment_slots.iter().any(|known| known == slot)
-                        && catalog_item_matches_slot(self.game, slot, &item.item)
+                        && catalog_item_matches_slot(
+                            SlotRules::of(self.game, Some(build)),
+                            slot,
+                            &item.item,
+                        )
                 }
             },
         );

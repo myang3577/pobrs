@@ -10,6 +10,7 @@ mod leech;
 mod skill_functions;
 mod traps;
 mod triggers;
+mod unarmed;
 
 use std::fmt::Write as _;
 use std::path::Path;

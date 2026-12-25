@@ -1,12 +1,16 @@
 //! The unarmed attack of the class of the build (`data.unarmedWeaponData`), from the client
 //! `Characters` table.
 
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::game_data::SkillDef;
 
 use super::super::mechanics::WEAPON_DAMAGE_COUNT;
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill, SkillSetup};
+
+const ONE_HAND_MACE: &str = "One Hand Mace";
 
 /// The unarmed attack of the class of the build.
 pub(in crate::calc::offense) fn unarmed_weapon(env: &Env, constants: &Poe2Constants) -> Weapon {
@@ -27,6 +31,67 @@ pub(in crate::calc::offense) fn unarmed_weapon(env: &Env, constants: &Poe2Consta
         reload_time: None,
         accuracy: 0.0,
     }
+}
+
+/// The unarmed attack with the damage of Facebreaker, for a skill that a One Hand Mace can use
+/// (`CalcSetup.lua:2319-2325`, `CalcOffence.lua:2780-2785`).
+pub(in crate::calc::offense) fn facebreaker_weapon(
+    env: &Env,
+    skill: &SkillDef,
+    setup: &SkillSetup,
+    unarmed: &Weapon,
+) -> Option<Weapon> {
+    let cfg = EvalConfig::default();
+    if env.gear.weapon.is_some()
+        || setup.skill_flags.contains("unarmed")
+        || !skill.weapon_types.iter().any(|kind| kind == ONE_HAND_MACE)
+        || !env.db.flag(&["UseFacebreakerItemDamage"], &cfg)
+    {
+        return None;
+    }
+    let bound = |kind: &str, bound: &str| {
+        let name = format!("Facebreaker{kind}{bound}");
+        env.db.sum(ModType::Base, &[name.as_str()], &cfg)
+    };
+    Some(Weapon {
+        damage: ["Physical", "Fire", "Cold", "Lightning", "Chaos"]
+            .into_iter()
+            .map(|kind| (bound(kind, "Min"), bound(kind, "Max")))
+            .collect(),
+        ..unarmed.clone()
+    })
+}
+
+/// The physical damage that Hollow Palm Technique adds to skills that would use a Quarterstaff
+/// (`CalcActiveSkill.lua:969-976`).
+pub(in crate::calc::offense) fn hollow_palm_mods(
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    skill: &SkillDef,
+    level: u32,
+    constants: &Poe2Constants,
+) -> Vec<Mod> {
+    let uses = |weapon: &str| skill.weapon_types.iter().any(|kind| kind == weapon);
+    let facebreaker =
+        uses(ONE_HAND_MACE) && db.flag(&["UseFacebreakerItemDamage"], &EvalConfig::default());
+    if !db.get_condition("HollowPalm", &EvalConfig::default())
+        || facebreaker
+        || !(uses("Quarterstaff") || db.flag(&["UseHollowPalmDamage"], cfg))
+    {
+        return Vec::new();
+    }
+    let damage = usize::try_from(level.saturating_sub(1))
+        .ok()
+        .and_then(|index| constants.hollow_palm_added_phys.get(index));
+    let [min, max] = damage.copied().unwrap_or_default();
+    [("PhysicalMin", min), ("PhysicalMax", max)]
+        .into_iter()
+        .map(|(name, value)| {
+            Mod::number(name, ModType::Base, value)
+                .with_flags(ModFlags::ATTACK)
+                .with_source("Hollow Palm Technique")
+        })
+        .collect()
 }
 
 /// Concoctions require an empty main hand but supply their own damage and attack time
