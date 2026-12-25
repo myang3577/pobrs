@@ -44,7 +44,7 @@ fn wording(line: &str) -> String {
 }
 
 /// Text after the `{...}` tags of an item line, or `None` for a line of another variant.
-pub(crate) fn item_line<'a>(line: &'a str, variant: Option<&str>) -> Option<&'a str> {
+fn item_line<'a>(line: &'a str, variant: Option<&str>) -> Option<&'a str> {
     let mut rest = line;
     while let Some((tag, after)) = rest.strip_prefix('{').and_then(|r| r.split_once('}')) {
         if let (Some(list), Some(variant)) = (tag.strip_prefix("variant:"), variant)
@@ -112,8 +112,7 @@ fn tree_lines(text: &str, tree: &PassiveTreeData) -> Vec<String> {
         .collect()
 }
 
-/// Whether the engine reads a rolled modifier line in full.
-pub(crate) fn is_parsed(parser: &pob_build::GameModParser, line: &str) -> bool {
+fn is_parsed(parser: &pob_build::GameModParser, line: &str) -> bool {
     match parser {
         pob_build::GameModParser::Poe1(parser) => {
             let parsed = parser.parse_cached(line);

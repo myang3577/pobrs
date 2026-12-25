@@ -36,10 +36,10 @@ pub fn patch_report(options: &PatchReportOptions) -> Result<String, String> {
     let game_data = GameData::load_from_dir(game, &options.new).map_err(|err| err.to_string())?;
 
     let mut out = format!("# Patch report: {game}\n\n## Not supported yet\n");
-    let lines = unparsed_lines(&old, &new, &game_data.mod_parser);
+    let lines = unparsed_lines(&old, &new, &game_data.mod_parser, &game_data.data);
     section(&mut out, "new modifier lines do not parse", &lines);
     let stats = unmapped_stats(&old, &new);
-    section(&mut out, "new skill stats have no mapping", &stats);
+    section(&mut out, "new stats of skills have no mapping", &stats);
 
     out.push_str("\n## Changes\n");
     let tables = changed_tables(&old, &new);
