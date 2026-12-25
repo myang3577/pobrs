@@ -195,3 +195,51 @@ fn radiance_applies_light_radius_increases_and_reductions_to_area_of_effect() ->
     near(ignite_dps, num(&out, "CombinedDPS")?)?;
     near(num(&out, "AreaOfEffectMod")?, 1.4)
 }
+
+#[test]
+fn radiant_grief_applies_light_radius_to_all_ignites_and_only_radiance_area() -> Result<(), String>
+{
+    let helmet = "\
+Rarity: UNIQUE
+Radiant Grief
+Lace Hood
+Implicits: 1
+Grants Skill: Level 20 Radiance
+30% increased Light Radius
+Increases and Reductions to Light Radius also apply to Ignite Magnitude";
+    let base_mods = [
+        "10% reduced Light Radius",
+        "50% more Light Radius",
+        "20% increased Area of Effect",
+    ];
+    let radiance = Build::new(&[])
+        .items(&[("Helmet", helmet)])
+        .custom_mods(&base_mods)
+        .calculate()?;
+    assert_eq!(num(&radiance, "AverageHit")?, 0.0);
+    assert_eq!(num(&radiance, "IgniteChance")?, 100.0);
+    let ignite_dps = num(&radiance, "IgniteDPS")?;
+    assert!(ignite_dps > 0.0);
+    near(ignite_dps, num(&radiance, "CombinedDPS")?)?;
+    near(num(&radiance, "IgniteMagnitudeEffect")?, 1.2)?;
+    near(num(&radiance, "AreaOfEffectMod")?, 1.4)?;
+
+    let firestorm = Build::new(&[Group::new(&[("Firestorm", 20)])])
+        .items(&[("Helmet", helmet)])
+        .main_group(1)
+        .custom_mods(&base_mods)
+        .calculate()?;
+    near(num(&firestorm, "IgniteMagnitudeEffect")?, 1.2)?;
+    near(num(&firestorm, "AreaOfEffectMod")?, 1.2)?;
+
+    let mut with_area_conv = base_mods.to_vec();
+    with_area_conv.push(
+        "Increases and Reductions to Light Radius also apply to Area of Effect at 40% of their value",
+    );
+    let firestorm_area = Build::new(&[Group::new(&[("Firestorm", 20)])])
+        .items(&[("Helmet", helmet)])
+        .main_group(1)
+        .custom_mods(&with_area_conv)
+        .calculate()?;
+    near(num(&firestorm_area, "AreaOfEffectMod")?, 1.28)
+}
