@@ -10,6 +10,7 @@ use super::{
     show_atlas_tree, snapshot,
 };
 use crate::actions::{Redo, Undo};
+use crate::atlas::workspace::AtlasWorkspace;
 use crate::widgets::context_menu::test_support::entry;
 
 #[gpui::test]
@@ -55,7 +56,7 @@ fn a_new_tree_shows_the_window_and_clicks_allocate_and_refund(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn the_choice_dialog_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppContext) {
+fn the_choice_popup_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppContext) {
     let Some((shell, workspace)) = open_new_tree("atlas_window_choice", cx) else {
         return;
     };
@@ -70,11 +71,11 @@ fn the_choice_dialog_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppCo
     click_node(&app, visual, CHOICE_NODE);
     let target = workspace.read_with(visual, |w, _| w.choice_target().cloned());
     let Some(target) = target else {
-        unreachable!("the choice dialog opens");
+        unreachable!("the choice popup opens");
     };
     assert_eq!(target.node_id, CHOICE_NODE);
     assert_eq!(target.chosen, None);
-    assert!(app.read_with(visual, crate::app::DesktopApp::has_open_modal));
+    assert!(!app.read_with(visual, crate::app::DesktopApp::has_open_modal));
     assert!(
         target
             .options
@@ -82,9 +83,12 @@ fn the_choice_dialog_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppCo
             .any(|option| option.effect_id == DELIRIUM_EFFECT),
         "Delirium is an option"
     );
-    assert!(visual.debug_bounds("atlas-choice-0").is_some());
-    workspace.update(visual, |w, cx| w.choose(Some(DELIRIUM_EFFECT), cx));
-    settle(visual);
+    let index = target
+        .options
+        .iter()
+        .position(|option| option.effect_id == DELIRIUM_EFFECT)
+        .unwrap_or_default();
+    click(visual, format!("atlas-choice-{index}").leak());
     let chosen = snapshot(&app, visual);
     let active = chosen.tree.active().cloned().unwrap_or_default();
     assert_eq!(active.choices.get(&CHOICE_NODE), Some(&DELIRIUM_EFFECT));
@@ -98,6 +102,26 @@ fn the_choice_dialog_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppCo
         "the chosen effect adds its lines: {:?}",
         chosen.totals.stats
     );
+
+    // The canvas has the focus after a pick, so its keys work.
+    let canvas = workspace.read_with(visual, |w, _| w.canvas().cloned());
+    let focused = visual.update(|window, cx| {
+        canvas.is_some_and(|canvas| canvas.focus_handle(cx).is_focused(window))
+    });
+    assert!(focused);
+
+    // A move of the view and Esc close the popup and keep the choice.
+    click_node(&app, visual, CHOICE_NODE);
+    assert!(workspace.read_with(visual, |w, _| w.choice_target().is_some()));
+    workspace.update(visual, AtlasWorkspace::fit_all);
+    settle(visual);
+    assert!(workspace.read_with(visual, |w, _| w.choice_target().is_none()));
+    click_node(&app, visual, CHOICE_NODE);
+    workspace.update(visual, AtlasWorkspace::clear_search_and_pointer);
+    settle(visual);
+    assert!(workspace.read_with(visual, |w, _| w.choice_target().is_none()));
+    let kept = snapshot(&app, visual).tree.active().cloned();
+    assert_eq!(kept.unwrap_or_default().choices.len(), 1);
 
     // Clear choice, then Refund.
     click_node(&app, visual, CHOICE_NODE);

@@ -9,14 +9,10 @@ use pob_tree_model::path::accepts_trace_click;
 use super::hover::list_path;
 use super::weapon_set;
 use crate::header::keeps_nodes;
-use crate::tabs::tree::choices::attribute::{AttributeTarget, unlocked_attributes};
 use crate::tabs::tree::choices::class_click::{ClassClickAction, select_class_of};
 use crate::tabs::tree::choices::note::NodeNoteTarget;
 use crate::tabs::tree::choices::tattoo::TattooTarget;
-use crate::tabs::tree::choices::variant::VariantTarget;
-use crate::tabs::tree::overlay::mastery::{
-    MasteryTarget, effects_of_other_masteries, free_effects,
-};
+use crate::tabs::tree::overlay::choice_popup::ChoicePath;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 impl TreeTab {
@@ -26,16 +22,6 @@ impl TreeTab {
             .as_ref()
             .filter(|t| !t.nodes.is_empty())
             .map(|t| t.nodes.clone())
-    }
-
-    fn open_variant_modal(&mut self, target: VariantTarget, cx: &mut Context<Self>) {
-        let chosen = self
-            .tree
-            .as_ref()
-            .and_then(|t| t.build.overrides.get(&target.node_id))
-            .and_then(|ov| ov.variant_effect_id);
-        self.choices.variant.open(target, chosen, cx);
-        cx.notify();
     }
 
     /// Routes a left-click on node `id` in allocation mode `mode`.
@@ -48,7 +34,7 @@ impl TreeTab {
         if self.try_handle_class_click(id, cx) {
             return;
         }
-        let Some(click_info) = self.click_target_info(id, mode, trace_nodes.as_deref(), cx) else {
+        let Some(click_info) = self.click_target_info(id, mode, trace_nodes.as_deref()) else {
             return;
         };
         if self.try_handle_choice_click(&click_info, mode, cx) {
@@ -122,16 +108,14 @@ impl TreeTab {
         id: u32,
         mode: u32,
         trace_nodes: Option<&[u32]>,
-        cx: &Context<Self>,
     ) -> Option<ClickTargetInfo> {
         let tree = self.tree.as_ref()?;
         let marks = &tree.build.marks;
         let allocated = marks.allocated.contains(&id);
-        let generation = self.session.read(cx).build_generation();
         let finder = tree.build.finder();
         let ws = weapon_set(mode);
-        let path_opt = trace_nodes
-            .filter(|t| t.last() == Some(&id))
+        let trace = trace_nodes.filter(|t| t.last() == Some(&id));
+        let path_opt = trace
             .map(<[u32]>::to_vec)
             .or_else(|| finder.path_in(id, ws));
         let blocked = finder.global_block(id, ws).is_some();
@@ -139,96 +123,43 @@ impl TreeTab {
         Some(ClickTargetInfo {
             id,
             allocated,
-            generation,
+            traced: trace.is_some(),
             path_opt,
             blocked,
             node,
         })
     }
 
+    /// Opens the popup of an unallocated node with options. Returns whether the node has options.
     fn try_handle_choice_click(
         &mut self,
         info: &ClickTargetInfo,
         mode: u32,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(node) = info.node.as_ref() else {
+        let Some(node) = info.node.as_ref().filter(|_| !info.allocated) else {
             return false;
         };
-        if node.kind == TreeNodeKind::Mastery && !info.allocated {
-            if let Some(path) = info.path_opt.clone()
-                && !info.blocked
-                && self.shown_build(cx).is_some()
-            {
-                let target = MasteryTarget {
-                    node_id: info.id,
-                    allocated: false,
-                    generation: info.generation,
-                    path,
-                    alloc_mode: mode,
-                    edits: self.edits(),
-                };
-                self.open_mastery(target, cx);
-            }
-            return true;
-        }
         // The tree of a compared build has no node choices but the masteries.
-        if !self.role.shows_active() {
-            return false;
-        }
-        if !info.allocated
-            && let Some(NodeChoice::Variant { variants }) = node.choice.clone()
-        {
-            if let Some(path) = info.path_opt.clone()
-                && !info.blocked
-            {
-                self.open_variant_modal(
-                    VariantTarget {
-                        node_id: info.id,
-                        node_name: node.name.clone(),
-                        variants,
-                        path,
-                        mode,
-                        generation: info.generation,
-                    },
-                    cx,
-                );
-            }
-            return true;
-        }
-        self.try_handle_attribute_click(info, node, mode, cx)
-    }
-
-    fn try_handle_attribute_click(
-        &mut self,
-        info: &ClickTargetInfo,
-        node: &TreeNodeView,
-        mode: u32,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let is_attribute = matches!(node.choice, Some(NodeChoice::Attribute));
-        if !is_attribute || info.allocated {
-            return false;
-        }
-        if let Some(path) = info.path_opt.clone()
+        let has_options = node.kind == TreeNodeKind::Mastery
+            || (self.role.shows_active()
+                && matches!(
+                    node.choice,
+                    Some(NodeChoice::Variant { .. } | NodeChoice::Attribute)
+                ));
+        if has_options
             && !info.blocked
-            && let Some(tree) = &self.tree
+            && self.shown_build(cx).is_some()
+            && let Some(nodes) = info.path_opt.clone()
         {
-            let unlocked =
-                unlocked_attributes(&tree.data.attribute_options, &tree.build.marks.allocated);
-            self.choices.attribute.open(
-                AttributeTarget {
-                    node_id: info.id,
-                    path,
-                    mode,
-                    generation: info.generation,
-                },
-                unlocked,
-                cx,
-            );
-            cx.notify();
+            let path = ChoicePath {
+                nodes,
+                mode,
+                traced: info.traced,
+            };
+            self.open_choice(info.id, Some(path), cx);
         }
-        true
+        has_options
     }
 
     fn apply_default_click(
@@ -246,32 +177,6 @@ impl TreeTab {
             return;
         };
         self.edits().node_click(click, mode, cx);
-    }
-
-    /// Opens the variant picker of the allocated variant node `id`.
-    pub(super) fn open_allocated_variant(&mut self, id: u32, cx: &mut Context<Self>) {
-        let Some((node, _)) = self
-            .tree
-            .as_ref()
-            .and_then(|tree| tree.build.effective_node(&tree.data, id))
-        else {
-            return;
-        };
-        let Some(NodeChoice::Variant { variants }) = node.choice else {
-            return;
-        };
-        let generation = self.session.read(cx).build_generation();
-        self.open_variant_modal(
-            VariantTarget {
-                node_id: id,
-                node_name: node.name,
-                variants,
-                path: Vec::new(),
-                mode: 0,
-                generation,
-            },
-            cx,
-        );
     }
 
     /// Opens the note editor of the `PoE` 2 node `node_id`.
@@ -327,43 +232,11 @@ impl TreeTab {
         let finder = tree.build.finder();
         let mode = self.alloc_mode;
         if let Some(click) = finder.click(id, weapon_set(mode), None) {
-            self.choices.attribute.set_path_attribute(attr);
             self.session.update(cx, |session, cx| {
                 session.make_tree_choice(TreeChoice::PathAttribute { attribute: attr }, cx);
             });
             self.edits().node_click(click, mode, cx);
         }
-    }
-
-    /// Opens the effect selector of the allocated mastery `node_id`.
-    pub(super) fn open_allocated_mastery(&mut self, node_id: u32, cx: &mut Context<Self>) {
-        let generation = self.session.read(cx).build_generation();
-        let target = MasteryTarget {
-            node_id,
-            allocated: true,
-            generation,
-            path: Vec::new(),
-            alloc_mode: 0,
-            edits: self.edits(),
-        };
-        self.open_mastery(target, cx);
-    }
-
-    /// Opens the mastery selector for `target` when the node has an effect that the other
-    /// masteries of the shown build do not take.
-    fn open_mastery(&mut self, target: MasteryTarget, cx: &mut Context<Self>) {
-        let Some((node, _)) = self
-            .tree
-            .as_ref()
-            .and_then(|tree| tree.build.effective_node(&tree.data, target.node_id))
-        else {
-            return;
-        };
-        let taken = self
-            .shown_build(cx)
-            .map_or_default(|b| effects_of_other_masteries(node.id, &b.mastery_effects));
-        self.mastery.open(target, &free_effects(&node, &taken));
-        cx.notify();
     }
 
     /// Opens the tattoo or runegraft picker of the `PoE` 1 node `id`.
@@ -408,7 +281,8 @@ impl TreeTab {
 struct ClickTargetInfo {
     id: u32,
     allocated: bool,
-    generation: u64,
+    /// Whether `path_opt` is a path that the user traced.
+    traced: bool,
     path_opt: Option<Vec<u32>>,
     blocked: bool,
     node: Option<TreeNodeView>,

@@ -2,9 +2,9 @@
 
 mod camera;
 mod canvas;
+mod choice_popup;
 mod ctrl_click;
 mod interactions;
-mod mastery;
 mod menu;
 mod panel;
 mod power_report;

@@ -10,7 +10,6 @@ use gpui::{
 };
 use pob_tree_model::geometry::Point;
 use pob_tree_model::hit_test::HitQuery;
-use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::{NodeSet, PointerMarks};
 
 use super::{AtlasCanvasEvent, AtlasTreeCanvas};
@@ -166,16 +165,11 @@ impl AtlasTreeCanvas {
     pub(super) fn node_at(&self, at: Point) -> Option<u32> {
         let camera = self.view.camera()?;
         let graph = &self.data.graph;
-        let radii = if self.data.art.is_some() {
-            NodeRadii::sprites(graph.game(), graph.kind())
-        } else {
-            NodeRadii::PLAIN
-        };
         let locked = NodeSet::default();
         let query = HitQuery {
             camera,
             point: at,
-            radii,
+            radii: self.node_radii(),
             skip_class_starts: false,
             locked: &locked,
             allocated: &self.marks.allocated,

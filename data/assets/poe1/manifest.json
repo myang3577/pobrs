@@ -806865,6 +806865,10 @@
     "masteryheaderunallocatedleft": "ui/masteryheaderunallocatedleft.png",
     "masteryheaderunallocatedmiddle": "ui/masteryheaderunallocatedmiddle.png",
     "masteryheaderunallocatedright": "ui/masteryheaderunallocatedright.png",
+    "masterypassivepopupframeallocated": "ui/masterypassivepopupframeallocated.png",
+    "masterypassivepopupframeunallocated": "ui/masterypassivepopupframeunallocated.png",
+    "masterypassivepopupframeunallocatedselected": "ui/masterypassivepopupframeunallocatedselected.png",
+    "masterypassivepopupframeunavailable": "ui/masterypassivepopupframeunavailable.png",
     "memorybg": "ui/memorybg.png",
     "memoryicon": "ui/memoryicon.png",
     "monstercategory/categorybeasts": "ui/monstercategory/categorybeasts.png",
@@ -806920,5 +806924,5 @@
   },
   "gem_icons": {},
   "gem_backgrounds": {},
-  "export_hash": "e51945dd3105da14"
+  "export_hash": "7c71248c7c315d21"
 }

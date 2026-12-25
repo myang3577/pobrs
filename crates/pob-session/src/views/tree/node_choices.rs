@@ -15,6 +15,7 @@ fn attribute_options(tree: &PassiveTreeData) -> Vec<AttributeOptionView> {
         .filter_map(|option| {
             Some(AttributeOptionView {
                 attribute: PassiveAttribute::from_name(&option.name)?,
+                stats: option.stats.clone(),
                 unlocked_by: option.unlocked_by.clone(),
             })
         })

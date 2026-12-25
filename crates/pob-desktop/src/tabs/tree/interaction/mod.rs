@@ -21,7 +21,6 @@ use pob_tree_model::hit_test::{HitQuery, node_at_slice};
 use pob_tree_model::overlay::WeaponSet;
 use pob_tree_model::path::locked::{is_unseen_path_hover, locked_nodes};
 use pob_tree_model::path::{Trace, is_tracing};
-use pob_tree_model::radii::NodeRadii;
 
 use self::zoom::{pinch_zoom_factor, scroll_zoom_factor};
 use super::TreeTab;
@@ -146,7 +145,7 @@ impl TreeTab {
         let at = self.local(event.position);
         let modified = is_modified(event.modifiers);
 
-        if event.button == MouseButton::Left && self.socket_popover.close() {
+        if event.button == MouseButton::Left && self.close_popups() {
             cx.notify();
         }
 
@@ -170,7 +169,6 @@ impl TreeTab {
             self.tooltip_lock.clear();
             self.pointer.deferred_move = None;
             self.view.update(|camera| camera.pan_by(from, at));
-            self.socket_popover.close();
             self.on_camera_changed(cx);
             self.set_hover(None, cx);
             cx.notify();
@@ -178,6 +176,10 @@ impl TreeTab {
         }
         if self.sync_tooltip_lock(window, cx) {
             self.pointer.deferred_move = Some(DeferredMove::Moved(event.position));
+            return;
+        }
+        // The path to the node of the popup stays in view.
+        if self.choice_popup.is_open() {
             return;
         }
         let node = if over { self.node_at(at) } else { None };
@@ -215,7 +217,6 @@ impl TreeTab {
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;
         self.view.update(|camera| camera.zoom_at(factor, at));
-        self.socket_popover.close();
         self.on_camera_changed(cx);
         self.set_hover(None, cx);
         cx.notify();
@@ -244,7 +245,6 @@ impl TreeTab {
     fn zoom_about(&mut self, factor: f64, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;
-        self.socket_popover.close();
         let at = self.local(position);
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.on_camera_changed(cx);
@@ -264,11 +264,7 @@ impl TreeTab {
         let query = HitQuery {
             camera,
             point: at,
-            radii: if sprites {
-                NodeRadii::sprites(graph.game(), graph.kind())
-            } else {
-                NodeRadii::PLAIN
-            },
+            radii: tree.node_radii(),
             skip_class_starts: sprites && graph.game() == Game::Poe2,
             locked: &locked,
             allocated,

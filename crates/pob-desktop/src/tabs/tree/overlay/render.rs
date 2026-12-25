@@ -7,7 +7,6 @@ use gpui::{
 };
 use rubigo::Theme;
 
-use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::attach_stage_keys;
 use crate::tabs::tree::overlay::tooltip::NodeTooltip;
@@ -23,31 +22,7 @@ impl TreeTab {
         let build = self.shown_build(cx);
         let game = self.session.read(cx).active_game();
 
-        if let Some(target) = self.mastery.target()
-            && let Some(tree) = &self.tree
-            && let Some((node, _)) = tree.build.effective_node(&tree.data, target.node_id)
-        {
-            let active_effect = build.and_then(|b| b.mastery_effects.get(&node.id).copied());
-            let taken =
-                build.map_or_default(|b| effects_of_other_masteries(node.id, &b.mastery_effects));
-            if let Some(modal) = self.mastery.render(
-                &node,
-                active_effect,
-                &taken,
-                self.role.shows_active(),
-                ModalContext {
-                    session: &self.session,
-                    access: |t: &mut Self| &mut t.mastery,
-                    cx,
-                },
-            ) {
-                out.push(modal);
-            }
-        }
-
         let choice_access = ChoiceModalAccess {
-            attribute: |t: &mut Self| &mut t.choices.attribute,
-            variant: |t: &mut Self| &mut t.choices.variant,
             tattoo: |t: &mut Self| &mut t.choices.tattoo,
             note: |t: &mut Self| &mut t.choices.note,
         };
@@ -145,6 +120,7 @@ impl TreeTab {
         )
         .children(tooltip)
         .children(socket_popover)
+        .children(self.render_choice_popup(cx))
         .into_any_element()
     }
 }

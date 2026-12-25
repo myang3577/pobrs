@@ -203,6 +203,9 @@ impl CompareTab {
 
     /// Shows `view`.
     pub fn show(&mut self, view: CompareSubView, cx: &mut Context<Self>) {
+        for tree in self.shown_trees(cx) {
+            tree.update(cx, TreeTab::dismiss_popups);
+        }
         self.shown = view;
         self.sync_views(cx);
         cx.notify();

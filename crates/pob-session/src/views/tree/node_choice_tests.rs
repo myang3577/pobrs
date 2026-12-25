@@ -262,6 +262,7 @@ fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
         graph.attribute_options[3],
         crate::views::tree::nodes::AttributeOptionView {
             attribute: PassiveAttribute::Damage,
+            stats: vec!["5% increased Damage".to_owned()],
             unlocked_by: vec![46454],
         }
     );

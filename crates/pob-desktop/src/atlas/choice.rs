@@ -1,16 +1,15 @@
-//! The choice dialog of an allocated atlas choice node: pick an option, clear the choice, or
-//! refund the node.
+//! The popup of an allocated atlas choice node: pick an option, clear the choice, or refund the
+//! node.
 
-use gpui::{
-    AnyElement, Context, ElementId, FontWeight, IntoElement, ParentElement, Styled, div,
-    prelude::*, px,
-};
+use gpui::{AnyElement, Context, Focusable, IntoElement, ParentElement, Styled, Window, div, px};
 use pob_build::atlas::AtlasLoadout;
 use pob_data_gen::tree::atlas::AtlasTreeData;
-use rubigo::{Button, Modal, Theme};
+use rubigo::Button;
 
 use super::workspace::AtlasWorkspace;
-use crate::widgets::colors;
+use crate::widgets::passive_tooltip::choice_popup::{
+    ChoiceLine, ChoicePopup, ChoiceRow, ChoiceState,
+};
 
 /// One option of a choice node.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +22,7 @@ pub struct ChoiceOption {
     pub stats: Vec<String>,
 }
 
-/// The allocated choice node that the dialog shows.
+/// The allocated choice node that the popup shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChoiceTarget {
     /// The choice node.
@@ -65,104 +64,125 @@ impl ChoiceTarget {
     }
 }
 
+impl ChoiceTarget {
+    fn rows(&self) -> Vec<ChoiceRow> {
+        let row = |option: &ChoiceOption| ChoiceRow {
+            name: (option.name != self.name).then(|| option.name.clone()),
+            lines: option
+                .stats
+                .iter()
+                .map(|line| ChoiceLine {
+                    text: line.clone(),
+                    supported: true,
+                })
+                .collect(),
+            state: if self.chosen == Some(option.effect_id) {
+                ChoiceState::Chosen
+            } else {
+                ChoiceState::Free
+            },
+        };
+        self.options.iter().map(row).collect()
+    }
+}
+
 impl AtlasWorkspace {
-    /// The open choice dialog.
+    /// The node of the open choice popup and its options.
     #[must_use]
     pub fn choice_target(&self) -> Option<&ChoiceTarget> {
         self.choice.as_ref()
     }
 
-    /// Chooses `effect_id` on the node of the choice dialog, or clears it, and closes the
-    /// dialog.
-    pub fn choose(&mut self, effect_id: Option<u32>, cx: &mut Context<Self>) {
-        let Some(target) = self.choice.take() else {
+    /// Shows the choice popup of `target`, or closes it.
+    pub(crate) fn set_choice_target(
+        &mut self,
+        target: Option<ChoiceTarget>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.choice == target {
             return;
-        };
-        self.controller.update(cx, |controller, cx| {
-            controller.set_choice(target.node_id, effect_id, cx);
-        });
+        }
+        let node = target.as_ref().map(|target| target.node_id);
+        self.choice = target;
+        if let Some(canvas) = &self.canvas {
+            canvas.update(cx, |canvas, cx| canvas.set_popup_node(node, cx));
+        }
         cx.notify();
     }
 
-    /// Refunds the node of the choice dialog and closes the dialog.
-    pub fn refund_choice_node(&mut self, cx: &mut Context<Self>) {
-        let Some(target) = self.choice.take() else {
+    /// Chooses `effect_id` on the node of the choice popup, or clears it, and closes the popup.
+    pub fn choose(&mut self, effect_id: Option<u32>, cx: &mut Context<Self>) {
+        let Some(target) = self.choice.clone() else {
             return;
         };
+        self.set_choice_target(None, cx);
+        if target.chosen != effect_id {
+            self.controller.update(cx, |controller, cx| {
+                controller.set_choice(target.node_id, effect_id, cx);
+            });
+        }
+    }
+
+    /// Refunds the node of the choice popup and closes the popup.
+    pub fn refund_choice_node(&mut self, cx: &mut Context<Self>) {
+        let Some(node_id) = self.choice.as_ref().map(|target| target.node_id) else {
+            return;
+        };
+        self.set_choice_target(None, cx);
         self.controller
-            .update(cx, |controller, cx| controller.refund(target.node_id, cx));
-        cx.notify();
+            .update(cx, |controller, cx| controller.refund(node_id, cx));
+    }
+
+    /// Focuses the canvas, since the focused row goes away with the popup.
+    fn focus_canvas(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(canvas) = &self.canvas {
+            window.focus(&canvas.focus_handle(cx), cx);
+        }
     }
 
     pub(super) fn render_choice(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let target = self.choice.as_ref()?;
-        let theme = Theme::get(cx);
-        let close = cx.entity().downgrade();
-        let mut modal = Modal::new("atlas-choice", format!("Choose {}", target.name))
-            .w(px(460.))
-            .on_close(move |_, cx| {
-                let _ = close.update(cx, AtlasWorkspace::close_dialog);
-            });
-        for (index, option) in target.options.iter().enumerate() {
-            let chosen = target.chosen == Some(option.effect_id);
-            let effect_id = option.effect_id;
-            let row = div()
-                .id(ElementId::Name(format!("atlas-choice-{index}").into()))
-                .debug_selector(move || format!("atlas-choice-{index}"))
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .px(px(8.))
-                .py(px(6.))
-                .border_1()
-                .border_color(if chosen {
-                    colors::warn()
-                } else {
-                    colors::border()
-                })
-                .cursor_pointer()
-                .hover(|style| style.bg(theme.controls.button.bg.hover))
-                .on_click(cx.listener(move |this, _, _, cx| this.choose(Some(effect_id), cx)))
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(if chosen {
-                            colors::warn()
-                        } else {
-                            theme.colors.text
-                        })
-                        .child(if chosen {
-                            format!("✓ {}", option.name)
-                        } else {
-                            option.name.clone()
-                        }),
-                )
-                .children(option.stats.iter().map(|line| {
-                    div()
-                        .text_size(theme.text.compact)
-                        .text_color(theme.colors.text_muted)
-                        .child(line.clone())
-                }));
-            modal = modal.child(row);
-        }
-        let can_clear = target.chosen.is_some();
-        Some(
-            modal
-                .footer(
-                    Button::new("atlas-choice-refund", "Refund")
-                        .danger()
-                        .on_click(cx.listener(|this, _, _, cx| this.refund_choice_node(cx))),
-                )
-                .footer(
-                    Button::new("atlas-choice-clear", "Clear choice")
-                        .disabled(!can_clear)
-                        .on_click(cx.listener(|this, _, _, cx| this.choose(None, cx))),
-                )
-                .footer(
-                    Button::new("atlas-choice-cancel", "Cancel")
-                        .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
-                )
-                .into_any_element(),
+        let (bounds, art) = self.canvas.as_ref()?.read(cx).popup_place(target.node_id)?;
+        let effects: Vec<u32> = target.options.iter().map(|o| o.effect_id).collect();
+        let (picker, closer) = (cx.entity(), cx.weak_entity());
+        let footer = div()
+            .flex()
+            .justify_end()
+            .gap(px(8.))
+            .child(
+                Button::new("atlas-choice-clear", "Clear choice")
+                    .disabled(target.chosen.is_none())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus_canvas(window, cx);
+                        this.choose(None, cx);
+                    })),
+            )
+            .child(
+                Button::new("atlas-choice-refund", "Refund")
+                    .danger()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus_canvas(window, cx);
+                        this.refund_choice_node(cx);
+                    })),
+            );
+        let popup = ChoicePopup::new(
+            "atlas-choice",
+            target.name.clone(),
+            target.rows(),
+            bounds,
+            move |index, window: &mut Window, cx| {
+                let effect = effects.get(index).copied();
+                picker.update(cx, |this, cx| {
+                    this.focus_canvas(window, cx);
+                    this.choose(effect, cx);
+                });
+            },
+            move |_, cx| {
+                let _ = closer.update(cx, |this, cx| this.set_choice_target(None, cx));
+            },
         )
+        .art(art)
+        .footer(Some(footer.into_any_element()));
+        Some(popup.into_any_element())
     }
 }

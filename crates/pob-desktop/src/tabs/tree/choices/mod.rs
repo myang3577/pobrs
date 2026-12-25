@@ -1,42 +1,18 @@
-//! Node choice pickers and tree click handlers: class/ascendancy clicks, `PoE` 2 attribute and
-//! variant pickers, `PoE` 1 tattoo/runegraft picker, and `PoE` 2 node note editor.
+//! Node choices and tree click handlers: class/ascendancy clicks, `PoE` 2 attributes, `PoE` 1
+//! tattoo/runegraft picker, and `PoE` 2 node note editor.
 
 pub(crate) mod attribute;
 pub(crate) mod class_click;
 pub(crate) mod note;
 pub(crate) mod tattoo;
-pub(crate) mod variant;
 
 use gpui::{AnyElement, App, Context, Entity, SharedString, Window};
 use pob_session::BuildView;
 use rubigo::{Button, Modal, Select, SelectEntry, SelectOption};
 
-use self::attribute::AttributePickerState;
 use self::note::NodeNoteState;
 use self::tattoo::TattooPickerState;
-use self::variant::VariantPickerState;
 use crate::session::SessionController;
-
-/// Allocates `path` when it spans multiple nodes, otherwise toggles `node_id`.
-pub(crate) fn allocate_path_or_node(
-    session: &mut SessionController,
-    node_id: u32,
-    path: Vec<u32>,
-    mode: u32,
-    cx: &mut Context<SessionController>,
-) {
-    if path.len() >= 2 {
-        session.run_edit(
-            move |session| session.allocate_passive_nodes(&path, mode),
-            cx,
-        );
-    } else {
-        session.run_edit(
-            move |session| session.toggle_passive_node(node_id, mode),
-            cx,
-        );
-    }
-}
 
 /// Clears `target` when its build generation no longer matches `generation`.
 pub(crate) fn clear_if_stale<T>(target: &mut Option<T>, generation: u64, gen_of: fn(&T) -> u64) {
@@ -159,16 +135,12 @@ pub(crate) fn cancel_modal_button<V: 'static, S: 'static>(
 
 /// Accessors for rendering each node choice modal inside `V`.
 pub(crate) struct ChoiceModalAccess<V: 'static> {
-    pub(crate) attribute: fn(&mut V) -> &mut AttributePickerState,
-    pub(crate) variant: fn(&mut V) -> &mut VariantPickerState,
     pub(crate) tattoo: fn(&mut V) -> &mut TattooPickerState,
     pub(crate) note: fn(&mut V) -> &mut NodeNoteState,
 }
 
 /// Combined state for all node choice modals.
 pub(crate) struct ChoicesState {
-    pub(crate) attribute: AttributePickerState,
-    pub(crate) variant: VariantPickerState,
     pub(crate) tattoo: TattooPickerState,
     pub(crate) note: NodeNoteState,
 }
@@ -176,15 +148,11 @@ pub(crate) struct ChoicesState {
 impl ChoicesState {
     /// Creates all node choice picker states.
     pub(crate) fn new<V: 'static>(
-        access_attr: fn(&mut V) -> &mut AttributePickerState,
-        access_var: fn(&mut V) -> &mut VariantPickerState,
         access_tat: fn(&mut V) -> &mut TattooPickerState,
         window: &mut Window,
         cx: &mut Context<V>,
     ) -> Self {
         Self {
-            attribute: AttributePickerState::new(access_attr, cx),
-            variant: VariantPickerState::new(access_var, cx),
             tattoo: TattooPickerState::new(access_tat, cx),
             note: NodeNoteState::new(window, cx),
         }
@@ -193,25 +161,18 @@ impl ChoicesState {
     /// Whether any node choice modal is currently open.
     #[must_use]
     pub(crate) const fn has_open_modal(&self) -> bool {
-        self.attribute.target.is_open()
-            || self.variant.target.is_open()
-            || self.tattoo.target.is_open()
-            || self.note.target.is_open()
+        self.tattoo.target.is_open() || self.note.target.is_open()
     }
 
     /// Closes every open node choice modal.
     pub(crate) fn close_all(&mut self) -> bool {
-        let a = self.attribute.target.close();
-        let v = self.variant.target.close();
         let t = self.tattoo.target.close();
         let n = self.note.target.close();
-        a || v || t || n
+        t || n
     }
 
     /// Dismisses stale modals when the build generation changes.
     pub(crate) fn sync_generation(&mut self, generation: u64) {
-        self.attribute.target.sync_generation(generation);
-        self.variant.target.sync_generation(generation);
         self.tattoo.target.sync_generation(generation);
         self.note.target.sync_generation(generation);
     }
@@ -224,20 +185,6 @@ impl ChoicesState {
         access: &ChoiceModalAccess<V>,
         cx: &Context<V>,
     ) -> Option<AnyElement> {
-        if let Some(el) = self.attribute.render(ModalContext {
-            session,
-            access: access.attribute,
-            cx,
-        }) {
-            return Some(el);
-        }
-        if let Some(el) = self.variant.render(ModalContext {
-            session,
-            access: access.variant,
-            cx,
-        }) {
-            return Some(el);
-        }
         if let Some(build) = build
             && let Some(el) = self.tattoo.render(
                 build,

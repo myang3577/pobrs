@@ -2,6 +2,7 @@
 //! gold refund cost, jewel sockets, granted skills, and balanced multi-column layout.
 
 mod body;
+pub(crate) mod choice_popup;
 pub mod columns;
 mod diffs;
 #[cfg(test)]
@@ -438,29 +439,7 @@ impl PassiveTooltip {
             .when(!self.recipe.is_empty(), |el| {
                 el.child(self.render_recipe(theme))
             });
-        let Some(art) = &self.header else {
-            return div().px(px(7.7)).py(px(4.9)).child(title);
-        };
-        let cap = |path: &SharedString| img(path.clone()).absolute().top_0().h_full();
-        div()
-            .relative()
-            .flex()
-            .justify_center()
-            .min_h(px(HEADER_HEIGHT))
-            .px(px(28.))
-            .py(px(3.5))
-            .overflow_hidden()
-            .child(
-                img(art.middle.clone())
-                    .absolute()
-                    .inset_0()
-                    .size_full()
-                    .object_fit(ObjectFit::Fill),
-            )
-            .child(cap(&art.left).left_0())
-            .child(cap(&art.right).right_0())
-            .child(title)
-            .text_color(theme.colors.accent)
+        header_frame(self.header.as_ref(), title, theme)
     }
 
     fn render_recipe(&self, theme: &Theme) -> Div {
@@ -472,6 +451,35 @@ impl PassiveTooltip {
     }
 }
 
+/// `title` in the header art `art` of a passive node.
+fn header_frame(art: Option<&HeaderSlices>, title: Div, theme: &Theme) -> Div {
+    let Some(art) = art else {
+        return div().px(px(7.7)).py(px(4.9)).child(title);
+    };
+    let cap = |path: &SharedString| img(path.clone()).absolute().top_0().h_full();
+    div()
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_h(px(HEADER_HEIGHT))
+        .px(px(28.))
+        .py(px(3.5))
+        .overflow_hidden()
+        .child(
+            img(art.middle.clone())
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(ObjectFit::Fill),
+        )
+        .child(cap(&art.left).left_0())
+        .child(cap(&art.right).right_0())
+        .child(title)
+        .text_color(theme.colors.accent)
+}
+
+/// The frame of the tooltip of a passive node.
 pub(super) fn tooltip_frame(theme: &Theme) -> Div {
     div()
         .max_w(px(800.))

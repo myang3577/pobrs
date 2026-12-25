@@ -161,6 +161,8 @@ impl NodeVariantView {
 pub struct AttributeOptionView {
     /// The option.
     pub attribute: PassiveAttribute,
+    /// Stat lines of a node with the option.
+    pub stats: Vec<String>,
     /// Nodes of which one must be allocated to choose the option. Empty when every build can.
     pub unlocked_by: Vec<u32>,
 }
