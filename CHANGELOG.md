@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.0](https://github.com/myang3577/pobrs/compare/v0.16.0...v0.17.0) (2026-12-25)
+
+
+### Features
+
+* **data-gen:** [Patch updates 1/4] Check the game install and new gems before an export ([#777](https://github.com/myang3577/pobrs/issues/777)) ([fbdfdb1](https://github.com/myang3577/pobrs/commit/fbdfdb1a0bb0c17e2ed79722737a98b592836c4f))
+* **parity:** [Patch updates 2/4] Report what a client patch changes ([#778](https://github.com/myang3577/pobrs/issues/778)) ([9536d03](https://github.com/myang3577/pobrs/commit/9536d03d52dec12c14596e437b296d0a74646b6c))
+* **poe2:** [Patch updates 4/4] Update to patch 1.0.1 and PathOfBuilding-PoE2 0.28.1 ([#783](https://github.com/myang3577/pobrs/issues/783)) ([7c3f105](https://github.com/myang3577/pobrs/commit/7c3f1052a6b992291c06888e87797497793ead2b))
+
 ## [0.16.0](https://github.com/myang3577/pobrs/compare/v0.15.0...v0.16.0) (2026-12-25)
 
 
