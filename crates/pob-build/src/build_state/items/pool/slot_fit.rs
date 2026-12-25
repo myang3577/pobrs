@@ -2,6 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::mod_db::{ModType, ModValue};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, SHIELD_TYPES};
 use pob_data_gen::tree::PassiveTreeData;
@@ -15,15 +16,63 @@ use crate::build_state::items::craft::identity::{
 use crate::build_state::items::craft::validate_cluster_destination_socket;
 use crate::{BuildError, GameData, UnifiedCalcOutput, active_spec};
 
-fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
-    let lower = base_name.to_ascii_lowercase();
-    if lower.contains("life") {
-        slot == "Flask 1"
-    } else if lower.contains("mana") {
-        slot == "Flask 2"
+fn slot_accepts_poe2_flask(
+    slot: &str,
+    base_name: &str,
+    base: Option<&BaseItemDef>,
+    belt_allows_any: bool,
+) -> bool {
+    let flask_type = if let Some(base) = base {
+        base.sub_type.as_deref()
     } else {
-        true
+        let lower = base_name.to_ascii_lowercase();
+        if lower.contains("life") {
+            Some("Life")
+        } else if lower.contains("mana") {
+            Some("Mana")
+        } else {
+            return true;
+        }
+    };
+    match (flask_type, slot) {
+        (Some("Life"), "Flask 1") | (Some("Mana"), "Flask 2") => true,
+        (Some("Life"), "Flask 2") | (Some("Mana"), "Flask 1") => belt_allows_any,
+        _ => false,
     }
+}
+
+pub(super) fn poe2_item_has_flag(
+    raw: &RawItem,
+    data: &GameDataBundle,
+    parser: &pob_poe2::mod_parser::ModParser,
+    flag_name: &str,
+) -> bool {
+    let parsed = pob_poe2::item::Item::from_raw_item(raw, Some(data), parser);
+    parsed
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(pob_poe2::item::LineFlag::Disabled))
+        .any(|line| {
+            let result = parser.parse_item_line(&line.text(), data);
+            result.mods.iter().any(|m| {
+                m.name == flag_name
+                    && m.mod_type == ModType::Flag
+                    && m.value == ModValue::Bool(true)
+                    && m.tags.is_empty()
+            })
+        })
+}
+
+fn poe2_belt_allows_any_flask_slot(doc: &BuildDocument, game_data: &GameData) -> bool {
+    let Ok(parser) = game_data.poe2_parser() else {
+        return false;
+    };
+    active_item_set_ref(doc)
+        .and_then(|set| set.slots.iter().find(|entry| entry.name == "Belt"))
+        .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id))
+        .is_some_and(|belt| {
+            poe2_item_has_flag(belt, &game_data.data, parser, "LifeManaFlaskAnySlot")
+        })
 }
 
 /// Whether the off hand takes `item_type`, which is not a weapon type. `PoE` 2 sceptres have no
@@ -71,7 +120,7 @@ fn slot_accepts_type(
             base.is_some_and(|base| base.tags.contains(&tag))
         }
         "Flask 1" | "Flask 2" if game == Game::Poe2 => {
-            item_type == "Flask" && slot_accepts_poe2_flask(slot, base_name)
+            item_type == "Flask" && slot_accepts_poe2_flask(slot, base_name, base, false)
         }
         slot if slot.starts_with("Flask ") => matches!(item_type, "Flask" | "Tincture"),
         slot if slot.starts_with("Charm ") => game == Game::Poe2 && item_type == "Charm",
@@ -164,11 +213,23 @@ pub(super) fn accepted_build_slots<'a>(
     slots: impl Iterator<Item = &'a str>,
 ) -> Vec<&'a str> {
     let data = game_data.map(|game_data| &game_data.data);
+    let belt_allows_any_flask = doc.game == Game::Poe2
+        && game_data.is_some_and(|gd| poe2_belt_allows_any_flask_slot(doc, gd));
     accepted_slots(doc.game, raw, data, slots, |slot, kind| {
         if let Some((parent, _)) = equipment_socket(doc.game, slot)
             && doc.game == Game::Poe2
         {
             return Some(poe2_socket_accepts(doc, parent, raw, game_data));
+        }
+        if doc.game == Game::Poe2
+            && kind == Some("Flask")
+            && matches!(slot, "Flask 1" | "Flask 2")
+            && belt_allows_any_flask
+        {
+            let base_name = raw_base_name(&raw.text);
+            let base = data.and_then(|game_data| resolve_base(&base_name, game_data));
+            let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
+            return Some(slot_accepts_poe2_flask(slot, resolved_base, base, true));
         }
         if kind.is_some_and(|kind| weapon_hands(data, kind).is_none() && !is_off_hand_type(kind)) {
             return None;

@@ -295,6 +295,7 @@ fn item_with_known_base<'a>(
         .find(|known| known.base_name == item.base_name)
     {
         item.item_type.clone_from(&same.item_type);
+        item.sub_type.clone_from(&same.sub_type);
         item.weapon_type.clone_from(&same.weapon_type);
         item.base_id.clone_from(&same.base_id);
     }
@@ -309,6 +310,7 @@ fn catalog_item(raw: &str) -> CatalogItem {
         name: display.name,
         base_id: None,
         item_type: String::new(),
+        sub_type: None,
         raw: raw.to_owned(),
         league: None,
         source: None,

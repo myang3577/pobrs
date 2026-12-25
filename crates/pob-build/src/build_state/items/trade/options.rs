@@ -155,6 +155,8 @@ pub struct TradeQueryOptions {
     pub max_price: Option<TradeMaxPrice>,
     /// The highest required level.
     pub max_level: Option<u32>,
+    /// The lowest Runic Ward on the item (`PoE` 2).
+    pub min_ward: Option<u32>,
     /// The number of sockets (`PoE` 1), or the lowest number of augment sockets (`PoE` 2).
     pub sockets: Option<u32>,
     /// The number of linked sockets (`PoE` 1).
@@ -181,6 +183,7 @@ impl Default for TradeQueryOptions {
             status: TradeStatus::default(),
             max_price: None,
             max_level: None,
+            min_ward: None,
             sockets: None,
             links: None,
             account: None,

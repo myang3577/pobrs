@@ -159,14 +159,48 @@ pub(in crate::build_state::passive) fn restore_variants_from_allocations(
     }
 }
 
-/// Gives a loaded `PoE` 2 spec the node choices that a load of upstream keeps
-/// (`PassiveSpec:Load`): variants that the nodes offer, the variants that older builds imply,
-/// no nodes that need another variant, and the attribute options that the nodes unlock.
-pub(crate) fn settle_loaded_choices(spec: &mut TreeSpec, tree: &PassiveTreeData) {
-    spec.variant_overrides.retain(|entry| {
-        tree.node(entry.node_id)
-            .is_some_and(|node| node.variant(entry.effect_id).is_some())
+/// Imports a multiple-choice option stored as a `VariantOverride` on its parent node
+/// (`importChoice` in `PassiveSpec:Load`). An explicit allocation of any option of the parent
+/// takes precedence.
+fn import_choice(spec: &mut TreeSpec, tree: &PassiveTreeData, parent_id: u32, choice_id: u32) {
+    let (Some(parent), Some(choice)) = (tree.node(parent_id), tree.node(choice_id)) else {
+        return;
+    };
+    if !(parent.multiple_choice && choice.multiple_choice_option && spec.nodes.contains(&parent_id))
+    {
+        return;
+    }
+    let neighbors = tree.neighbors(parent_id);
+    if !neighbors.contains(&choice_id) {
+        return;
+    }
+    let has_explicit = neighbors.iter().any(|&id| {
+        tree.node(id)
+            .is_some_and(|node| node.multiple_choice_option)
+            && spec.nodes.contains(&id)
     });
+    if !has_explicit {
+        spec.nodes.push(choice_id);
+    }
+}
+
+/// Gives a loaded `PoE` 2 spec the node choices that a load of upstream keeps
+/// (`PassiveSpec:Load`): variants that the nodes offer, legacy multiple-choice overrides, the
+/// variants that older builds imply, no nodes that need another variant, and the attribute
+/// options that the nodes unlock.
+pub(crate) fn settle_loaded_choices(spec: &mut TreeSpec, tree: &PassiveTreeData) {
+    let mut valid_variants = Vec::with_capacity(spec.variant_overrides.len());
+    for entry in std::mem::take(&mut spec.variant_overrides) {
+        if tree
+            .node(entry.node_id)
+            .is_some_and(|node| node.variant(entry.effect_id).is_some())
+        {
+            valid_variants.push(entry);
+        } else {
+            import_choice(spec, tree, entry.node_id, entry.effect_id);
+        }
+    }
+    spec.variant_overrides = valid_variants;
     restore_variants_from_allocations(spec, tree);
     let hidden = hidden_allocated(spec, tree);
     spec.nodes.retain(|id| !hidden.contains(id));

@@ -179,6 +179,45 @@ fn poe2_filters_the_lowest_number_of_augment_sockets() -> TestResult {
 }
 
 #[test]
+fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
+    let weights = forty_weights();
+    let run = |game, sockets, min_ward| {
+        query(
+            game,
+            &weights,
+            &TradeQueryOptions {
+                min_ward,
+                sockets,
+                ..TradeQueryOptions::default()
+            },
+        )
+    };
+    let base = run(Game::Poe2, None, None)?;
+    let ward_only = run(Game::Poe2, None, Some(150))?;
+    assert_eq!(
+        ward_only["filters"]["equipment_filters"],
+        json!({ "disabled": false, "filters": { "ward": { "min": 150 } } })
+    );
+    // One option filter reduces the 138 complexity budget by 3 (135 -> 32 stats vs 138 -> 33).
+    assert_eq!(weighted_count(&ward_only), weighted_count(&base) - 1);
+
+    let combined = run(Game::Poe2, Some(2), Some(200))?;
+    assert_eq!(
+        combined["filters"]["equipment_filters"],
+        json!({ "disabled": false, "filters": { "rune_sockets": { "min": 2 }, "ward": { "min": 200 } } })
+    );
+    assert_eq!(
+        run(Game::Poe2, None, Some(0))?["filters"].get("equipment_filters"),
+        None
+    );
+    assert_eq!(
+        run(Game::Poe1, None, Some(150))?["filters"].get("equipment_filters"),
+        None
+    );
+    Ok(())
+}
+
+#[test]
 fn a_search_without_weights_is_an_error() {
     let found = query(Game::Poe1, &[], &TradeQueryOptions::default());
     assert!(matches!(found, Err(BuildError::InvalidInput(_))));

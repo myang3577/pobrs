@@ -31,10 +31,18 @@ fn matches_weapon_slot(game: Game, slot: &str, item: &CatalogItem) -> bool {
 fn matches_flask_slot(game: Game, slot: &str, item: &CatalogItem) -> bool {
     match (game, slot) {
         (Game::Poe2, "Flask 1") => {
-            item.item_type == "Flask" && item.base_name.ends_with("Life Flask")
+            item.item_type == "Flask"
+                && item.sub_type.as_deref().map_or_else(
+                    || item.base_name.ends_with("Life Flask"),
+                    |sub_type| sub_type == "Life",
+                )
         }
         (Game::Poe2, "Flask 2") => {
-            item.item_type == "Flask" && item.base_name.ends_with("Mana Flask")
+            item.item_type == "Flask"
+                && item.sub_type.as_deref().map_or_else(
+                    || item.base_name.ends_with("Mana Flask"),
+                    |sub_type| sub_type == "Mana",
+                )
         }
         _ => matches!(item.item_type.as_str(), "Flask" | "Tincture"),
     }

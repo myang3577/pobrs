@@ -26,7 +26,8 @@ pub fn parse_item(raw: &str, mod_parser: &ModParser) -> Item {
 }
 
 /// Parses `PoE` 2 item text. A `Grants Skill` line of in-game text that is an implicit of the base
-/// goes to the implicits (`baseHasImplicitLine` upstream).
+/// or part of a granted skill section goes to the implicits (`baseHasImplicitLine` and
+/// `inGrantedSkillSection` upstream).
 #[must_use]
 pub fn parse_item_with_data(raw: &str, data: &GameDataBundle, mod_parser: &ModParser) -> Item {
     parse_item_seeded(raw, Item::default(), Some(data), mod_parser)
@@ -326,6 +327,7 @@ impl<'a> Parser<'a, '_> {
         } else if line.has(LineFlag::Enchant) {
             ModSection::Enchant
         } else if base_implicit
+            || self.in_granted_skill_section
             || line.has(LineFlag::Implicit)
             || self.implicit_count.is_some_and(|n| placed < n)
         {

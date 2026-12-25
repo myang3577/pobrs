@@ -194,6 +194,9 @@ fn trade_and_socket_filters(game: Game, options: &TradeQueryOptions) -> (Map<Str
             if let Some(sockets) = sockets {
                 socket.insert("rune_sockets".to_owned(), json!({ "min": sockets }));
             }
+            if let Some(ward) = options.min_ward.filter(|&ward| ward > 0) {
+                socket.insert("ward".to_owned(), json!({ "min": ward }));
+            }
             "equipment_filters"
         }
     };

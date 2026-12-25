@@ -376,3 +376,121 @@ fn a_listing_rating_is_at_most_the_max_stat_increase_of_the_game_data() -> TestR
     assert_eq!(score_percent(&better.changes), Some(0.0));
     Ok(())
 }
+
+fn poe2_weapon_jewel_build() -> Result<(BuildState, Arc<TradeData>), Box<dyn std::error::Error>> {
+    let weapon = "Rarity: RARE\nTest Weapon\nWooden Club\nSockets: J";
+    let shield = "Rarity: RARE\nTest Shield\nSplintered Tower Shield\n50% increased Damage";
+    let mut state = BuildState::new();
+    let mut data = game_data(Game::Poe2)?;
+    let mut club = item_base(
+        "Wooden Club",
+        "One Hand Mace",
+        &["mace", "onehand", "default"],
+    );
+    club["weapon"] = json!({
+        "phys_min": 6.0, "phys_max": 10.0, "fire_min": 0.0, "fire_max": 0.0,
+        "cold_min": 0.0, "cold_max": 0.0, "lightning_min": 0.0, "lightning_max": 0.0,
+        "chaos_min": 0.0, "chaos_max": 0.0, "crit_chance_base": 5.0,
+        "attack_rate_base": 1.4, "range": 11.0, "reload_time_base": null,
+    });
+    let mut tower = item_base(
+        "Splintered Tower Shield",
+        "Tower Shield",
+        &["shield", "armour", "default"],
+    );
+    tower["armour"] = json!({
+        "armour_min": 10, "armour_max": 10, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0,
+        "block_chance": 25.0, "movement_penalty": 0.0,
+    });
+    let mut bundle = serde_json::to_value(&data.data)?;
+    bundle["bases"] = json!([
+        club,
+        tower,
+        item_base("Diamond", "Jewel", &["jewel", "default"]),
+        item_base("Ruby", "Jewel", &["jewel", "default"]),
+    ]);
+    data.data = serde_json::from_value(bundle)?;
+    state.load_game_data(data);
+    state.import_build(&format!(
+        "<PathOfBuilding2><Build level=\"50\" className=\"Warrior\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\">\
+         <Item id=\"1\">{weapon}</Item><Item id=\"2\">{shield}</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/><Slot name=\"Weapon 2\" itemId=\"2\"/></ItemSet>\
+         </Items></PathOfBuilding2>"
+    ))?;
+    let trade = Arc::new(serde_json::from_value(json!({
+        "game": "poe2",
+        "upstream_commit": "test",
+        "query_mods": {
+            "Explicit": {
+                "1_Strength": query_mod(STRENGTH, "+# to Strength", &[("BaseJewel", [10.0, 20.0])]),
+            },
+        },
+        "pseudo_stats": [],
+        "currency_names": {},
+    }))?);
+    Ok((state, trade))
+}
+
+#[test]
+fn generates_jewel_searches_for_empty_and_occupied_main_hand_sockets() -> TestResult {
+    let (mut state, trade) = poe2_weapon_jewel_build()?;
+    let target = TradeTarget::Slot(TradeSlot::Slot("Weapon 1 Jewel Socket 1".to_owned()));
+    let weights = vec![TradeStatWeight {
+        stat: "Str".to_owned(),
+        weight: 1.0,
+    }];
+    let options = TradeQueryOptions {
+        stat_weights: weights.clone(),
+        ..TradeQueryOptions::default()
+    };
+
+    let empty_query = state
+        .trade_query_snapshot(Arc::clone(&trade), target.clone(), options.clone())?
+        .compute(&CancelToken::new())?;
+    assert_eq!(
+        empty_query.query["filters"]["type_filters"]["filters"]["category"]["option"],
+        "jewel"
+    );
+    assert_eq!(empty_query.weights.len(), 1);
+    assert_eq!(empty_query.weights[0].trade_id, STRENGTH);
+
+    let jewel_text = "Rarity: RARE\nTest Jewel\nRuby\nImplicits: 0\n+10 to Strength";
+    let ratings = state
+        .trade_listing_snapshot(
+            target.clone(),
+            weights.clone(),
+            TradeResultMods::default(),
+            vec![jewel_text.to_owned()],
+        )?
+        .compute(&CancelToken::new())?;
+    let [Some(rating)] = ratings.as_slice() else {
+        return Err(format!("{ratings:?}").into());
+    };
+    assert!(rating.weight > 1.0, "{rating:?}");
+
+    state.add_trade_item(jewel_text, &target)?;
+    let occupied_query = state
+        .trade_query_snapshot(trade, target.clone(), options)?
+        .compute(&CancelToken::new())?;
+    assert_eq!(
+        occupied_query.query["filters"]["type_filters"]["filters"]["category"]["option"],
+        "jewel"
+    );
+    assert!(occupied_query.min_weight > 0.0);
+    let equipped_ratings = state
+        .trade_listing_snapshot(
+            target,
+            weights,
+            TradeResultMods::default(),
+            vec![jewel_text.to_owned()],
+        )?
+        .compute(&CancelToken::new())?;
+    let [Some(same)] = equipped_ratings.as_slice() else {
+        return Err(format!("{equipped_ratings:?}").into());
+    };
+    assert!((same.weight - 1.0).abs() < 1e-9, "{same:?}");
+    Ok(())
+}

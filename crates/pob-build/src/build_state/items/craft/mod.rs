@@ -199,7 +199,8 @@ fn item_can_socket(
         return true;
     }
     if let Some(def) = base {
-        return def.socket_limit.is_some_and(|limit| limit > 0);
+        return def.socket_limit.is_some_and(|limit| limit > 0)
+            || def.jewel_socket_limit.is_some_and(|limit| limit > 0);
     }
     match item_type {
         Some(

@@ -59,10 +59,20 @@ fn a_new_item_has_the_lines_of_its_base() -> TestResult {
     let mut mace = base("Wooden Club", "One Hand Mace", 1);
     mace["socket_limit"] = json!(2);
     mace["tags"] = json!(["wand"]);
+    let mut sword = base("Twilight Longsword", "Two Hand Sword", 1);
+    sword["socket_limit"] = json!(1);
+    sword["jewel_socket_limit"] = json!(1);
+    sword["weapon"] = json!({
+        "phys_min": 10.0, "phys_max": 20.0, "fire_min": 0.0, "fire_max": 0.0,
+        "cold_min": 0.0, "cold_max": 0.0, "lightning_min": 0.0, "lightning_max": 0.0,
+        "chaos_min": 0.0, "chaos_max": 0.0, "crit_chance_base": 5.0,
+        "attack_rate_base": 1.4, "range": 16.0, "reload_time_base": null,
+    });
+    sword["implicit"] = json!("Bejewelled");
     let mut jewel = base("Time-Lost Ruby", "Jewel", 1);
     jewel["sub_type"] = json!("Radius");
     let mut data = serde_json::to_value(&game_data(Game::Poe2)?.data)?;
-    data["bases"] = json!([amulet, mace, jewel]);
+    data["bases"] = json!([amulet, mace, sword, jewel]);
     let data: GameDataBundle = serde_json::from_value(data)?;
     let lines = |name: &str| {
         data.base_by_name(name)
@@ -79,6 +89,15 @@ fn a_new_item_has_the_lines_of_its_base() -> TestResult {
     assert_eq!(
         lines("Wooden Club"),
         ["Sockets: S S", concat!("Implicit", "s: 0")]
+    );
+    assert_eq!(
+        lines("Twilight Longsword"),
+        [
+            "Sockets: S",
+            "Sockets: J",
+            concat!("Implicit", "s: 1"),
+            "Bejewelled",
+        ]
     );
     assert_eq!(lines("Time-Lost Ruby")[0], "Radius: Small");
     Ok(())
