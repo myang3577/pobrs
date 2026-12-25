@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::super::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots};
 use super::super::extra::{publish_projectiles, shows_max_hit};
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
-use super::super::mechanics::ammo_skill;
+use super::super::mechanics::cost_level_def;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
@@ -91,7 +91,7 @@ pub(in crate::calc::offense) fn evaluate_skill(
         group_slot.map(str::to_owned),
     );
     skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
-    let cost_def = ammo_skill(main, data).map_or(level_def, |ammo| skill::level_def(ammo, level));
+    let cost_def = cost_level_def(main, data, level);
     costs::publish_costs(&mut base_db, &mh_cfg, cost_def.map(|l| &l.cost));
     publish_projectiles(&mut base_db, &mh_cfg, &setup, env);
     let is_attack = is_weapon_attack(&mh_cfg);

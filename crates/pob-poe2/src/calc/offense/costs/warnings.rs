@@ -7,7 +7,8 @@ use super::eternal_life::is_blasphemy_triggered;
 use super::{CostInput, calculate};
 use crate::calc::Poe2GameData;
 use crate::calc::offense::{
-    mechanics::ammo_skill, prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disable_reason,
+    mechanics::cost_level_def, prepare_skill_setup, skill_cfg, unarmed_weapon,
+    weapon_disable_reason,
 };
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -83,11 +84,10 @@ fn skill_costs(
         Some("MainHandAttack"),
         slot.map(str::to_owned),
     );
-    let cost_skill = ammo_skill(skill, data).unwrap_or(skill.skill);
     let input = CostInput {
         db: &db,
         cfg: &cfg,
-        gem_cost: skill::level_def(cost_skill, level).map(|level| &level.cost),
+        gem_cost: cost_level_def(skill, data, level).map(|level| &level.cost),
         speed: 0.0,
         cooldown: None,
         totem: false,
