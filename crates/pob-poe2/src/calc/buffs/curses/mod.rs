@@ -141,7 +141,7 @@ impl CurseSource<'_> {
         }
         let multiplier = config::curses::curse_multiplier(env, skill_db, cfg, is_mark, is_aura);
         let applies = |global: &&GlobalMod| {
-            global.effect_type == "Curse" && meets_effect_condition(env, global, cfg)
+            global.effect_type == "Curse" && meets_effect_condition(env, skill_db, global, cfg)
         };
         for global in globals.iter().filter(applies) {
             let scaled = config::curses::scale_curse_mod(env, global.modifier.clone(), multiplier);

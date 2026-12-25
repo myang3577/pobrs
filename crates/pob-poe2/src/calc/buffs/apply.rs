@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::{BuffCollector, merge_mod, scale_one, warcry};
-use crate::calc::config;
 use crate::calc::setup::Env;
 use crate::calc::skill::minions::MinionBuff;
 use crate::calc::skill::{GlobalMod, SkillSetup, totems};
@@ -70,9 +69,14 @@ fn apply_enemy_debuff(
     merge_mod(entry, scaled);
 }
 
-pub(super) fn meets_effect_condition(env: &Env, gm: &GlobalMod, cfg: &EvalConfig) -> bool {
+pub(super) fn meets_effect_condition(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    gm: &GlobalMod,
+    cfg: &EvalConfig,
+) -> bool {
     gm.effect_cond.as_deref().is_none_or(|cond| {
-        config::has_condition(env, cond, cfg)
+        skill_db.get_condition(cond, cfg)
             || env.enemy_db.state.conditions.get(cond) == Some(&true)
             || env.enemy_db.flag(&[&format!("Condition:{cond}")], cfg)
     })
@@ -88,7 +92,7 @@ pub(super) fn minion_buff(
 ) -> Option<MinionBuff> {
     (env.mode.buffs()
         && matches!(gm.effect_type.as_str(), "Buff" | "Aura")
-        && meets_effect_condition(env, gm, cfg))
+        && meets_effect_condition(env, skill_db, gm, cfg))
     .then(|| MinionBuff::new(env, skill_db, cfg, setup, gm))
     .flatten()
 }
@@ -108,7 +112,7 @@ pub(super) fn apply_global_mod(
         "Curse" if types.contains("Mark") => true,
         _ => env.mode.effective(),
     };
-    if !applies || !meets_effect_condition(env, &gm, cfg) {
+    if !applies || !meets_effect_condition(env, skill_db, &gm, cfg) {
         return;
     }
     match gm.effect_type.as_str() {
