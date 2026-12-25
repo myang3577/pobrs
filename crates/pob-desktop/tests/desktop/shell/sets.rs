@@ -162,7 +162,7 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
     let build_set_id = session.read_with(visual, |s, _| {
         s.build()?.sets.item_sets.first().map(|set| set.id)
     });
-    assert!(build_set_id.is_some(), "the build has an gear set");
+    assert!(build_set_id.is_some(), "the build has an item set");
     let Some(build_set_id) = build_set_id else {
         return;
     };
@@ -178,7 +178,7 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
             .and_then(|list| list.first())
             .map(|set| set.id)
     });
-    assert!(shared_id.is_some(), "the shared gear set exists");
+    assert!(shared_id.is_some(), "the shared item set exists");
     let Some(shared_id) = shared_id else {
         return;
     };
