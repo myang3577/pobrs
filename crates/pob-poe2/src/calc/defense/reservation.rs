@@ -146,41 +146,88 @@ fn reserve_pool(
     }
 }
 
-/// Blasphemy reserves per skill that its support effect supports (`CalcDefence.lua:232-238`).
-/// The support effect needs `AppliesCurse` and excludes types such as `Trapped` and
-/// `SummonsTotem` (`SupportBlasphemyPlayer`), so a group skill counts when `link_supports`
-/// links the Blasphemy support to it.
-fn add_blasphemy_reservation(
+/// Granted effect ID of Enduring Legacy (`CalcDefence.lua:249`).
+const ENDURING_LEGACY_ID: &str = "EnduringLegacyReservationPlayer";
+
+/// Adds per-supported-skill flat reservation (Blasphemy and Enduring Legacy,
+/// `CalcDefence.lua:232-264`).
+fn add_supported_skill_reservation(
+    bases: &mut [PoolBase; 3],
+    setup: &SkillSetup,
+    effect: &SkillDef,
+    prefix: &str,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+) {
+    let instances = group_gems
+        .iter()
+        .filter(|gem| gem.enabled)
+        .filter_map(|gem| skill::gem_skill(data, gem))
+        .filter(|other| other.id != effect.id && !other.is_support)
+        .filter(|other| supported_by_meta(other, &effect.id, group_gems, data))
+        .count();
+    let instances = u32::try_from(instances).map_or(f64::MAX, f64::from);
+    for (base, pool) in bases.iter_mut().zip(POOLS) {
+        let per_skill = setup
+            .data
+            .get(&format!("{prefix}{pool}"))
+            .copied()
+            .unwrap_or(0.0);
+        base.flat += per_skill * instances;
+    }
+}
+
+/// Applies Blasphemy and Enduring Legacy meta-skill reservations (`CalcDefence.lua:232-264`).
+fn apply_meta_reservations(
     bases: &mut [PoolBase; 3],
     setup: &SkillSetup,
     effect: &SkillDef,
     group_gems: &[GemSpec],
     data: &GameDataBundle,
 ) {
-    let curses = group_gems
-        .iter()
-        .filter(|gem| gem.enabled)
-        .filter_map(|gem| skill::gem_skill(data, gem))
-        .filter(|other| other.id != effect.id && !other.is_support)
-        .filter(|other| {
-            let mut types: BTreeSet<String> = other.skill_types.iter().cloned().collect();
-            skill::link_supports(group_gems, data, other, &mut types)
-                .iter()
-                .any(|(support, gem)| {
-                    support.id != effect.id
-                        && skill::gem_skill(data, gem).is_some_and(|main| main.id == effect.id)
-                })
-        })
-        .count();
-    let curses = u32::try_from(curses).map_or(f64::MAX, f64::from);
-    for (base, pool) in bases.iter_mut().zip(POOLS) {
-        let per_curse = setup
-            .data
-            .get(&format!("blasphemyReservationFlat{pool}"))
-            .copied()
-            .unwrap_or(0.0);
-        base.flat += per_curse * curses;
+    if effect.id != ENDURING_LEGACY_ID
+        && supported_by_meta(effect, ENDURING_LEGACY_ID, group_gems, data)
+    {
+        bases[SPIRIT].flat = 0.0;
+        bases[SPIRIT].percent = 0.0;
     }
+    if setup.types.contains("IsBlasphemy") {
+        add_supported_skill_reservation(
+            bases,
+            setup,
+            effect,
+            "blasphemyReservationFlat",
+            group_gems,
+            data,
+        );
+    }
+    if effect.id == ENDURING_LEGACY_ID {
+        add_supported_skill_reservation(
+            bases,
+            setup,
+            effect,
+            "enduringLegacyReservationFlat",
+            group_gems,
+            data,
+        );
+    }
+}
+
+/// Whether `other` is supported by the support effect of an enabled meta skill `meta_id` in
+/// `group_gems`.
+fn supported_by_meta(
+    other: &SkillDef,
+    meta_id: &str,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+) -> bool {
+    let mut types: BTreeSet<String> = other.skill_types.iter().cloned().collect();
+    skill::link_supports(group_gems, data, other, &mut types)
+        .iter()
+        .any(|(support, gem)| {
+            support.id != meta_id
+                && skill::gem_skill(data, gem).is_some_and(|main| main.id == meta_id)
+        })
 }
 
 /// Replaces the Spirit that a specter or a companion reserves with the one of its monster.
@@ -281,9 +328,7 @@ fn effect_reserved(
     let free = reserves_nothing(env, main, &setup, (group, free_item));
     let mut bases = pool_bases(&setup, lvl.filter(|_| !free));
     let name = set_monster_spirit(&mut bases[SPIRIT], env, main, data);
-    if setup.types.contains("IsBlasphemy") {
-        add_blasphemy_reservation(&mut bases, &setup, effect, &group.gems, data);
-    }
+    apply_meta_reservations(&mut bases, &setup, effect, &group.gems, data);
     bases[SPIRIT].flat += skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
     let per_spirit = skill_db.sum(ModType::Base, &["LifeReservePercentPerSpirit"], &cfg);
     convert_pools(
