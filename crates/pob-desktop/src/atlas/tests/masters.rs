@@ -1,5 +1,5 @@
 //! GPUI tests for the `Masters` tab of the `PoE` 2 sidebar: the tabs, every Master at once,
-//! keystone picks with one per level row of each Master, undo and redo, Totals, and the round
+//! up to four keystone picks of each Master in any rows, undo and redo, Totals, and the round
 //! trips through a save and a `pobrs-atlas:` code.
 
 use gpui::{ClipboardItem, Entity, TestAppContext, VisualTestContext, px, size};
@@ -31,15 +31,16 @@ fn new_poe2_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
     assert_eq!(keystones(app, visual), Vec::<String>::new());
 }
 
-/// Opens the `Masters` tab and picks a keystone in each row of Doryani and one of Hilda.
-fn pick_doryani_rows_and_hilda(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+/// Opens the `Masters` tab and picks four keystones of Doryani, three of them in one row, and one
+/// of Hilda.
+fn pick_four_of_doryani_and_hilda(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
     // The rows of two Masters show without a scroll.
     visual.simulate_resize(size(px(1600.), px(1400.)));
     click(visual, "atlas-tab-masters");
     for selector in [
         "atlas-master-pick-DoryaniKeystone1",
-        "atlas-master-pick-DoryaniKeystone6",
-        "atlas-master-pick-DoryaniKeystone9",
+        "atlas-master-pick-DoryaniKeystone2",
+        "atlas-master-pick-DoryaniKeystone3",
         "atlas-master-pick-DoryaniKeystone12",
         "atlas-master-pick-HildaKeystone1",
     ] {
@@ -49,7 +50,7 @@ fn pick_doryani_rows_and_hilda(app: &Entity<DesktopApp>, visual: &mut VisualTest
 }
 
 #[gpui::test]
-fn masters_tab_picks_one_keystone_per_row_of_each_master_with_undo(cx: &mut TestAppContext) {
+fn masters_tab_picks_any_four_keystones_of_each_master_with_undo(cx: &mut TestAppContext) {
     let Some((_fixture, (app, _, mut visual))) =
         open_game_window("atlas_masters_picks", Game::Poe2, cx)
     else {
@@ -76,35 +77,45 @@ fn masters_tab_picks_one_keystone_per_row_of_each_master_with_undo(cx: &mut Test
     assert!(visual.debug_bounds("atlas-master-none").is_none());
 
     // Picks of two Masters stay together.
-    pick_doryani_rows_and_hilda(&app, visual);
+    pick_four_of_doryani_and_hilda(&app, visual);
 
-    // A pick in a taken row replaces the pick of the same Master; a second click removes it.
-    click(visual, "atlas-master-pick-DoryaniKeystone2");
+    // A click on a fifth keystone of a Master does nothing.
+    let (controller, _) = atlas_parts(&app, visual);
+    click(visual, "atlas-master-pick-DoryaniKeystone6");
     assert_eq!(
         keystones(&app, visual),
         [
+            "DoryaniKeystone1",
             "DoryaniKeystone12",
             "DoryaniKeystone2",
-            "DoryaniKeystone6",
-            "DoryaniKeystone9",
+            "DoryaniKeystone3",
             "HildaKeystone1",
         ]
     );
-    click(visual, "atlas-master-pick-HildaKeystone1");
+    assert_eq!(
+        controller.read_with(visual, |controller, _| controller
+            .error()
+            .map(str::to_owned)),
+        None
+    );
+
+    // A second click removes a pick, which frees a point for another keystone.
+    click(visual, "atlas-master-pick-DoryaniKeystone1");
     assert_eq!(snapshot(&app, visual).master_points.used, 4);
+    click(visual, "atlas-master-pick-DoryaniKeystone6");
+    assert_eq!(snapshot(&app, visual).master_points.used, 5);
 
     // Each pick is an undoable edit.
-    let (controller, _) = atlas_parts(&app, visual);
     controller.update(visual, AtlasController::undo);
     settle(visual);
-    assert_eq!(snapshot(&app, visual).master_points.used, 5);
+    assert_eq!(snapshot(&app, visual).master_points.used, 4);
     controller.update(visual, AtlasController::undo);
     settle(visual);
     assert!(keystones(&app, visual).contains(&"DoryaniKeystone1".to_owned()));
     controller.update(visual, AtlasController::redo);
     controller.update(visual, AtlasController::redo);
     settle(visual);
-    assert_eq!(snapshot(&app, visual).master_points.used, 4);
+    assert_eq!(snapshot(&app, visual).master_points.used, 5);
 
     // The picked keystones join the Totals, and the picks stay when the tab changes back.
     click(visual, "atlas-tab-totals");
@@ -119,7 +130,7 @@ fn masters_tab_picks_one_keystone_per_row_of_each_master_with_undo(cx: &mut Test
             .is_some()
     );
     click(visual, "atlas-tab-masters");
-    assert_eq!(snapshot(&app, visual).master_points.used, 4);
+    assert_eq!(snapshot(&app, visual).master_points.used, 5);
 }
 
 #[gpui::test]
@@ -131,7 +142,7 @@ fn master_picks_round_trip_through_save_and_pobrs_code(cx: &mut TestAppContext) 
     };
     let visual = &mut visual;
     show_atlas_tree(&app, visual);
-    pick_doryani_rows_and_hilda(&app, visual);
+    pick_four_of_doryani_and_hilda(&app, visual);
     let picked = keystones(&app, visual);
 
     // Save, start a new tree, and open the saved tree again.

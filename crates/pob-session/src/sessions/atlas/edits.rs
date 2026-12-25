@@ -102,12 +102,12 @@ impl AtlasSession {
     }
 
     /// Toggles a Master keystone on the active `PoE 2` loadout, returning `true` if now picked or
-    /// `false` if removed. A pick replaces the other pick of its Master in the same level row.
+    /// `false` if removed.
     ///
     /// # Errors
     ///
     /// Returns an error if game data is not loaded, the open tree does not support Atlas Masters,
-    /// or no Master offers `keystone_id`.
+    /// no Master offers `keystone_id`, or its Master has no points left for a new pick.
     pub fn toggle_master_keystone(&self, keystone_id: &str) -> Result<bool, SessionError> {
         self.edit_with_data(|data, doc| {
             let loadout = active_loadout_mut(doc)?;

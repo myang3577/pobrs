@@ -88,16 +88,22 @@ fn new_tree_undoable_masters_and_snapshot_for_poe2() -> TestResult {
     let breach_path = session.allocate(BREACH_CHOICE)?;
     session.set_choice(BREACH_CHOICE, Some(BREACH_LAVISH_OPTION))?;
     assert!(session.toggle_master_keystone("DoryaniKeystone1")?);
-    assert!(session.toggle_master_keystone("DoryaniKeystone6")?);
-    assert!(session.toggle_master_keystone("DoryaniKeystone9")?);
+    assert!(session.toggle_master_keystone("DoryaniKeystone2")?);
+    assert!(session.toggle_master_keystone("DoryaniKeystone3")?);
     assert!(session.toggle_master_keystone("DoryaniKeystone12")?);
     assert!(session.toggle_master_keystone("HildaKeystone1")?);
 
-    // An unknown keystone is refused without bumping the revision.
+    // An unknown keystone and a fifth pick of a Master are refused without bumping the revision.
     let rev = session.revision();
     assert!(matches!(
         session.toggle_master_keystone("ZanaKeystone1"),
         Err(SessionError::Atlas(AtlasError::UnknownMasterKeystone(_)))
+    ));
+    assert!(matches!(
+        session.toggle_master_keystone("DoryaniKeystone6"),
+        Err(SessionError::Atlas(
+            AtlasError::TooManyMasterKeystones { .. }
+        ))
     ));
     assert_eq!(session.revision(), rev);
 
@@ -128,9 +134,9 @@ fn new_tree_undoable_masters_and_snapshot_for_poe2() -> TestResult {
         .collect();
     assert_eq!(keystones, [4, 1]);
 
-    // A pick in a taken row replaces the pick of its Master; undo restores it.
-    assert!(session.toggle_master_keystone("DoryaniKeystone2")?);
-    assert_eq!(session.snapshot()?.master_points.used, 5);
+    // A second toggle removes a pick; undo restores it.
+    assert!(!session.toggle_master_keystone("DoryaniKeystone1")?);
+    assert_eq!(session.snapshot()?.master_points.used, 4);
     session.undo()?;
     assert!(
         session.document().loadouts[0]
@@ -189,7 +195,7 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
     let fallback = target.prepare_import_code(&future_code)?;
     assert_eq!(fallback.tree_version, "1_0");
 
-    // Reject unknown node, unknown Master, and cross-Master keystone without altering session.
+    // Reject unknown node, and too many keystones of a Master without altering session.
     let rev = target.revision();
     let bad_node_code = encode_atlas_code(&DecodedAtlasCode {
         game: Game::Poe2,
@@ -208,11 +214,11 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         tree_version: "1_0".to_owned(),
         nodes: Vec::new(),
         choices: Vec::new(),
-        master_keystones: vec!["JadoKeystone1".to_owned(), "JadoKeystone2".to_owned()],
+        master_keystones: (1..=5).map(|n| format!("JadoKeystone{n}")).collect(),
     })?;
     assert!(matches!(
         target.import_code(&bad_keystone_code),
-        Err(SessionError::Atlas(AtlasError::TwoMasterKeystonesInRow { ref master, row: 1 }))
+        Err(SessionError::Atlas(AtlasError::TooManyMasterKeystones { ref master, max: 4 }))
             if master == "Jado"
     ));
     assert_eq!(target.revision(), rev);
