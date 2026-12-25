@@ -30,8 +30,8 @@ local function gem_level(gem)
 	return math.min(gem.naturalMaxLevel or LEVEL, LEVEL)
 end
 
---- Highest base of a weapon type that upstream lists. PoE 2 keys its bases by ID.
-local function weapon_bases()
+--- Highest base of each type in `types` that upstream lists. PoE 2 keys its bases by ID.
+local function highest_bases(types)
 	local best = {}
 	local names = {}
 	for name in pairs(data.itemBases) do
@@ -41,7 +41,7 @@ local function weapon_bases()
 	for _, name in ipairs(names) do
 		local base = data.itemBases[name]
 		local level = base.req and base.req.level or 0
-		if base.weapon and not base.hidden and (not best[base.type] or level > best[base.type].level) then
+		if types[base.type] and not base.hidden and (not best[base.type] or level > best[base.type].level) then
 			best[base.type] = { name = base.name or name, level = level }
 		end
 	end
@@ -51,7 +51,7 @@ end
 --- Returns the item text of a plain weapon for every weapon type: `{ [type] = { raw, two_handed } }`.
 function gems.weapons()
 	local weapons = {}
-	for type, base in pairs(weapon_bases()) do
+	for type, base in pairs(highest_bases(data.weaponTypeInfo)) do
 		local raw = table.concat({
 			"Rarity: RARE",
 			"Matrix Weapon",
@@ -64,6 +64,15 @@ function gems.weapons()
 		weapons[type] = { raw = raw, two_handed = not data.weaponTypeInfo[type].oneHand }
 	end
 	return weapons
+end
+
+--- Returns the item text of a plain shield for every type of shield that a skill can need.
+function gems.shields()
+	local shields = {}
+	for type, base in pairs(highest_bases({ Buckler = true, Targe = true })) do
+		shields[type] = table.concat({ "Rarity: RARE", "Matrix Shield", base.name, "Implicits: 0" }, "\n")
+	end
+	return shields
 end
 
 local function sorted_keys(set)
