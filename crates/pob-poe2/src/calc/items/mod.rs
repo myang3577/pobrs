@@ -22,7 +22,7 @@ pub(super) use breakdown::{breakdown_item_source, colored_item_name};
 pub use card::{ItemCardContext, build_planner_item_text, item_card, reads_item_line};
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity, slot_order};
 use consumables::{record_active_consumable, record_flask};
-pub(super) use gear::{FlaskInputs, Gear, SlotDefense, WEAPON_DAMAGE, Weapon};
+pub(super) use gear::{FlaskInputs, Gear, ItemRequirement, SlotDefense, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};

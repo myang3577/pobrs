@@ -7,6 +7,7 @@ use super::{cfg, modifier};
 use crate::calc::breakdown::calcs::defense as calcs;
 use crate::calc::breakdown::calcs::defense::attributes::RequirementRow as Row;
 use crate::calc::config::{has_condition, shock_stack_count};
+use crate::calc::items::ItemRequirement;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -254,13 +255,17 @@ fn emit_requirements(env: &mut Env, out: &mut CalcOutput) {
         gem_mult: req_mult_gem,
         weapon_mult: req_mult_weapon,
         player_str: out.number("Str").unwrap_or(0.0),
-        highest_attr: ["Str", "Dex", "Int"]
-            .into_iter()
-            .filter_map(|a| out.number(a))
-            .fold(0.0_f64, f64::max),
-        highest_sat: flag(env, "GemAttributeRequirementsSatisfiedByHighestAttribute"),
+        highest_gem_attr: flag(env, "GemAttributeRequirementsSatisfiedByHighestAttribute").then(
+            || {
+                ["Str", "Dex", "Int"]
+                    .into_iter()
+                    .filter_map(|a| out.number(a))
+                    .fold(0.0_f64, f64::max)
+            },
+        ),
         strength_melee: flag(env, "StrengthSatisfiesMeleeWeaponsAndSkills"),
         ignore_req: flag(env, "IgnoreAttributeRequirements"),
+        ignore_main_hand_str: flag(env, "IgnoreMainHandStrRequirement"),
     };
     for (idx, attr) in ["Str", "Dex", "Int"].into_iter().enumerate() {
         resolve_attr_req(env, out, idx, attr, &ctx);
@@ -272,10 +277,22 @@ struct ReqCtx {
     gem_mult: f64,
     weapon_mult: f64,
     player_str: f64,
-    highest_attr: f64,
-    highest_sat: bool,
+    highest_gem_attr: Option<f64>,
     strength_melee: bool,
     ignore_req: bool,
+    ignore_main_hand_str: bool,
+}
+
+fn item_attr_req(item: &ItemRequirement, raw: f64, attr: &str, ctx: &ReqCtx) -> f64 {
+    if item.is_weapon {
+        if ctx.ignore_main_hand_str && attr == "Str" && item.slot == "Weapon 1" {
+            0.0
+        } else {
+            (raw * ctx.weapon_mult).floor()
+        }
+    } else {
+        (raw * ctx.item_mult).floor()
+    }
 }
 
 /// The highest requirement of an attribute, and the source of it: an item, a gem, or all of the
@@ -300,12 +317,7 @@ fn max_item_req(
         if raw <= 0.0 {
             continue;
         }
-        let mult = if item.is_weapon {
-            ctx.weapon_mult
-        } else {
-            ctx.item_mult
-        };
-        let req = (raw * mult).floor();
+        let req = item_attr_req(item, raw, attr, ctx);
         let slot_key = format!("{attr}RequirementsOn{}", item.slot);
         out.set(&slot_key, req);
         env.db.state.set_stat(&slot_key, req);
@@ -334,11 +346,7 @@ fn max_gem_req(
             continue;
         }
         let req = (raw * ctx.gem_mult).floor();
-        let base_thresh = if ctx.highest_sat {
-            ctx.highest_attr
-        } else {
-            max_req.value
-        };
+        let base_thresh = ctx.highest_gem_attr.unwrap_or(max_req.value);
         let thresh = req_threshold(base_thresh, ctx, gem.is_melee, attr);
         if req > thresh {
             max_req = MaxRequirement {
@@ -367,12 +375,7 @@ fn requirement_rows(env: &Env, out: &CalcOutput, idx: usize, attr: &str, ctx: &R
         |req: f64, base: f64, is_melee: bool| req > req_threshold(base, ctx, is_melee, attr);
     let items = env.gear.item_reqs.iter().filter_map(|item| {
         let raw = [item.str_req, item.dex_req, item.int_req][idx];
-        let mult = if item.is_weapon {
-            ctx.weapon_mult
-        } else {
-            ctx.item_mult
-        };
-        let req = (raw * mult).floor();
+        let req = item_attr_req(item, raw, attr, ctx);
         (raw > 0.0).then(|| Row {
             req,
             unmet: unmet(req, value, item.is_melee_weapon),
@@ -380,11 +383,7 @@ fn requirement_rows(env: &Env, out: &CalcOutput, idx: usize, attr: &str, ctx: &R
             name: item.label.clone(),
         })
     });
-    let gem_value = if ctx.highest_sat {
-        ctx.highest_attr
-    } else {
-        value
-    };
+    let gem_value = ctx.highest_gem_attr.unwrap_or(value);
     let gems = env.gem_reqs.iter().filter_map(|gem| {
         let raw = [gem.str_req, gem.dex_req, gem.int_req][idx];
         let req = (raw * ctx.gem_mult).floor();
@@ -451,4 +450,49 @@ pub(super) fn emit_extra(env: &Env, out: &mut CalcOutput) {
     passive_spec(env, out);
     flasks_charms_and_loot(env, out);
     reqs_warcry_and_ailment_state(env, out);
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{Mod, ModStore};
+
+    use super::{CalcOutput, Env, ItemRequirement, emit_pre_defense_gear};
+
+    #[test]
+    fn ignore_main_hand_str_requirement_zeroes_only_weapon_1_strength() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&constants, &parser);
+        env.db.add_mod(Mod::flag("IgnoreMainHandStrRequirement"));
+        let mace = |slot: &str, name: &str, str_req: f64, dex_req: f64| ItemRequirement {
+            name: name.to_owned(),
+            label: name.to_owned(),
+            slot: slot.to_owned(),
+            is_weapon: true,
+            is_melee_weapon: true,
+            str_req,
+            dex_req,
+            int_req: 0.0,
+        };
+        env.gear.item_reqs = vec![
+            mace("Weapon 1", "Main Mace", 120.0, 40.0),
+            mace("Weapon 2", "Off Mace", 80.0, 20.0),
+        ];
+        let mut out = CalcOutput::default();
+        out.set("Str", 100.0);
+        out.set("Dex", 100.0);
+        out.set("Int", 100.0);
+        emit_pre_defense_gear(&mut env, &mut out);
+        assert_eq!(out.number("StrRequirementsOnWeapon 1"), Some(0.0));
+        assert_eq!(out.number("StrRequirementsOnWeapon 2"), Some(80.0));
+        assert_eq!(out.number("DexRequirementsOnWeapon 1"), Some(40.0));
+        assert_eq!(out.number("ReqStr"), Some(80.0));
+        assert_eq!(
+            out.strings
+                .get("ReqStrItem.sourceItem.name")
+                .map(String::as_str),
+            Some("Off Mace")
+        );
+        Ok(())
+    }
 }
