@@ -247,6 +247,14 @@ pub(in crate::build_state) fn new_item_lines(game: Game, base: &BaseItemDef) -> 
     if sockets > 0 {
         lines.push(format!("Sockets: {}", vec!["S"; sockets].join(" ")));
     }
+    if game == Game::Poe2
+        && let Some(jewel_sockets) = base.jewel_socket_limit.filter(|&limit| limit > 0)
+    {
+        lines.push(format!(
+            "Sockets: {}",
+            vec!["J"; jewel_sockets as usize].join(" ")
+        ));
+    }
     if game == Game::Poe2 && base.sub_type.as_deref() == Some("Radius") {
         lines.push("Radius: Small".to_owned());
     }
