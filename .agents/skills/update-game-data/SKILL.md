@@ -2,9 +2,9 @@
 name: update-game-data
 description: >-
   Update pobrs game data, passive trees, trade data, and art for a new GGG client patch or league
-  without an upstream PathOfBuilding checkout, Docker, or Lua. Use when patching local game
-  installs, updating .datc64 schemas without upstream, bumping client_build or tree versions, or
-  refreshing data/ ahead of upstream PoB.
+  from the local game installs, and report what the patch changes and what pobrs does not support
+  yet. Use when a game has an update, when bumping client_build or tree versions, or when updating
+  .datc64 schemas. sync-upstream uses these steps for a new client build.
 ---
 
 # Update Game Data for a GGG Patch (No Upstream)
@@ -12,6 +12,9 @@ description: >-
 Use this workflow when Grinding Gear Games ships a new client patch or league and you want to
 update `data/` directly from local game installs and GGG's public endpoints without waiting for an
 upstream PathOfBuilding commit. No upstream checkout, Docker, or Lua is required to export.
+
+To check for both an upstream change and a game update, start with `sync-upstream`. It decides
+whether this work is a PR of its own or the first part of a sync.
 
 Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, and open a
 ready PR with committed `data/`.
@@ -37,7 +40,8 @@ ready PR with committed `data/`.
 
 1. Read the installed client build number (`CFBundleVersion` in
    `<install folder>/<game>.app/Contents/Info.plist`, or inspect the build number reported when an
-   export fails on mismatch).
+   export fails on mismatch). The client sets this number before its update is complete. The export
+   checks the files, and fails with `has not finished its update` until the download is done.
 2. Update `client_build` under `[poe1]` and/or `[poe2]` in `docs/upstream-pins.toml`. Leave
    `commit` unchanged until you sync upstream with `sync-upstream`.
 
@@ -114,8 +118,11 @@ old version.
 
 2. Handle expected patch-driven failures:
    - **Removed or renamed skills**: a `#skill` or `#set` in `data-src/<game>/skills/*.txt` that no
-     longer exists in the client fails the export. Remove or rename the entry in `data-src/`, or
-     add new skill rules as needed.
+     longer exists in the client fails the export. Remove or rename the entry in `data-src/`.
+   - **New gems**: a released client gem without a `#skill`, or a new additional skill of a gem,
+     fails the export. Add a `#skill` with its rules to the template of its attribute. If the gem is
+     not usable in the game yet, add it to `data-src/<game>/skills/without_template.toml` instead,
+     and name it in the PR.
    - **New uniques or bases**: add new unique item texts in `data-src/<game>/uniques/` if desired
      (or wait for the next `sync-upstream` pass).
    - **Trade data refresh**: `export_trade.sh` fetches GGG's live `/api/trade/data/stats` and
@@ -133,13 +140,7 @@ old version.
      12 keystones). When GGG changes the Atlas, check the change in the game client, then update
      those counts. Open the tree in the Atlas tool and check the art, the pills, and the Masters
      tab.
-3. Compare re-exported bundles with `origin/main`:
-   - Check entry counts (bases, uniques, gems, skills, affixes, runes) using
-     `./target/release/pob-data-gen inspect-game-data data/game-data-<game>.json` and
-     `inspect-tree` / `inspect-constants` / `inspect-assets`.
-   - Run `./target/release/pob-data-gen compare-json <old.json> <new.json>` on changed bundles to
-     confirm every diff comes from the GGG patch rather than an exporter bug.
-   - Re-run `mise exec -- task export:data` and verify `git status` shows no further changes.
+3. Run the export again and verify that `git status` shows no further changes.
 
 ### 5. Export item art and check timeless tables
 
@@ -161,7 +162,31 @@ old version.
    tables or target tree changed, run `task export:legion`, `task export:timeless`, and
    `task export:data` in order.
 
-### 6. Triage `task data:parity` differences (when upstream checkouts are available)
+### 6. Read the patch report
+
+1. Report the changes of the data for each updated game:
+
+   ```sh
+   report="$(mktemp -d)/patch-report.md"
+   mise exec -- task report:patch -- poe2 >"$report"
+   echo "$report"
+   ```
+
+2. Check the **Changes** against the GGG patch notes of each version between the two client builds.
+   A change in only one of them is an exporter bug, a server-side change, or a change that GGG does
+   not list. Find out which. Explain each removed row: a shifted column can also remove rows.
+   The report does not read `data/trade-*.json`, `data/display-*.json`, and the PoE 1 Ruthless tree
+   and Atlas. Check them with `git diff --stat -- data`, and read the diff of each one that changed.
+3. Sort each entry of **Not supported yet**:
+   - **Not for a build**: map, monster, and drop modifiers. No action.
+   - **A part of a longer modifier**: the report checks each line alone. Check the full modifier.
+   - **New wording or stat of a mechanic that the engine has**: add it to the parser or to
+     `data-src/<game>/skill_stat_map.json`, with a test.
+   - **New mechanic**: do not guess its rules. If upstream supports it, port it in the sync. If not,
+     list it in the PR as not supported yet.
+4. After an edit in `data-src/`, run `task export:data` and the report again.
+
+### 7. Triage `task data:parity` differences (when upstream checkouts are available)
 
 If pinned upstream checkouts and Docker are available locally, run:
 
@@ -180,7 +205,7 @@ every failure into one of two buckets:
   reason in `crates/pob-data-gen/ledger/<game>/<table>.txt` (permitted because `client_build`
   changed). Remove any stale ledger entries that the patch resolved.
 
-### 7. Verify engine tests, parity, and open pull request
+### 8. Verify engine tests, parity, and open pull request
 
 1. Run the verification suite:
 
@@ -199,6 +224,8 @@ every failure into one of two buckets:
 3. Open a ready GitHub PR summarizing:
    - old and new `client_build` (and tree version changes if any);
    - schema changes made without upstream;
-   - bundle count changes and trade/item-art/timeless check summaries;
+   - the main changes of the patch report, and the lines, stats, and mechanics that are not
+     supported yet;
+   - trade, item art, and timeless check summaries;
    - `task data:parity` triage (ledger additions vs bug fixes) and `task lint`/`test`/`parity`
      results.

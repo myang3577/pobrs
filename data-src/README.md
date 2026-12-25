@@ -203,5 +203,5 @@ are tracked by directory prefix). `task data:parity` runs `pob-data-gen check-so
   `src/Data/Uniques/Special/Generated.lua` to the special unique sources or to `generated_poe1.rs`,
   `generated_poe2.rs`, and `watchers_eye.rs` under `crates/pob-data-gen/src/game_data/uniques/`.
   See `.agents/skills/sync-upstream/SKILL.md`.
-- **GGG client patch without upstream**: update `client_build` (and `.datc64` schemas or tree tags
-  if changed) and run `task export:data`. See `.agents/skills/update-game-data/SKILL.md`.
+- **GGG client patch**: update `client_build` (and `.datc64` schemas or tree tags if changed), run
+  `task export:data`, and read `task report:patch`. See `.agents/skills/update-game-data/SKILL.md`.

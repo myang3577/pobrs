@@ -1,9 +1,9 @@
 ---
 name: sync-upstream
 description: >-
-  Sync pobrs with the latest default branch commits of PathOfBuilding (PoE 1) and
-  PathOfBuilding-PoE2 (PoE 2). Use when updating docs/upstream-pins.toml, porting upstream logic
-  or data-src rule changes, re-exporting game data or passive trees, or refreshing pobrs-parity
+  Check for new PathOfBuilding (PoE 1) and PathOfBuilding-PoE2 (PoE 2) commits and for new game
+  client builds, and bring pobrs up to date with both. Use when syncing with upstream, checking
+  for a game update, porting upstream logic or data-src rule changes, or refreshing pobrs-parity
   golden snapshots.
 ---
 
@@ -32,7 +32,7 @@ local game installs. Leave the `pobrs` PR open for review.
 
 ## Steps
 
-### 1. Inspect current pins and upstream diffs
+### 1. Check upstream and the game clients
 
 1. Read `docs/upstream-pins.toml` for the pinned `[poe1]`, `[poe2]`, and `[parity]` commits,
    `client_build`, and `target_tree` versions.
@@ -47,9 +47,29 @@ local game installs. Leave the `pobrs` PR open for review.
 
 3. Resolve each target SHA once and use it for the whole sync. Leave later commits for the next
    sync.
-4. If a game's pin equals its target SHA, that game is current and needs no changes. If both games
-   are current, report that and stop.
-5. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
+4. Compare `client_build` of each game with `CFBundleVersion` of
+   `<install folder>/<game>.app/Contents/Info.plist`. Open each game client first, and let its
+   update finish.
+5. Decide for each game:
+
+   | Upstream    | Client    | Work                                                                     |
+   | ----------- | --------- | ------------------------------------------------------------------------ |
+   | same        | same      | None. If this is so for both games, report it and stop.                  |
+   | new commits | same      | Sync the logic with the steps below.                                     |
+   | same        | new build | Do `update-game-data` now, as a PR of its own. Do not wait for upstream. |
+   | new commits | new build | See the next step.                                                       |
+
+6. If both are new, find out whether upstream has the new patch: look in the new commits for an
+   export of that game version (`src/Data/`, `src/Export/`).
+   - **Upstream has the patch**: make one sync. Do steps 1 to 6 of `update-game-data` on the sync
+     branch in place of the export of step 4 below. Take the templates of new gems from upstream.
+   - **Upstream does not have the patch**: open the `update-game-data` PR first, then sync the logic
+     on top of it.
+
+   The export always writes the data of both games. If one game has a new build and the other game
+   has only new commits, the data PR of the new build also comes first, and the sync goes on top.
+
+7. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
    - **Data and assets**: `src/Data/`, `src/TreeData/`, `src/Assets/`, `src/Export/`, and PoE 1
      `fix_ascendancy_positions.py`.
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua` and
@@ -62,13 +82,13 @@ local game installs. Leave the `pobrs` PR open for review.
    - **Hard-coded item table rules**: `RUNE_INFLUENCES` and Time-Lost jewel radius prefix in PoE 2
      `src/Modules/Data.lua`, and planner normalization in `src/Classes/Item.lua`
      (`crates/pob-data-gen/src/game_data/item_tables/`).
-6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
+8. Report the summary (old pin, target SHA, old and new client build, changed areas, tree version
+   change) and continue.
 
 ### 2. Update upstream checkouts, pins, and schemas
 
 1. Check out the target SHA(s) in `../PathOfBuilding` and `../PathOfBuilding-PoE2`.
-2. Update `commit` in `docs/upstream-pins.toml`. Open each game client, let its update finish,
-   and set `client_build` to `CFBundleVersion` of `<install folder>/<game>.app/Contents/Info.plist`.
+2. Update `commit` in `docs/upstream-pins.toml`.
 3. If `src/Export/spec.lua` changed in either upstream repo, refresh the vendored `.datc64` JSON
    schemas in `crates/pob-data-gen/schemas/`:
 
@@ -82,6 +102,10 @@ local game installs. Leave the `pobrs` PR open for review.
    upstream `spec.lua`, keeping pobrs-owned PoE 2 Atlas column names and trailing columns. If an
    upstream patch shifts one of those columns, `convert-schema` fails loudly so you can update
    `poe2-overrides.json`.
+
+   If the sync is on top of a data PR whose patch upstream does not have, do not run this task: it
+   replaces the table layouts that the data PR changed by hand. Edit only the tables that
+   `spec.lua` changed.
 
 4. For a tree version bump, update `target_tree`, `trees`, `tree_art` (PoE 1 only), and
    `default_tree_version` as detailed in [references/data-areas.md](references/data-areas.md). A
@@ -118,38 +142,12 @@ local game installs. Leave the `pobrs` PR open for review.
 
 ### 4. Re-export game data and verify data parity
 
-1. Re-export all game data, constants, display data, tagged passive trees, the Atlas trees, trade
-   data, and visual assets from the local game installs, `data-src/`, and GGG endpoints (no
-   upstream checkout, Docker, or Lua). The PoE 2 Atlas tree and its art come from the PoE 2
-   install at `client_build`:
-
-   ```sh
-   mise exec -- task export:data
-   ```
-
-2. Export item art from both local installs (`data/assets/<game>/items/`):
-
-   ```sh
-   mise exec -- task export:game-files
-   ```
-
-   Pass `POE1_INSTALL` or `POE2_INSTALL` to point to a Steam folder holding `Bundles2` if not
-   using the default macOS `Content.ggpk` path. Explain any large count change.
-
-3. Check timeless jewel tables against the local PoE 1 install (read-only):
-
-   ```sh
-   mise exec -- task check:timeless
-   ```
-
-   Report `legion_id_mismatches`, `differing_cells`, and `comparison.index`. If the client tables
-   or target tree changed, regenerate with `task export:legion` and `task export:timeless` (see
-   [references/data-areas.md](references/data-areas.md)).
-
-4. Compare entry counts (bases, uniques, gems, skills, affixes, runes) against the old bundles;
-   explain any unexpected decrease. Verify that a second `task export:data` leaves `git status`
-   clean.
-5. Run data parity (compares every extracted table, trade, skill stat map, and `data-src/sources.toml`
+1. Export the data, the item art, and the timeless check, and check that a second export changes
+   nothing, with steps 4 and 5 of `update-game-data`. The export needs no upstream checkout,
+   Docker, or Lua.
+2. Run `mise exec -- task report:patch -- <poe1|poe2>` for each game whose data changed. Without a
+   new client build, each change must come from a ported `data-src/` or exporter change.
+3. Run data parity (compares every extracted table, trade, skill stat map, and `data-src/sources.toml`
    against the pinned upstream checkouts inside Docker):
 
    ```sh
@@ -229,7 +227,8 @@ local game installs. Leave the `pobrs` PR open for review.
 2. Optionally refresh LuaJIT vs `pobrs` benchmarks with `tools/bench/compare_luajit.sh` and update
    `docs/benchmark.md` and `README.md` if numbers changed meaningfully.
 3. Commit the re-exported `data/` with the updated pins and `data-src/sources.toml`. Keep
-   `data/NOTICE.md`. Open a ready GitHub PR summarizing the upstream commit range, ported changes,
-   timeless check report, parity scorecard, and checks run.
+   `data/NOTICE.md`. Open a ready GitHub PR summarizing the upstream commit range, the old and new
+   client build, ported changes, the lines and stats that are not supported yet, timeless check
+   report, parity scorecard, and checks run.
 4. In the PR description and final message, list any new parity ledger entries grouped by cause
    (count, case IDs, upstream change, and why `pobrs` lacks it), or state that there are none.
