@@ -119,6 +119,69 @@ fn eviscerate_strikes_for_each_consumed_frenzy_charge() -> Result<(), String> {
 }
 
 #[test]
+fn eviscerate_uses_both_swords_for_average_burst_damage() -> Result<(), String> {
+    let out = Build::new(&[Group::new(&[("Eviscerate", 20)])])
+        .items(&[
+            ("Weapon 1", "Rarity: NORMAL\nKopis"),
+            ("Weapon 2", "Rarity: NORMAL\nShortsword"),
+        ])
+        .config(r#"<Input name="useFrenzyCharges" boolean="true"/>"#)
+        .calcs()
+        .calculate()?;
+    let hits = num(&out, "AverageBurstHits")?;
+    assert!(hits > 1.0, "{hits}");
+    let main = num(&out, "MainHand.AverageDamage")?;
+    let off = num(&out, "OffHand.AverageDamage")?;
+    assert!(main > off, "{main} {off}");
+    let avg = f64::midpoint(main, off);
+    let burst = num(&out, "AverageBurstDamage")?;
+    assert!(
+        (burst - avg * hits).abs() <= 1e-4,
+        "{burst} vs {}",
+        avg * hits
+    );
+    let lines = &out
+        .output
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("AverageBurstDamage"))
+        .ok_or("no AverageBurstDamage breakdown")?
+        .lines;
+    assert_eq!(lines[0], format!("{avg:.1} ^8(average damage)"));
+    Ok(())
+}
+
+#[test]
+fn detonating_arrow_explosion_uses_arrow_max_stages_for_timing_and_fire_gain() -> Result<(), String>
+{
+    let bow = ("Weapon 1", "Rarity: NORMAL\nWarmonger Bow");
+    let max_stages = skill_stat(
+        "DetonatingArrowPlayer",
+        1,
+        "detonating_arrow_max_number_of_stages",
+        20,
+    )?;
+    let fire_per_stage = skill_stat(
+        "DetonatingArrowPlayer",
+        2,
+        "detonating_arrow_all_damage_%_to_gain_as_fire_per_stage",
+        20,
+    )?;
+    let explosion = Build::new(&[Group::new(&[("Detonating Arrow", 20)]).stat_set(2)])
+        .items(&[bow])
+        .calculate()?;
+    let speed = num(&explosion, "Speed")?;
+    near(num(&explosion, "ChannelTime")?, max_stages / speed)?;
+    near(num(&explosion, "HitTime")?, max_stages / speed)?;
+    let phys_min = num(&explosion, "MainHand.PhysicalMinBase")?;
+    let fire_summed = num(&explosion, "MainHand.FireSummedMinBase")?;
+    near(
+        fire_summed,
+        phys_min * (max_stages * fire_per_stage / 100.0),
+    )
+}
+
+#[test]
 fn infernal_step_flickers_more_for_each_sacrificial_flame() -> Result<(), String> {
     let id = "InfernalStepPlayer";
     let base = skill_stat(id, 1, "passions_rebuke_base_flicker_count", 20)?;

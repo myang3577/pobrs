@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::database::{
     CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, NO_LEAGUE, RequirementFilter,
-    SearchMode, SourceFilter, catalog_item_matches_slot, database_row_name, item_filter,
+    SearchMode, SlotRules, SourceFilter, catalog_item_matches_slot, database_row_name, item_filter,
     league_options, slot_filters_for_game, sources_for_game, type_options,
 };
 use super::pool::resolve_ctrl_click_slot;
@@ -16,6 +16,7 @@ fn unique(name: &str, base: &str, item_type: &str) -> CatalogItem {
         base_name: base.to_owned(),
         base_id: None,
         item_type: item_type.to_owned(),
+        sub_type: None,
         raw: format!("Rarity: UNIQUE\n{name}\n{base}\n+10 to {name} Power"),
         league: None,
         source: None,
@@ -81,7 +82,7 @@ fn filtered(filters: &DatabaseFilters, limits: &CharacterLimits) -> Vec<String> 
     let items = catalog();
     items
         .iter()
-        .filter(|item| item_filter(filters, limits, Game::Poe1)(item))
+        .filter(|item| item_filter(filters, limits, SlotRules::of(Game::Poe1, None))(item))
         .map(|item| item.name.clone())
         .collect()
 }
@@ -253,7 +254,7 @@ fn matches_anchored_regexes_against_individual_lines_in_both_modes() {
             source: SourceFilter::Any,
             ..DatabaseFilters::default()
         };
-        let passes = item_filter(&filters, &limits, Game::Poe1);
+        let passes = item_filter(&filters, &limits, SlotRules::of(Game::Poe1, None));
         let shown: Vec<_> = items.iter().filter(|item| passes(item)).collect();
         names(&shown)
     };
@@ -307,28 +308,79 @@ fn matches_catalog_items_to_slots() {
     let bow = weapon("A", "B", "Bow", (false, false));
     let spear = weapon("A", "B", "Spear", (true, true));
     assert!(catalog_item_matches_slot(
-        Game::Poe1,
+        SlotRules::of(Game::Poe1, None),
         "Weapon 1 Swap",
         &sword
     ));
-    assert!(catalog_item_matches_slot(Game::Poe1, "Weapon 2", &sword));
-    assert!(!catalog_item_matches_slot(Game::Poe1, "Weapon 2", &bow));
-    assert!(!catalog_item_matches_slot(Game::Poe2, "Weapon 2", &spear));
     assert!(catalog_item_matches_slot(
-        Game::Poe2,
+        SlotRules::of(Game::Poe1, None),
+        "Weapon 2",
+        &sword
+    ));
+    assert!(!catalog_item_matches_slot(
+        SlotRules::of(Game::Poe1, None),
+        "Weapon 2",
+        &bow
+    ));
+    assert!(!catalog_item_matches_slot(
+        SlotRules::of(Game::Poe2, None),
+        "Weapon 2",
+        &spear
+    ));
+    assert!(catalog_item_matches_slot(
+        SlotRules::of(Game::Poe2, None),
         "Ring 3",
         &unique("A", "B", "Ring")
     ));
     let life = unique("A", "Ultimate Life Flask", "Flask");
-    assert!(catalog_item_matches_slot(Game::Poe2, "Flask 1", &life));
-    assert!(!catalog_item_matches_slot(Game::Poe2, "Flask 2", &life));
+    assert!(catalog_item_matches_slot(
+        SlotRules::of(Game::Poe2, None),
+        "Flask 1",
+        &life
+    ));
+    assert!(!catalog_item_matches_slot(
+        SlotRules::of(Game::Poe2, None),
+        "Flask 2",
+        &life
+    ));
+    let waistgate = SlotRules {
+        game: Game::Poe2,
+        any_flask_slot: true,
+    };
+    assert!(catalog_item_matches_slot(waistgate, "Flask 2", &life));
+    let anemic = CatalogItem {
+        sub_type: Some("Mana".to_owned()),
+        ..unique("Cradle of Blood", "Anemic Flask", "Flask")
+    };
+    assert!(!catalog_item_matches_slot(
+        SlotRules::of(Game::Poe2, None),
+        "Flask 1",
+        &anemic
+    ));
+    assert!(catalog_item_matches_slot(
+        SlotRules::of(Game::Poe2, None),
+        "Flask 2",
+        &anemic
+    ));
     let head = CatalogItem {
         default_slot: Some("Head".to_owned()),
         ..unique("A", "B", "Viscera")
     };
-    assert!(catalog_item_matches_slot(Game::Poe1, "Head", &head));
-    assert!(!catalog_item_matches_slot(Game::Poe1, "Arm", &head));
-    assert!(catalog_item_matches_slot(Game::Poe1, "", &head));
+    assert!(catalog_item_matches_slot(
+        SlotRules::of(Game::Poe1, None),
+        "Head",
+        &head
+    ));
+    assert!(!catalog_item_matches_slot(
+        SlotRules::of(Game::Poe1, None),
+        "Arm",
+        &head
+    ));
+    assert!(catalog_item_matches_slot(
+        SlotRules::of(Game::Poe1, None),
+        "",
+        &head
+    ));
 }
 
 #[test]
@@ -374,7 +426,8 @@ fn ctrl_click_equips_a_poe2_sceptre_in_the_main_hand() -> Result<(), Box<dyn std
     let slots = ["Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap"];
     let target = |weapon_set, shift| {
         resolve_ctrl_click_slot(sceptre.default_slot.as_deref(), weapon_set, shift, |slot| {
-            slots.contains(&slot) && catalog_item_matches_slot(Game::Poe2, slot, &sceptre)
+            slots.contains(&slot)
+                && catalog_item_matches_slot(SlotRules::of(Game::Poe2, None), slot, &sceptre)
         })
     };
     assert_eq!(target(1, false).as_deref(), Some("Weapon 1"));

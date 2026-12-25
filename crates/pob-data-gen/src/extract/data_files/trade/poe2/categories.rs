@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::game_data::BaseItemDef;
+use crate::game_data::{BaseItemDef, SHIELD_TYPES};
 
 const DEFENCE_SUBTYPES: &[&str] = &[
     "Armour",
@@ -22,13 +22,16 @@ const NON_ARMOUR_CATEGORIES: &[(&str, &[&str])] = &[
     (
         "Shield",
         &[
-            "Shield",
-            "Shield: Armour",
-            "Shield: Armour/Energy Shield",
-            "Shield: Armour/Evasion",
-            "Shield: Evasion",
+            "Targe: Armour/Evasion",
+            "Tower Shield: Armour",
+            "Crest Shield: Armour/Energy Shield",
+            "Buckler: Evasion",
         ],
     ),
+    ("Targe", &["Targe: Armour/Evasion"]),
+    ("TowerShield", &["Tower Shield: Armour"]),
+    ("CrestShield", &["Crest Shield: Armour/Energy Shield"]),
+    ("Buckler", &["Buckler: Evasion"]),
     ("Focus", &["Focus"]),
     (
         "1HWeapon",
@@ -51,7 +54,7 @@ const NON_ARMOUR_CATEGORIES: &[(&str, &[&str])] = &[
             "Two Hand Axe",
             "Two Hand Sword",
             "Two Hand Mace",
-            "Staff: Warstaff",
+            "Quarterstaff",
             "Bow",
             "Crossbow",
             "Talisman",
@@ -67,7 +70,7 @@ const NON_ARMOUR_CATEGORIES: &[(&str, &[&str])] = &[
     ("Claw", &["Claw"]),
     ("Talisman", &["Talisman"]),
     ("Staff", &["Staff"]),
-    ("Quarterstaff", &["Staff: Warstaff"]),
+    ("Quarterstaff", &["Quarterstaff"]),
     ("Bow", &["Bow"]),
     ("Crossbow", &["Crossbow"]),
     ("2HAxe", &["Two Hand Axe"]),
@@ -118,7 +121,7 @@ pub(super) const ESSENCE_CATEGORIES: &[(&str, &str)] = &[
     ("Two Hand Axe", "2HAxe"),
     ("Two Hand Sword", "2HSword"),
     ("Two Hand Mace", "2HMace"),
-    ("Staff: Warstaff", "Quarterstaff"),
+    ("Quarterstaff", "Quarterstaff"),
     ("Bow", "Bow"),
     ("Crossbow", "Crossbow"),
     ("Talisman", "Talisman"),
@@ -231,8 +234,10 @@ impl CategoryIndex {
             .iter()
             .filter(|(_, opts)| {
                 opts.iter().any(|opt| {
-                    opt.eq_ignore_ascii_case(slot)
-                        || (opt == "Staff: Warstaff" && slot == "warstaff")
+                    // A rune names the type of a shield without its defences.
+                    let item_type = opt.split_once(": ").map(|(item_type, _)| item_type);
+                    let shield_type = item_type.filter(|name| SHIELD_TYPES.contains(name));
+                    shield_type.unwrap_or(opt).eq_ignore_ascii_case(slot)
                 })
             })
             .map(|(cat, _)| (*cat).to_owned())

@@ -1,18 +1,80 @@
-//! Stun threshold, stun avoidance, and stun durations (`CalcDefence.lua:2712-2834`).
+//! Stun threshold, ailment threshold, stun avoidance, and stun durations (`CalcDefence.lua`).
 
 use pob_core::breakdown::Breakdowns;
 use pob_core::breakdown::defense::stun_avoid_note;
-use pob_core::breakdown::lua_format::{d, f, ne};
+use pob_core::breakdown::lua_format::{d, f, g, ne};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+
+/// Additional threshold granted as a percentage of Energy Shield (or Mana with Indomitable Will).
+pub(in crate::calc) struct ThresholdPoolBonus {
+    pub percent: f64,
+    pub pool: f64,
+    pub pool_name: &'static str,
+    pub added: f64,
+}
+
+impl ThresholdPoolBonus {
+    fn line(&self) -> Option<String> {
+        ne(self.percent, 0.0).then(|| {
+            format!(
+                "+ {} ^8({}% of {} {}, rounded down)",
+                d(self.added),
+                g(self.percent),
+                g(self.pool),
+                self.pool_name,
+            )
+        })
+    }
+}
+
+/// Values of `breakdown.AilmentThreshold` (`CalcDefence.lua:2021-2046`).
+pub(in crate::calc) struct AilmentThreshold {
+    pub from_life: f64,
+    pub chaos_inoculation: bool,
+    pub other_base: f64,
+    pub pool_bonus: ThresholdPoolBonus,
+    pub inc: f64,
+    pub more: f64,
+    pub total: f64,
+}
+
+/// `breakdown.AilmentThreshold` (`CalcDefence.lua:2029-2046`).
+pub(in crate::calc) fn ailment_threshold(b: &mut Breakdowns, values: &AilmentThreshold) {
+    let source = if values.chaos_inoculation {
+        "Life before Chaos Inoculation"
+    } else {
+        "Life"
+    };
+    let mut lines = vec![format!("{} ^8(base from {source})", g(values.from_life))];
+    if ne(values.other_base, 0.0) {
+        let sign = if values.other_base > 0.0 { "+" } else { "" };
+        lines.push(format!(
+            "{sign}{} ^8(from other modifiers)",
+            g(values.other_base)
+        ));
+    }
+    if let Some(line) = values.pool_bonus.line() {
+        lines.push(line);
+    }
+    if ne(values.inc, 1.0) {
+        lines.push(format!("x {} ^8(increased/reduced)", f(values.inc, 2)));
+    }
+    if ne(values.more, 1.0) {
+        lines.push(format!("x {} ^8(more/less)", f(values.more, 2)));
+    }
+    lines.push(format!("= {}", f(values.total, 2)));
+    b.set("AilmentThreshold", lines);
+}
 
 /// The base of the stun threshold.
 pub(in crate::calc) struct ThresholdBase {
     pub value: f64,
     /// The pool that the base comes from, such as `Life`.
     pub source: String,
+    pub pool_bonus: ThresholdPoolBonus,
 }
 
-/// `breakdown.StunThreshold` and `breakdown.StunAvoidChance` (`CalcDefence.lua:2747-2768`).
+/// `breakdown.StunThreshold` and `breakdown.StunAvoidChance` (`CalcDefence.lua:2835-2856`).
 /// `inc` and `more` are the multipliers of the threshold.
 pub(in crate::calc) fn threshold(
     b: &mut Breakdowns,
@@ -30,6 +92,9 @@ pub(in crate::calc) fn threshold(
         if value > 0.0 {
             lines.push(format!("+ {} ^8(base from {source})", d(value)));
         }
+    }
+    if let Some(line) = base.pool_bonus.line() {
+        lines.push(line);
     }
     if ne(inc, 1.0) {
         lines.push(format!("* {} ^8(increased threshold)", f(inc, 2)));

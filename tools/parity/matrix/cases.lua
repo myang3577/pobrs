@@ -202,6 +202,9 @@ function cases.new(game, bases, catalog, slot_ids)
 						extra["Weapon 2"] = ""
 					end
 					placements[#placements + 1] = { base = "melee", set = with(set, extra) }
+				elseif catalog.shields[type] then
+					local shield = base_build.item(slot_ids["Weapon 2"], catalog.shields[type])
+					placements[#placements + 1] = { base = "melee", set = with(set, { ["Weapon 2"] = shield }) }
 				end
 			end
 			return placements

@@ -4,9 +4,6 @@
 
 use std::error::Error;
 
-use pob_core::Game;
-use pob_data_gen::tree::orbit_radii;
-
 use super::atlas::{Drawn, Layer};
 use crate::draw::DrawList;
 use crate::draw::items::DrawItem;
@@ -171,7 +168,7 @@ fn cuts_straight_and_orbit_connectors_from_the_one_atlas_image() -> TestResult {
     let found = connectors(&drawn.items);
     assert!(found.iter().any(|&(_, _, orbit)| orbit));
     assert!(found.iter().any(|&(_, _, orbit)| !orbit));
-    let radii = orbit_radii(Game::Poe2);
+    let radii = poe2_atlas_tree()?.tree.orbits().radii();
     for (image, source, orbit) in found {
         assert_eq!(image, normal);
         if orbit {

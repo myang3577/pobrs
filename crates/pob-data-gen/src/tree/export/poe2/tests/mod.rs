@@ -25,6 +25,7 @@ fn exports_quest_switch_overrides_weapon_set_and_recipe_from_game_files() -> Res
     // Quest reward node gets quest_reward, free_allocate, UIImage icon, and Bonus overlay.
     let quest = tree.node(300).ok_or("quest")?;
     assert!(quest.quest_reward);
+    assert!(!quest.quest_flag);
     assert!(quest.free_allocate);
     assert_eq!(quest.icon.as_deref(), Some("art/textures/bonusicon.dds"));
     assert_eq!(
@@ -68,6 +69,7 @@ fn exports_quest_switch_overrides_weapon_set_and_recipe_from_game_files() -> Res
     let mastery = tree.node(404).ok_or("mastery")?;
     assert!(mastery.apply_to_armour);
     assert!(mastery.only_weapon_set);
+    assert!(mastery.quest_flag);
     assert!(mastery.hide_connection);
     assert!(mastery.free_allocate);
     assert_eq!(mastery.stats, ["Grants 1 Passive Skill Point"]);

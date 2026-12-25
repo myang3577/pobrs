@@ -2,7 +2,6 @@
 //! connection orbits, the sub-tree backgrounds, and the nodes that the pointer passes through.
 
 use pob_core::Game;
-use pob_data_gen::tree::orbit_radius;
 
 use super::TestResult;
 use crate::layout::{NodeStyle, TreeGraph, TreeKind};
@@ -81,7 +80,7 @@ fn draws_connection_orbits_as_arcs_through_both_ends() -> TestResult {
             };
             if let Some(arc) = edge.arc {
                 curved += 1;
-                let radius = orbit_radius(Game::Poe2, orbit.unsigned_abs());
+                let radius = tree.tree.orbits().radius(orbit.unsigned_abs());
                 assert!((arc.radius - radius).abs() < TOLERANCE);
                 assert!((from.distance(arc.center) - radius).abs() < TOLERANCE);
                 assert!((to.distance(arc.center) - radius).abs() < TOLERANCE);

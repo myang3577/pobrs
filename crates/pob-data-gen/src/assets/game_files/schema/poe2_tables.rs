@@ -123,6 +123,7 @@ pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
     ),
     ("EssenceTargetItemCategories", &["ItemClasses"]),
     ("Essences", &["BaseItemType"]),
+    ("FlatPhysicalDamageValues", &["Level", "MinPhys", "MaxPhys"]),
     ("Flasks", &["BaseItemType"]),
     ("FlavourText", &["Id", "Text"]),
     ("GameConstants", &["Id", "Value", "Divisor"]),

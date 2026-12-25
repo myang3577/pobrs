@@ -276,3 +276,49 @@ fn gem_color_reads_exported_skill_color_instead_of_attribute_weights() -> Result
     assert_eq!(gem_spec_color(&game_data.data, &spec), Some("dex"));
     Ok(())
 }
+
+#[test]
+fn the_game_id_finds_a_gem_that_has_a_new_name_and_skill() -> Result<(), Failure> {
+    let mut game_data = game_data(Game::Poe2)?;
+    let mut acidic = gem("Acidic Concoction", false, [0, 100, 0], 20);
+    acidic["game_id"] = json!("Game/PoisonousConcoction");
+    acidic["granted_effect_id"] = json!("AcidicConcoctionPlayer");
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "gems": [acidic],
+        "skills": [skill("AcidicConcoctionPlayer", 0)],
+    })))?;
+    let spec = GemSpec {
+        name_spec: "Poisonous Concoction".to_owned(),
+        gem_id: Some("Game/PoisonousConcoction".to_owned()),
+        skill_id: Some("PoisonousConcoctionPlayer".to_owned()),
+        ..GemSpec::default()
+    };
+    let found = gem_skill(&game_data.data, &spec).map(|skill| skill.id.as_str());
+    assert_eq!(found, Some("AcidicConcoctionPlayer"));
+    Ok(())
+}
+
+#[test]
+fn the_skill_selects_between_a_gem_id_and_the_same_game_id_of_another_gem() -> Result<(), Failure> {
+    let mut game_data = game_data(Game::Poe2)?;
+    let mut siege = gem("Siege Ballista", false, [0, 100, 0], 20);
+    siege["game_id"] = json!("Gems/Artillery Ballistafalse");
+    let mut artillery = gem("Artillery Ballista", false, [0, 100, 0], 20);
+    artillery["game_id"] = json!("Gems/Ripwire Ballista");
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "gems": [artillery, siege],
+        "skills": [skill("Artillery BallistaId", 0), skill("Siege BallistaId", 0)],
+    })))?;
+    for name in ["Artillery Ballista", "Siege Ballista"] {
+        let pick = GemPick {
+            name,
+            gem_id: Some("Gems/Artillery Ballistafalse"),
+            skill_id: Some(&format!("{name}Id")),
+        };
+        let found = picked_gem(&game_data.data, &pick).map(|gem| gem.name.as_str());
+        assert_eq!(found, Some(name));
+    }
+    Ok(())
+}

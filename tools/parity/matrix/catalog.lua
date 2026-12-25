@@ -31,6 +31,7 @@ function catalog.load(bases)
 			options = options.all(),
 			passives = passives.all(),
 			runes = items.runes(),
+			shields = gems.shields(),
 			uniques = items.uniques(),
 			weapons = gems.weapons(),
 		})

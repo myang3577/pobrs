@@ -194,6 +194,8 @@ pub(in crate::calc) struct Mitigation {
     pub uses_resist: bool,
     /// Whether penetration and ignoring cannot change the resistance (`CannotElePenIgnore`).
     pub cannot_pen_ignore: bool,
+    /// Whether non-negative elemental resistance is ignored (`IgnoreNonNegativeEleRes`).
+    pub ignore_non_negative_ele_res: bool,
     /// Chance to invert the resistance, from 0 to 1.
     pub invert: f64,
     /// Resistance of a hit that does not invert it, after penetration.
@@ -289,6 +291,7 @@ pub(in crate::calc) fn mitigation_parts(
         taken_more,
         uses_resist,
         cannot_pen_ignore: full_resist,
+        ignore_non_negative_ele_res: ignore,
         invert,
         normal,
         inverted,

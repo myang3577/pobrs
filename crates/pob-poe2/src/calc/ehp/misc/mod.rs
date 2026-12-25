@@ -1,9 +1,12 @@
 //! Damage reduction, avoidance, and threshold outputs (`CalcDefence.lua:1908-2100`, `2740-2775`).
 
-use pob_core::breakdown::lua_format::{ne, num};
+mod thresholds;
+
+use pob_core::breakdown::lua_format::ne;
 use pob_core::breakdown::offense;
 use pob_core::mod_db::{ModStore, ModType};
 
+pub(super) use self::thresholds::stun_avoid_chance;
 use super::super::breakdown::calcs::defense as calcs;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
@@ -133,44 +136,6 @@ fn status_immunities(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-fn stun_threshold(env: &Env, out: &mut CalcOutput) {
-    let life = number(out, "Life");
-    let es = number(out, "EnergyShield");
-    let percent = |name: &str| sum(env, &[name]);
-    let (mut base, mut source) = if flag(env, "StunThresholdBasedOnEnergyShieldInsteadOfLife") {
-        let mult = percent("StunThresholdEnergyShieldPercent");
-        (
-            es * mult / 100.0,
-            format!("{}% of Energy Shield", num(mult)),
-        )
-    } else if flag(env, "StunThresholdBasedOnManaInsteadOfLife") {
-        let mult = percent("StunThresholdManaPercent");
-        let base = number(out, "Mana") * mult / 100.0;
-        (base, format!("{}% of Mana", num(mult)))
-    } else if flag(env, "ChaosInoculation") {
-        let source = "Life before Chaos Inoculation";
-        (sum(env, &["Life"]), source.to_owned())
-    } else {
-        (life, "Life".to_owned())
-    };
-    if flag(env, "AddESToStunThreshold") {
-        let mult = percent("ESToStunThresholdPercent");
-        base += es * mult / 100.0;
-        source = format!("{source} and {}% of Energy Shield", num(mult));
-    }
-    let inc = 1.0 + env.db.sum(ModType::Inc, &["StunThreshold"], &cfg()) / 100.0;
-    let more = env.db.more(&["StunThreshold"], &cfg());
-    let total = (base + sum(env, &["StunThreshold"])) * inc * more;
-    out.set("StunThreshold", total);
-    if let Some(b) = out.breakdown() {
-        let base = calcs::stun::ThresholdBase {
-            value: base,
-            source,
-        };
-        calcs::stun::threshold(b, &env.db, &base, (inc, more, total));
-    }
-}
-
 /// Effect of Blind on the enemy (`CalcDefence.lua:1940`).
 fn blind_effect(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
@@ -190,11 +155,8 @@ pub(in crate::calc) fn emit_misc_defense(env: &Env, out: &mut CalcOutput) {
     damage_reduction(env, out);
     avoidance(env, out);
     blind_effect(env, out);
-    out.set(
-        "AilmentThreshold",
-        env.db.combine(&["AilmentThreshold"], &cfg()),
-    );
-    stun_threshold(env, out);
+    thresholds::ailment_threshold(env, out);
+    thresholds::stun_threshold(env, out);
     effects_on_self(env, out);
     limits_and_radii(env, out);
     lowest_values(env, out);
@@ -410,132 +372,5 @@ fn limits_and_radii(env: &Env, out: &mut CalcOutput) {
     out.set("EnemyMarkLimit", sum(env, &["EnemyMarkLimit"]));
     for key in ["Presence", "Surrounded"] {
         calc_buff_radius(env, out, key);
-    }
-}
-
-/// Writes `StunAvoidChance`: energy shield above the total hit taken halves the stun chance.
-pub(super) fn stun_avoid_chance(env: &Env, out: &mut CalcOutput, total_taken_hit: f64) {
-    let mut not_avoided = if flag(env, "StunImmune") {
-        0.0
-    } else {
-        100.0 - sum(env, &["AvoidStun"]).min(100.0)
-    };
-    if number(out, "EnergyShield") > total_taken_hit && !flag(env, "EnergyShieldProtectsMana") {
-        not_avoided *= 0.5;
-    }
-    out.set("StunAvoidChance", 100.0 - not_avoided);
-    out.set(
-        "InterruptStunAvoidChance",
-        sum(env, &["AvoidInterruptStun"]).min(100.0),
-    );
-    self_stun_chance(env, out, not_avoided);
-    stun_durations(env, out, 100.0 - not_avoided >= 100.0);
-}
-
-fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
-    let thresh = number(out, "StunThreshold");
-    let cat = env.config.text("enemyDamageType").unwrap_or("Average");
-    let mut eff_dmg = number(out, "totalTakenHit") + number(out, "PhysicalTakenHit") * 0.25;
-    let phys_mult = env.misc.physical_stun_mult;
-    let melee_mult = env.misc.melee_stun_mult;
-    if cat == "Average" {
-        eff_dmg *= phys_mult;
-    } else {
-        eff_dmg *= phys_mult * (1.0 + melee_mult * 3.0) / 4.0;
-    }
-    let base_mult = env.misc.stun_base_mult;
-    let min_needed = env.misc.min_stun_chance_needed;
-    // A threshold of zero makes every hit stun.
-    let base_chance = (base_mult * eff_dmg / thresh.max(0.0)).min(100.0);
-    let self_stun = if base_chance >= min_needed {
-        base_chance * not_avoided / 100.0
-    } else {
-        0.0
-    };
-    out.set("SelfStunChance", self_stun);
-    if let Some(b) = out.breakdown() {
-        let stun = pob_core::breakdown::defense::SelfStun {
-            base_mult,
-            damage: eff_dmg,
-            threshold: thresh,
-            base_chance,
-            min_chance: min_needed,
-            stuns_at_min: true,
-            not_avoid: not_avoided,
-            chance: self_stun,
-        };
-        pob_core::breakdown::defense::self_stun(b, &stun);
-    }
-}
-
-/// `StunDuration` and `BlockDuration` (`CalcDefence.lua:2800-2815`).
-fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
-    let durations = (!immune).then(|| {
-        let tick = env.misc.server_tick_rate;
-        let base = if env.is_minion {
-            let own = env.db.override_val(&["StunDuration"], &cfg());
-            own.and_then(|value| value.as_number())
-                .unwrap_or(env.misc.minion_base_stun_duration)
-        } else {
-            env.misc.stun_base_duration
-        };
-        let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
-        let duration = inc(&["StunDuration"]);
-        let ticks = |recovery: f64| {
-            if recovery > 0.0 {
-                (base * duration / recovery * tick).ceil() / tick
-            } else {
-                f64::INFINITY
-            }
-        };
-        let stun_recovery = inc(&["StunRecovery"]);
-        let block_recovery = inc(&["StunRecovery", "BlockRecovery"]);
-        calcs::stun::Durations {
-            base,
-            duration,
-            stun_recovery,
-            block_recovery,
-            stun: ticks(stun_recovery),
-            block: ticks(block_recovery),
-        }
-    });
-    out.set("StunDuration", durations.as_ref().map_or(0.0, |d| d.stun));
-    out.set("BlockDuration", durations.as_ref().map_or(0.0, |d| d.block));
-    if let Some(b) = out.breakdown() {
-        calcs::stun::durations(b, durations.as_ref());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{CalcOutput, Env, self_stun_chance};
-    use pob_core::breakdown::Breakdowns;
-
-    /// A chance equal to `MinStunChanceNeeded` stuns: 200% x 100 damage / 1000 threshold = 20%.
-    #[test]
-    fn a_chance_at_the_minimum_stuns() -> Result<(), String> {
-        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
-        let parser = crate::mod_parser::ModParser::empty();
-        let env = Env::new(&constants, &parser);
-        let mut out = CalcOutput {
-            breakdowns: Some(Breakdowns::default()),
-            ..CalcOutput::default()
-        };
-        out.set("StunThreshold", 1000.0);
-        out.set("totalTakenHit", 100.0);
-        self_stun_chance(&env, &mut out, 50.0);
-        assert_eq!(out.number("SelfStunChance"), Some(10.0));
-        out.set("StunThreshold", 1001.0);
-        self_stun_chance(&env, &mut out, 50.0);
-        assert_eq!(out.number("SelfStunChance"), Some(0.0));
-        let lines = out
-            .breakdowns
-            .as_ref()
-            .map(|b| b.lines_of("SelfStunChance"));
-        assert_eq!(
-            lines.and_then(<[String]>::last).map(String::as_str),
-            Some("Stun Chance has to be at least 20% to stun.")
-        );
-        Ok(())
     }
 }

@@ -46,6 +46,10 @@ fn calculate(set_2_first: bool) -> Result<CalcOutput, String> {
         }
     }
     skills.push(crate::common::fire_spell("OtherTest", 10.0, 10.0));
+    data["gems"]
+        .as_array_mut()
+        .ok_or("expected gems")?
+        .push(crate::common::active_gem("CastTest", &["spell"]));
     data["bases"] = json!([weapon_base("Test Wand", "Wand", 5.0, 5.0, 1.0, None)]);
     let set_1 = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true" set1="true" set2="false"><Gem nameSpec="OtherTest" skillId="OtherTest" level="1" enabled="true"/></Skill>"#;
     let set_2 = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true" set1="false" set2="true"><Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/><Gem nameSpec="SupportLivingTest" skillId="SupportLivingTest" level="1" enabled="true"/></Skill>"#;

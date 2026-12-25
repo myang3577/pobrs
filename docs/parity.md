@@ -146,8 +146,8 @@ upstream save differs and is not in the ledger.
 
 ## Current Status
 
-Scores of the 120-build corpus in `pobrs-parity` at
-`53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2`. The counts are output keys. "Client data" keys follow
+Scores of the 121-build corpus in `pobrs-parity` at
+`aa43cd6b04ae1205e3a38dbe1e932b8cfe3e1c0d`. The counts are output keys. "Client data" keys follow
 the game client and differ from upstream (see [Ledger](#ledger)). Run the following command to
 reproduce the scores:
 
@@ -158,9 +158,9 @@ pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parit
 | Corpus               | Builds |  Exact | In tolerance | Mismatched | Client data |
 | -------------------- | -----: | -----: | -----------: | ---------: | ----------: |
 | `poe1-synthetic`     |     17 | 10,872 |          136 |          0 |           0 |
-| `poe2-synthetic`     |     64 | 45,593 |        1,034 |          0 |          82 |
+| `poe2-synthetic`     |     65 | 46,106 |        1,051 |          0 |          83 |
 | `poe1` (real builds) |     19 | 13,479 |          327 |          0 |           0 |
-| `poe2` (real builds) |     20 | 15,774 |          298 |          0 |          37 |
+| `poe2` (real builds) |     20 | 15,640 |          313 |          0 |          37 |
 
 ## Effect Matrix
 
@@ -305,7 +305,7 @@ the ledgered failures.
 poe1/mods/#% increased Damage
 # Client data: Mods.Stat1Value overrides upstream Data/ModItem.lua:1234. Keys: Life, Minion.Life
 poe2/mods/Added Life
-# Client data: GameConstants.TrapBaseLimit overrides upstream Modules/CalcSetup.lua:1000
+# Client data: GameConstants.TrapBaseLimit overrides upstream Modules/CalcSetup.lua:1021
 poe2/output/ActiveTrapLimit
 ```
 
@@ -365,13 +365,13 @@ passes.
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,342 |    2 |            0 |         0 |
 | poe1 | All       | 9,167 | 9,126 |   20 |           21 |     4,409 |
-| poe2 | `bases`   | 2,571 | 2,570 |    1 |            0 |        25 |
-| poe2 | `config`  |   268 |   256 |    0 |           12 |       356 |
-| poe2 | `mods`    | 2,618 | 2,618 |    0 |            0 |     2,194 |
-| poe2 | `skills`  | 1,620 | 1,619 |    1 |            0 |         8 |
-| poe2 | `tree`    |   292 |   281 |   11 |            0 |       200 |
-| poe2 | `uniques` |   494 |   493 |    1 |            0 |        13 |
-| poe2 | All       | 7,863 | 7,837 |   14 |           12 |     2,796 |
+| poe2 | `bases`   | 2,601 | 2,601 |    0 |            0 |        38 |
+| poe2 | `config`  |   270 |   257 |    0 |           13 |       357 |
+| poe2 | `mods`    | 2,634 | 2,634 |    0 |            0 |     2,212 |
+| poe2 | `skills`  | 1,624 | 1,622 |    2 |            0 |         7 |
+| poe2 | `tree`    |   293 |   281 |   12 |            0 |       198 |
+| poe2 | `uniques` |   494 |   494 |    0 |            0 |        13 |
+| poe2 | All       | 7,916 | 7,889 |   14 |           13 |     2,825 |
 
 ## Variations
 
@@ -429,7 +429,7 @@ each base and each case in a new process, as the matrix capture does. The captur
 case stops upstream. Capture the matrix first, because a variation can have a matrix case as base.
 
 Do not add a case where two items disable each other, such as two rings with "Can't use other
-Rings". Upstream disables the first key of `pairs(itemDisablers)` (`CalcSetup.lua:997-1015`), and
+Rings". Upstream disables the first key of `pairs(itemDisablers)` (`CalcSetup.lua:1466-1483`), and
 the LuaJIT order of string keys changes between processes, so the golden of such a case is random.
 
 Failing variations go in the same ledger as the matrix, in `<game>/variations/<kind>.txt`, with the
@@ -450,26 +450,27 @@ the engine does not emit.
 | poe1 | All        | 1,756 | 1,732 |    0 |           24 |
 | poe2 | `config`   |    35 |    30 |    1 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   392 |   352 |   40 |            0 |
+| poe2 | `granted`  |   395 |   354 |   41 |            0 |
 | poe2 | `items`    |   650 |   627 |    6 |           17 |
 | poe2 | `party`    |     6 |     6 |    0 |            0 |
-| poe2 | `skills`   |   620 |   511 |   73 |           36 |
-| poe2 | All        | 1,710 | 1,533 |  120 |           57 |
+| poe2 | `skills`   |   620 |   580 |    3 |           37 |
+| poe2 | All        | 1,713 | 1,604 |   51 |           58 |
 
 ### Ledger Entries
 
-`crates/pob-parity/ledger/` has 167 entries, each with a reason. 129 PoE 2 entries come from an
+`crates/pob-parity/ledger/` has 97 entries, each with a reason. 59 PoE 2 entries come from an
 upstream bug at the pinned commit or a first-calculation quirk of upstream. PoE 1 has none of them.
 The other 38 are [client data](#ledger-entries-of-client-data).
 
 | Upstream bug                                                                                                                                                                                                                                                                                           | Entries |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
-| Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                                                                             |      75 |
-| `PassiveTree.lua` puts the lines and mods of every option of a multiple-choice node into the node for display, and `PassiveSpec.lua` processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options (including Infernal Covenant). |      47 |
+| `PassiveTree.lua` puts the lines and mods of every option of a multiple-choice node into the node for display, and `PassiveSpec.lua` processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options (including Infernal Covenant). |      50 |
+| Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                                                                             |       2 |
 | Living Lightning gets its `BaseFlag` tag from the first granted effect of its gem, which has no base flags, so upstream does not apply "+2 to Limit" of temporary minion skills (Expendable Army) to it.                                                                                               |       2 |
-| `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask` (also Cradle of Blood).                                                                                                                                                               |       2 |
 | `ModParser.lua` writes `SupportedGemProperty` without `keyOfScaledMod`, so upstream adds the amulet mod again without scaling and counts Carnage Heart's "+4 to Level of Enfeeble Skills" twice.                                                                                                       |       1 |
 | Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last`), and the `MainHand` table, whose missing values come only from failing cases.                                                                                                                |       2 |
+| `Export/Scripts/minions.lua` writes the attack speed of Raging Spirits without its value.                                                                                                                                                                                                              |       1 |
+| `ModParser.lua` does not parse "Non-Instant Skills with Cooldowns have +1 Cooldown use" (Expert Planning).                                                                                                                                                                                             |       1 |
 
 ### Ledger Entries of Client Data
 

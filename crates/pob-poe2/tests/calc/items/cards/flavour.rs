@@ -23,7 +23,7 @@ fn bundle() -> Result<GameDataBundle, String> {
             plain_base("Sapphire", "Jewel", &["jewel"]),
             plain_base("Combat Arm", "Transcendent Limb", &[]),
             plain_base("Rusted Cuirass", "Body Armour", &[]),
-            weapon_base("Ashen Staff", "Staff", 10.0, 10.0, 1.4, None),
+            weapon_base("Ashen Staff", "Quarterstaff", 10.0, 10.0, 1.4, None),
             weapon_base("Rusted Spear", "Spear", 10.0, 5.0, 1.5, None),
         ],
         "flavour_text": [

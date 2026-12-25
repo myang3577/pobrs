@@ -86,8 +86,11 @@ special_lines! {
         "increases and reductions to light radius also apply to accuracy" => [
             flag("LightRadiusAppliesToAccuracy"),
         ],
-        "increases and reductions to light radius also apply to area of effect at 50%% of their value" => [
-            flag("LightRadiusAppliesToAreaOfEffect"),
+        "increases and reductions to light radius also apply to area of effect at (%d+)%% of their value" => [
+            base("LightRadiusAppliesToAreaOfEffect", c.num(1)),
+        ],
+        "increases and reductions to light radius also apply to ignite magnitude" => [
+            flag("LightRadiusAppliesToIgniteMagnitude"),
         ],
         "increases and reductions to light radius also apply to damage" => [
             flag("LightRadiusAppliesToDamage"),

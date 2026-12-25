@@ -233,6 +233,7 @@ fn perform<'a>(
     let (skill_mods, skill_cfg) = offense::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
     config::apply_enemy_modifiers(&mut env);
+    config::abyssal_wasting::apply_conditions(&mut env, &skill_cfg);
     let mut out = CalcOutput {
         breakdowns: breakdowns.then(Default::default),
         ..CalcOutput::default()
@@ -254,6 +255,7 @@ fn perform<'a>(
     }
     config::calculate_charges(&mut env, &skill_cfg, &mut out, false);
     buffs::apply_self_curses(&mut env, data, constants);
+    config::abyssal_wasting::apply_granted_modifiers(&mut env, &skill_cfg);
     defense::calculate(
         &mut env,
         doc,

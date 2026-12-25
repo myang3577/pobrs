@@ -24,6 +24,11 @@
     "can_have_influence": true,
     "class_names": ["Bows"]
   },
+  "Buckler": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Bucklers"]
+  },
   "Charm": {
     "can_be_corrupted": true,
     "can_have_influence": false,
@@ -33,6 +38,11 @@
     "can_be_corrupted": true,
     "can_have_influence": true,
     "class_names": ["Claws"]
+  },
+  "Crest Shield": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Crest Shields"]
   },
   "Crossbow": {
     "can_be_corrupted": true,
@@ -99,6 +109,11 @@
     "can_have_influence": false,
     "class_names": ["Coin"]
   },
+  "Quarterstaff": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Quarterstaves"]
+  },
   "Quiver": {
     "can_be_corrupted": true,
     "can_have_influence": true,
@@ -114,11 +129,6 @@
     "can_have_influence": true,
     "class_names": ["Sceptres"]
   },
-  "Shield": {
-    "can_be_corrupted": true,
-    "can_have_influence": true,
-    "class_names": ["Bucklers", "Crest Shields", "Targes", "Tower Shields"]
-  },
   "Spear": {
     "can_be_corrupted": true,
     "can_have_influence": true,
@@ -127,12 +137,22 @@
   "Staff": {
     "can_be_corrupted": true,
     "can_have_influence": true,
-    "class_names": ["Quarterstaves", "Staves"]
+    "class_names": ["Staves"]
   },
   "Talisman": {
     "can_be_corrupted": true,
     "can_have_influence": true,
     "class_names": ["Talismans"]
+  },
+  "Targe": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Targes"]
+  },
+  "Tower Shield": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Tower Shields"]
   },
   "Transcendent Limb": {
     "can_be_corrupted": false,

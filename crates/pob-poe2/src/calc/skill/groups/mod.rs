@@ -1,13 +1,12 @@
 //! Socket groups of the skills that items and passives grant (`CalcSetup.lua:1890-2140`).
 
 mod build_groups;
-mod equipment_grants;
 #[cfg(test)]
 mod equipment_grants_tests;
 #[cfg(test)]
 mod equipment_legacy_tests;
 mod explode;
-mod item_skills;
+mod items;
 mod list;
 mod slot_supports;
 #[cfg(test)]
@@ -29,8 +28,11 @@ pub(in crate::calc) use self::build_groups::{
     with_changed_gems, with_granted_groups_of, with_main_group_in_list,
 };
 pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
-pub(in crate::calc) use self::item_skills::resolve_byrnabas_storm_caster;
-use self::item_skills::{ItemSkill, SlotItems, source_key};
+use self::items::{ItemSkill, SlotItems, source_key};
+pub(in crate::calc) use self::items::{
+    apply_default_curse_stats, group_source_item_id, is_default_item_curse,
+    resolve_byrnabas_storm_caster,
+};
 use self::list::GrantedGroups;
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::with_thorns;

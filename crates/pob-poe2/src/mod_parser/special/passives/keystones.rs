@@ -7,7 +7,8 @@ use crate::mod_parser::modifiers::{
 };
 use crate::mod_parser::special::captured::armor_from_strength_requirements;
 use crate::mod_parser::tags::{
-    TagFields, any_condition, at_least, condition, multiplier, per_stat, percent_stat, skill_type,
+    TagFields, any_condition, at_least, condition, enemy_condition, multiplier, per_stat,
+    percent_stat, skill_type,
 };
 
 special_lines! {
@@ -84,6 +85,9 @@ special_lines! {
             more("SpellBlockChance", -30.0),
         ],
         "(%d+)%% global chance to blind enemies on hit" => [base("BlindChance", c.num(1))],
+        "blind chilled enemies on hit" => [
+            enemy(&flag("Condition:Blinded")).with_tag(enemy_condition("Chilled")),
+        ],
         "(%d+)%% increased blind effect" => [enemy(&inc("BlindEffect", c.num(1)))],
         "(%d+)%% increased effect of blind from melee weapons" => [
             enemy(&inc("BlindEffect", c.num(1))),
@@ -299,6 +303,9 @@ special_lines! {
         "critical hits inflict scorch, brittle and sapped" => [flag("CritAlwaysAltAilments")],
         "you take (%d+)%% of damage from blocked hits" => [base("BlockEffect", c.num(1))],
         "ignore attribute requirements" => [flag("IgnoreAttributeRequirements")],
+        "ignore strength requirements of main hand weapon" => [
+            flag("IgnoreMainHandStrRequirement"),
+        ],
         "gain no inherent bonuses from attributes" => [flag("NoAttributeBonuses")],
         "gain no inherent bonuses from strength" => [flag("NoStrengthAttributeBonuses")],
         "gain no inherent bonuses from dexterity" => [flag("NoDexterityAttributeBonuses")],
@@ -467,19 +474,6 @@ special_lines! {
         ],
         "(%a+) skills convert (%d+)%% of (%a+) damage to (%a+) damage" => [
             base(&format!("{}DamageConvertTo{}", capitalize(c.text(3)), capitalize(c.text(4))), c.num(2))
-                .with_tag(skill_type(&capitalize(c.text(1)))),
-        ],
-        "(%a+) damage from (%a+) spells contributes to flammability and ignite magnitudes" => [
-            flag(&format!("{}CanIgnite", capitalize(c.text(1))))
-                .with_tag(skill_type("Spell"))
-                .with_tag(skill_type(&capitalize(c.text(2)))),
-        ],
-        "ignite inflicted with (%a+) spells deals chaos damage instead of fire damage" => [
-            flag("IgniteToChaos")
-                .with_tag(skill_type("Spell"))
-                .with_tag(skill_type(&capitalize(c.text(1)))),
-            skill_data("IgniteToChaos", true.into())
-                .with_tag(skill_type("Spell"))
                 .with_tag(skill_type(&capitalize(c.text(1)))),
         ],
         "chaos incarnate" => [

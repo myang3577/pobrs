@@ -120,7 +120,7 @@ fn poe2_weapon_flags_fill_the_weapon_mask() {
     assert_eq!(ModFlags::POE2_WEAPON_2H.bits(), 0x8_0000_0000);
     // Upstream `WeaponMask` has no Warstaff or Trap bit.
     assert!(ModFlags::POE2_WEAPON_MASK.contains(types));
-    assert!(!ModFlags::POE2_WEAPON_MASK.intersects(ModFlags::WARSTAFF));
+    assert!(!ModFlags::POE2_WEAPON_MASK.intersects(ModFlags::QUARTERSTAFF));
     assert!(!ModFlags::POE2_WEAPON_MASK.intersects(ModFlags::TRAP));
     assert!(ModFlags::POE2_WEAPON_MASK.contains(classes));
 }

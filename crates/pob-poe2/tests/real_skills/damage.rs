@@ -142,3 +142,19 @@ fn a_disabled_damage_type_lists_the_modifiers_that_disable_it() -> Result<(), St
     assert_eq!(names, ["DealNoPhysical"]);
     Ok(())
 }
+
+#[test]
+fn global_conversion_stacks_on_skill_conversion_to_the_same_type() -> Result<(), String> {
+    let out = Build::new(&[Group::new(&[("ExsanguinatePlayer", 20)])])
+        .custom_mods(&[
+            "20% of Exsanguinate and Reap Physical Damage Converted to Fire Damage",
+            "75% of Damage Converted to Fire Damage",
+        ])
+        .calculate()?;
+    // Skill conversion moves 20% of Physical to Fire, then global conversion moves 75% of the
+    // remaining 80% to Fire: 80% Fire and 20% Physical.
+    let phys_min = num(&out, "PhysicalMinBase")?;
+    assert!(phys_min > 0.0);
+    near(num(&out, "FireSummedMinBase")?, phys_min * 0.8)?;
+    near(num(&out, "PhysicalSummedMinBase")?, phys_min * 0.2)
+}

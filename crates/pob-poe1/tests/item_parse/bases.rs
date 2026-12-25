@@ -13,6 +13,7 @@ fn def(name: &str, item_type: &str) -> BaseItemDef {
         item_type: item_type.to_owned(),
         sub_type: None,
         socket_limit: Some(6),
+        jewel_socket_limit: None,
         tags: Vec::new(),
         influence_tags: BTreeMap::new(),
         implicit: None,

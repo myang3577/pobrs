@@ -240,22 +240,21 @@ fn build_weapon_types(source: &str, bases: &[Value]) -> Result<Value, String> {
 #[test]
 fn a_weapon_type_takes_its_hands_from_the_tags_of_its_bases() -> Result<(), String> {
     let source = r#"
-        "Staff" = { flag = "Staff", melee = true, label = "Quarterstaff" }
-        "Warstaff" = { flag = "Warstaff", melee = true }
+        "Staff" = { flag = "Staff", melee = false }
+        "Quarterstaff" = { flag = "Quarterstaff", melee = true }
     "#;
-    let mut warstaff = weapon_base("Long Quarterstaff", "Staff", &["twohand"], true);
-    warstaff["sub_type"] = json!("Warstaff");
+    let quarterstaff = weapon_base("Long Quarterstaff", "Quarterstaff", &["twohand"], true);
     let caster = weapon_base("Ashen Staff", "Staff", &["twohand", "staff"], false);
     assert_eq!(
-        build_weapon_types(source, &[warstaff.clone(), caster])?,
+        build_weapon_types(source, &[quarterstaff.clone(), caster.clone()])?,
         json!({
-            "Staff": { "flag": "Staff", "one_hand": false, "melee": true, "label": "Quarterstaff" },
-            "Warstaff": { "flag": "Warstaff", "one_hand": false, "melee": true, "label": null },
+            "Staff": { "flag": "Staff", "one_hand": false, "melee": false, "label": null },
+            "Quarterstaff": { "flag": "Quarterstaff", "one_hand": false, "melee": true, "label": null },
         })
     );
     let one_hand = weapon_base("Odd Staff", "Staff", &["onehand"], true);
     assert_eq!(
-        build_weapon_types(source, &[warstaff, one_hand]),
+        build_weapon_types(source, &[quarterstaff, caster, one_hand]),
         Err("the bases of the weapon type Staff differ in hands".to_owned())
     );
     Ok(())

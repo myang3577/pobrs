@@ -4,6 +4,7 @@
 //! manifest.
 
 use pob_core::Game;
+use pob_data_gen::game_data::SHIELD_TYPES;
 
 use super::ItemArtRarity;
 use crate::views::items::BuildItemView;
@@ -244,7 +245,7 @@ fn slot_type_icon(name: &str) -> Option<&'static str> {
         "Jewel" => "icon_jewel",
         "Quiver" => "icon_quiver",
         "Ring" => "icon_ring",
-        "Shield" => "icon_shield",
+        shield if SHIELD_TYPES.contains(&shield) => "icon_shield",
         _ => return None,
     })
 }

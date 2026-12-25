@@ -7,7 +7,15 @@ use super::{Build, Group, num, real_data};
 
 /// Fire Trap with the extra modifiers `mods`, with the skill `id` of the gem as main skill.
 fn fire_trap(id: &str, mods: &[&str]) -> Result<CalcResult, String> {
-    let group = Group::new(&[("Fire Trap", 20)]);
+    trap_group(id, &[("Fire Trap", 20)], mods)
+}
+
+fn trap_group(
+    id: &str,
+    gems: &'static [(&'static str, u32)],
+    mods: &[&str],
+) -> Result<CalcResult, String> {
+    let group = Group::new(gems);
     let data = &real_data()?.data;
     let xml = format!(
         r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="1"/>
@@ -45,9 +53,25 @@ fn increased_trap_damage_applies_to_the_damage_of_a_thrown_trap() -> Result<(), 
     let base = damage(&[])?;
     assert!(base > 0.0);
     let doubled = damage(&["100% increased Trap Damage"])?;
+    // The damage of each hit is rounded.
     assert!(
-        (doubled - base * 2.0).abs() <= base * 0.01,
+        (doubled - base * 2.0).abs() <= base * 0.02,
         "{doubled} {base}"
+    );
+    Ok(())
+}
+
+#[test]
+fn multitrap_lowers_the_damage_of_the_supported_trap() -> Result<(), String> {
+    let damage = |gems: &'static [(&'static str, u32)]| {
+        num(&trap_group("FireTrapPlayer", gems, &[])?, "AverageDamage")
+    };
+    let base = damage(&[("Fire Trap", 20)])?;
+    let supported = damage(&[("Fire Trap", 20), ("Multitrap", 1)])?;
+    // The damage of each hit is rounded.
+    assert!(
+        (supported - base * 0.8).abs() <= base * 0.02,
+        "{supported} {base}"
     );
     Ok(())
 }

@@ -5,6 +5,7 @@ use pob_core::build_xml::BuildDocument;
 
 use std::sync::Arc;
 
+use super::pool::misplaced_flask_slots;
 use super::{active_item_set_mut, active_item_set_ref};
 use crate::{BuildState, UnifiedCalcOutput, evaluate_build, evaluate_shown_build};
 
@@ -58,6 +59,30 @@ pub fn charm_slot_warning(doc: &BuildDocument, output: &UnifiedCalcOutput) -> Op
 }
 
 impl BuildState {
+    /// Unequips the flasks that the belt of the edited build does not allow in their slots.
+    pub(in crate::build_state) fn unequip_misplaced_flasks(&mut self) {
+        let Some(doc) = self.active_build() else {
+            return;
+        };
+        let slots = self
+            .game_data(doc.game)
+            .map_or_else(Vec::new, |data| misplaced_flask_slots(doc, data));
+        if slots.is_empty() {
+            return;
+        }
+        if let Some((doc, _)) = &mut self.open.build
+            && let Some(set) = active_item_set_mut(doc)
+        {
+            for slot in &mut set.slots {
+                if slots.contains(&slot.name.as_str()) {
+                    slot.item_id = 0;
+                    slot.active = false;
+                }
+            }
+        }
+        self.sync_granted_groups();
+    }
+
     /// Unequips excess charms as part of the edit that lowered the slot capacity (upstream
     /// `ItemsTab:ReconcileCharmSlots`). `output` is the calculation of the edited build when the
     /// edit has one. Returns the calculation of the build after this, or `None` when that is not

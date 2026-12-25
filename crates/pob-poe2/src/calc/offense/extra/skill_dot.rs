@@ -264,11 +264,7 @@ fn stack_multiplier(inputs: &DotPassInputs<'_>, debuff_dur_mult: f64) -> f64 {
         + inputs
             .db
             .sum(ModType::Base, &["Duration", "PrimaryDuration"], inputs.cfg);
-    let dur_mod = mod_mult(
-        inputs.db,
-        inputs.cfg,
-        &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
-    );
+    let dur_mod = mod_mult(inputs.db, inputs.cfg, &["Duration", "PrimaryDuration"]);
     let tick_rate = inputs.env.misc.server_tick_rate;
     let duration = if base_dur > 0.0 {
         let mut dur = base_dur * dur_mod;

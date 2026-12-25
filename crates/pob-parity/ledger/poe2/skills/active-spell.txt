@@ -1,0 +1,2 @@
+# Upstream Export/Scripts/minions.lua writes SkillData attackSpeedFinal of Summoned Raging Spirit without its value, so upstream ignores the attack speed. pobrs uses the value of the client.
+poe2/skills/active/Raging Spirits

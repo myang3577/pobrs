@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use pob_data_gen::tree::atlas::AtlasTreeData;
-use pob_data_gen::tree::{TreeGroup, TreeNode, node_position};
+use pob_data_gen::tree::{TreeGroup, TreeNode};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::backgrounds::group_backgrounds;
@@ -95,7 +95,7 @@ fn shown_nodes(tree: &AtlasTreeData) -> Vec<(&TreeNode, Point)> {
         .iter()
         .filter_map(|node| {
             let group = groups.get(&node.group_id?)?;
-            let (x, y) = node_position(tree.tree.game, group, node);
+            let (x, y) = tree.tree.orbits().node_position(group, node);
             Some((node, Point::new(x, y)))
         })
         .collect()

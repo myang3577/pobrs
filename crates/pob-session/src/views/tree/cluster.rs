@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use pob_build::{GameData, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::tree::{PassiveTreeData, TreeGroup, orbit_position};
+use pob_data_gen::tree::{PassiveTreeData, TreeGroup};
 
 use super::nodes::{TreeNodeView, add_text_tooltips};
 
@@ -41,7 +41,7 @@ pub(crate) fn cluster_graph_view(
         .iter()
         .filter_map(|cn| {
             let group = groups.get(&cn.group_id)?;
-            let (x, y) = orbit_position(tree.game, group, cn.orbit, cn.orbit_index);
+            let (x, y) = tree.orbits().position(group, cn.orbit, cn.orbit_index);
             Some(TreeNodeView {
                 id: cn.id,
                 name: cn.name.clone(),
@@ -65,6 +65,7 @@ pub(crate) fn cluster_graph_view(
                 flavor_text: Vec::new(),
                 unlock_ascendancy: None,
                 only_weapon_set: false,
+                quest_flag: false,
                 choice: None,
                 variant_requirement: None,
             })

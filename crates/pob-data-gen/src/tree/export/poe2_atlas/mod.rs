@@ -20,7 +20,7 @@ use self::graph::{membership, place_nodes};
 use self::nodes::build_nodes;
 use self::tables::Tables;
 use super::super::atlas::{AtlasTreeData, AtlasVariant};
-use super::super::{PassiveTreeData, RawPassiveTreeData};
+use super::super::{Orbits, PassiveTreeData, RawPassiveTreeData};
 use super::poe2::core_tables::psg_path;
 use crate::assets::game_files::{OpenInstall, read_table};
 
@@ -37,7 +37,7 @@ pub(crate) fn build(
     let graph = read_graph(install)?;
     let tables = Tables::read(install)?;
     let roots = membership(&graph)?;
-    let (groups, placements) = place_nodes(&graph)?;
+    let (groups, placements) = place_nodes(&graph, Orbits::of(Game::Poe2, version))?;
     let built = build_nodes(&tables, &graph, &roots, placements)?;
     let tree: PassiveTreeData = RawPassiveTreeData {
         game: Game::Poe2,

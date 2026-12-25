@@ -5,9 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{BaseItemDef, CharacterSkillDisplayMod, GameDataBundle};
 
-use super::item_skills::{
-    ItemSkill, LegacyGrant, SlotItems, WEAPON_SLOTS, item_grants, item_source,
-};
+use super::skills::{ItemSkill, LegacyGrant, SlotItems, WEAPON_SLOTS, item_grants, item_source};
 use crate::calc::items::find_base;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
@@ -117,23 +115,14 @@ struct Hand<'a> {
 impl Hand<'_> {
     fn class(&self) -> &str {
         let base = self.base;
-        if base.item_type == "Shield" {
-            return [
-                ("buckler", "Buckler"),
-                ("targe", "Targe"),
-                ("crest", "CrestShield"),
-            ]
-            .into_iter()
-            .find_map(|(tag, class)| base.tags.iter().any(|value| value == tag).then_some(class))
-            .unwrap_or("TowerShield");
+        match base.item_type.as_str() {
+            "Crest Shield" => "CrestShield",
+            "Tower Shield" => "TowerShield",
+            "Quarterstaff" => "Warstaff",
+            "Trap" => "TrapTool",
+            item_type if base.weapon.is_some() || base.is_shield() => item_type,
+            _ => "Unarmed",
         }
-        if base.item_type == "Trap" {
-            return "TrapTool";
-        }
-        if base.weapon.is_some() {
-            return base.sub_type.as_deref().unwrap_or(&base.item_type);
-        }
-        "Unarmed"
     }
 }
 
@@ -153,7 +142,7 @@ impl<'a> SlotItems<'a, '_> {
     }
 
     /// The default skills of the main hand and off hand of each available weapon set.
-    pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
+    pub(in crate::calc::skill::groups) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for (&[main, off], _) in WEAPON_SLOTS.iter().zip(1..=self.weapon_set_count) {
             let main_item = self.hand(main);
@@ -221,7 +210,7 @@ fn default_ids<'a>(
         display.apply(&mut main_ids, data);
     }
     let off_display = off.and_then(|hand| hand.skill.as_ref());
-    if off.is_some_and(|hand| hand.base.item_type == "Shield") {
+    if off.is_some_and(|hand| hand.base.is_shield()) {
         off_ids.clear();
         if let Some(display) = off_display.filter(|display| !display.disabled) {
             off_ids.push(&display.display.skill_id);

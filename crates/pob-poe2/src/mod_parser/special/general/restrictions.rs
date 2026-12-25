@@ -58,7 +58,7 @@ special_lines! {
         "quarterstaff skills that consume power charges count as consuming an additional power charge" => [
             base("Multiplier:ExtraConsumablePowerCharges", 1.0)
                 .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("UsingStaff")),
+                .with_tag(condition("UsingQuarterstaff")),
         ],
         "leftmost (%d+) magic utility flasks constantly apply their flask effects to you" => [
             base("ActiveMagicUtilityFlasks", c.num(1)),
@@ -195,6 +195,12 @@ special_lines! {
         ],
         "(%d+)%% of fire damage taken as lightning" => [
             base("FireDamageTakenAsLightning", c.num(1)),
+        ],
+        "(%d+)%% of non%-fire damage is taken as fire damage" => [
+            base("PhysicalDamageTakenAsFire", c.num(1)),
+            base("ColdDamageTakenAsFire", c.num(1)),
+            base("LightningDamageTakenAsFire", c.num(1)),
+            base("ChaosDamageTakenAsFire", c.num(1)),
         ],
         "(%d+)%% of fire and lightning damage from hits taken as cold damage during effect" => [
             base("FireDamageFromHitsTakenAsCold", c.num(1)).with_tag(condition("UsingFlask")),

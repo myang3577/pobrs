@@ -111,6 +111,15 @@ pub(crate) fn eval_build_with_gems(
     eval_build_with_data(&data, items, skill_block, config_block)
 }
 
+/// The definition of an active gem with the ID and the name of its skill, and with `tags`.
+pub(crate) fn active_gem(skill: &str, tags: &[&str]) -> Value {
+    json!({
+        "id": format!("G/{skill}"), "name": skill, "granted_effect_id": skill, "is_support": false,
+        "natural_max_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0,
+        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": tags
+    })
+}
+
 /// `MinionModifier` stat map entry: the stat value becomes the value of the inner modifier.
 pub(crate) fn minion_entry(name: &str, mod_type: &str) -> Value {
     let mut entry = map_entry("MinionModifier", "LIST", None, 0);
@@ -469,7 +478,7 @@ pub(crate) const SHIELD_ITEMS: &str = "<Items activeItemSet=\"1\"><Item id=\"1\"
 pub(crate) fn shield_bases() -> Value {
     json!([{
         "implicit_mod_types": [],
-        "name": "Tower Shield", "item_type": "Shield", "tags": [], "req_level": 1,
+        "name": "Tower Shield", "item_type": "Tower Shield", "tags": [], "req_level": 1,
         "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "armour": {
             "armour_min": 50.0, "armour_max": 50.0, "evasion_min": 0.0, "evasion_max": 0.0,

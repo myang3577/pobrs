@@ -293,6 +293,7 @@ fn build_node(
 
     node.node_overlay = resolve_overlay(row, asc_row, is_notable, is_jewel_socket, tables)?;
     node.quest_reward = tables.quest_reward_by_passive.contains_key(&row.index());
+    node.quest_flag = !node.quest_reward && col_key(row, "QuestFlag")?.is_some();
     node.stats = build_node_stats(row, tables)?;
     node.variants = build_variants(row, tables)?;
     node.options = build_switch_options(row, asc_name.as_deref(), tables, replacements)?;

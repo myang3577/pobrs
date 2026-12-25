@@ -175,6 +175,46 @@ fn create_or_copy_custom(
     sync_active_spec_names(state)
 }
 
+fn next_loadout_after_delete(
+    doc: &BuildDocument,
+    list: &[NamedLoadout],
+    pos: usize,
+    target: &NamedLoadout,
+) -> NamedLoadout {
+    // Resolve the next loadout before removing a spec shifts tree spec indices, including linked
+    // loadouts that appear in the dropdown but not in Manage Loadouts.
+    let mut next = if is_active_loadout(doc, target) {
+        let next_index = if pos > 0 { pos - 1 } else { pos + 1 };
+        list[next_index].clone()
+    } else if let Some(active) = named_loadouts(doc)
+        .into_iter()
+        .find(|loadout| is_active_loadout(doc, loadout))
+    {
+        active
+    } else {
+        list[usize::from(pos == 0)].clone()
+    };
+    if next.tree_spec > target.tree_spec {
+        next.tree_spec -= 1;
+    }
+    next
+}
+
+fn activate_existing_loadout(doc: &mut BuildDocument, next: &NamedLoadout) {
+    if spec_pos(&doc.specs, next.tree_spec).is_ok() {
+        doc.active_spec = next.tree_spec;
+    }
+    if doc.item_sets.iter().any(|set| set.id == next.item_set) {
+        doc.active_item_set = next.item_set;
+    }
+    if doc.skill_sets.iter().any(|set| set.id == next.skill_set) {
+        doc.active_skill_set = next.skill_set;
+    }
+    if doc.config_sets.iter().any(|set| set.id == next.config_set) {
+        doc.active_config_set = next.config_set;
+    }
+}
+
 fn delete_loadout_inner(state: &mut BuildState, loadout_name: &str) -> Result<(), BuildError> {
     let doc = state.active_build_ref()?;
     let list = manageable_loadouts(doc);
@@ -188,21 +228,7 @@ fn delete_loadout_inner(state: &mut BuildState, loadout_name: &str) -> Result<()
         ));
     }
     let target = list[pos].clone();
-    let active_pos = list
-        .iter()
-        .position(|loadout| is_active_loadout(doc, loadout));
-    let next_index = match active_pos {
-        Some(active) if active == pos => {
-            if pos > 0 {
-                pos - 1
-            } else {
-                pos + 1
-            }
-        }
-        Some(active) => active,
-        None => usize::from(pos == 0),
-    };
-    let next_name = list[next_index].name.clone();
+    let next = next_loadout_after_delete(doc, &list, pos, &target);
 
     state.recorded(|state| {
         let (doc, _) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
@@ -228,15 +254,7 @@ fn delete_loadout_inner(state: &mut BuildState, loadout_name: &str) -> Result<()
                 target.config_set,
             )?;
         }
-        if let Some(next) = named_loadouts(doc)
-            .into_iter()
-            .find(|loadout| !loadout.tagged && loadout.name == next_name)
-        {
-            doc.active_spec = next.tree_spec;
-            doc.active_item_set = next.item_set;
-            doc.active_skill_set = next.skill_set;
-            doc.active_config_set = next.config_set;
-        }
+        activate_existing_loadout(doc, &next);
         sync_active_spec_names(state)
     })
 }

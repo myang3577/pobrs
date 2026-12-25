@@ -6,9 +6,12 @@
 mod curses;
 mod energy;
 mod freeze;
+mod living_lightning;
 mod on_hit;
 mod plague_bearer;
 mod sources;
+
+pub(in crate::calc::offense) use self::living_lightning::is_living_lightning_skill;
 
 use pob_core::SkillState;
 use pob_core::breakdown::CalcBreakdown;

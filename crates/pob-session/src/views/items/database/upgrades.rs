@@ -7,7 +7,7 @@ use pob_build::trade::{TradeItemBase, TradeSlot};
 use pob_core::Game;
 use pob_format::localize_number;
 
-use super::{CatalogItem, DatabaseKind, catalog_item_matches_slot, sort_name};
+use super::{CatalogItem, DatabaseKind, SlotRules, catalog_item_matches_slot, sort_name};
 use crate::library::SharedItemView;
 use crate::views::items::BuildItemView;
 use crate::views::items::card::{ItemDisplay, ItemRarity, item_rarity};
@@ -219,10 +219,10 @@ impl UpgradeItem {
         }
     }
 
-    /// Whether `place` of a build of `game` takes the item. A jewel can still need a larger
+    /// Whether `place` of a build with `rules` takes the item. A jewel can still need a larger
     /// socket, and an off-hand item another weapon, which only the calculation tells.
     #[must_use]
-    pub fn fits(&self, game: Game, place: &TradeSlot) -> bool {
+    pub fn fits(&self, rules: SlotRules, place: &TradeSlot) -> bool {
         match place {
             TradeSlot::Socket(_) if matches!(self.origin, UpgradeOrigin::Database(_)) => {
                 self.item.item_type == "Jewel"
@@ -236,7 +236,7 @@ impl UpgradeItem {
                         self.item.item_type == "Jewel"
                             && item_rarity(&self.item.raw) != ItemRarity::Unique
                     }
-                    None => catalog_item_matches_slot(game, slot, &self.item),
+                    None => catalog_item_matches_slot(rules, slot, &self.item),
                 },
             },
         }
@@ -295,6 +295,7 @@ fn item_with_known_base<'a>(
         .find(|known| known.base_name == item.base_name)
     {
         item.item_type.clone_from(&same.item_type);
+        item.sub_type.clone_from(&same.sub_type);
         item.weapon_type.clone_from(&same.weapon_type);
         item.base_id.clone_from(&same.base_id);
     }
@@ -309,6 +310,7 @@ fn catalog_item(raw: &str) -> CatalogItem {
         name: display.name,
         base_id: None,
         item_type: String::new(),
+        sub_type: None,
         raw: raw.to_owned(),
         league: None,
         source: None,

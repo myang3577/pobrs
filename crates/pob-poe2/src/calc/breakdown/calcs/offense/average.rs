@@ -68,35 +68,23 @@ pub(super) fn pass(b: &mut Breakdowns, ctx: &PassContext<'_>, hand: &HandResult,
     }
 }
 
-/// `breakdown.AverageBurstDamage`, which the last pass writes (`CalcOffence.lua:4835-4853`).
-pub(super) fn burst(b: &mut Breakdowns, hand: &HandResult, out: &CalcOutput, penalty: f64) {
-    let total = out.number("AverageBurstDamage").unwrap_or(0.0);
-    if total <= 0.0 {
+/// `breakdown.AverageBurstDamage`, computed from the combined `AverageDamage`
+/// (`CalcOffence.lua:5178-5193`).
+pub(super) fn burst(b: &mut Breakdowns, out: &CalcOutput, penalty: f64) {
+    if !out.flag("ShowBurst").unwrap_or(false) {
         return;
     }
+    let avg = out.number("AverageDamage").unwrap_or(0.0);
     let hits = out.number("AverageBurstHits").unwrap_or(1.0);
-    let mut lines = vec![format!("{} ^8(average hit)", f(hand.average_hit, 1))];
-    if hand.hit_chance < 100.0 {
-        lines.push(format!(
-            "x {} ^8(chance to hit)",
-            f(hand.hit_chance / 100.0, 2)
-        ));
-    }
-    if penalty < 1.0 {
+    let total = out.number("AverageBurstDamage").unwrap_or(0.0);
+    let repeat_damage = avg * (hits - 1.0) * penalty;
+    let mut lines = vec![format!("{} ^8(average damage)", f(avg, 1))];
+    if ne(penalty, 1.0) {
         lines.push(format!("x {} ^8(number of repeats)", f(hits - 1.0, 2)));
         lines.push(format!("x {} ^8(repeat penalty)", f(penalty, 2)));
-        lines.push(format!(
-            "= {} ^8(repeat damage total)",
-            f(total - hand.average_damage, 1)
-        ));
+        lines.push(format!("= {} ^8(repeat damage total)", f(repeat_damage, 1)));
         lines.push(String::new());
-        lines.push(format!("+ {} ^8(first hit)", f(hand.average_hit, 1)));
-        if hand.hit_chance < 100.0 {
-            lines.push(format!(
-                "x {} ^8(chance to hit)",
-                f(hand.hit_chance / 100.0, 2)
-            ));
-        }
+        lines.push(format!("+ {} ^8(first hit)", f(avg, 1)));
     } else {
         lines.push(format!("x {} ^8(number of hits)", f(hits, 2)));
     }

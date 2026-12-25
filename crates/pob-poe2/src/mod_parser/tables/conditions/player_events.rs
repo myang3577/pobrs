@@ -187,6 +187,8 @@ phrases! {
             Scope::default().tag(condition("UsedColdSkillInPast10Sec")),
         "if you[' ]h?a?ve used a lightning skill in the past 10 seconds" =>
             Scope::default().tag(condition("UsedLightningSkillInPast10Sec")),
+        "if you[' ]h?a?ve used a skill that requires glory in the past 20 seconds" =>
+            Scope::default().tag(condition("UsedGlorySkillInPast20Sec")),
         "if you[' ]h?a?ve summoned a totem recently" =>
             Scope::default().tag(condition("SummonedTotemRecently")),
         "when you summon a totem" => Scope::default().tag(condition("SummonedTotemRecently")),

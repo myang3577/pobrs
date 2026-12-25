@@ -65,8 +65,7 @@ impl BuildState {
         } else {
             TradeJewelType::Base
         };
-        let item = (base.item_type.as_str(), base.sub_type.as_deref());
-        let (query, _) = slot_category(game, Some(slot), Some(item), jewel_type)?;
+        let (query, _) = slot_category(game, Some(slot), Some(&base.item_type), jewel_type)?;
         Some(TradeItemCategory {
             query,
             label: base.item_type.clone(),
@@ -112,10 +111,12 @@ fn poe1_weapon(item_type: &str) -> Category {
     }
 }
 
-/// The category of a weapon slot of `PoE` 2 with an item of `item_type` and `sub_type`.
-fn poe2_weapon(item_type: &str, sub_type: Option<&str>) -> Option<Category> {
+/// The category of a weapon slot of `PoE` 2 with an item of `item_type`.
+fn poe2_weapon(item_type: &str) -> Option<Category> {
     match item_type {
-        "Shield" => Some(("armour.shield", "Shield")),
+        "Targe" => Some(("armour.shield", "Targe")),
+        "Tower Shield" => Some(("armour.shield", "TowerShield")),
+        "Crest Shield" => Some(("armour.shield", "CrestShield")),
         "Focus" => Some(("armour.focus", "Focus")),
         "Buckler" => Some(("armour.buckler", "Buckler")),
         "Quiver" => Some(("armour.quiver", "Quiver")),
@@ -123,7 +124,7 @@ fn poe2_weapon(item_type: &str, sub_type: Option<&str>) -> Option<Category> {
         "Crossbow" => Some(("weapon.crossbow", "Crossbow")),
         "Trap" => Some(("weapon.trap", "Trap")),
         "Talisman" => Some(("weapon.talisman", "Talisman")),
-        "Staff" if sub_type == Some("Warstaff") => Some(("weapon.warstaff", "Quarterstaff")),
+        "Quarterstaff" => Some(("weapon.warstaff", "Quarterstaff")),
         "Staff" => Some(("weapon.staff", "Staff")),
         "Two Hand Sword" => Some(("weapon.twosword", "2HSword")),
         "Two Hand Axe" => Some(("weapon.twoaxe", "2HAxe")),
@@ -162,21 +163,21 @@ pub fn trade_slot_supported(game: Game, slot: &str) -> bool {
 }
 
 /// The category of a search for the slot `slot` (`None` for a tree socket) that holds an item
-/// of `item_type` and `sub_type`, or `None` if the trade search does not support the slot.
+/// of `item_type`, or `None` if the trade search does not support the slot.
 pub(super) fn trade_category(
     game: Game,
     slot: Option<&str>,
-    item: Option<(&str, Option<&str>)>,
+    item_type: Option<&str>,
     jewel_type: TradeJewelType,
 ) -> Option<TradeCategory> {
-    slot_category(game, slot, item, jewel_type)
+    slot_category(game, slot, item_type, jewel_type)
         .map(|(query, ranges)| TradeCategory { query, ranges })
 }
 
 fn slot_category(
     game: Game,
     slot: Option<&str>,
-    item: Option<(&str, Option<&str>)>,
+    item_type: Option<&str>,
     jewel_type: TradeJewelType,
 ) -> Option<Category> {
     let Some(slot) = slot else {
@@ -186,11 +187,14 @@ fn slot_category(
     if game == Game::Poe1 && slot.contains("Abyssal") {
         return jewel(game, TradeJewelType::Abyss);
     }
+    if slot.contains("Jewel") {
+        return jewel(game, jewel_type);
+    }
     if slot.starts_with("Weapon ") {
-        return match (game, item) {
+        return match (game, item_type) {
             (_, None) => Some(("weapon.one", "1HWeapon")),
-            (Game::Poe1, Some((item_type, _))) => Some(poe1_weapon(item_type)),
-            (Game::Poe2, Some((item_type, sub_type))) => poe2_weapon(item_type, sub_type),
+            (Game::Poe1, Some(item_type)) => Some(poe1_weapon(item_type)),
+            (Game::Poe2, Some(item_type)) => poe2_weapon(item_type),
         };
     }
     match (game, slot) {
@@ -201,7 +205,6 @@ fn slot_category(
         (_, "Amulet") => Some(("accessory.amulet", "Amulet")),
         (_, "Ring 1" | "Ring 2" | "Ring 3") => Some(("accessory.ring", "Ring")),
         (_, "Belt") => Some(("accessory.belt", "Belt")),
-        (_, slot) if slot.contains("Jewel") => jewel(game, jewel_type),
         (Game::Poe1, slot) if slot.starts_with("Flask") => Some(("flask", "Flask")),
         (Game::Poe2, "Flask 1") => Some(("flask.life", "LifeFlask")),
         (Game::Poe2, "Flask 2") => Some(("flask.mana", "ManaFlask")),
@@ -224,14 +227,14 @@ mod tests {
             Some(("armour.helmet", "Helmet"))
         );
         assert_eq!(
-            of(Game::Poe1, Some("Weapon 2"), Some(("Shield", None)), base),
+            of(Game::Poe1, Some("Weapon 2"), Some("Shield"), base),
             Some(("armour.shield", "Shield"))
         );
         assert_eq!(
             of(
                 Game::Poe1,
                 Some("Weapon 1"),
-                Some(("Thrusting One Handed Sword", None)),
+                Some("Thrusting One Handed Sword"),
                 base
             ),
             Some(("weapon.one", "1HWeapon"))
@@ -253,13 +256,21 @@ mod tests {
             Some(("flask", "Flask"))
         );
         assert_eq!(
+            of(Game::Poe2, Some("Weapon 1"), Some("Quarterstaff"), base),
+            Some(("weapon.warstaff", "Quarterstaff"))
+        );
+        assert_eq!(
+            of(Game::Poe2, Some("Weapon 1 Jewel Socket 1"), None, base),
+            Some(("jewel", "BaseJewel"))
+        );
+        assert_eq!(
             of(
                 Game::Poe2,
-                Some("Weapon 1"),
-                Some(("Staff", Some("Warstaff"))),
+                Some("Weapon 1 Jewel Socket 1"),
+                Some("Jewel"),
                 base
             ),
-            Some(("weapon.warstaff", "Quarterstaff"))
+            Some(("jewel", "BaseJewel"))
         );
         assert_eq!(
             of(Game::Poe2, None, None, TradeJewelType::Radius),

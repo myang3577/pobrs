@@ -15,7 +15,7 @@ pub use self::filters::{
     CharacterLimits, DatabaseFilters, NO_LEAGUE, RequirementFilter, SearchMode, SourceFilter,
     item_filter, league_options, slot_filters_for_game, sources_for_game, type_options,
 };
-pub use self::slot_match::catalog_item_matches_slot;
+pub use self::slot_match::{SlotRules, catalog_item_matches_slot};
 use super::card::{ItemRarity, item_rarity};
 use super::without_parenthesized_suffix;
 
@@ -72,6 +72,8 @@ pub struct CatalogItem {
     pub base_id: Option<String>,
     /// Item type of the base, for example `Belt`.
     pub item_type: String,
+    /// Subtype of the base, such as `Life` or `Mana` for flasks.
+    pub sub_type: Option<String>,
     /// Item text.
     pub raw: String,
     /// Leagues that have the item, separated by commas. `None` when every league has it.
@@ -94,15 +96,40 @@ pub struct CatalogItem {
     pub weapon_type: Option<WeaponTypeDef>,
 }
 
+impl CatalogItem {
+    fn from_base(
+        (name, base_name, item_type, raw): (String, String, String, String),
+        (base_id, sub_type, default_slot, weapon_type): (
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<WeaponTypeDef>,
+        ),
+    ) -> Self {
+        Self {
+            name,
+            base_name,
+            base_id,
+            item_type,
+            sub_type,
+            raw,
+            league: None,
+            source: None,
+            req_level: 0,
+            req_str: 0,
+            req_dex: 0,
+            req_int: 0,
+            base_lines: Vec::new(),
+            default_slot,
+            weapon_type,
+        }
+    }
+}
+
 impl From<UniqueItemOption> for CatalogItem {
     fn from(option: UniqueItemOption) -> Self {
         let item = option.item;
         Self {
-            name: item.name,
-            base_name: item.base_name,
-            base_id: option.base_id,
-            item_type: item.item_type,
-            raw: item.raw,
             league: item.league,
             source: item.source,
             req_level: item.req_level,
@@ -110,8 +137,15 @@ impl From<UniqueItemOption> for CatalogItem {
             req_dex: item.req_dex,
             req_int: item.req_int,
             base_lines: option.base_lines,
-            default_slot: option.default_slot,
-            weapon_type: option.weapon_type,
+            ..Self::from_base(
+                (item.name, item.base_name, item.item_type, item.raw),
+                (
+                    option.base_id,
+                    option.sub_type,
+                    option.default_slot,
+                    option.weapon_type,
+                ),
+            )
         }
     }
 }
@@ -120,22 +154,15 @@ impl From<UniqueItemOption> for CatalogItem {
 impl From<RareItemOption> for CatalogItem {
     fn from(option: RareItemOption) -> Self {
         let item = option.item;
-        Self {
-            name: item.name,
-            base_name: item.base_name,
-            base_id: option.base_id,
-            item_type: item.item_type,
-            raw: item.raw,
-            league: None,
-            source: None,
-            req_level: 0,
-            req_str: 0,
-            req_dex: 0,
-            req_int: 0,
-            base_lines: Vec::new(),
-            default_slot: option.default_slot,
-            weapon_type: option.weapon_type,
-        }
+        Self::from_base(
+            (item.name, item.base_name, item.item_type, item.raw),
+            (
+                option.base_id,
+                option.sub_type,
+                option.default_slot,
+                option.weapon_type,
+            ),
+        )
     }
 }
 

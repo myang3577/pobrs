@@ -97,6 +97,7 @@ pub(super) const fn node(id: u32, name: String, kind: NodeKind) -> TreeNode {
         string_id: None,
         free_allocate: false,
         quest_reward: false,
+        quest_flag: false,
         apply_to_armour: false,
         only_weapon_set: false,
         hide_connection: false,

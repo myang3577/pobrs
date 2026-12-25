@@ -131,6 +131,25 @@ fn variable_ring_has_an_inner_radius() -> Result<(), String> {
 }
 
 #[test]
+fn sums_increased_and_reduced_small_passive_skill_effects_from_radius_jewels() -> Result<(), String>
+{
+    let nodes = [(3, "SmallStr", "normal", "+100 to Strength", 100.0)];
+    // Base Sorceress Strength is 7; 100 * (1 + (50 - 20 + 10) / 100) = 140 -> 147.
+    let net_inc = "50% increased Effect of Small Passive Skills in Radius\n\
+                   20% reduced Effect of Small Passive Skills in Radius\n\
+                   10% increased Effect of Small Passive Skills in Radius";
+    assert_eq!(strength(&nodes, net_inc, "Large")?, 147.0);
+    // 100 * (1 + (10 - 30) / 100) = 80 -> 87.
+    let net_red = "10% increased Effect of Small Passive Skills in Radius\n\
+                   30% reduced Effect of Small Passive Skills in Radius";
+    assert_eq!(strength(&nodes, net_red, "Large")?, 87.0);
+    // Unsupported prefix must not match an effect line.
+    let junk = "Unsupported line 20% increased Effect of Small Passive Skills in Radius";
+    assert_eq!(strength(&nodes, junk, "Large")?, 107.0);
+    Ok(())
+}
+
+#[test]
 fn maximum_life_is_one_overrides_life() {
     use crate::parse_mod;
     use pob_core::mod_db::ModType;

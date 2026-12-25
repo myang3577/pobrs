@@ -516,7 +516,10 @@ pub(super) fn publish_costs(
 
 /// Sets the cost outputs of the main skill.
 pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
-    let upfront_costs = if input.db.flag(&["HasNoCost"], input.cfg) {
+    // Skills without a base cost have no cost, so added costs (e.g. Archmage) don't apply. A base
+    // cost of 0 is still a cost.
+    let has_base_cost = input.gem_cost.is_some_and(|costs| !costs.is_empty());
+    let upfront_costs = if input.db.flag(&["HasNoCost"], input.cfg) || !has_base_cost {
         Vec::new()
     } else {
         let conv = conversions(input);

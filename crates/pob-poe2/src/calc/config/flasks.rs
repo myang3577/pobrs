@@ -118,6 +118,7 @@ fn flask_recovery_total(
     flask.base_recovery
         * (1.0 + flask.quality / 100.0)
         * (1.0 + flask.recovery_inc / 100.0)
+        * flask.recovery_more
         * portion
         * (1.0 + env.db.sum(ModType::Inc, &[&stat], cfg) / 100.0)
         * env.db.more(&[&stat], cfg)
@@ -253,13 +254,30 @@ fn collect_flask_buffs(
     conditions: &mut Vec<String>,
     buffs: &mut BTreeMap<String, Vec<Mod>>,
 ) {
-    conditions.push("UsingFlask".to_owned());
-    conditions.push(format!("Using{}", flask.base_name.replace(' ', "")));
+    // Mana flasks without recovery can be used, but never have an active flask effect.
+    let has_flask_effect = flask.kind != ConsumableKind::Mana
+        || (flask.base_recovery
+            * (1.0 + flask.quality / 100.0)
+            * (1.0 + flask.recovery_inc / 100.0)
+            * flask.recovery_more)
+            .round()
+            != 0.0;
+    if has_flask_effect {
+        conditions.push("UsingFlask".to_owned());
+        conditions.push(format!("Using{}", flask.base_name.replace(' ', "")));
+    }
     if flask.kind == ConsumableKind::Life && !cannot_life {
         conditions.push("UsingLifeFlask".to_owned());
     }
     if flask.kind == ConsumableKind::Mana {
-        conditions.push("UsingManaFlask".to_owned());
+        conditions.push(
+            if has_flask_effect {
+                "UsingManaFlask"
+            } else {
+                "UsedManaFlaskInPast8Sec"
+            }
+            .to_owned(),
+        );
     }
     let effect_mod = flask_effect_mod(flask, effect_inc, effect_inc_magic);
     push_scaled_buff(
@@ -439,6 +457,7 @@ mod tests {
             base_recovery: 100.0,
             local_effect_inc: 0.0,
             recovery_inc: 0.0,
+            recovery_more: 1.0,
             rate_inc: 0.0,
             instant_perc: 0.0,
             duration_inc: 17.0,

@@ -117,6 +117,7 @@ phrases! {
         "stun duration on you" => names(&["StunDuration"]),
         "stun threshold" => names(&["StunThreshold"]),
         "ailment and stun threshold" => names(&["StunThreshold", "AilmentThreshold"]),
+        "stun and ailment threshold" => names(&["StunThreshold", "AilmentThreshold"]),
         "block recovery" => names(&["BlockRecovery"]),
         "enemy stun threshold" => names(&["EnemyStunThreshold"]),
         "stun duration" => names(&["EnemyStunDuration"]),

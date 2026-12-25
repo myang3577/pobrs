@@ -6,9 +6,9 @@ use std::sync::Arc;
 use pob_build::{
     AllocationCounts, BuildError, CharacterRuneSlot, ClassOption, ClassPick, GameData,
     GroupWeaponSets, ItemCardContext, PassiveTreeAnnotations, SidebarView, SkillChoices,
-    UnifiedCalcOutput, active_spec, build_planner_generated_item_text, character_rune_slots,
-    class_options, equipment_slots, passive_tree_annotations, selected_class, sidebar_view,
-    skill_group_weapon_sets,
+    UnifiedCalcOutput, active_spec, belt_allows_any_flask_slot, build_planner_generated_item_text,
+    character_rune_slots, class_options, equipment_slots, passive_tree_annotations, selected_class,
+    sidebar_view, skill_group_weapon_sets,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemOptions};
@@ -52,6 +52,10 @@ impl BuildPlannerView {
 
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each flag is an independent fact of the build"
+)]
 pub struct BuildView {
     /// The build itself, for a later comparison with it.
     pub document: Arc<BuildDocument>,
@@ -104,6 +108,8 @@ pub struct BuildView {
     pub gem_options: GemOptions,
     /// Equipment slots available to the active build.
     pub equipment_slots: Vec<String>,
+    /// Whether both flask slots take Life and Mana Flasks (`PoE` 2).
+    pub any_flask_slot: bool,
     /// Equipped items of the active item set.
     pub items: Vec<ItemView>,
     /// All items in the build (equipped and unequipped), in build order.
@@ -321,6 +327,8 @@ pub(crate) fn build_view(
             &equipment_slots,
         ),
         equipment_slots,
+        any_flask_slot: game_data
+            .is_some_and(|game_data| belt_allows_any_flask_slot(doc, game_data)),
         item_cards: item_cards(doc, &item_metas, output.item_card.as_ref()),
         item_card_context: output.item_card,
         display_item: None,

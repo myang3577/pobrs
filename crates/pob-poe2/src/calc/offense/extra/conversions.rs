@@ -1,6 +1,8 @@
 //! Copies of speed and damage modifiers to other stats (`CalcOffence.lua:944-958`, `:1053-1067`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{
+    EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue,
+};
 
 /// Copies the increased projectile speed of a skill to its hit damage with bows, and to its
 /// projectile damage (`CalcOffence.lua:1099`, `1143`). Mods with a keyword, such as arrow speed,
@@ -123,11 +125,45 @@ fn scaled_limit(tag: &ModTag, multiplier: f64) -> ModTag {
     tag
 }
 
+/// Copies increased/reduced Light Radius modifiers to Area of Effect and Ignite Magnitude
+/// (`CalcOffence.lua:1246-1258`).
+pub(in crate::calc::offense) fn apply_light_radius_conversions(
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+) {
+    let to_area = db.sum(ModType::Base, &["LightRadiusAppliesToAreaOfEffect"], cfg);
+    let to_ignite = db.flag(&["LightRadiusAppliesToIgniteMagnitude"], cfg);
+    if to_area == 0.0 && !to_ignite {
+        return;
+    }
+    let mut copies = Vec::new();
+    for entry in db.tabulate(Some(ModType::Inc), &["LightRadius"], cfg) {
+        let Some(value) = entry.source_mod.value.as_number() else {
+            continue;
+        };
+        if to_area != 0.0 {
+            copies.push(Mod {
+                name: "AreaOfEffect".to_owned(),
+                value: ModValue::Number((value * to_area / 100.0).floor()),
+                ..entry.source_mod.clone()
+            });
+        }
+        if to_ignite {
+            copies.push(Mod {
+                name: "AilmentMagnitude".to_owned(),
+                keyword_flags: entry.source_mod.keyword_flags | KeywordFlags::IGNITE,
+                ..entry.source_mod
+            });
+        }
+    }
+    db.add_list(&copies);
+}
+
 #[cfg(test)]
 mod tests {
-    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+    use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
 
-    use super::apply_spell_damage_to_attacks;
+    use super::{apply_light_radius_conversions, apply_spell_damage_to_attacks};
 
     fn damage(db: &ModDB<'_>, flags: ModFlags) -> f64 {
         let cfg = EvalConfig {
@@ -154,5 +190,31 @@ mod tests {
         // `CalcOffence.lua:1053-1067`: the 30% of spells adds 15% to attacks.
         assert_eq!(damage(&db, ModFlags::ATTACK), 23.0);
         assert_eq!(damage(&db, ModFlags::SPELL), 30.0);
+    }
+
+    #[test]
+    fn light_radius_increases_and_reductions_apply_to_area_and_ignite_magnitude() {
+        let mut db = ModDB::new();
+        db.add_list(&[
+            Mod::number("LightRadius", ModType::Inc, 30.0),
+            Mod::number("LightRadius", ModType::Inc, -10.0),
+            Mod::number("LightRadius", ModType::More, 50.0),
+            Mod::number("AreaOfEffect", ModType::Inc, 20.0),
+            Mod::number("LightRadiusAppliesToAreaOfEffect", ModType::Base, 40.0),
+            Mod::flag("LightRadiusAppliesToIgniteMagnitude"),
+        ]);
+        let cfg = EvalConfig::default();
+        apply_light_radius_conversions(&mut db, &cfg);
+        // 40% of +30% (12%) and -10% (-4%) adds 8% to the 20% base Area of Effect.
+        assert_eq!(db.sum(ModType::Inc, &["AreaOfEffect"], &cfg), 28.0);
+        let ignite_cfg = EvalConfig {
+            keyword_flags: KeywordFlags::IGNITE,
+            ..EvalConfig::default()
+        };
+        assert_eq!(
+            db.sum(ModType::Inc, &["AilmentMagnitude"], &ignite_cfg),
+            20.0
+        );
+        assert_eq!(db.sum(ModType::Inc, &["AilmentMagnitude"], &cfg), 0.0);
     }
 }

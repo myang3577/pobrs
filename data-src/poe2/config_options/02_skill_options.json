@@ -538,6 +538,26 @@
           "replaces": false,
           "requires": null,
           "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:UsedGlorySkillInPast20Sec",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
         }
       ],
       "has_apply": true,
@@ -4018,7 +4038,13 @@
             "keyword_flags": 0,
             "mod_type": "FLAG",
             "name": "Condition:ParryActive",
-            "tags": [],
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "CannotParry"
+              }
+            ],
             "value": true
           },
           "replaces": false,
@@ -4033,7 +4059,7 @@
       "label": "Enemy has Parry Debuff",
       "name": "parryActive",
       "show_all": "everywhere",
-      "tooltip": "The Parry debuff grants:\n\tEnemies take 50% more Attack Damage",
+      "tooltip": "Parried enemies cannot Evade Attacks and take 50% more Attack Damage.",
       "visibility": [
         {
           "kind": "ifFlag",

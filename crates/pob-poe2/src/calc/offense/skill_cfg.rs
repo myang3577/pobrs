@@ -90,7 +90,7 @@ fn attack_or_cast_flags(skill_flags: &BTreeSet<String>, weapon: Option<&Weapon>)
         };
     }
     let mut flags = ModFlags::ATTACK;
-    if has("nonWeaponAttack") || has("shieldAttack") {
+    if has("nonWeaponAttack") || has("shieldAttack") || has("replaceUnarmed") {
         return flags;
     }
     if has("unarmed") {
@@ -253,6 +253,7 @@ pub(super) fn apply_use_conditions(env: &mut Env, setup: &SkillSetup, disabled: 
             uses && has("minion") && has("duration"),
         ),
         ("UsedVaalSkillRecently", used_type("Vaal")),
+        ("UsedGlorySkillInPast20Sec", used_type("CanGainGlory")),
         ("HitRecently", hits),
         ("HitSpellRecently", hits && has("spell")),
         ("HaveTotem", has("totem")),

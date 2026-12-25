@@ -39,6 +39,12 @@ special_lines! {
         "recover an additional (%d+)%% of flask's life recovery amount over 10 seconds if used while not on full life" => [
             base("FlaskAdditionalLifeRecovery", c.num(1)),
         ],
+        "no mana recovery" => [more("FlaskRecovery", -100.0)],
+        "requires no charge to use" => [],
+        "consumes all charges when used to grant bloodwell for (%d+) seconds" => [
+            flag("Bloodwell"),
+        ],
+        "grants up to your maximum rage on use" => [flag("Condition:CanGainRage")],
         "creates a smoke cloud on use" => [],
         "creates chilled ground on use" => [],
         "creates consecrated ground on use" => [],

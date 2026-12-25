@@ -74,9 +74,6 @@ fn record_speed(inp: &HitStatsInput<'_>, prefix: &str, hand: &HandResult, out: &
         out.set(&format!("{prefix}{name}"), value);
     };
     let (setup, skill) = (inp.setup, inp.skill);
-    if let Some(hits) = setup.data.get("averageBurstHits") {
-        set(out, "AverageBurstHits", *hits);
-    }
     if let Some(uncapped) = hand.uncapped_acc_hit {
         set(out, "AccuracyHitChanceUncapped", uncapped);
     }

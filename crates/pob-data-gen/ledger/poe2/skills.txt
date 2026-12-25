@@ -1,300 +1,300 @@
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ArcaneParryPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ArcticCyclonePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ArmourPiercingBoltsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ArtilleryBallistaPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/AttritionPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BarkskinPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BearFuryOfTheMountainPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BearRampagePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BladeConduitPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BladeOfNightPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BladePlungePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BladeVortexPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BlessingOfLunarisPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BloodRagePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/BriarpatchPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ChannelledBloodiedBladePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ChannelledSandScourPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ChargeRegulationPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ChargedSlashPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ChargedStaffPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/CloakOfDarknessPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ClusterGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ClusterTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/CobraLashPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ConcussiveTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ContingencyPlanPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/CyclonePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/DefianceBannerReservationPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/DetonatePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/DreadBannerReservationPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/DuplicityPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EarthrendPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EchoingStrikesPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EclipsePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ElectrocutionTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EmergencyReloadPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EngagePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EntanglePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EtherealKnivesPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/EvisceratePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ExplosiveGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ExplosiveShotAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FallingThunderPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FangsOfAgnarDividePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FerociousRoarMetaPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FireTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:472 (SkillTotem < 25).
+# Client data: ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:477 (SkillTotem < 25).
 poe2/skills/skill/FlameEffigyPlayer	{"skill_totem_id":[25,null]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FlashGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FlickerStrikePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FragmentationRoundsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FreezingMarkPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FreezingTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FrozenLocusPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/FuriousSlamPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GaleStrikePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GalvanicRoundsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GatheringStormPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GhostDancePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GlacialBoltAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GlacialCascadePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GladiatorsProwessPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/GrimBargainPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/HaemorrhagePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/HailstormRoundsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/HandOfChayulaPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/HeraldOfBloodPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/HeraldOfIcePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/HighVelocityRoundsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/IceShardsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/IceStrikePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/IncendiaryShotAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/IntimidatePlayer	{"color":["white","red"]}
-# Client data: ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:472 (SkillTotem < 25).
+# Client data: ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:477 (SkillTotem < 25).
 poe2/skills/skill/IzarosPrototypePlayer	{"skill_totem_id":[28,null]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/JaggedEdgePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/KillingPalmPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/LingeringIllusionPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/LunarAssaultPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MantraOfDestructionPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaBarrierInvocationPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaCastCurseOnBlockPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaCastOnDodgePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaCastOnMeleeKillPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaElementalInvocationPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaFeralInvocationPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements); ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:472 (SkillTotem < 25).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements); ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:477 (SkillTotem < 25).
 poe2/skills/skill/MetaMortarCannonPlayer	{"color":["white","red"],"skill_totem_id":[27,null]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/MetaReapersInvocationPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/NightmarePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/NullTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/OilBarragePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/OilGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/PerforatePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/PermafrostBoltsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/PestilentVolleyPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/PlasmaBlastAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/PoisonTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/RainOfSteelPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/RapidShotAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/RendingDashPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/RollingMagmaPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SandblastPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SavageFuryPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ScrapCollectorPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SeethingMetalReservationPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShadowAssaultPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShadowExtractionPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShardScavengerPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShatteringPalmPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShieldThrowPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShockAndAwePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShockGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShockburstShardsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ShroudPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SiegeBallistaPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SiegeCascadeAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SiphoningStrikePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SkewerPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SlicingWindsPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/StaffConsecratePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/StaggeringPalmPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/StormWavePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/StormblastBoltsAmmoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/SulphiteGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements); ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:472 (SkillTotem < 25).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements); ActiveSkills.SkillTotem with a SkillTotemVariations.SkillTotem row overrides upstream Export/Scripts/skills.lua:477 (SkillTotem < 25).
 poe2/skills/skill/SummonMetaTotemSpellTotemPlayer	{"color":["white","red"],"skill_totem_id":[26,null]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/TempestBellPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/TempestFlurryPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ThrashingVinesPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ThunderstormPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/TornadoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ToxicGrenadePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/TrinityPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/VaultingImpactPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/ViperStrikePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/VipersBitePlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/VolcanoPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WalkingCalamityPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WarBannerReservationPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WaveOfFrostPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WeaverTrapThrowPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WhirlingAssaultPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WhirlingBladesPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WhispersOfTheDamnedPlayer	{"color":["white","blue"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WingBlastPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WolfArcticHowlPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WolfCrossSlashPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WolfLunarBlessingPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WolfPackPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WolfPouncePlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WorldcutterPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WyvernDevourPlayer	{"color":["white","red"]}
-# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:185 (gem colour from the attribute requirements).
+# Client data: SkillGems.GemColour overrides upstream Export/Scripts/skills.lua:190 (gem colour from the attribute requirements).
 poe2/skills/skill/WyvernFlameBreathPlayer	{"color":["white","red"]}

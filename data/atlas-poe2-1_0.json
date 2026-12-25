@@ -3,7 +3,7 @@
   "tree": {
     "game": "poe2",
     "tree_version": "1_0",
-    "upstream_commit": "334416",
+    "upstream_commit": "335043",
     "classes": [],
     "groups": [
       {
@@ -6569,7 +6569,8 @@
           50279
         ],
         "stats": [
-          "Adds Terraforming Research Restricted Rooms which add Biome Bonuses to the Temple"
+          "Adds Terraforming Research Restricted Rooms which add Biome Bonuses to the Temple",
+          "Each Terraforming Research Room from defeating the Architect allows placement of an additional Restricted Room"
         ],
         "grant_passive_points": 0,
         "mastery_effect_ids": [],
@@ -7963,7 +7964,7 @@
           47897
         ],
         "stats": [
-          "Select between faster or stable Azmeri Spirits"
+          "Adjust how Azmeri Spirits behave"
         ],
         "grant_passive_points": 0,
         "mastery_effect_ids": [],
@@ -7981,6 +7982,14 @@
             "name": "On the Wind: Stability",
             "stats": [
               "Azmeri Spirits no longer dematerialise when there are no players nearby"
+            ],
+            "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriSpiritsNode.dds"
+          },
+          {
+            "effect_id": 9478,
+            "name": "On the Wind: Trapped",
+            "stats": [
+              "Natural Azmeri Spirits are trapped in brambles and cannot Influence monsters until they are released"
             ],
             "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriSpiritsNode.dds"
           }
@@ -9880,7 +9889,7 @@
       {
         "id": 59874,
         "name": "Armaments of Evil",
-        "kind": "notable",
+        "kind": "keystone",
         "ascendancy_name": null,
         "class_start_index": null,
         "group_id": 172,
@@ -9891,10 +9900,36 @@
           53378
         ],
         "stats": [
-          "Tier 5 Rare Equipment dropped by Abyssal monsters have a Desecrated Modifier"
+          "Upgrade Tier 5 Rare Equipment dropped by Abyssal monsters"
         ],
         "grant_passive_points": 0,
         "mastery_effect_ids": [],
+        "variants": [
+          {
+            "effect_id": 4446,
+            "name": "Armaments of Evil: Desecration",
+            "stats": [
+              "Tier 5 Rare Equipment dropped by Abyssal monsters have a Desecrated Modifier"
+            ],
+            "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable4.dds"
+          },
+          {
+            "effect_id": 32147,
+            "name": "Armaments of Evil: Double Desecration",
+            "stats": [
+              "10% chance to add 2 Desecrated Modifiers"
+            ],
+            "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable4.dds"
+          },
+          {
+            "effect_id": 59975,
+            "name": "Armaments of Evil: Sockets",
+            "stats": [
+              "Guarantee maximum Sockets"
+            ],
+            "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable4.dds"
+          }
+        ],
         "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable4.dds",
         "unlock_nodes": [],
         "free_allocate": false

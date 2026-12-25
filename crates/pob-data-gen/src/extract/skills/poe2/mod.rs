@@ -65,7 +65,7 @@ pub(super) const TABLES: [&str; 31] = [
 ];
 
 /// Item classes and the weapon type names of `weaponClassMap`.
-const WEAPON_CLASSES: [(&str, &str); 17] = [
+const WEAPON_CLASSES: [(&str, &str); 22] = [
     ("Claw", "Claw"),
     ("Dagger", "Dagger"),
     ("One Hand Sword", "One Hand Sword"),
@@ -75,7 +75,8 @@ const WEAPON_CLASSES: [(&str, &str); 17] = [
     ("Bow", "Bow"),
     ("Crossbow", "Crossbow"),
     ("Fishing Rod", "Fishing Rod"),
-    ("Warstaff", "Staff"),
+    ("Warstaff", "Quarterstaff"),
+    ("Staff", "Staff"),
     ("Two Hand Sword", "Two Hand Sword"),
     ("Two Hand Axe", "Two Hand Axe"),
     ("Two Hand Mace", "Two Hand Mace"),
@@ -83,6 +84,10 @@ const WEAPON_CLASSES: [(&str, &str); 17] = [
     ("Flail", "Flail"),
     ("Spear", "Spear"),
     ("Talisman", "Talisman"),
+    ("Targe", "Targe"),
+    ("Tower Shield", "Tower Shield"),
+    ("Crest Shield", "Crest Shield"),
+    ("Buckler", "Buckler"),
 ];
 
 /// The weapon type name of an item class id.

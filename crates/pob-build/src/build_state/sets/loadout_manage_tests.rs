@@ -216,3 +216,81 @@ fn loadout_spec_info_reports_class_label_and_points() -> TestResult {
     assert_eq!(info.1, 2);
     Ok(())
 }
+
+fn assert_active_loadout(state: &BuildState, expected_name: &str) -> TestResult {
+    let current = doc(state)?;
+    let active = named_loadouts(current)
+        .into_iter()
+        .find(|loadout| {
+            current.active_spec == loadout.tree_spec
+                && current.active_item_set == loadout.item_set
+                && current.active_skill_set == loadout.skill_set
+                && current.active_config_set == loadout.config_set
+        })
+        .ok_or("no active loadout")?;
+    assert_eq!(active.name, expected_name);
+    let spec_idx = usize::try_from(current.active_spec)? - 1;
+    assert_eq!(
+        current.specs[spec_idx].title.as_deref(),
+        Some(expected_name)
+    );
+    assert_eq!(
+        current
+            .item_sets
+            .iter()
+            .find(|set| set.id == current.active_item_set)
+            .and_then(|set| set.title.as_deref()),
+        Some(expected_name)
+    );
+    assert_eq!(
+        current
+            .skill_sets
+            .iter()
+            .find(|set| set.id == current.active_skill_set)
+            .and_then(|set| set.title.as_deref()),
+        Some(expected_name)
+    );
+    assert_eq!(
+        current
+            .config_sets
+            .iter()
+            .find(|set| set.id == current.active_config_set)
+            .and_then(|set| set.title.as_deref()),
+        Some(expected_name)
+    );
+    Ok(())
+}
+
+#[test]
+fn manages_linked_loadouts_without_losing_active_selection() -> TestResult {
+    let mut state = loaded_state()?;
+    state.edit_loadout(LoadoutEdit::Copy {
+        source_name: "Default".to_owned(),
+        new_name: "Copy {1}".to_owned(),
+    })?;
+    assert_active_loadout(&state, "Copy {1}")?;
+
+    let mut state = loaded_state()?;
+    state.edit_loadout(LoadoutEdit::Custom {
+        name: "Custom {1}".to_owned(),
+        tree_spec: None,
+        item_set: None,
+        skill_set: None,
+        config_set: None,
+    })?;
+    assert_active_loadout(&state, "Custom {1}")?;
+
+    let mut state = loaded_state()?;
+    state.edit_loadout(LoadoutEdit::New {
+        name: "Leveling".to_owned(),
+    })?;
+    state.edit_loadout(LoadoutEdit::New {
+        name: "Boss {1}".to_owned(),
+    })?;
+    state.edit_loadout(LoadoutEdit::Delete {
+        loadout_name: "Leveling".to_owned(),
+    })?;
+    assert!(!loadout_names(&state)?.iter().any(|name| name == "Leveling"));
+    assert_active_loadout(&state, "Boss {1}")?;
+    Ok(())
+}

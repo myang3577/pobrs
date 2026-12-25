@@ -279,3 +279,19 @@ fn rejects_unknown_poe2_essence_mods_and_missing_pools() -> Result<(), String> {
     assert!(err.is_some_and(|e| e.contains("no ModCharm pool")));
     Ok(())
 }
+
+#[test]
+fn a_rune_for_a_type_of_shield_has_the_categories_of_that_shield() -> Result<(), String> {
+    let mut fixture = Poe2Fixture::new()?;
+    for slot in fixture.rune_slots.values_mut().flatten() {
+        "targe".clone_into(&mut slot.slot);
+    }
+    let groups = fixture.generate()?;
+    let categories: Vec<&str> = groups["Rune"]["4220027924"]
+        .ranges
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(categories, ["Shield", "Targe"]);
+    Ok(())
+}

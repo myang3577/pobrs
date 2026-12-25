@@ -293,6 +293,20 @@ special_lines! {
                 .with_tag(percent_stat("Life", c.num(1)).floor())
                 .with_tag(skill_type("Channel").negated()),
         ],
+        "non%-channelling spells cost an additional (%d+)%% of your maximum mana" => [
+            base("ManaCostBase", 1.0)
+                .with_keyword_flags(KeywordFlags::SPELL)
+                .with_tag(percent_stat("Mana", c.num(1)).floor())
+                .with_tag(skill_type("Channel").negated()),
+        ],
+        "skills which throw traps have %+(%d+) cooldown uses?" => [
+            base("AdditionalCooldownUses", c.num(1)).with_keyword_flags(KeywordFlags::TRAP),
+        ],
+        "non%-instant skills with cooldowns have %+(%d+) cooldown uses?" => [
+            base("AdditionalCooldownUses", c.num(1))
+                .with_tag(skill_type("Cooldown"))
+                .with_tag(skill_type("Instant").negated()),
+        ],
         "attacks cost an additional (%d+)%% of your maximum mana" => [
             base("ManaCostBase", 1.0)
                 .with_keyword_flags(KeywordFlags::ATTACK)

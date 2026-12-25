@@ -17,6 +17,9 @@ pub struct Poe2Constants {
     /// Upstream `data.goldRespecPrices`: the gold that one passive point refund costs, by
     /// character level from 1.
     pub gold_respec_prices: Vec<u32>,
+    /// Upstream `data.hollowPalmAddedPhys`: the lowest and the highest physical damage that Hollow
+    /// Palm Technique adds, by skill level from 1.
+    pub hollow_palm_added_phys: Vec<[f64; 2]>,
     /// Upstream `data.inevitableCritDamageBonusPerReroll`: additive critical damage bonus penalty
     /// per reroll of Inevitable Critical Hits, in percent.
     pub inevitable_crit_damage_bonus_per_reroll: f64,
@@ -256,6 +259,8 @@ pub struct Poe2GameConstants {
     /// Base number of active traps a player can have placed at a time
     /// (`GameConstants.TrapBaseLimit`).
     pub trap_base_limit: f64,
+    /// Extra physical damage of Bloodwell for each flask charge that it consumes, in percent.
+    pub bloodwell_magnitude_per_charges_multiplier: f64,
 }
 
 /// Entries of upstream `data.characterConstants`.

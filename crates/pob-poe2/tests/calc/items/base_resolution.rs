@@ -38,7 +38,7 @@ fn data() -> Result<GameDataBundle, String> {
         base(
             id,
             "Ornate Buckler",
-            "Shield",
+            "Buckler",
             &[("req_level", json!(level))],
         )
     };

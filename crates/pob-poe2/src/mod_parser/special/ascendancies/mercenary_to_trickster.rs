@@ -156,9 +156,9 @@ special_lines! {
             enemy(&base("LightningExposure", c.num(1))).with_tag(condition("Phasing")),
         ],
         "nearby enemies have fire, cold and lightning exposure while you have phasing" => [
-            enemy(&base("FireExposure", 20.0)).with_tag(condition("Phasing")),
-            enemy(&base("ColdExposure", 20.0)).with_tag(condition("Phasing")),
-            enemy(&base("LightningExposure", 20.0)).with_tag(condition("Phasing")),
+            enemy(&base("FireExposure", 30.0)).with_tag(condition("Phasing")),
+            enemy(&base("ColdExposure", 30.0)).with_tag(condition("Phasing")),
+            enemy(&base("LightningExposure", 30.0)).with_tag(condition("Phasing")),
         ],
         "hits have (%d+)%% chance to deal (%d+)%% more area damage" => [
             more("Damage", c.num(1) * c.num(2) / 100.0).with_flags(ModFlags::AREA | ModFlags::HIT),

@@ -31,8 +31,17 @@ fn query(
     weights: &[TradeModWeight],
     options: &TradeQueryOptions,
 ) -> Result<Value, BuildError> {
+    category_query(game, "accessory.ring", weights, options)
+}
+
+fn category_query(
+    game: Game,
+    category: &str,
+    weights: &[TradeModWeight],
+    options: &TradeQueryOptions,
+) -> Result<Value, BuildError> {
     let target = QueryTarget {
-        kind: QueryKind::Category("accessory.ring"),
+        kind: QueryKind::Category(category),
         min_weight: 12.5,
         weights,
     };
@@ -175,6 +184,52 @@ fn poe2_filters_the_lowest_number_of_augment_sockets() -> TestResult {
         json!({ "disabled": false, "filters": { "rune_sockets": { "min": 2 } } })
     );
     assert_eq!(found["filters"].get("socket_filters"), None);
+    Ok(())
+}
+
+#[test]
+fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
+    let weights = forty_weights();
+    let run_in = |category, game, sockets, min_ward| {
+        category_query(
+            game,
+            category,
+            &weights,
+            &TradeQueryOptions {
+                min_ward,
+                sockets,
+                ..TradeQueryOptions::default()
+            },
+        )
+    };
+    let run = |game, sockets, min_ward| run_in("armour.chest", game, sockets, min_ward);
+    let base = run(Game::Poe2, None, None)?;
+    let ward_only = run(Game::Poe2, None, Some(150))?;
+    assert_eq!(
+        ward_only["filters"]["equipment_filters"],
+        json!({ "disabled": false, "filters": { "ward": { "min": 150 } } })
+    );
+    // One option filter reduces the 138 complexity budget by 3 (135 -> 32 stats vs 138 -> 33).
+    assert_eq!(weighted_count(&ward_only), weighted_count(&base) - 1);
+
+    let combined = run(Game::Poe2, Some(2), Some(200))?;
+    assert_eq!(
+        combined["filters"]["equipment_filters"],
+        json!({ "disabled": false, "filters": { "rune_sockets": { "min": 2 }, "ward": { "min": 200 } } })
+    );
+    assert_eq!(
+        run(Game::Poe2, None, Some(0))?["filters"].get("equipment_filters"),
+        None
+    );
+    assert_eq!(
+        run(Game::Poe1, None, Some(150))?["filters"].get("equipment_filters"),
+        None
+    );
+    // A ring has no Runic Ward, so the filter would find nothing.
+    assert_eq!(
+        run_in("accessory.ring", Game::Poe2, None, Some(150))?["filters"].get("equipment_filters"),
+        None
+    );
     Ok(())
 }
 

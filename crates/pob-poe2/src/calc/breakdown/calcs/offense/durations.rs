@@ -95,7 +95,7 @@ pub(in crate::calc) fn write(b: &mut Breakdowns, skill: &SkillDurations<'_>, out
 
 /// `breakdown[kind.name]` and the breakdown of its modifier.
 fn duration(b: &mut Breakdowns, skill: &SkillDurations<'_>, kind: &DurationKind, out: &CalcOutput) {
-    let mut names = vec!["Duration", kind.stat, "DamagingAilmentDuration"];
+    let mut names = vec!["Duration", kind.stat];
     if skill.is_set("mineDurationAppliesToSkill") {
         names.push("MineDuration");
     }

@@ -43,6 +43,7 @@ special_lines! {
         "%+(%d+)%% surpassing chance to fire an additional arrow" => [
             base("SurpassingProjectileChance", c.num(1)).with_keyword_flags(KeywordFlags::ARROW),
         ],
+        "projectiles have (%d+)%% additional chance to chain" => [base("ChainChance", c.num(1))],
         "%+(%d+)%% surpassing chance to fire an additional projectile" => [
             base("SurpassingProjectileChance", c.num(1)),
         ],

@@ -58,7 +58,8 @@ const SLOT_TYPES: [(&str, &[&str]); 14] = [
     ("Quarterstaff or Spear", &["quarterstaff", "spear"]),
     (
         "Shield",
-        &["targe", "buckler", "crest shield", "tower shield"],
+        // `shield` is for Atziri's Splendour, which counts as a non-parrying shield.
+        &["targe", "buckler", "crest shield", "tower shield", "shield"],
     ),
     (
         "Maces or Talisman",

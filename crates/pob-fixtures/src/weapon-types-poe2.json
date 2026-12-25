@@ -53,6 +53,12 @@
     "melee": true,
     "one_hand": true
   },
+  "Quarterstaff": {
+    "flag": "Quarterstaff",
+    "label": null,
+    "melee": true,
+    "one_hand": false
+  },
   "Spear": {
     "flag": "Spear",
     "label": null,
@@ -61,8 +67,8 @@
   },
   "Staff": {
     "flag": "Staff",
-    "label": "Quarterstaff",
-    "melee": true,
+    "label": null,
+    "melee": false,
     "one_hand": false
   },
   "Talisman": {
@@ -100,11 +106,5 @@
     "label": null,
     "melee": false,
     "one_hand": true
-  },
-  "Warstaff": {
-    "flag": "Warstaff",
-    "label": null,
-    "melee": true,
-    "one_hand": false
   }
 }

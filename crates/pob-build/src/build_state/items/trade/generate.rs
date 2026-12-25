@@ -164,8 +164,8 @@ impl TradeQuerySnapshot {
             TradeSlot::Slot(name) => Some(name.as_str()),
             TradeSlot::Socket(_) => None,
         };
-        let item = base.map(|base| (base.item_type.as_str(), base.sub_type.as_deref()));
-        trade_category(self.game(), slot, item, self.options.jewel_type).ok_or_else(|| {
+        let item_type = base.map(|base| base.item_type.as_str());
+        trade_category(self.game(), slot, item_type, self.options.jewel_type).ok_or_else(|| {
             BuildError::InvalidInput(format!(
                 "trade search isn't supported for {}",
                 slot.map_or_else(|| "this jewel type".to_owned(), str::to_owned)

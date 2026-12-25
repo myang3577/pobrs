@@ -103,7 +103,6 @@ pub struct ItemAffixPool {
 /// Effective spawn-weight tag sets for an item, tracking influence tags separately for Maven
 /// `Elevated` modifier weight evaluation.
 pub(in crate::build_state::items::craft) struct EffectiveItemTags {
-    game: Game,
     /// All active tags (base tags, `default`, active influence tags, cluster skill tag).
     pub(in crate::build_state::items::craft) all: HashSet<String>,
     /// Subset of `all` contributed by active item influences.
@@ -114,12 +113,8 @@ pub(in crate::build_state::items::craft) struct EffectiveItemTags {
 
 impl EffectiveItemTags {
     /// Builds an [`EffectiveItemTags`] set with no active influences.
-    pub(in crate::build_state::items::craft) fn from_tags(
-        game: Game,
-        all: HashSet<String>,
-    ) -> Self {
+    pub(in crate::build_state::items::craft) fn from_tags(all: HashSet<String>) -> Self {
         Self {
-            game,
             all,
             influence: HashSet::new(),
             rules: ModRules::default(),
@@ -220,7 +215,7 @@ pub(in crate::build_state::items::craft) fn effective_item_tags(
     let data = &game_data.data;
     let mut all: HashSet<String> = base.tags.iter().cloned().collect();
     all.insert("default".to_owned());
-    let mut tags = EffectiveItemTags::from_tags(game, all);
+    let mut tags = EffectiveItemTags::from_tags(all);
     if game == Game::Poe2 {
         if let Ok(parser) = game_data.poe2_parser() {
             let influences = rune_influences(&parse_item(raw_text, parser), base);
@@ -262,7 +257,7 @@ pub(in crate::build_state::items::craft) fn affix_spawn_weight(
         return None;
     }
     if !affix.allowed_types.is_empty() {
-        return allows_base(tags.game, affix, base?).then_some(1);
+        return allows_base(affix, base?).then_some(1);
     }
     if affix.weight_keys.is_empty() {
         return Some(1);

@@ -98,7 +98,10 @@ fn dual_maces_with_no_fire_damage_have_zero_ignite_chance() -> Result<(), String
 #[test]
 fn unarmed_attack_needs_the_unarmed_type() -> Result<(), String> {
     assert!(is_disabled(&eval_skill(&attack(&["One Hand Mace"]))?));
-    assert!(!is_disabled(&eval_skill(&attack(&["None", "Staff"]))?));
+    assert!(!is_disabled(&eval_skill(&attack(&[
+        "None",
+        "Quarterstaff"
+    ]))?));
     assert!(!is_disabled(&eval_skill(&attack(&[]))?));
     Ok(())
 }

@@ -50,10 +50,13 @@ pub(super) fn data() -> Result<GameDataBundle, String> {
         "gems": gems,
         "skills": effects,
         "character_skill_display_mods": {
-            "Shield": {
+            "Buckler": {"grants skill: parry": grant("ParryPlayer", false)},
+            "Crest Shield": {"grants skill: raise shield": grant("ShieldBlockPlayer", false)},
+            "Targe": {
                 "grants skill: parry": grant("ParryPlayer", false),
                 "grants skill: raise shield": grant("ShieldBlockPlayer", false)
             },
+            "Tower Shield": {"grants skill: raise shield": grant("ShieldBlockPlayer", false)},
             "One Hand Sword": {"grants skill: parry": grant("ParrySwordPlayer", true)},
             "Two Hand Sword": {"grants skill: parry": grant("ParrySwordTwoHandPlayer", false)},
             "Dagger": {"grants skill: parry": grant("ParryDaggerPlayer", true)},
@@ -81,7 +84,10 @@ fn bases() -> Vec<Value> {
             "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0,
             "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false
         });
-        if !matches!(item_type, "Shield" | "Ring") {
+        if !matches!(
+            item_type,
+            "Buckler" | "Crest Shield" | "Ring" | "Targe" | "Tower Shield"
+        ) {
             base["weapon"] = json!({
                 "attack_rate_base": 1.5, "crit_chance_base": 5, "phys_min": 4, "phys_max": 8,
                 "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0,
@@ -99,26 +105,26 @@ fn bases() -> Vec<Value> {
         ),
         base(
             "Soaring Targe",
-            "Shield",
+            "Targe",
             "targe",
             Some("Grants Skill: Parry"),
         ),
         base(
             "Iron Buckler",
-            "Shield",
+            "Buckler",
             "buckler",
             Some("Grants Skill: Parry"),
         ),
         base(
             "Splintered Tower Shield",
-            "Shield",
+            "Tower Shield",
             "shield",
             Some("Grants Skill: Raise Shield"),
         ),
         base("Iron Ring", "Ring", "ring", None),
         base(
             "Blazon Crest Shield",
-            "Shield",
+            "Crest Shield",
             "crest",
             Some("Grants Skill: Raise Shield"),
         ),

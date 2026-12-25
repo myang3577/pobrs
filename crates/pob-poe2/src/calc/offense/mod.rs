@@ -23,8 +23,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType, Mo
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
-use crate::mod_parser::with_gem_types;
-
 pub(in crate::calc) use self::accuracy::{distance_penalty, enemy_evasion, raw_hit_chance};
 pub(super) use self::ailments::DamagingAilmentOut;
 pub(in crate::calc) use self::ailments::enemy_dot_parts;
@@ -39,14 +37,18 @@ use self::extra::calculate_minion;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_far_shot,
-    apply_monster_explosion, apply_projectile_speed_to_damage, apply_skill_functions,
-    apply_spell_damage_to_attacks, apply_warcry_damage_mods, has_normal_speed, max_stages,
+    apply_light_radius_conversions, apply_monster_explosion, apply_projectile_speed_to_damage,
+    apply_skill_functions, apply_spell_damage_to_attacks, apply_warcry_damage_mods,
+    has_normal_speed, max_stages,
 };
 pub(super) use self::extra::{disable_setup, skill_disable_reason, weapon_disable_reason};
 use self::full_dps::compute_full_dps;
-use self::hands::unarmed_weapon;
 use self::hands::{CombinedHandStats, ShowAverage, average};
 pub(in crate::calc) use self::hands::{HandResult, PassContext};
+use self::hands::{
+    apply_replace_unarmed, facebreaker_weapon, hollow_palm_mods, replaced_unarmed_weapon,
+    unarmed_weapon,
+};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
 pub(in crate::calc) use self::mechanics::{ReloadStats, inherent_damage, is_self_cast};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy};
@@ -110,9 +112,11 @@ fn prepare_skill_setup<'a>(
         None,
         group_slot.map(str::to_owned),
     );
-    let level_cfg = with_gem_types(
-        base_cfg.clone(),
+    let level_cfg = skill::effect_level_cfg(
+        main.skill,
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
+        base_cfg.clone(),
+        main.from_item,
     );
     // The skill without a gem, the unarmed attack that upstream adds when no group has a main
     // skill, gets no gem level modifiers (`CalcSetup.lua:2503-2515`).
@@ -121,7 +125,7 @@ fn prepare_skill_setup<'a>(
     } else if main.gem.is_none() {
         f64::from(main.default_level.saturating_sub(1))
     } else {
-        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg)
+        level_cfg.map_or(0.0, |cfg| base_db.sum(ModType::Base, &["GemLevel"], &cfg))
     };
     let mut setup = skill::build(
         main,
@@ -132,24 +136,16 @@ fn prepare_skill_setup<'a>(
         &base_db,
     );
     setup.level_bonus = level_bonus;
+    let level = apply_replace_unarmed(env, main, main_weapon, constants, &mut setup, level_bonus);
     if setup.skill_flags.contains("totem") {
-        let totem = skill::totems::totem_monster(
-            main,
-            data,
-            constants,
-            &base_db,
-            level_bonus,
-            env.gemling_quality(),
-        );
-        setup.mods.extend(totem.limit);
-        setup.data.insert("totemLevel".to_owned(), totem.level);
-        setup
-            .data
-            .insert("totemLifeMult".to_owned(), totem.life_mult);
+        apply_totem_monster(env, main, (data, constants), &base_db, &mut setup);
     }
     setup.apply_scalars(&base_db);
     setup.mods.extend(extra_skill_mods(&base_db, &base_cfg));
     base_db.add_list(&setup.mods);
+    base_db.add_list(&hollow_palm_mods(
+        &base_db, &base_cfg, main.skill, level, constants,
+    ));
     // A minion skill first takes the `SkillData` of the player (`CalcActiveSkill.lua:921-923`).
     if let Some(player) = env.db.state.actors.get("player") {
         setup.apply_skill_data(*player, &base_cfg);
@@ -159,7 +155,15 @@ fn prepare_skill_setup<'a>(
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
-    apply_skill_functions(env, main, &mut base_db, &base_cfg, &mut setup);
+    apply_skill_functions(
+        env,
+        main,
+        constants,
+        level,
+        &mut base_db,
+        &base_cfg,
+        &mut setup,
+    );
     // The stages of the skill change its data.
     setup.apply_skill_data(&base_db, &base_cfg);
     let enemy_life = constants.monster_tables.life.at_level(env.enemy_level);
@@ -181,12 +185,30 @@ fn prepare_skill_setup<'a>(
         &setup.types,
         env.config.text("repeatMode"),
     );
-    let level = skill::gem_level(
-        main.skill,
-        main.gem,
-        level_bonus + setup.support_level_bonus,
-    );
     (base_db, setup, level)
+}
+
+/// Adds the limit, the level, and the life multiplier of the totem of the skill.
+fn apply_totem_monster(
+    env: &Env<'_>,
+    main: &MainSkill<'_>,
+    (data, constants): (&GameDataBundle, &Poe2Constants),
+    db: &ModDB<'_>,
+    setup: &mut SkillSetup,
+) {
+    let totem = skill::totems::totem_monster(
+        main,
+        data,
+        constants,
+        db,
+        setup.level_bonus,
+        env.gemling_quality(),
+    );
+    setup.mods.extend(totem.limit);
+    setup.data.insert("totemLevel".to_owned(), totem.level);
+    setup
+        .data
+        .insert("totemLifeMult".to_owned(), totem.life_mult);
 }
 
 /// A skill of the player, without a trigger.
@@ -253,8 +275,8 @@ fn apply_minion_damage(db: &mut ModDB<'_>, cfg: &EvalConfig) {
 }
 
 /// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
-/// that Barrage empowers (`CalcOffence.lua:1114-1118`). Upstream passes the multiplier as a
-/// percentage, so six repeated projectiles at half damage give `DPS` more 3, which is 1.03.
+/// that Barrage empowers (`CalcOffence.lua:1276-1282`). The original attack is already included
+/// at full damage.
 fn apply_barrage_repeats(db: &mut ModDB<'_>, setup: &SkillSetup, cfg: &EvalConfig) {
     let repeats = db.sum(ModType::Base, &["BarrageRepeats"], cfg);
     if !setup.types.contains("Barrageable")
@@ -270,7 +292,7 @@ fn apply_barrage_repeats(db: &mut ModDB<'_>, setup: &SkillSetup, cfg: &EvalConfi
     let repeat_damage = (1.0 + db.sum(ModType::Inc, &["BarrageRepeatDamage"], cfg) / 100.0)
         * db.more(&["BarrageRepeatDamage"], cfg);
     db.add_list(&[
-        Mod::number("DPS", ModType::More, (1.0 + repeats) * repeat_damage)
+        Mod::number("DPS", ModType::More, repeats * repeat_damage * 100.0)
             .with_source("Barrage Repeats"),
     ]);
 }
@@ -289,6 +311,7 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && env.gear.offhand.is_some()
         && !setup.types.contains("MainHandOnly")
         && !setup.skill_flags.contains("forceMainHand")
+        && !setup.skill_flags.contains("replaceUnarmed")
         && !extra::uses_main_hand_martial_weapon(setup, env)
         && !is_ranged_weapon(main_weapon)
 }

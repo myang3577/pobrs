@@ -1,7 +1,6 @@
 //! Art of the tree: the connector art of the edges, as upstream `PassiveTree:BuildConnector`.
 
 use pob_core::Game;
-use pob_data_gen::tree::orbit_radii;
 
 use super::{ImageId, PixelRect, Sprite, TreeArt};
 use crate::geometry::Size;
@@ -78,7 +77,8 @@ impl TreeArt {
     /// The orbit number of an orbit of `radius` tree units, from 1. `None` for the center and
     /// for a radius that is not an orbit of the tree constants.
     pub(crate) fn orbit_index(&self, radius: f64) -> Option<usize> {
-        orbit_radii(self.game)
+        self.orbits
+            .radii()
             .iter()
             .enumerate()
             .skip(1)
@@ -125,7 +125,7 @@ impl TreeArt {
             Game::Poe1 => self.sheet_connector(&format!("Orbit{orbit}{state}"), POE1_ORBIT_SCALE),
             Game::Poe2 if self.kind == TreeKind::Atlas => {
                 let (image, pixels) = self.ready_image(&poe2_atlas_key(art, state))?;
-                let radius = orbit_radii(self.game).get(orbit).copied()?;
+                let radius = self.orbits.radii().get(orbit).copied()?;
                 // The square from the corner out to the edge of the band of the ring.
                 let side =
                     (radius + POE2_ATLAS_RING_HALF_BAND).min(pixels.width.min(pixels.height));

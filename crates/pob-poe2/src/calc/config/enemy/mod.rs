@@ -1,6 +1,7 @@
 //! Enemy configuration, boss presets, debuffs, curses, and exposure (`ConfigOptions.lua`
 //! and `CalcPerform.lua` upstream).
 
+pub(in crate::calc) mod abyssal_wasting;
 mod ailments;
 pub(in crate::calc) mod boss_skill;
 pub(super) mod defaults;

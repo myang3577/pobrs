@@ -183,6 +183,7 @@ impl BuildState {
         if let Some((edited, _)) = &mut self.open.build {
             edited.discard_orphaned_unmodeled();
         }
+        self.unequip_misplaced_flasks();
         let output = self.follow_points();
         let output = self
             .reconcile_charm_slots(before, output)

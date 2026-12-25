@@ -40,6 +40,7 @@ pub(in crate::calc) struct ActiveConsumable {
     pub base_recovery: f64,
     pub local_effect_inc: f64,
     pub recovery_inc: f64,
+    pub recovery_more: f64,
     pub rate_inc: f64,
     pub instant_perc: f64,
     pub duration_inc: f64,
@@ -56,6 +57,7 @@ pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseIt
         return;
     };
     let mut recovery_inc = 0.0;
+    let mut recovery_more = 1.0;
     let mut charges_base = 0.0;
     let mut charges_inc = 0.0;
     for line in item
@@ -63,12 +65,18 @@ pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseIt
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        for m in env.parser.parse_mod(&line.text()).mods {
+        let parsed = env.parser.parse_mod(&line.text());
+        // A line with unread text gives no modifiers (`Item.lua:3015`).
+        if !parsed.is_complete() {
+            continue;
+        }
+        for m in parsed.mods {
             let Some(val) = m.value.as_number() else {
                 continue;
             };
             match (m.name.as_str(), m.mod_type) {
                 ("FlaskRecovery", ModType::Inc) => recovery_inc += val,
+                ("FlaskRecovery", ModType::More) => recovery_more *= 1.0 + val / 100.0,
                 ("FlaskCharges", ModType::Base) => charges_base += val,
                 ("FlaskCharges", ModType::Inc) => charges_inc += val,
                 _ => {}
@@ -76,7 +84,7 @@ pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseIt
         }
     }
     let quality = 1.0 + item.quality.unwrap_or(0.0) / 100.0;
-    let life_total = flask.life * quality * (1.0 + recovery_inc / 100.0);
+    let life_total = flask.life * quality * (1.0 + recovery_inc / 100.0) * recovery_more;
     let charges_max = (flask.charges_max + charges_base) * (1.0 + charges_inc / 100.0);
     if base.sub_type.as_deref() == Some("Life")
         && life_total > env.gear.life_flask_recovery.unwrap_or(0.0)
@@ -127,6 +135,7 @@ fn apply_local_consumable_mod(entry: &mut ActiveConsumable, m: &Mod, is_charm: b
             entry.local_effect_inc += v;
         }
         ("FlaskRecovery", ModType::Inc, Some(v)) => entry.recovery_inc += v,
+        ("FlaskRecovery", ModType::More, Some(v)) => entry.recovery_more *= 1.0 + v / 100.0,
         ("FlaskRecoveryRate", ModType::Inc, Some(v)) => entry.rate_inc += v,
         ("FlaskInstantRecovery", ModType::Base, Some(v)) => entry.instant_perc += v,
         ("Duration", ModType::Inc, Some(v)) => entry.duration_inc += v,
@@ -250,6 +259,7 @@ pub(super) fn record_active_consumable(
         },
         local_effect_inc: 0.0,
         recovery_inc: 0.0,
+        recovery_more: 1.0,
         rate_inc: 0.0,
         instant_perc: 0.0,
         duration_inc: 0.0,

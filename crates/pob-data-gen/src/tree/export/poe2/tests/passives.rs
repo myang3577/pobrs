@@ -23,6 +23,7 @@ struct PassiveSpec<'a> {
     free_allocate: bool,
     apply_to_armour: bool,
     only_weapon_set: bool,
+    quest_flag: Option<usize>,
     hide_connection: bool,
     passive_points_granted: i32,
     variant_type: Option<usize>,
@@ -73,6 +74,7 @@ impl PassiveSpec<'_> {
             Value::Bool(self.hide_connection),
             Value::Bool(self.duelist_multi_choice2),
             Value::Bool(self.only_weapon_set),
+            Value::Key(self.quest_flag),
         ]
     }
 }
@@ -109,6 +111,7 @@ pub(super) fn passive_columns() -> Vec<DatColumn> {
         col("DuelistMultiChoice", ColumnType::Bool, false),
         col("DuelistMultiChoice2", ColumnType::Bool, false),
         col("onlyWeaponSet", ColumnType::Bool, false),
+        col("QuestFlag", ColumnType::Key, false),
     ]
 }
 
@@ -206,6 +209,7 @@ fn ascendancy_and_override_passives() -> Vec<Vec<Value>> {
             free_allocate: true,
             apply_to_armour: true,
             only_weapon_set: true,
+            quest_flag: Some(0),
             hide_connection: true,
             passive_points_granted: 1,
             ..PassiveSpec::default()

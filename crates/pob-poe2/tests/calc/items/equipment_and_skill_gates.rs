@@ -296,6 +296,25 @@ fn shield_bash() -> Value {
     )
 }
 
+/// The weapon types of a shield skill are shields, so the main hand can hold any weapon.
+#[test]
+fn shield_skill_with_shield_weapon_types_works_with_a_shield() -> Result<(), String> {
+    let mut skill = shield_bash();
+    skill["weapon_types"] = json!(["Buckler", "Tower Shield"]);
+    let shield = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTower Shield</Item><ItemSet id=\"1\"><Slot name=\"Weapon 2\" itemId=\"1\"/></ItemSet></Items>";
+    let slot = gem_slot("ShieldBash", false);
+    let out = eval_build(
+        &json!([skill]),
+        &json!([shield_bases()[0]]),
+        shield,
+        &slot,
+        "",
+    )?;
+    assert_eq!(out.skill.disable_reason, None);
+    assert!(num(&out, "TotalDPS")? > 0.0);
+    Ok(())
+}
+
 #[test]
 fn shield_skill_disabled_without_shield() -> Result<(), String> {
     let shield_skill = shield_bash();

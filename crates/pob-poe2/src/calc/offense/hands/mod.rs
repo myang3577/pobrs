@@ -9,7 +9,10 @@ use pob_data_gen::game_data::SkillLevelDef;
 
 pub(super) use self::average::{ShowAverage, average};
 use self::speed::eval_hand_speed;
-pub(super) use self::unarmed::unarmed_weapon;
+pub(super) use self::unarmed::{
+    apply_replace_unarmed, facebreaker_weapon, hollow_palm_mods, replaced_unarmed_weapon,
+    unarmed_weapon,
+};
 use super::accuracy::{AttackAccuracy, accuracy_rating};
 use super::burst::dps_multiplier;
 use super::extra::{

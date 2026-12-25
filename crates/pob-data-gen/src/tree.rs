@@ -22,7 +22,7 @@ pub use atlas::{
     AtlasConnection, AtlasGatewayPair, AtlasTreeData, AtlasVariant, GroupBackgroundOffset,
 };
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
-pub use layout::{node_position, orbit_position, orbit_radii, orbit_radius};
+pub use layout::Orbits;
 pub use names::TreeNames;
 
 /// Classification of a passive tree node.
@@ -271,6 +271,9 @@ pub struct TreeNode {
     /// `PoE 2` detached quest reward node (upstream `isQuestReward`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub quest_reward: bool,
+    /// `PoE 2` node that a quest flag controls (upstream `isQuestFlagNode`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest_flag: bool,
     /// `PoE 2` notable that applies to body armour or weapon mastery (upstream `applyToArmour`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub apply_to_armour: bool,
@@ -405,6 +408,12 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
 }
 
 impl PassiveTreeData {
+    /// The orbits of the groups of the tree.
+    #[must_use]
+    pub fn orbits(&self) -> Orbits {
+        Orbits::of(self.game, &self.tree_version)
+    }
+
     /// Loads and validates a tree bundle from a JSON file.
     ///
     /// # Errors

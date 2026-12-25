@@ -98,6 +98,19 @@ pub(super) fn ammo_skill<'a>(
         .find(|effect| has_type(effect, "CrossbowAmmoSkill"))
 }
 
+/// Level whose base cost applies to `main`: the paired crossbow ammo skill's level when it has a
+/// cost, otherwise `main`'s own level (`CalcOffence.lua:413`, `1439`).
+pub(super) fn cost_level_def<'a>(
+    main: &MainSkill<'a>,
+    data: &'a GameDataBundle,
+    level: u32,
+) -> Option<&'a SkillLevelDef> {
+    ammo_skill(main, data)
+        .and_then(|ammo| skill::level_def(ammo, level))
+        .filter(|ammo_level| !ammo_level.cost.is_empty())
+        .or_else(|| skill::level_def(main.skill, level))
+}
+
 /// Gives the bolt count and reload speed of the ammunition to a crossbow skill. A skill without
 /// ammunition has at least one bolt (`calcCrossbowAmmoStats`).
 pub(super) fn apply_crossbow_ammo_mods(
@@ -130,6 +143,7 @@ pub(super) fn apply_crossbow_ammo_mods(
             include_alt_quality,
             minion: None,
             granted_by_support: false,
+            use_default_curse_stats: false,
             level_db: db,
         },
     );

@@ -23,7 +23,7 @@
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
-commit = "440bbac6f362c08eaa53d3488f64f2a9e95ee645"
+commit = "11929ff38506da149e3c4b1f1926a8291eee1267"
 target_tree = "3_30"
 trees = [
   "2_6",
@@ -98,10 +98,10 @@ atlas_trees = ["3_30=3.30.0"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
-commit = "4ca8cb203a5220c38c9be970bf7124c62391b790"
+commit = "cce19dded62c037ef570ebbcb7080dc18adb83cb"
 target_tree = "1_0"
 trees = ["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]
-client_build = 334416
+client_build = 335043
 extracted_tables = [
   "bases",
   "mods",
@@ -125,4 +125,4 @@ atlas_trees = ["1_0"]
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2"
+commit = "aa43cd6b04ae1205e3a38dbe1e932b8cfe3e1c0d"

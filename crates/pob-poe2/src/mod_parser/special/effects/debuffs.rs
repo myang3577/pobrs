@@ -125,43 +125,43 @@ special_lines! {
             base("LightningExposureChance", 100.0).with_tag(condition("Effective")),
         ],
         "nearby enemies have fire exposure" => [
-            enemy(&base("FireExposure", 20.0)).with_tag(condition("Effective")),
+            enemy(&base("FireExposure", 30.0)).with_tag(condition("Effective")),
         ],
         "nearby enemies have cold exposure" => [
-            enemy(&base("ColdExposure", 20.0)).with_tag(condition("Effective")),
+            enemy(&base("ColdExposure", 30.0)).with_tag(condition("Effective")),
         ],
         "nearby enemies have lightning exposure" => [
-            enemy(&base("LightningExposure", 20.0)).with_tag(condition("Effective")),
+            enemy(&base("LightningExposure", 30.0)).with_tag(condition("Effective")),
         ],
         "nearby enemies have fire exposure while you are affected by herald of ash" => [
-            enemy(&base("FireExposure", 20.0))
+            enemy(&base("FireExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("AffectedByHeraldofAsh")),
         ],
         "nearby enemies have cold exposure while you are affected by herald of ice" => [
-            enemy(&base("ColdExposure", 20.0))
+            enemy(&base("ColdExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("AffectedByHeraldofIce")),
         ],
         "nearby enemies have lightning exposure while you are affected by herald of thunder" => [
-            enemy(&base("LightningExposure", 20.0))
+            enemy(&base("LightningExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("AffectedByHeraldofThunder")),
         ],
         "i?n?f?l?i?c?t? ?(%a-) exposure on hit if you've cast (.-) in the past (%d+) seconds" => [
-            enemy(&base(&format!("{}Exposure", capitalize(c.text(1))), 20.0))
+            enemy(&base(&format!("{}Exposure", capitalize(c.text(1))), 30.0))
                 .with_flags(ModFlags::HIT)
                 .with_tag(condition(&format!("SelfCast{}", pascal_case(c.text(2)))))
                 .with_tag(condition("Effective")),
         ],
         "inflict fire, cold and lightning exposure on nearby enemies when used" => [
-            enemy(&base("FireExposure", 20.0))
+            enemy(&base("FireExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("UsingFlask")),
-            enemy(&base("ColdExposure", 20.0))
+            enemy(&base("ColdExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("UsingFlask")),
-            enemy(&base("LightningExposure", 20.0))
+            enemy(&base("LightningExposure", 30.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("UsingFlask")),
         ],
@@ -174,11 +174,11 @@ special_lines! {
             flag("Condition:CanApplyLightningExposure"),
         ],
         "enemies near your linked targets have fire, cold and lightning exposure" => [
-            enemy(&base("FireExposure", 20.0).with_tag(condition("NearLinkedTarget")))
+            enemy(&base("FireExposure", 30.0).with_tag(condition("NearLinkedTarget")))
                 .with_tag(condition("Effective")),
-            enemy(&base("ColdExposure", 20.0).with_tag(condition("NearLinkedTarget")))
+            enemy(&base("ColdExposure", 30.0).with_tag(condition("NearLinkedTarget")))
                 .with_tag(condition("Effective")),
-            enemy(&base("LightningExposure", 20.0).with_tag(condition("NearLinkedTarget")))
+            enemy(&base("LightningExposure", 30.0).with_tag(condition("NearLinkedTarget")))
                 .with_tag(condition("Effective")),
         ],
         "inflict (%w+) exposure on hit, applying %-(%d+)%% to (%w+) resistance" => [
@@ -233,6 +233,9 @@ special_lines! {
         ],
         "inflicts critical weakness on hit" => [flag("ApplyCriticalWeakness")],
         "apply (%d+) critical weakness to enemies when consuming a mark on them" => [
+            flag("ApplyCriticalWeakness"),
+        ],
+        "critical hits with spells apply (%d+) stacks? of critical weakness" => [
             flag("ApplyCriticalWeakness"),
         ],
         "modifiers to minimum endurance charges instead apply to minimum brutal charges" => [

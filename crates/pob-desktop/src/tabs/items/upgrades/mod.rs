@@ -24,7 +24,8 @@ use pob_session::views::items::database::upgrades::{
     UpgradeItem, UpgradeOrder, UpgradeOrigin, UpgradeSource,
 };
 use pob_session::views::items::database::{
-    CatalogItem, CharacterLimits, DatabaseKind, item_filter, league_options, type_options,
+    CatalogItem, CharacterLimits, DatabaseKind, SlotRules, item_filter, league_options,
+    type_options,
 };
 use pob_session::views::items::pool::{socketed_ids, usage_text};
 use pob_session::views::jewel_views::TreeJewelSocketView;
@@ -436,8 +437,9 @@ impl UpgradeBrowser {
         if let SlotFilter::Named(slot) = &self.filters.slot {
             filters.slot.clone_from(slot);
         }
-        let passes = item_filter(&filters, &limits, self.game);
         let build = self.session.read(cx).build();
+        let rules = SlotRules::of(self.game, build);
+        let passes = item_filter(&filters, &limits, rules);
         let place = self
             .place
             .as_ref()
@@ -446,7 +448,7 @@ impl UpgradeBrowser {
             place.is_none_or(|place| {
                 let current = place.item.map(UpgradeOrigin::Build);
                 current != Some(item.origin)
-                    && item.fits(self.game, &place.slot)
+                    && item.fits(rules, &place.slot)
                     && !build.is_some_and(|build| {
                         is_in_other_socket(&build.jewel_sockets, item.origin, &place.slot)
                     })

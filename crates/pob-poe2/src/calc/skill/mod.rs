@@ -25,9 +25,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, StatTag};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef};
+use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef, StatSetDef};
 
-use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
 pub(super) use choices::skill_choices;
 use default_attack::DEFAULT_ATTACK;
@@ -36,22 +35,28 @@ pub(super) use default_attack::unarmed_attack;
 pub(super) use forms::apply_form;
 pub use gem_limits::group_display_label;
 pub(super) use gem_limits::{GemLimits, add_gem_warnings};
+pub(super) use granted_effects::{
+    active_skill_set, active_skill_set_mut, enabled_groups, gem_effects, groups_with_activity,
+    supported_skill,
+};
 pub use granted_effects::{gem_data, has_global_effect};
-pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
-pub(super) use groups::{MonsterExplosion, explode_sources};
+pub(super) use groups::{
+    MonsterExplosion, apply_default_curse_stats, explode_sources, group_source_item_id,
+    is_default_item_curse,
+};
 pub(super) use groups::{
     granted_skill, resolve_byrnabas_storm_caster, with_thorns, with_tree_groups,
     with_usable_item_levels,
 };
 pub(super) use groups::{with_changed_gems, with_granted_groups_of, with_main_group_in_list};
-pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
+pub(super) use saved_gems::{gem_def, gem_skill, with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};
 pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
-    gem_level, inherited_level_offset, link_supports, with_global_quality,
+    effect_level_cfg, gem_level, inherited_level_offset, link_supports, with_global_quality,
     without_granted_corruption,
 };
 use supports::{support_gem_bonuses, support_level};
@@ -69,6 +74,10 @@ pub(super) struct MainSkill<'a> {
     pub minion: Option<MinionUse<'a>>,
     /// Whether `gem` is a support gem that grants the skill.
     pub granted_by_support: bool,
+    /// Whether this skill belongs to an item-granted socket group (`group.sourceItem`).
+    pub from_item: bool,
+    /// Whether this skill is an unlevelled item curse using keyword default stats.
+    pub use_default_curse_stats: bool,
 }
 
 /// How a minion uses a skill.
@@ -230,51 +239,15 @@ pub fn skill_type_id(name: &str) -> u32 {
     hash
 }
 
-/// Resolves the gem definition of a gem instance, if available.
-pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
-    let by_id = gem.gem_id.as_deref().and_then(|id| {
-        data.gem_by_id(id)
-            .or_else(|| data.gems.iter().find(|def| def.game_id == id))
-    });
-    // Gems of different variants can have the same game ID.
-    let of_variant = |def: &&GemDef| {
-        gem.skill_id
-            .as_ref()
-            .is_none_or(|id| *id == def.granted_effect_id)
-    };
-    by_id.filter(of_variant).or_else(|| {
-        let named = data.gem_by_name(&gem.name_spec);
-        let Some(skill_id) = gem.skill_id.as_deref() else {
-            return match gem.gem_id {
-                Some(_) => named,
-                None => saved_gems::gem_of_name(data, &gem.name_spec),
-            };
-        };
-        // An active gem and a support gem can have the same name.
-        named
-            .filter(|def| def.granted_effect_id == skill_id)
-            .or_else(|| {
-                data.gems
-                    .iter()
-                    .find(|def| def.granted_effect_id == skill_id)
-            })
-            .or(named)
-    })
-}
-
-/// Resolves the skill of a gem instance.
-pub(super) fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a SkillDef> {
-    let by_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
-    by_id.or_else(|| data.skill_for_gem(gem_def(data, gem)?))
-}
-
 /// Finds the main skill: the main active gem of the main socket group of the active skill set.
 pub(super) fn find_main_skill<'a>(
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
 ) -> Option<MainSkill<'a>> {
     let group = active_skill_set(doc)?.groups.get(main_group_index(doc)?)?;
-    group_main_skill(group, data)
+    let mut main = group_main_skill(group, data)?;
+    main.use_default_curse_stats = is_default_item_curse(doc, group, &main, data);
+    Some(main)
 }
 
 /// Index of the main socket group in the active skill set. A main group after the last group
@@ -306,7 +279,14 @@ pub(super) fn group_active_skills<'a>(
     group: &'a SkillGroup,
     data: &'a GameDataBundle,
 ) -> impl Iterator<Item = MainSkill<'a>> {
-    granted_effects::active_skills(&group.gems, data).map(|(_, main)| main)
+    let from_item = group
+        .source
+        .as_deref()
+        .is_some_and(|source| source.starts_with("Item:"));
+    granted_effects::active_skills(&group.gems, data).map(move |(_, mut main)| {
+        main.from_item = from_item;
+        main
+    })
 }
 
 /// Returns each enabled active skill of `group` with the index of its gem, in `main_active_skill`
@@ -321,23 +301,6 @@ pub fn group_active_skill_entries<'a>(
         .collect()
 }
 
-/// Returns the active skill set, falling back to the first skill set.
-pub(super) fn active_skill_set(doc: &BuildDocument) -> Option<&pob_core::build_xml::SkillSet> {
-    doc.skill_sets
-        .iter()
-        .find(|set| set.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first())
-}
-
-/// Like [`active_skill_set`], for a change of the set.
-pub(super) fn active_skill_set_mut(
-    doc: &mut BuildDocument,
-) -> Option<&mut pob_core::build_xml::SkillSet> {
-    let active = doc.active_skill_set;
-    let index = doc.skill_sets.iter().position(|set| set.id == active);
-    doc.skill_sets.get_mut(index.unwrap_or(0))
-}
-
 struct EntryMergeCtx<'a> {
     owner_name: &'a str,
     base: f64,
@@ -348,6 +311,10 @@ struct EntryMergeCtx<'a> {
 
 /// Switches of a skill build.
 #[derive(Debug, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each flag is an independent switch"
+)]
 pub(in crate::calc) struct BuildOptions<'a> {
     /// Collect the global stat mods of the entries.
     pub collect_globals: bool,
@@ -357,6 +324,8 @@ pub(in crate::calc) struct BuildOptions<'a> {
     pub minion: Option<MinionUse<'a>>,
     /// The gem is a support gem that grants the skill, so supports do not change its level.
     pub granted_by_support: bool,
+    /// Apply the default curse stats of the keyword (`CalcTools.lua:240-247`).
+    pub use_default_curse_stats: bool,
     /// The modifiers of the player that change the level of the supports.
     pub level_db: &'a dyn ModStore,
 }
@@ -388,7 +357,7 @@ fn merge_entry_stat_sets(
     };
     let mut merge_set = |set: &StatSetDef, only_globals: bool| {
         sink.only_globals = only_globals;
-        let stats = instance_stats(
+        let mut stats = instance_stats(
             entry_skill,
             set,
             entry_level,
@@ -397,6 +366,9 @@ fn merge_entry_stat_sets(
             ctx.base,
             actor_level,
         );
+        if is_active_skill && ctx.options.use_default_curse_stats {
+            apply_default_curse_stats(&entry_skill.id, &mut stats);
+        }
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
         stat_map::merge_base_mods(set, &mut sink);
     };
@@ -583,6 +555,7 @@ pub(super) fn build(
             include_alt_quality,
             minion: main.minion,
             granted_by_support: main.granted_by_support,
+            use_default_curse_stats: main.use_default_curse_stats,
             level_db,
         },
     )
@@ -595,28 +568,4 @@ pub(super) fn extra_skill_mods(db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> 
         .into_iter()
         .filter_map(|entry| minions::list_entry_mod(db, entry.source_mod, cfg, ""))
         .collect()
-}
-
-/// Enabled skill groups in the active skill set, of both weapon sets.
-pub(super) fn enabled_groups(doc: &BuildDocument) -> impl Iterator<Item = &SkillGroup> {
-    active_skill_set(doc)
-        .into_iter()
-        .flat_map(|set| &set.groups)
-        .filter(|group| group.enabled)
-}
-
-/// Skill groups in active-set order and whether they are enabled and use `weapon_set`.
-pub(super) fn groups_with_activity(
-    doc: &BuildDocument,
-    weapon_set: u32,
-) -> impl Iterator<Item = (&SkillGroup, bool)> {
-    active_skill_set(doc)
-        .into_iter()
-        .flat_map(|set| &set.groups)
-        .map(move |group| {
-            (
-                group,
-                group.enabled && weapon_sets::in_use(doc, group, weapon_set),
-            )
-        })
 }

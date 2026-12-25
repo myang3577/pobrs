@@ -106,9 +106,9 @@ pub(in crate::calc) fn skill(
         combine::hands(b, passes, kind, out);
     }
     combine::timing(b, ctx, is_attack, out);
-    if let Some(last) = passes.last() {
-        let penalty = crate::calc::offense::repeat_penalty(ctx.db, &passes[0].cfg);
-        average::burst(b, last, out, penalty);
+    if let Some(first) = passes.first() {
+        let penalty = crate::calc::offense::repeat_penalty(ctx.db, &first.cfg);
+        average::burst(b, out, penalty);
     }
     let triggered = ctx.setup.data.get("triggered").is_some_and(|v| *v != 0.0);
     average::total_dps(b, out, is_attack, triggered);

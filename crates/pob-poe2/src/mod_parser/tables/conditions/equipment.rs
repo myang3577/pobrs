@@ -59,7 +59,7 @@ phrases! {
             Scope::default().tag(any_condition(&["UsingClaw", "UsingDagger"])),
         "while wielding a mace" => Scope::default().tag(condition("UsingMace")),
         "while wielding a staff" => Scope::default().tag(condition("UsingStaff")),
-        "while wielding a quarterstaff" => Scope::default().tag(condition("UsingStaff")),
+        "while wielding a quarterstaff" => Scope::default().tag(condition("UsingQuarterstaff")),
         "while wielding a sword" => Scope::default().tag(condition("UsingSword")),
         "while wielding a melee weapon" => Scope::default().tag(condition("UsingMeleeWeapon")),
         "while wielding a one handed weapon" =>

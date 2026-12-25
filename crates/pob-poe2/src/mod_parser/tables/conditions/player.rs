@@ -120,6 +120,8 @@ phrases! {
         "while elusive" => Scope::default().tag(condition("Elusive")),
         "gain elusive" => Scope::default().tag(any_condition(&["CanBeElusive", "Elusive"])),
         "while you have arcane surge" => Scope::default().tag(condition("AffectedByArcaneSurge")),
+        "while you have a soul" => Scope::default().tag(at_least("SoulEater", 1.0)),
+        "per soul" => Scope::default().tag(multiplier("SoulEater")),
         "while you have cat's stealth" => Scope::default().tag(condition("AffectedByCat'sStealth")),
         "while in stealth" => Scope::default().tag(condition("InStealth")),
         "if stealth has broken recently" =>
@@ -158,11 +160,11 @@ phrases! {
         "during effect of any life flask" => Scope::default().tag(condition("UsingLifeFlask")),
         "during any life flask effect" => Scope::default().tag(condition("UsingLifeFlask")),
         "if you[' ]h?a?ve used a flask in the past %d+ seconds?" =>
-            Scope::default().tag(condition("UsingFlask")),
+            Scope::default().tag(any_condition(&["UsingFlask", "UsedManaFlaskInPast8Sec"])),
         "if you[' ]h?a?ve used a life flask in the past %d+ seconds?" =>
             Scope::default().tag(condition("UsingLifeFlask")),
         "if you[' ]h?a?ve used a mana flask in the past %d+ seconds?" =>
-            Scope::default().tag(condition("UsingManaFlask")),
+            Scope::default().tag(any_condition(&["UsingManaFlask", "UsedManaFlaskInPast8Sec"])),
         "if you[' ]h?a?ve used a mana flask recently" =>
             Scope::default().tag(condition("UsingManaFlask")),
         "while you have no life flask uses left" =>

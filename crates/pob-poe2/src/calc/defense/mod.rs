@@ -114,7 +114,7 @@ pub(super) fn life(env: &mut Env) -> f64 {
 fn calculate_actor(
     env: &mut Env,
     doc: &BuildDocument,
-    reserve: impl FnOnce(&mut Env, &mut CalcOutput),
+    reserve: impl Fn(&mut Env, &mut CalcOutput),
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
@@ -126,22 +126,21 @@ fn calculate_actor(
     let warcry = warcry_power(env);
     env.db.state.set_multiplier("WarcryPower", warcry);
     runic_ward::convert_body_armor_to_ward(env);
-    // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
+    // Pools and reservations first, so that `per Spirit`, `Low<Pool>`, and similar mods see them.
     pools(env, out, None);
-    let converted = conversion::convert(env);
-    pools(env, out, breakdown.as_deref_mut());
-    // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
     reserve(env, out);
+    let reserved_from = pool_sizes(out);
     resistances(env, out, breakdown.as_deref_mut());
-    for (name, value) in &out.numbers {
-        if ["Resist", "Reserved", "Unreserved"]
-            .iter()
-            .any(|part| name.contains(part))
-        {
-            env.db.state.set_stat(name, *value);
-        }
-    }
+    share_limits(env, out);
+    // A conversion can depend on a resistance, and it changes the pools.
+    let converted = conversion::convert(env);
+    pools(env, out, None);
     energy_shield_armor_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
+    pools(env, out, breakdown.as_deref_mut());
+    if pool_sizes(out) != reserved_from {
+        reserve(env, out);
+        share_limits(env, out);
+    }
     if let Some(b) = out.breakdown() {
         calcs::slots::slots(b, env, &converted, |slot| {
             super::items::colored_item_name(doc, slot, env.weapon_set, &env.parser)
@@ -175,8 +174,25 @@ fn calculate_actor(
     runic_ward::ward(env, out, &converted);
 }
 
+/// Maximum life, mana, and spirit.
+fn pool_sizes(out: &CalcOutput) -> [Option<f64>; 3] {
+    ["Life", "Mana", "Spirit"].map(|pool| out.number(pool))
+}
+
+/// Lets modifiers read the resistances and the reservations.
+fn share_limits(env: &mut Env, out: &CalcOutput) {
+    for (name, value) in &out.numbers {
+        if ["Resist", "Reserved", "Unreserved"]
+            .iter()
+            .any(|part| name.contains(part))
+        {
+            env.db.state.set_stat(name, *value);
+        }
+    }
+}
+
 /// Maximum of the pool `res`, with its modifiers.
-fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
+fn pool(db: &dyn ModStore, res: &str, ignore_override: bool) -> calcs::pools::Pool {
     let c = cfg();
     let convert = db
         .sum(
@@ -199,7 +215,10 @@ fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
         value: 0.0,
     };
     let min = if res == "Spirit" { 0.0 } else { 1.0 };
-    pool.value = match db.override_val(&[res], &c) {
+    let override_val = (!ignore_override)
+        .then(|| db.override_val(&[res], &c))
+        .flatten();
+    pool.value = match override_val {
         Some(ModValue::Number(n)) => n,
         _ => round(
             (pool.base * (1.0 - convert / 100.0) + pool.extra)
@@ -218,21 +237,32 @@ fn pools(
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
+    let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
+    out.set_flag("ChaosInoculation", chaos_inoculation);
     for res in ["Life", "Mana", "Spirit"] {
         let c = cfg();
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
-        let pool = pool(&env.db, res);
+        // Apply Chaos Inoculation after computing Life so thresholds read pre-CI Life.
+        let pool = pool(&env.db, res, res == "Life" && chaos_inoculation);
         if let Some(b) = out.breakdown() {
             calcs::pools::pool(b, res, &pool);
         }
         out.set(res, pool.value);
     }
-    let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
-    out.set_flag("ChaosInoculation", chaos_inoculation);
+    let life_before_ci = out.number("Life").unwrap_or(0.0);
+    out.set("LifeBeforeChaosInoculation", life_before_ci);
+    env.db
+        .state
+        .set_stat("LifeBeforeChaosInoculation", life_before_ci);
     if chaos_inoculation {
         out.set("Life", 1.0);
+        if let Some(b) = out.breakdown() {
+            b.entry("Life")
+                .lines
+                .push("= 1 ^8(Chaos Inoculation)".to_owned());
+        }
         env.db.state.set_condition("FullLife", true);
     }
     for name in ["Life", "Mana", "Spirit"] {

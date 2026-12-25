@@ -47,6 +47,7 @@ fn weapon_2_keys(is_swap: bool, hint: &str) -> &'static [&'static str] {
     }
     if contains_word_ci(hint, "shield")
         || contains_word_ci(hint, "buckler")
+        || contains_word_ci(hint, "targe")
         || contains_word_ci(hint, "focus")
     {
         return if is_swap {
@@ -280,6 +281,26 @@ mod tests {
                 })
             ),
             &["icon_bow", "icon_weapon"]
+        );
+        assert_eq!(
+            resolve_slot_icon_candidates(
+                "Weapon 2",
+                Some(SlotItemHint {
+                    title: Some("Hardwood Targe"),
+                    raw: None
+                })
+            ),
+            &["icon_shield"]
+        );
+        assert_eq!(
+            resolve_slot_icon_candidates(
+                "Weapon 2 Swap",
+                Some(SlotItemHint {
+                    title: Some("Hardwood Targe"),
+                    raw: None
+                })
+            ),
+            &["icon_shield_swap", "icon_shield"]
         );
         assert_eq!(
             resolve_slot_icon_candidates("Charm 1", None),

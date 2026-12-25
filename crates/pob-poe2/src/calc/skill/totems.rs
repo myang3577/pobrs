@@ -8,11 +8,10 @@ use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
 use super::{
-    MainSkill, SkillSetup, gem_def, gem_level, gem_skill, instance_stats, link_supports,
-    selected_stat_set_index,
+    MainSkill, SkillSetup, effect_level_cfg, gem_def, gem_level, gem_skill, instance_stats,
+    link_supports, selected_stat_set_index,
 };
 use crate::calc::buffs::{merge_mod, scale_in, skill_cfg};
-use crate::mod_parser::with_gem_types;
 use pob_data_gen::constants::{MonsterTable, Poe2Constants};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use std::collections::BTreeSet;
@@ -161,12 +160,14 @@ pub(in crate::calc) fn totem_monster(
                 let source = gem_skill(data, gem).unwrap_or(support);
                 let mut types: BTreeSet<String> = source.skill_types.iter().cloned().collect();
                 link_supports(main.group_gems, data, source, &mut types);
-                let cfg = with_gem_types(skill_cfg(source, &types), gem_def(data, gem));
-                let level = gem_level(
-                    support,
-                    Some(gem),
-                    db.sum(ModType::Base, &["GemLevel"], &cfg),
-                );
+                let bonus = effect_level_cfg(
+                    source,
+                    gem_def(data, gem),
+                    skill_cfg(source, &types),
+                    main.from_item,
+                )
+                .map_or(0.0, |cfg| db.sum(ModType::Base, &["GemLevel"], &cfg));
+                let level = gem_level(support, Some(gem), bonus);
                 let limit = spell_totem_limit(source, gem, level, include_alt_quality);
                 (Some(level), Some(source), limit)
             })

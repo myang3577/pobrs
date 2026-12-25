@@ -101,3 +101,66 @@ fn the_maximum_hit_shows_the_damage_shift_of_upstream() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn a_conversion_of_life_reads_the_final_resistances() -> Result<(), String> {
+    let resistance = "+100% to Chaos Resistance";
+    let base = calcs_output(&json!({}), "", "", &custom_mods(resistance))?;
+    let life = base.number("Life").ok_or("no Life")?;
+    let chaos = base.number("ChaosResist").ok_or("no ChaosResist")?;
+    assert!(chaos > 0.0);
+
+    // The line of Decree of Loyalty.
+    let mods = format!(
+        "{resistance}\nConvert 1% of maximum Life to twice as much Armour per 1% Chaos Resistance \
+         above 0%"
+    );
+    let out = calcs_output(&json!({}), "", "", &custom_mods(&mods))?;
+    assert_eq!(
+        out.number("Life"),
+        Some((life * (1.0 - chaos / 100.0)).round())
+    );
+    Ok(())
+}
+
+#[test]
+fn chaos_inoculation_keeps_scaled_life_for_thresholds_and_breakdowns() -> Result<(), String> {
+    let base_mods = "+100 to maximum Life\n50% increased maximum Life";
+    let base = calcs_output(&json!({}), "", "", &custom_mods(base_mods))?;
+    let life = base.number("Life").ok_or("no Life")?;
+
+    let ci_mods = format!(
+        "{base_mods}\nMaximum Life becomes 1, Immune to Chaos Damage\n\
+         100% increased Ailment Threshold"
+    );
+    let out = calcs_output(&json!({}), "", "", &custom_mods(&ci_mods))?;
+    assert_eq!(out.number("Life"), Some(1.0));
+    assert_eq!(out.number("LifeBeforeChaosInoculation"), Some(life));
+    assert_eq!(out.number("StunThreshold"), Some(life));
+    assert_eq!(
+        out.number("AilmentThreshold"),
+        Some((life / 2.0).ceil() * 2.0)
+    );
+    assert_eq!(
+        breakdown(&out, "Life")?.lines.last().map(String::as_str),
+        Some("= 1 ^8(Chaos Inoculation)")
+    );
+    assert_eq!(
+        breakdown(&out, "AilmentThreshold")?.lines,
+        [
+            format!(
+                "{} ^8(base from Life before Chaos Inoculation)",
+                (life / 2.0).ceil()
+            ),
+            "x 2.00 ^8(increased/reduced)".to_owned(),
+            format!("= {:.2}", (life / 2.0).ceil() * 2.0),
+        ]
+    );
+    assert_eq!(
+        breakdown(&out, "StunThreshold")?.lines,
+        [format!(
+            "{life} ^8(base from Life before Chaos Inoculation)"
+        )]
+    );
+    Ok(())
+}

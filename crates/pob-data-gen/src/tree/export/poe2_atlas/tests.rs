@@ -1,6 +1,8 @@
+use pob_core::Game;
 use pob_game_files::{GraphConnection, GraphGroup, GraphNode, PassiveGraph};
 
 use super::graph::{membership, place_nodes};
+use crate::tree::Orbits;
 
 const POE2_SLOTS: [u8; 10] = [1, 12, 24, 24, 72, 72, 72, 24, 72, 144];
 
@@ -61,7 +63,8 @@ fn a_link_between_trees_or_a_node_without_root_fails() {
 
 #[test]
 fn placements_keep_the_graph_orbits_of_links_that_are_not_0() -> Result<(), String> {
-    let (groups, placements) = place_nodes(&graph(None))?;
+    let orbits = Orbits::of(Game::Poe2, "1_0");
+    let (groups, placements) = place_nodes(&graph(None), orbits)?;
     let ids: Vec<u32> = groups.iter().map(|group| group.id).collect();
     assert_eq!(ids, [1, 2]);
     assert_eq!(groups.first().map(|g| g.orbits.clone()), Some(vec![0, 2]));
@@ -80,5 +83,5 @@ fn placements_keep_the_graph_orbits_of_links_that_are_not_0() -> Result<(), Stri
 fn a_graph_with_other_orbit_slots_fails() {
     let mut other = graph(None);
     other.skills_per_orbit = vec![1, 6, 16];
-    assert!(place_nodes(&other).is_err());
+    assert!(place_nodes(&other, Orbits::of(Game::Poe2, "1_0")).is_err());
 }

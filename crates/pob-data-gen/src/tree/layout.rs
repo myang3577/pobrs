@@ -11,6 +11,10 @@ const POE1_ORBIT_RADII: [f64; 7] = [0.0, 82.0, 162.0, 335.0, 493.0, 662.0, 846.0
 /// Node slots per orbit. Upstream `constants.skillsPerOrbit`.
 const POE1_SKILLS_PER_ORBIT: [u32; 7] = [1, 6, 16, 16, 40, 72, 72];
 const POE2_ORBIT_RADII: [f64; 10] = [
+    0.0, 82.0, 164.0, 334.0, 488.0, 657.0, 839.0, 250.0, 1076.0, 1320.0,
+];
+/// The radii of the trees of the versions `0_1` to `0_5`.
+const POE2_EARLY_ACCESS_ORBIT_RADII: [f64; 10] = [
     0.0, 82.0, 162.0, 335.0, 493.0, 662.0, 846.0, 251.0, 1080.0, 1322.0,
 ];
 const POE2_SKILLS_PER_ORBIT: [u32; 10] = [1, 12, 24, 24, 72, 72, 72, 24, 72, 144];
@@ -39,49 +43,78 @@ fn orbit_angle(slots: u32, index: u32) -> f64 {
     )
 }
 
-pub(super) const fn orbit_tables(game: Game) -> (&'static [f64], &'static [u32]) {
-    match game {
-        Game::Poe1 => (&POE1_ORBIT_RADII, &POE1_SKILLS_PER_ORBIT),
-        Game::Poe2 => (&POE2_ORBIT_RADII, &POE2_SKILLS_PER_ORBIT),
+/// The orbits of the groups of a tree.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Orbits {
+    radii: &'static [f64],
+    slots: &'static [u32],
+}
+
+impl Orbits {
+    /// The orbits of the tree `tree_version` of `game`.
+    #[must_use]
+    pub fn of(game: Game, tree_version: &str) -> Self {
+        let (radii, slots): (&[f64], &[u32]) = match game {
+            Game::Poe1 => (&POE1_ORBIT_RADII, &POE1_SKILLS_PER_ORBIT),
+            Game::Poe2 if tree_version.starts_with("0_") => {
+                (&POE2_EARLY_ACCESS_ORBIT_RADII, &POE2_SKILLS_PER_ORBIT)
+            }
+            Game::Poe2 => (&POE2_ORBIT_RADII, &POE2_SKILLS_PER_ORBIT),
+        };
+        Self { radii, slots }
+    }
+
+    /// The radii in tree units, by orbit number.
+    #[must_use]
+    pub const fn radii(self) -> &'static [f64] {
+        self.radii
+    }
+
+    /// The number of node slots of each orbit, by orbit number.
+    #[must_use]
+    pub const fn slots(self) -> &'static [u32] {
+        self.slots
+    }
+
+    /// The radius of `orbit` in tree units.
+    #[must_use]
+    pub fn radius(self, orbit: u32) -> f64 {
+        self.radii.get(orbit as usize).copied().unwrap_or(0.0)
+    }
+
+    /// The position of a passive node within its group.
+    #[must_use]
+    pub fn node_position(self, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
+        self.position(
+            group,
+            node.orbit.unwrap_or(0),
+            node.orbit_index.unwrap_or(0),
+        )
+    }
+
+    /// The position of slot `index` of `orbit` around the center of `group`.
+    #[must_use]
+    pub fn position(self, group: &TreeGroup, orbit: u32, index: u32) -> (f64, f64) {
+        let radius = self.radius(orbit);
+        let slot_count = self.slots.get(orbit as usize).copied().unwrap_or(1);
+        let angle = orbit_angle(slot_count, index);
+        (
+            radius.mul_add(angle.sin(), group.x),
+            radius.mul_add(-angle.cos(), group.y),
+        )
     }
 }
 
-/// The orbit radii in tree units, by orbit number.
-#[must_use]
-pub fn orbit_radii(game: Game) -> &'static [f64] {
-    orbit_tables(game).0
-}
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
 
-/// The radius of an orbit in tree units.
-#[must_use]
-pub fn orbit_radius(game: Game, orbit: u32) -> f64 {
-    orbit_tables(game)
-        .0
-        .get(orbit as usize)
-        .copied()
-        .unwrap_or(0.0)
-}
+    use super::Orbits;
 
-/// The position of a passive node within its group.
-#[must_use]
-pub fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
-    orbit_position(
-        game,
-        group,
-        node.orbit.unwrap_or(0),
-        node.orbit_index.unwrap_or(0),
-    )
-}
-
-/// The position of slot `index` of `orbit` around the center of `group`.
-#[must_use]
-pub fn orbit_position(game: Game, group: &TreeGroup, orbit: u32, index: u32) -> (f64, f64) {
-    let (radii, slots) = orbit_tables(game);
-    let radius = radii.get(orbit as usize).copied().unwrap_or(0.0);
-    let slot_count = slots.get(orbit as usize).copied().unwrap_or(1);
-    let angle = orbit_angle(slot_count, index);
-    (
-        radius.mul_add(angle.sin(), group.x),
-        radius.mul_add(-angle.cos(), group.y),
-    )
+    #[test]
+    fn early_access_trees_keep_their_own_orbit_radii() {
+        let radius = |version| Orbits::of(Game::Poe2, version).radius(4);
+        assert_eq!([radius("0_5"), radius("1_0")], [493.0, 488.0]);
+        assert_eq!(Orbits::of(Game::Poe1, "3_30").radius(4), 493.0);
+    }
 }

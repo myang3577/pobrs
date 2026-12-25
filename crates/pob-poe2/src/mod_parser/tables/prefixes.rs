@@ -19,7 +19,6 @@ phrases! {
         "^claw or dagger attacks [hd][ae][va][el] " => Scope::default()
             .tag(ModTag::ModFlagOr { mod_flags: ModFlags::CLAW | ModFlags::DAGGER }),
         "^dagger attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::DAGGER),
-        "^staff attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::STAFF),
         "^sword attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::SWORD),
         "^sword skills [hd][ae][va][el] " => Scope::default().flags(ModFlags::SWORD),
         "^wand attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::WAND),
@@ -233,7 +232,7 @@ phrases! {
         "^warcry skills have " => Scope::default().tag(skill_type("Warcry")),
         "^non%-curse aura skills have " =>
             Scope::default().tag(skill_type("Aura")).tag(skill_type("AppliesCurse").negated()),
-        "^non%-channelling skills have " => Scope::default().tag(skill_type("Channel").negated()),
+        "^non%-channelling skills [hd][ae][va][el] " => Scope::default().tag(skill_type("Channel").negated()),
         "^non%-channelling spells " =>
             Scope::default().keywords(KeywordFlags::SPELL).tag(skill_type("Channel").negated()),
         "^non%-channelling spells [hd][ae][va][el] " =>
