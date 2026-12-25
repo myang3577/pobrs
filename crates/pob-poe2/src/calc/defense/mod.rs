@@ -114,7 +114,7 @@ pub(super) fn life(env: &mut Env) -> f64 {
 fn calculate_actor(
     env: &mut Env,
     doc: &BuildDocument,
-    reserve: impl FnOnce(&mut Env, &mut CalcOutput),
+    reserve: impl Fn(&mut Env, &mut CalcOutput),
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
@@ -126,22 +126,18 @@ fn calculate_actor(
     let warcry = warcry_power(env);
     env.db.state.set_multiplier("WarcryPower", warcry);
     runic_ward::convert_body_armor_to_ward(env);
-    // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
+    // Pools and reservations first, so that `per Spirit`, `Low<Pool>`, and similar mods see them.
     pools(env, out, None);
-    let converted = conversion::convert(env);
-    pools(env, out, breakdown.as_deref_mut());
-    // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
     reserve(env, out);
     resistances(env, out, breakdown.as_deref_mut());
-    for (name, value) in &out.numbers {
-        if ["Resist", "Reserved", "Unreserved"]
-            .iter()
-            .any(|part| name.contains(part))
-        {
-            env.db.state.set_stat(name, *value);
-        }
-    }
+    share_limits(env, out);
+    // A conversion can depend on a resistance, and it changes the pools.
+    let converted = conversion::convert(env);
+    pools(env, out, None);
     energy_shield_armor_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
+    pools(env, out, breakdown.as_deref_mut());
+    reserve(env, out);
+    share_limits(env, out);
     if let Some(b) = out.breakdown() {
         calcs::slots::slots(b, env, &converted, |slot| {
             super::items::colored_item_name(doc, slot, env.weapon_set, &env.parser)
@@ -173,6 +169,18 @@ fn calculate_actor(
         breakdown::capture_rating(b, env, doc, &converted);
     }
     runic_ward::ward(env, out, &converted);
+}
+
+/// Lets modifiers read the resistances and the reservations.
+fn share_limits(env: &mut Env, out: &CalcOutput) {
+    for (name, value) in &out.numbers {
+        if ["Resist", "Reserved", "Unreserved"]
+            .iter()
+            .any(|part| name.contains(part))
+        {
+            env.db.state.set_stat(name, *value);
+        }
+    }
 }
 
 /// Maximum of the pool `res`, with its modifiers.

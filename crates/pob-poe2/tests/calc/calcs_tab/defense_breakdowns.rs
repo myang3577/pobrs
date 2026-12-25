@@ -103,6 +103,27 @@ fn the_maximum_hit_shows_the_damage_shift_of_upstream() -> Result<(), String> {
 }
 
 #[test]
+fn a_conversion_of_life_reads_the_final_resistances() -> Result<(), String> {
+    let resistance = "+100% to Chaos Resistance";
+    let base = calcs_output(&json!({}), "", "", &custom_mods(resistance))?;
+    let life = base.number("Life").ok_or("no Life")?;
+    let chaos = base.number("ChaosResist").ok_or("no ChaosResist")?;
+    assert!(chaos > 0.0);
+
+    // The line of Decree of Loyalty.
+    let mods = format!(
+        "{resistance}\nConvert 1% of maximum Life to twice as much Armour per 1% Chaos Resistance \
+         above 0%"
+    );
+    let out = calcs_output(&json!({}), "", "", &custom_mods(&mods))?;
+    assert_eq!(
+        out.number("Life"),
+        Some((life * (1.0 - chaos / 100.0)).round())
+    );
+    Ok(())
+}
+
+#[test]
 fn chaos_inoculation_keeps_scaled_life_for_thresholds_and_breakdowns() -> Result<(), String> {
     let base_mods = "+100 to maximum Life\n50% increased maximum Life";
     let base = calcs_output(&json!({}), "", "", &custom_mods(base_mods))?;
