@@ -58,6 +58,13 @@ fn allocating_an_option_unallocates_the_other_options_of_its_parent() -> TestRes
 /// the Warrior), which link out to the main tree: 12795 to 4739 - 18845, and 57253 to 38646.
 /// 20 also links to 4739. The spec has `nodes`.
 fn path_seeker_state(nodes: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
+    path_seeker_state_with_overrides(nodes, "")
+}
+
+fn path_seeker_state_with_overrides(
+    nodes: &str,
+    overrides: &str,
+) -> Result<BuildState, Box<dyn std::error::Error>> {
     let mut seeker = asc_node(
         16433,
         "Path Seeker",
@@ -107,9 +114,14 @@ fn path_seeker_state(nodes: &str) -> Result<BuildState, Box<dyn std::error::Erro
             ),
         ],
     )?);
+    let overrides = if overrides.is_empty() {
+        String::new()
+    } else {
+        format!("<Overrides>{overrides}</Overrides>")
+    };
     state.import_build(&format!(
         "<PathOfBuilding2><Build level=\"90\" className=\"Ranger\" ascendClassName=\"Pathfinder\"/>\
-         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"2\" ascendClassId=\"1\" nodes=\"{nodes}\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"2\" ascendClassId=\"1\" nodes=\"{nodes}\">{overrides}</Spec>\
          </Tree></PathOfBuilding2>"
     ))?;
     Ok(state)
@@ -159,5 +171,27 @@ fn poe2_path_seeker_option_has_no_path_from_the_main_tree() -> TestResult {
 
     let state = path_seeker_state("1,10,12795,20,4739")?;
     assert_eq!(sorted_nodes(&state)?, vec![1, 10, 20, 4739]);
+    Ok(())
+}
+
+#[test]
+fn loads_path_seeker_choice_stored_as_parent_override_without_replacing_explicit_choice()
+-> TestResult {
+    let warrior_override = r#"<VariantOverride nodeId="16433" effectId="57253"/>"#;
+
+    let restored = path_seeker_state_with_overrides("1,10,16433", warrior_override)?;
+    assert_eq!(sorted_nodes(&restored)?, vec![1, 10, 16433, 57253]);
+    assert_eq!(
+        super::super::tests::spec(&restored)?
+            .variant_overrides
+            .len(),
+        0
+    );
+
+    let explicit = path_seeker_state_with_overrides("1,10,16433,12795", warrior_override)?;
+    assert_eq!(sorted_nodes(&explicit)?, vec![1, 10, 12795, 16433]);
+
+    let without_parent = path_seeker_state_with_overrides("1,10", warrior_override)?;
+    assert_eq!(sorted_nodes(&without_parent)?, vec![1, 10]);
     Ok(())
 }
