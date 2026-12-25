@@ -1,7 +1,7 @@
 //! The skills that items grant (`Item.lua:2984-3003`, `CalcSetup.lua:1274-1284`).
 
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::{CharacterSkillDisplayMod, GameDataBundle, SkillDef};
+use pob_data_gen::game_data::{CharacterSkillDisplayMod, GameDataBundle, SkillDef, SkillOrigin};
 
 use crate::calc::items::{find_base, valid_slot, weapon_slot_set};
 use crate::calc::setup::active_item_set;
@@ -135,15 +135,34 @@ fn skills_named<'a>(
     })
 }
 
-/// The skill that `Grants Skill: <name>` grants (`gemIdLookup`, `ModParser.lua:2181-2194`). A
-/// support and a triggered version can have the name of another skill.
+/// The unambiguous non-support item skill named `name` (`itemSkillByName`, `ModParser.lua`).
+fn unique_item_skill_named<'a>(data: &'a GameDataBundle, name: &str) -> Option<&'a SkillDef> {
+    let mut matches = data.skills.iter().filter(|skill| {
+        skill.origin == SkillOrigin::Item && !skill.is_support && skill.name == name
+    });
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
+/// The skill that `Grants Skill: <name>` grants (`gemIdLookup` and `grantedExtraSkill`,
+/// `ModParser.lua`). A support and a triggered version do not replace an active skill of the same
+/// name; when only a support matches, its unambiguous item-granted effect is used.
 pub(in crate::calc) fn skill_named<'a>(
     data: &'a GameDataBundle,
     name: &str,
 ) -> Option<&'a SkillDef> {
-    skills_named(data, name)
+    let skill = skills_named(data, name)
         .rfind(|skill| !skill.is_support && !is_triggered_version(skill))
-        .or_else(|| skills_named(data, name).next())
+        .or_else(|| skills_named(data, name).next())?;
+    if !skill.is_support {
+        return Some(skill);
+    }
+    let gem = data
+        .gems
+        .iter()
+        .find(|gem| gem.granted_effect_id == skill.id)?;
+    let target = gem.secondary_effect_name.as_deref().unwrap_or(&gem.name);
+    unique_item_skill_named(data, target)
 }
 
 /// The skills that the lines of `item` grant, each with its level and whether supports can

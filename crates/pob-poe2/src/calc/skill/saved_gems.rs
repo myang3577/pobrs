@@ -24,7 +24,8 @@ pub(in crate::calc) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> O
                 None => gem_of_name(data, &gem.name_spec),
             };
         };
-        // An active gem and a support gem can have the same name.
+        // An active gem and a support gem can have the same name. A known skill without a gem has
+        // no `gemData` (`SkillsTab.lua:1359-1370`).
         named
             .filter(|def| def.granted_effect_id == skill_id)
             .or_else(|| {
@@ -32,7 +33,11 @@ pub(in crate::calc) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> O
                     .iter()
                     .find(|def| def.granted_effect_id == skill_id)
             })
-            .or(named)
+            .or_else(|| {
+                (gem.gem_id.is_some() || data.skill_by_id(skill_id).is_none())
+                    .then_some(named)
+                    .flatten()
+            })
     })
 }
 
