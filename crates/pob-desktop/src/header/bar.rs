@@ -14,7 +14,7 @@ use super::{
 };
 use crate::rail::ToolId;
 use crate::widgets::colors;
-use crate::widgets::context_menu::mod_key;
+use crate::widgets::context_menu::{mod_key, platform_keys};
 use crate::widgets::document_list::rules::name_of;
 
 /// The height of the header in pixels.
@@ -120,14 +120,14 @@ impl HeaderView {
             .child(
                 Button::new("header-undo", "Undo")
                     .icon_only(IconName::Undo2)
-                    .tooltip("Undo (Ctrl/Cmd+Z)")
+                    .tooltip(platform_keys("Undo (Mod+Z)"))
                     .disabled(!state.can_undo)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Undo))),
             )
             .child(
                 Button::new("header-redo", "Redo")
                     .icon_only(IconName::Redo2)
-                    .tooltip("Redo (Ctrl/Cmd+Shift+Z)")
+                    .tooltip(platform_keys("Redo (Mod+Shift+Z)"))
                     .disabled(!state.can_redo)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Redo))),
             )
@@ -174,7 +174,7 @@ impl HeaderView {
             .child(div().text_size(theme.text.small).child(mod_key("K")))
     }
 
-    fn render_save(tooltip: &'static str, state: DocumentCommands, cx: &Context<Self>) -> Button {
+    fn render_save(tooltip: SharedString, state: DocumentCommands, cx: &Context<Self>) -> Button {
         Button::new("header-save", "Save")
             .icon(IconName::Save)
             .primary()
@@ -225,7 +225,7 @@ impl HeaderView {
                 ),
             )
             .child(Self::render_save(
-                "Save build (Ctrl/Cmd+S)",
+                platform_keys("Save build (Mod+S)"),
                 DocumentCommands::of_build(build),
                 cx,
             ))
@@ -248,7 +248,7 @@ impl HeaderView {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenSaveAs))),
             )
             .child(Self::render_save(
-                "Save atlas tree (Ctrl/Cmd+S)",
+                platform_keys("Save atlas tree (Mod+S)"),
                 atlas.commands,
                 cx,
             ))

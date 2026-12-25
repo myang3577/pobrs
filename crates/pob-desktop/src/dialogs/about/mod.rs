@@ -8,11 +8,12 @@ use rubigo::{Button, Modal, SectionHeader, Theme};
 
 use updates::render_update_row;
 
+use crate::widgets::context_menu::platform_keys;
+
 /// The release notes of every version.
 pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 
-/// The keys of the app. "Mod" is Cmd on macOS and Ctrl on Windows. A context menu
-/// shows the key of each of its entries.
+/// The keys of the app, for [`platform_keys`]. A context menu shows the key of each of its entries.
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "Open a new window with a blank build"),
     ("Mod+O", "Open the Builds home page"),
@@ -28,7 +29,11 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+Shift+S", "Save the build with a new name"),
     (
         "Mod+W",
-        "Close the build (Ctrl+W) or window (Cmd+W on macOS), prompting to save changes",
+        if cfg!(target_os = "macos") {
+            "Close the window (Ctrl+W closes just the build)"
+        } else {
+            "Close the build"
+        },
     ),
     ("Mod+Q", "Quit pobrs"),
     ("Mod+Z", "Undo"),
@@ -36,7 +41,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         if cfg!(target_os = "macos") {
             "Mod+Shift+Z"
         } else {
-            "Mod+Shift+Z or Ctrl+Y"
+            "Mod+Shift+Z or Mod+Y"
         },
         "Redo",
     ),
@@ -67,7 +72,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Zoom the passive tree (hold Shift to zoom faster)",
     ),
     ("E", "Edit the hovered item slot (Gear page)"),
-    ("Ctrl+click", "Equip an item (Gear page)"),
+    ("Mod+click", "Equip an item (Gear page)"),
     ("Mod+click", "Open a stat in Calcs"),
     ("Double-click", "View or edit an item (Gear page)"),
 ];
@@ -134,7 +139,7 @@ pub fn render_about_modal(
                                         .font_family(theme.text.mono_family.clone())
                                         .text_size(px(13.))
                                         .text_color(theme.colors.text)
-                                        .child(combo),
+                                        .child(platform_keys(combo)),
                                 )
                                 .child(
                                     div()

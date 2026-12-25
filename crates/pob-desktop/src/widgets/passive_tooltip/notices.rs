@@ -9,6 +9,7 @@ use super::NodeNoteState;
 use super::body::section;
 use super::columns::estimate_block_height;
 use crate::widgets::colors;
+use crate::widgets::context_menu::platform_keys;
 
 pub(super) const COMPARE_ONLY_NOTICE: &str = "Only in the other build";
 const ONLY_WEAPON_SET_WARNING: &str = "This node can only be allocated to a weapon set, but you are not in weapon set allocation mode.";
@@ -91,7 +92,7 @@ pub(super) fn render_hide_tips(is_socket: bool, theme: &Theme) -> (f32, AnyEleme
         (
             estimate_block_height(2),
             tip.child(div().child("Tip: Hold Ctrl to hide this tooltip."))
-                .child(div().child("Tip: Press Ctrl+C to copy this node's text."))
+                .child(div().child(platform_keys("Tip: Press Mod+C to copy this node's text.")))
                 .into_any_element(),
         )
     }

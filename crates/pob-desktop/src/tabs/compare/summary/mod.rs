@@ -211,7 +211,7 @@ impl CompareSummary {
         let own_name: SharedString = model.primary_label(cx).into();
         Some(if model.shows_pin() {
             let heads = Heads {
-                before: "Pinned".into(),
+                before: "Before".into(),
                 after: own_name,
                 change: "Change",
             };
@@ -229,11 +229,11 @@ impl CompareSummary {
     fn render_intro(&self, changes: usize, cx: &Context<Self>) -> Div {
         let pinned = self.model.read(cx).shows_pin();
         let text = match (changes, pinned) {
-            (0, true) => "Nothing has changed since you pinned your stats.".to_owned(),
+            (0, true) => "Nothing has changed yet.".to_owned(),
             (0, false) => "Both builds have the same stats.".to_owned(),
-            (1, true) => "1 stat has changed since you pinned your stats.".to_owned(),
+            (1, true) => "1 stat has changed.".to_owned(),
             (1, false) => "1 stat is different.".to_owned(),
-            (_, true) => format!("{changes} stats have changed since you pinned your stats."),
+            (_, true) => format!("{changes} stats have changed."),
             (_, false) => format!("{changes} stats are different."),
         };
         div()

@@ -27,7 +27,7 @@ pub use power::{ComparePowerCategories, ComparePowerSnapshot};
 pub use power_rows::{ComparePowerCategory, ComparePowerReport, ComparePowerRow};
 
 /// The name of the pinned build.
-const PINNED_LABEL: &str = "Pinned build";
+const PINNED_LABEL: &str = "Before your changes";
 
 /// A compared build and its name in the "Compare with" list.
 #[derive(Debug)]

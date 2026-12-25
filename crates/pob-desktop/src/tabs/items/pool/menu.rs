@@ -11,8 +11,8 @@ use super::super::ItemsTab;
 use super::super::hover::HoverPlace;
 use crate::widgets::context_menu::wiki::item_page;
 use crate::widgets::context_menu::{
-    copy_entry, ctrl_click_key, danger_entry, delete_key, duplicate_entry, item_wiki_entry,
-    join_groups, object_menu, view_entry, wiki_entry,
+    copy_entry, danger_entry, delete_key, duplicate_entry, item_wiki_entry, join_groups, mod_key,
+    object_menu, view_entry, wiki_entry,
 };
 
 impl ItemsTab {
@@ -145,7 +145,7 @@ impl ItemsTab {
                 tab.equip_slot(slot, Some(id), cx);
             }
         })
-        .shortcut(ctrl_click_key())
+        .shortcut(mod_key("Click"))
         .disabled(disabled)
     }
 

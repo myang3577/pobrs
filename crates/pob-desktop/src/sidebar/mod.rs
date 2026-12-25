@@ -228,12 +228,12 @@ impl SidebarPanel {
             .border_color(theme.colors.hairline)
             .text_size(theme.text.compact)
             .text_color(theme.colors.text_muted)
-            .child(Icon::new(IconName::Pin).color(theme.colors.text_muted))
-            .child(div().flex_1().child("Changes since pinned"))
+            .child(Icon::new(IconName::History).color(theme.colors.text_muted))
+            .child(div().flex_1().child("Recent changes"))
             .child(
-                Button::new("sidebar-pin", "Pin")
+                Button::new("sidebar-pin", "Compare from here")
                     .compact()
-                    .tooltip("Pin your current stats to track changes from here")
+                    .tooltip("Show only the changes you make from now on")
                     .on_click(cx.listener(|view, _, _, cx| view.pin_stats(cx))),
             )
     }
