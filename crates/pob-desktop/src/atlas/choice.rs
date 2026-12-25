@@ -1,7 +1,7 @@
 //! The popup of an allocated atlas choice node: pick an option, clear the choice, or refund the
 //! node.
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{AnyElement, Context, Focusable, IntoElement, ParentElement, Styled, Window, div, px};
 use pob_build::atlas::AtlasLoadout;
 use pob_data_gen::tree::atlas::AtlasTreeData;
 use rubigo::Button;
@@ -94,7 +94,7 @@ impl AtlasWorkspace {
     }
 
     /// Shows the choice popup of `target`, or closes it.
-    pub(super) fn set_choice_target(
+    pub(crate) fn set_choice_target(
         &mut self,
         target: Option<ChoiceTarget>,
         cx: &mut Context<Self>,
@@ -133,6 +133,13 @@ impl AtlasWorkspace {
             .update(cx, |controller, cx| controller.refund(node_id, cx));
     }
 
+    /// Focuses the canvas, since the focused row goes away with the popup.
+    fn focus_canvas(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(canvas) = &self.canvas {
+            window.focus(&canvas.focus_handle(cx), cx);
+        }
+    }
+
     pub(super) fn render_choice(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let target = self.choice.as_ref()?;
         let (bounds, art) = self.canvas.as_ref()?.read(cx).popup_place(target.node_id)?;
@@ -145,21 +152,30 @@ impl AtlasWorkspace {
             .child(
                 Button::new("atlas-choice-clear", "Clear choice")
                     .disabled(target.chosen.is_none())
-                    .on_click(cx.listener(|this, _, _, cx| this.choose(None, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus_canvas(window, cx);
+                        this.choose(None, cx);
+                    })),
             )
             .child(
                 Button::new("atlas-choice-refund", "Refund")
                     .danger()
-                    .on_click(cx.listener(|this, _, _, cx| this.refund_choice_node(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus_canvas(window, cx);
+                        this.refund_choice_node(cx);
+                    })),
             );
         let popup = ChoicePopup::new(
             "atlas-choice",
             target.name.clone(),
             target.rows(),
             bounds,
-            move |index, _: &mut Window, cx| {
+            move |index, window: &mut Window, cx| {
                 let effect = effects.get(index).copied();
-                picker.update(cx, |this, cx| this.choose(effect, cx));
+                picker.update(cx, |this, cx| {
+                    this.focus_canvas(window, cx);
+                    this.choose(effect, cx);
+                });
             },
             move |_, cx| {
                 let _ = closer.update(cx, |this, cx| this.set_choice_target(None, cx));

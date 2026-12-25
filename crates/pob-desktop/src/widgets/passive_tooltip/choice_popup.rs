@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Div, FontWeight, IntoElement, MouseButton, Pixels, Point,
-    RenderOnce, SharedString, Stateful, Window, anchored, deferred, div, img, point, prelude::*,
-    px, rgba,
+    Anchor, AnyElement, App, Bounds, Deferred, Div, FontWeight, IntoElement, MouseButton, Pixels,
+    RenderOnce, Role, SharedString, Stateful, Window, anchored, deferred, div, img, point,
+    prelude::*, px, rgba,
 };
 use pob_data_gen::assets::GameAssetManifest;
 use rubigo::{FocusableRow, Theme};
@@ -23,6 +23,8 @@ const WINDOW_MARGIN: f32 = 8.;
 const NODE_GAP: f32 = 8.;
 /// The largest width of the popup.
 const MAX_WIDTH: f32 = 480.;
+/// The popup shows over the page and under the dialogs.
+const LAYER: usize = rubigo::layers::MODAL - 1;
 /// The size of the ring before an option.
 const RING_SIZE: f32 = 26.;
 /// The hover group of a row, which lights its ring.
@@ -61,7 +63,12 @@ impl ChoiceRow {
     pub(crate) fn label(&self) -> String {
         let lines = self.lines.iter().map(|line| line.text.as_str());
         let text: Vec<&str> = self.name.as_deref().into_iter().chain(lines).collect();
-        text.join(", ")
+        let text = text.join(", ");
+        if self.state == ChoiceState::Taken {
+            format!("{text}, taken by another mastery")
+        } else {
+            text
+        }
     }
 }
 
@@ -129,16 +136,46 @@ impl ChoiceArt {
     }
 }
 
-/// The corner of the popup that touches its node, and where it goes: at the right of the bounds
-/// `node`, or at the left when only the left has the space in a window of width `window`.
-fn place(node: Bounds<Pixels>, window: Pixels) -> (Anchor, Point<Pixels>) {
-    let space = px(MAX_WIDTH + NODE_GAP + WINDOW_MARGIN);
-    let top = node.center().y;
-    if node.right() + space > window && node.left() >= space {
-        (Anchor::TopRight, point(node.left() - px(NODE_GAP), top))
-    } else {
-        (Anchor::TopLeft, point(node.right() + px(NODE_GAP), top))
+/// A side of the node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Left,
+    Right,
+}
+
+impl Side {
+    const fn other(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
     }
+}
+
+/// The side of the bounds `node` for the popup: the right, or the left when only the left has the
+/// space in a window of width `window`.
+fn side(node: Bounds<Pixels>, window: Pixels) -> Side {
+    let space = px(MAX_WIDTH + NODE_GAP + WINDOW_MARGIN);
+    if node.right() + space > window && node.left() >= space {
+        Side::Left
+    } else {
+        Side::Right
+    }
+}
+
+/// `card` at `side` of the bounds `node`.
+fn beside(node: Bounds<Pixels>, side: Side, card: impl IntoElement) -> Deferred {
+    let (anchor, x) = match side {
+        Side::Left => (Anchor::TopRight, node.left() - px(NODE_GAP)),
+        Side::Right => (Anchor::TopLeft, node.right() + px(NODE_GAP)),
+    };
+    deferred(
+        anchored()
+            .anchor(anchor)
+            .position(point(x, node.center().y))
+            .snap_to_window_with_margin(px(WINDOW_MARGIN))
+            .child(card),
+    )
 }
 
 type PickHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
@@ -158,6 +195,7 @@ pub(crate) struct ChoicePopup {
     on_hover: Option<HoverHandler>,
     on_close: CloseHandler,
     footer: Option<AnyElement>,
+    aside: Option<AnyElement>,
 }
 
 impl ChoicePopup {
@@ -181,6 +219,7 @@ impl ChoicePopup {
             on_hover: None,
             on_close: Box::new(on_close),
             footer: None,
+            aside: None,
         }
     }
 
@@ -202,6 +241,13 @@ impl ChoicePopup {
     /// Shows `footer` under the options.
     pub(crate) fn footer(mut self, footer: Option<AnyElement>) -> Self {
         self.footer = footer;
+        self
+    }
+
+    /// Shows `aside` in its own card at the other side of the node. The options do not move when it
+    /// appears.
+    pub(crate) fn aside(mut self, aside: Option<AnyElement>) -> Self {
+        self.aside = aside;
         self
     }
 
@@ -238,7 +284,6 @@ impl ChoicePopup {
         let element = div()
             .id(SharedString::from(selector.clone()))
             .debug_selector(move || selector.clone())
-            .toggle_button(chosen)
             .aria_label(row.label())
             .group(ROW_GROUP)
             .flex()
@@ -256,10 +301,11 @@ impl ChoicePopup {
             .children(rings.map(|rings| rings.render(row.state)))
             .child(text);
         if row.state == ChoiceState::Taken {
-            return element;
+            return element.role(Role::Label);
         }
         let on_pick = Rc::clone(&self.on_pick);
         element
+            .toggle_button(chosen)
             .focusable_row(theme)
             .cursor_pointer()
             .hover(|style| style.bg(rgba(0xffff_ff14)))
@@ -273,7 +319,7 @@ impl ChoicePopup {
 impl RenderOnce for ChoicePopup {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let footer = self.footer.take();
+        let (footer, aside) = (self.footer.take(), self.aside.take());
         let title = div().font_weight(FontWeight::BOLD).child(self.name.clone());
         let rows: Vec<Stateful<Div>> = self
             .rows
@@ -312,37 +358,35 @@ impl RenderOnce for ChoicePopup {
                     .children(rows),
             )
             .children(footer.map(|footer| div().px(px(8.)).pb(px(6.)).child(footer)));
-        let (anchor, position) = place(self.node, window.viewport_size().width);
-        deferred(
-            anchored()
-                .anchor(anchor)
-                .position(position)
-                .snap_to_window_with_margin(px(WINDOW_MARGIN))
-                .child(card),
-        )
-        .with_priority(rubigo::layers::POPOVER)
+        let side = side(self.node, window.viewport_size().width);
+        let aside = aside.map(|aside| {
+            let card = tooltip_frame(theme)
+                .max_w(px(MAX_WIDTH))
+                .px(px(8.))
+                .pb(px(6.))
+                .child(aside);
+            beside(self.node, side.other(), card).with_priority(LAYER - 1)
+        });
+        div()
+            .absolute()
+            .child(beside(self.node, side, card).with_priority(LAYER))
+            .children(aside)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Anchor, Bounds, point, px, size};
+    use gpui::{Bounds, point, px, size};
 
-    use super::place;
+    use super::{Side, side};
 
     #[test]
     fn the_popup_does_not_cover_its_node() {
         let node = |x| Bounds::centered_at(point(px(x), px(300.)), size(px(40.), px(40.)));
         let window = px(1440.);
-        assert_eq!(
-            place(node(600.), window),
-            (Anchor::TopLeft, point(px(628.), px(300.)))
-        );
-        assert_eq!(
-            place(node(1200.), window),
-            (Anchor::TopRight, point(px(1172.), px(300.)))
-        );
+        assert_eq!(side(node(600.), window), Side::Right);
+        assert_eq!(side(node(1200.), window), Side::Left);
         // Neither side of a narrow window has the space.
-        assert_eq!(place(node(400.), px(800.)).0, Anchor::TopLeft);
+        assert_eq!(side(node(400.), px(800.)), Side::Right);
     }
 }

@@ -49,6 +49,16 @@ impl DesktopApp {
         self.compare.read(cx).shown_trees(cx)
     }
 
+    /// Closes the popups on the nodes of the shown trees, when the page changes.
+    pub(in crate::app) fn close_node_popups(&self, cx: &mut App) {
+        for tree in self.compare_trees(cx) {
+            tree.update(cx, TreeTab::dismiss_popups);
+        }
+        self.tree.update(cx, TreeTab::dismiss_popups);
+        self.atlas_workspace()
+            .update(cx, |atlas, cx| atlas.set_choice_target(None, cx));
+    }
+
     /// The open Tree dialogs, for the shell modal layer.
     pub(in crate::app) fn tree_dialogs(&self, cx: &mut App) -> Vec<AnyElement> {
         if self.active_tool != ToolId::Builds || self.is_builds_home_open() {

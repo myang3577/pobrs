@@ -103,6 +103,13 @@ fn the_choice_popup_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppCon
         chosen.totals.stats
     );
 
+    // The canvas has the focus after a pick, so its keys work.
+    let canvas = workspace.read_with(visual, |w, _| w.canvas().cloned());
+    let focused = visual.update(|window, cx| {
+        canvas.is_some_and(|canvas| canvas.focus_handle(cx).is_focused(window))
+    });
+    assert!(focused);
+
     // A move of the view and Esc close the popup and keep the choice.
     click_node(&app, visual, CHOICE_NODE);
     assert!(workspace.read_with(visual, |w, _| w.choice_target().is_some()));

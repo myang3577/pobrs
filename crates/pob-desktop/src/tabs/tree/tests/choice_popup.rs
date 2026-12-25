@@ -2,26 +2,46 @@
 
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Bounds, Modifiers, MouseButton, Pixels, TestAppContext, px, size};
 use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data};
 use pob_session::edit::tree_choices::TreeChoice;
 use serde_json::json;
 
 use super::{
-    Opened, TestResult, allocated, click_node, focus_tab, hover_node, open_rich, open_shell, press,
-    rich_tree, settle,
+    Opened, TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich,
+    open_shell, press, rich_tree, settle,
 };
+use crate::actions::ToggleQuickSwitcher;
 use crate::app::DesktopApp;
+use crate::tabs::TabId;
 use crate::widgets::passive_tooltip::choice_popup::ChoiceState::{Chosen, Free, Taken};
 
 /// Clicks the option at `index` of the open popup.
 fn pick(opened: &mut Opened<'_>, index: usize) -> TestResult {
-    let selector: &'static str = format!("node-choice-{index}").leak();
-    let bounds = opened.cx.debug_bounds(selector).ok_or("no such option")?;
+    let bounds = option_bounds(opened, index)?;
     opened.cx.simulate_click(bounds.center(), Modifiers::none());
     settle(opened.cx);
     Ok(())
+}
+
+/// Puts the pointer on the option at `index` and waits for its stat changes.
+fn hover_option(opened: &mut Opened<'_>, index: usize) -> TestResult {
+    let bounds = option_bounds(opened, index)?;
+    opened
+        .cx
+        .simulate_mouse_move(bounds.center(), None, Modifiers::none());
+    opened
+        .cx
+        .background_executor
+        .advance_clock(Duration::from_millis(120));
+    settle(opened.cx);
+    Ok(())
+}
+
+fn option_bounds(opened: &mut Opened<'_>, index: usize) -> Result<Bounds<Pixels>, &'static str> {
+    let selector: &'static str = format!("node-choice-{index}").leak();
+    opened.cx.debug_bounds(selector).ok_or("no such option")
 }
 
 /// Allocates `nodes`, a path from the allocated nodes.
@@ -122,20 +142,6 @@ fn a_mastery_popup_allocates_the_node_with_the_picked_effect(cx: &mut TestAppCon
         assert!(opened.cx.debug_bounds("node-choice").is_some());
         assert!(!opened.app.read_with(opened.cx, DesktopApp::has_open_modal));
         assert!(!allocated(&opened).contains(&6), "no option is picked yet");
-
-        let row = opened.cx.debug_bounds("node-choice-1").ok_or("no row")?;
-        opened
-            .cx
-            .simulate_mouse_move(row.center(), None, Modifiers::none());
-        opened
-            .cx
-            .background_executor
-            .advance_clock(Duration::from_millis(120));
-        settle(opened.cx);
-        let previews = opened
-            .tab
-            .read_with(opened.cx, |tab, _| tab.shows_choice_preview());
-        assert!(previews, "the hovered effect shows its stat changes");
 
         pick(&mut opened, 1)?;
         assert!(!is_open(&opened));
@@ -284,6 +290,117 @@ fn a_variant_popup_picks_and_changes_the_variant(cx: &mut TestAppContext) {
                 ("Weaving Cold, +20 to Dexterity".to_owned(), Chosen),
             ]
         );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn the_stat_changes_do_not_move_the_options(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_life_mastery(cx)?;
+        // The popup is at the bottom edge of the window.
+        let top = option_bounds(&mut opened, 0)?.top();
+        opened.cx.simulate_resize(size(px(1200.), top + px(60.)));
+        settle(opened.cx);
+        if !is_open(&opened) {
+            click_node(&mut opened, 6, MouseButton::Left, Modifiers::none())?;
+        }
+        let before = option_bounds(&mut opened, 1)?;
+        hover_option(&mut opened, 1)?;
+        let previews = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.shows_choice_preview());
+        assert!(previews, "the hovered effect shows its stat changes");
+        assert_eq!(option_bounds(&mut opened, 1)?, before);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn a_dialog_covers_the_popup(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_life_mastery(cx)?;
+        opened.cx.dispatch_action(ToggleQuickSwitcher);
+        settle(opened.cx);
+        assert!(opened.app.read_with(opened.cx, DesktopApp::has_open_modal));
+        pick(&mut opened, 1)?;
+        assert!(!allocated(&opened).contains(&6));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn a_zoom_key_and_a_page_change_close_the_popup(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_life_mastery(cx)?;
+        press(opened.cx, "=");
+        assert!(!is_open(&opened));
+
+        click_node(&mut opened, 6, MouseButton::Left, Modifiers::none())?;
+        assert!(is_open(&opened));
+        opened
+            .app
+            .update(opened.cx, |app, cx| app.select_tab(TabId::Notes, cx));
+        settle(opened.cx);
+        assert!(!is_open(&opened));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn an_unallocated_mastery_can_take_the_effect_that_the_build_keeps(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        let xml = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"90\" \
+             className=\"Marauder\"/><Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" \
+             classId=\"1\" nodes=\"1,2\" masteryEffects=\"{6,102}\"/></Tree></PathOfBuilding>";
+        opened.session.update(opened.cx, |session, cx| {
+            session.import_build(xml.to_owned(), None, cx);
+        });
+        settle(opened.cx);
+        assert_eq!(effect(&opened, 6), Some(102));
+
+        click_node(&mut opened, 6, MouseButton::Left, Modifiers::none())?;
+        pick(&mut opened, 1)?;
+        assert!(allocated(&opened).contains(&6));
+        assert_eq!(effect(&opened, 6), Some(102));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn a_traced_path_stays_in_view_and_survives_an_edit(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe2, cx)?;
+        let shift = Modifiers::shift();
+        opened
+            .tab
+            .update(opened.cx, |tab, cx| tab.update_modifiers(shift, cx));
+        for id in [2, 3, 4] {
+            let at = node_position(&opened, id)?;
+            opened.cx.simulate_mouse_move(at, None, shift);
+        }
+        click_node(&mut opened, 4, MouseButton::Left, shift)?;
+        opened.tab.update(opened.cx, |tab, cx| {
+            tab.update_modifiers(Modifiers::none(), cx);
+        });
+        opened.session.update(opened.cx, |session, cx| {
+            session.set_build_header(Some(70), None, cx);
+        });
+        settle(opened.cx);
+        assert!(is_open(&opened));
+        let path = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.marks.path.clone());
+        assert_eq!(path, [2, 3, 4]);
+
+        pick(&mut opened, 0)?;
+        assert!([2, 3, 4].iter().all(|id| allocated(&opened).contains(id)));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

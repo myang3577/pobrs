@@ -96,6 +96,7 @@ impl DesktopApp {
     /// Makes `tool` the active tool. The Gear page stops its background work while another tool
     /// hides it.
     pub(super) fn set_tool(&mut self, tool: ToolId, cx: &mut Context<Self>) {
+        self.close_node_popups(cx);
         self.active_tool = tool;
         if tool != ToolId::Builds && self.active_tab == Some(TabId::Items) {
             self.items.update(cx, ItemsTab::leave);

@@ -32,7 +32,8 @@ impl TreeTab {
             self.pointer.deferred_move = Some(DeferredMove::Exited);
             return;
         }
-        if self.pointer.hover.is_some() {
+        // The path to the node of the popup stays in view.
+        if self.pointer.hover.is_some() && !self.choice_popup.is_open() {
             self.set_hover(None, cx);
         }
     }
@@ -67,9 +68,16 @@ impl TreeTab {
         let marks = &tree.build.marks;
         let mode = weapon_set(self.alloc_mode);
         let finder = tree.build.finder();
-        let trace_out = step_trace(&mut self.pointer.trace, hover, &tree.build.graph, |id| {
-            finder.path_in(id, mode)
-        });
+        let trace_out = match self.choice_popup.traced_path() {
+            Some(path) => TraceOutcome {
+                tracing: true,
+                rejected: false,
+                path: Some(path.to_vec()),
+            },
+            None => step_trace(&mut self.pointer.trace, hover, &tree.build.graph, |id| {
+                finder.path_in(id, mode)
+            }),
+        };
         let effective_hover = (!trace_out.rejected).then_some(hover).flatten();
         let (next_hover, mut next, hover_meta) = compute_hover_marks(
             effective_hover,

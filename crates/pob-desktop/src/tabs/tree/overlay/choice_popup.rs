@@ -14,9 +14,9 @@ use pob_session::views::tree::nodes::{
 use rubigo::Theme;
 
 use super::tooltip::node_bounds;
-use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::choices::attribute::unlocked_attributes;
 use crate::tabs::tree::interaction::weapon_set;
+use crate::tabs::tree::{LoadedTree, TreeTab};
 use crate::widgets::passive_tooltip::HeaderSlices;
 use crate::widgets::passive_tooltip::choice_popup::{
     ChoiceArt, ChoiceLine, ChoicePopup, ChoiceRow, ChoiceState,
@@ -93,6 +93,12 @@ impl ChoicePopupState {
         self.target.is_some()
     }
 
+    /// The path to the node of the popup, when the user traced it.
+    pub(crate) fn traced_path(&self) -> Option<&[u32]> {
+        let path = self.target.as_ref()?.path.as_ref()?;
+        path.traced.then_some(path.nodes.as_slice())
+    }
+
     /// Closes the popup. Returns whether it was open.
     pub(crate) fn close(&mut self) -> bool {
         self.preview = None;
@@ -151,12 +157,40 @@ fn variant_option(
     (Choice::Variant(variant.effect_id), row)
 }
 
+/// `path` to node `id` after a change of the build. `None` when it no longer leads to the node.
+fn current_path(id: u32, path: ChoicePath, tree: &LoadedTree) -> Option<ChoicePath> {
+    let finder = tree.build.finder();
+    let set = weapon_set(path.mode);
+    if finder.global_block(id, set).is_some() {
+        return None;
+    }
+    if !path.traced {
+        let nodes = finder.path_in(id, set)?;
+        return Some(ChoicePath { nodes, ..path });
+    }
+    let allocated = &tree.build.marks.allocated;
+    let first = *path.nodes.first()?;
+    let connected = finder.path_in(first, set)? == [first]
+        && !path.nodes.iter().any(|node| allocated.contains(node));
+    connected.then_some(path)
+}
+
 impl TreeTab {
     /// Closes the popups that hang on a node. Returns whether one was open.
     pub(crate) fn close_popups(&mut self) -> bool {
         let choice = self.choice_popup.close();
         let socket = self.socket_popover.close();
         choice || socket
+    }
+
+    /// Closes the popups that hang on a node and clears the path to it. Returns whether one was
+    /// open.
+    pub(crate) fn dismiss_popups(&mut self, cx: &mut Context<Self>) -> bool {
+        let closed = self.close_popups();
+        if closed {
+            self.set_hover(None, cx);
+        }
+        closed
     }
 
     /// Opens the popup of node `id`, unless no option is free. `path` leads to an unallocated
@@ -188,15 +222,11 @@ impl TreeTab {
         let id = open.node_id;
         let path = match (open.path, tree.build.marks.allocated.contains(&id)) {
             (None, true) => None,
-            (Some(path), false) if !path.traced => {
-                let finder = tree.build.finder();
-                let set = weapon_set(path.mode);
-                match finder.path_in(id, set) {
-                    Some(nodes) if finder.global_block(id, set).is_none() => {
-                        Some(ChoicePath { nodes, ..path })
-                    }
-                    _ => return,
-                }
+            (Some(path), false) => {
+                let Some(path) = current_path(id, path, tree) else {
+                    return;
+                };
+                Some(path)
             }
             _ => return,
         };
@@ -215,8 +245,10 @@ impl TreeTab {
             Some(node) => node.clone(),
             None => tree.build.effective_node(&tree.data, id)?.0,
         };
-        let (choices, rows): (Vec<Choice>, Vec<ChoiceRow>) =
-            self.choice_options(&node, cx).into_iter().unzip();
+        let (choices, rows): (Vec<Choice>, Vec<ChoiceRow>) = self
+            .choice_options(&node, path.is_none(), cx)
+            .into_iter()
+            .unzip();
         if rows.iter().all(|row| row.state == ChoiceState::Taken) {
             return None;
         }
@@ -241,14 +273,23 @@ impl TreeTab {
         })
     }
 
-    /// The options of `node`, a node without the choice of the build.
-    fn choice_options(&self, node: &TreeNodeView, cx: &Context<Self>) -> Vec<(Choice, ChoiceRow)> {
+    /// The options of `node`, a node without the choice of the build. A build can keep the choice
+    /// of a node that is not `allocated`, and the node can still take it.
+    fn choice_options(
+        &self,
+        node: &TreeNodeView,
+        allocated: bool,
+        cx: &Context<Self>,
+    ) -> Vec<(Choice, ChoiceRow)> {
         let Some(tree) = &self.tree else {
             return Vec::new();
         };
         if node.kind == TreeNodeKind::Mastery {
             let effects = self.shown_build(cx).map(|build| &build.mastery_effects);
-            let chosen = effects.and_then(|effects| effects.get(&node.id)).copied();
+            let chosen = effects
+                .and_then(|effects| effects.get(&node.id))
+                .copied()
+                .filter(|_| allocated);
             let taken = effects.map_or_default(|all| effects_of_other_masteries(node.id, all));
             return node
                 .mastery_effects
@@ -262,7 +303,8 @@ impl TreeTab {
                     .build
                     .overrides
                     .get(&node.id)
-                    .and_then(|replaced| replaced.variant_effect_id);
+                    .and_then(|replaced| replaced.variant_effect_id)
+                    .filter(|_| allocated);
                 variants
                     .iter()
                     .map(|variant| variant_option(node, variant, chosen))
@@ -308,12 +350,12 @@ impl TreeTab {
                 }
                 edits.set_mastery(node_id, effect_id, cx);
             }
-            (Choice::Attribute(attribute), Some(path)) => {
-                self.make_choice(TreeChoice::PathAttribute { attribute }, cx);
-                edits.allocate(node_id, path.nodes, path.mode, cx);
-            }
-            (Choice::Attribute(attribute), None) => {
-                self.make_choice(TreeChoice::NodeAttribute { node_id, attribute }, cx);
+            (Choice::Attribute(attribute), path) => {
+                // The menu of an allocated attribute node changes its attribute.
+                if let Some(path) = path {
+                    self.make_choice(TreeChoice::PathAttribute { attribute }, cx);
+                    edits.allocate(node_id, path.nodes, path.mode, cx);
+                }
             }
             (Choice::Variant(effect_id), path) => {
                 let (path, weapon_set) = path.map_or_default(|path| (path.nodes, path.mode));
@@ -391,9 +433,9 @@ impl TreeTab {
             &tree.node_radii(),
         );
         let heading = if target.path.is_some() {
-            "Allocating this node will give you:"
+            "Allocating this node will give you"
         } else {
-            "Reallocating this node will give you:"
+            "Reallocating this node will give you"
         };
         let preview = self
             .choice_popup
@@ -416,10 +458,7 @@ impl TreeTab {
             },
             move |_, cx| {
                 let _ = closer.update(cx, |tab, cx| {
-                    if tab.choice_popup.close() {
-                        tab.set_hover(None, cx);
-                        cx.notify();
-                    }
+                    tab.dismiss_popups(cx);
                 });
             },
         )
@@ -427,7 +466,7 @@ impl TreeTab {
         .on_hover(move |index, hovered, _, cx| {
             let _ = hoverer.update(cx, |tab, cx| tab.hover_choice(index, hovered, cx));
         })
-        .footer(preview);
+        .aside(preview);
         Some(popup.into_any_element())
     }
 

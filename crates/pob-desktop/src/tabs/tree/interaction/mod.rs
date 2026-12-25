@@ -169,7 +169,6 @@ impl TreeTab {
             self.tooltip_lock.clear();
             self.pointer.deferred_move = None;
             self.view.update(|camera| camera.pan_by(from, at));
-            self.close_popups();
             self.on_camera_changed(cx);
             self.set_hover(None, cx);
             cx.notify();
@@ -218,7 +217,6 @@ impl TreeTab {
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;
         self.view.update(|camera| camera.zoom_at(factor, at));
-        self.close_popups();
         self.on_camera_changed(cx);
         self.set_hover(None, cx);
         cx.notify();
@@ -247,7 +245,6 @@ impl TreeTab {
     fn zoom_about(&mut self, factor: f64, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;
-        self.close_popups();
         let at = self.local(position);
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.on_camera_changed(cx);

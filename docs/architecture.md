@@ -606,8 +606,8 @@ flowchart TD
   points, the node search, the Summary panel toggle, and the `"..."` menu for loadouts, PoE 1
   Ruthless, zoom, fit, and reset), the canvas, and the Summary panel at the right.
   A click on an unallocated node allocates the path to it. A click on an allocated choice node
-  opens the choice dialog (choose, clear, or refund). A click on another allocated node refunds
-  it. The two games differ:
+  opens the choice popup beside the node (choose, clear, or refund). A click on another allocated
+  node refunds it. The two games differ:
   - PoE 1: the `"..."` menu includes the Ruthless tree toggle. The panel shows the totals
     (summed stats and keystones).
   - PoE 2: no Ruthless toggle. Point pills in the panel show `used / budget` for each

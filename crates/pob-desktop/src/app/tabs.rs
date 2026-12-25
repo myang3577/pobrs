@@ -148,6 +148,7 @@ impl DesktopApp {
             self.party_tab().update(cx, PartyTab::leave);
         }
         if self.active_tab != tab {
+            self.close_node_popups(cx);
             let shown = tab == Some(TabId::Compare);
             self.compare
                 .update(cx, |compare, cx| compare.set_shown(shown, cx));

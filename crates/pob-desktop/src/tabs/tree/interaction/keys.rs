@@ -178,9 +178,7 @@ impl TreeTab {
         if self.has_open_modal() {
             return;
         }
-        if self.close_popups() {
-            self.set_hover(None, cx);
-            cx.notify();
+        if self.dismiss_popups(cx) {
             return;
         }
         if self.search.clear() {
