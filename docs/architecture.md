@@ -254,11 +254,11 @@ flowchart TD
     (`atlas/`), Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
-    percent, or in points for a percentage. A build opens pinned. After a change the list has a Pin
-    button, which pins it again as the action Pin Stats does. A stat that the build lost since the
-    pin stays in the list with a 0. The line under the list counts the things to fix and opens them
-    (`problems/`). A problem comes from the build view or from a warning of the calculation, and its
-    button goes to the page that fixes it.
+    percent, or in points for a percentage. A build opens pinned. After a change the list has the
+    button "Compare from here", which pins it again as the action Pin Stats does. A stat that the
+    build lost since the pin stays in the list with a 0. The line under the list counts the things
+    to fix and opens them (`problems/`). A problem comes from the build view or from a warning of
+    the calculation, and its button goes to the page that fixes it.
   - The Compare page (`tabs/compare/`) shows a compared build beside the open build in one view for
     each subject (`CompareSubView`). `BuildState` keeps the compared builds, and `ComparedBuilds`
     (`model.rs`) runs their commands on the background executor. The first row of the list is the

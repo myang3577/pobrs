@@ -356,7 +356,7 @@ fn render_footer<V: 'static>(
         .text_color(theme.colors.text_muted);
     if !pinned {
         return footer.child(format!(
-            "Click to pin. {} to open in Calcs.",
+            "Click to keep open. {} to open in Calcs.",
             mod_key("click")
         ));
     }
