@@ -84,7 +84,7 @@ fn stacks_the_toasts_upward_and_dismiss_hides_one(cx: &mut TestAppContext) {
     );
     assert!(older.size.height > newer.size.height, "a body adds a line");
 
-    let dismiss = older.bottom_left() + point(px(20.), px(-12.));
+    let dismiss = older.top_right() + point(px(-24.), px(22.));
     cx.simulate_click(dismiss, Modifiers::none());
     cx.run_until_parked();
     assert_eq!(messages(cx), ["Second"]);
