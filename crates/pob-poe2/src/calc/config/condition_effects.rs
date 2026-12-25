@@ -57,7 +57,7 @@ pub(in crate::calc) fn implied_conditions() -> [Mod; 2] {
         Mod::flag("Condition:Poisoned")
             .with_source("Base")
             .with_tag(ModTag::MultiplierThreshold(MultiplierThresholdTag {
-                var: "PoisonStack".to_owned(),
+                var: "PoisonStacks".to_owned(),
                 threshold: Some(1.0),
                 ..MultiplierThresholdTag::default()
             })),
@@ -83,5 +83,23 @@ pub(super) fn apply_blind(db: &mut ModDB<'_>) {
     let penalty = (base * effect).floor();
     for stat in ["Accuracy", "Evasion"] {
         db.add_mod(Mod::number(stat, ModType::More, penalty).with_source("Blind"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+    use super::implied_conditions;
+
+    #[test]
+    fn poison_stacks_multiplier_implies_poisoned_condition() {
+        let cfg = EvalConfig::default();
+        let mut db = ModDB::new();
+        db.add_list(&implied_conditions());
+        assert!(!db.get_condition("Poisoned", &cfg));
+
+        db.add_mod(Mod::number("Multiplier:PoisonStacks", ModType::Base, 1.0));
+        assert!(db.get_condition("Poisoned", &cfg));
     }
 }
