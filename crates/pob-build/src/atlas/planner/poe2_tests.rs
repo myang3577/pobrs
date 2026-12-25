@@ -237,7 +237,7 @@ fn picked(loadout: &AtlasLoadout) -> Vec<&str> {
 }
 
 #[test]
-fn master_picks_keep_all_masters_and_one_keystone_per_row() -> TestResult {
+fn master_picks_allow_any_four_keystones_of_each_master() -> TestResult {
     let data = committed_atlas_poe2();
     let poe1 = committed_atlas_3_30();
     let mut loadout = AtlasLoadout::new("Masters");
@@ -265,10 +265,11 @@ fn master_picks_keep_all_masters_and_one_keystone_per_row() -> TestResult {
     ));
 
     // Every Master is active at once: picks of two Masters stay together.
+    // The picks of a Master can share a row.
     for id in [
         "DoryaniKeystone1",
-        "DoryaniKeystone6",
-        "DoryaniKeystone9",
+        "DoryaniKeystone2",
+        "DoryaniKeystone3",
         "DoryaniKeystone12",
         "HildaKeystone1",
     ] {
@@ -282,19 +283,18 @@ fn master_picks_keep_all_masters_and_one_keystone_per_row() -> TestResult {
         }
     );
 
-    // A pick in a row that has a pick of the same Master replaces it.
-    assert!(toggle_master_keystone(
-        data,
-        &mut loadout,
-        "DoryaniKeystone2"
-    )?);
+    // A fifth pick of one Master is refused and keeps the other picks.
+    assert!(matches!(
+        toggle_master_keystone(data, &mut loadout, "DoryaniKeystone6"),
+        Err(AtlasError::TooManyMasterKeystones { ref master, max: 4 }) if master == "Doryani"
+    ));
     assert_eq!(
         picked(&loadout),
         [
+            "DoryaniKeystone1",
             "DoryaniKeystone12",
             "DoryaniKeystone2",
-            "DoryaniKeystone6",
-            "DoryaniKeystone9",
+            "DoryaniKeystone3",
             "HildaKeystone1",
         ]
     );
@@ -350,19 +350,18 @@ fn validate_loadout_rejects_unknown_nodes_choices_master_and_keystones() -> Test
         Err(AtlasError::UnknownMasterKeystone(ref id)) if id == "ZanaKeystone1"
     ));
 
-    // Two picks of one Master in one row are refused; the same row of another Master is valid.
-    let mut other_master = valid.clone();
-    other_master
+    // Four picks of one Master are valid in any rows; a fifth pick is refused.
+    let mut too_many = valid;
+    too_many
         .master_keystones
-        .insert("HildaKeystone2".to_owned());
-    validate_loadout(data, &other_master)?;
-    let mut same_row = valid;
-    same_row
+        .extend([2, 3, 4].map(|n| format!("DoryaniKeystone{n}")));
+    validate_loadout(data, &too_many)?;
+    too_many
         .master_keystones
-        .insert("DoryaniKeystone2".to_owned());
+        .insert("DoryaniKeystone5".to_owned());
     assert!(matches!(
-        validate_loadout(data, &same_row),
-        Err(AtlasError::TwoMasterKeystonesInRow { ref master, row: 1 }) if master == "Doryani"
+        validate_loadout(data, &too_many),
+        Err(AtlasError::TooManyMasterKeystones { ref master, max: 4 }) if master == "Doryani"
     ));
     Ok(())
 }

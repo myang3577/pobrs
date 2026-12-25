@@ -101,13 +101,13 @@ pub enum AtlasError {
     /// A Master operation or loadout referenced a keystone ID that no Atlas Master offers.
     #[error("no atlas master has keystone '{0}'")]
     UnknownMasterKeystone(String),
-    /// A loadout picks more than one keystone in one level row of an Atlas Master.
-    #[error("atlas master '{master}' has more than one keystone picked in level {row}")]
-    TwoMasterKeystonesInRow {
+    /// A Master operation or loadout picks more keystones of an Atlas Master than it has points.
+    #[error("atlas master '{master}' allows at most {max} keystones")]
+    TooManyMasterKeystones {
         /// Master ID.
         master: String,
-        /// Level row of the keystones.
-        row: u32,
+        /// Point budget of the Master.
+        max: u32,
     },
     /// A loadout name was empty or contained only whitespace.
     #[error("atlas loadout name is empty")]

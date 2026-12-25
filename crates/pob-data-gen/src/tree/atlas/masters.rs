@@ -1,5 +1,6 @@
 //! The `PoE 2` Atlas Masters (`AtlasClassPassiveClasses`) and their keystones
-//! (`AtlasClassPassives`). A loadout picks one Master and up to its point budget of keystones.
+//! (`AtlasClassPassives`). A loadout picks any keystones of each Master, up to its
+//! point budget.
 
 use std::collections::BTreeSet;
 

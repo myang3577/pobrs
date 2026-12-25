@@ -1,23 +1,23 @@
 //! The `Masters` tab of the panel (`PoE` 2): every Atlas Master with its keystones in their
-//! four level rows. All Masters are active at once. A click picks a keystone, which replaces the
-//! other pick of its Master in the same row, or removes it; the pointer on a keystone shows its
-//! stats.
+//! four level rows. All Masters are active at once. A click picks any keystone while its Master
+//! has points left, or removes a pick; the pointer on a keystone shows its stats.
 
 mod icons;
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, IntoElement, ObjectFit,
-    ParentElement, Render, RenderImage, Styled, StyledImage, StyledText, Window, div, img,
-    prelude::*, px,
+    AnyElement, Context, CursorStyle, Div, ElementId, FontWeight, HighlightStyle, IntoElement,
+    ObjectFit, ParentElement, Render, RenderImage, Styled, StyledImage, StyledText, Window, div,
+    img, prelude::*, px,
 };
+use pob_build::atlas::AtlasLoadout;
+use pob_build::atlas::planner::{AtlasPoints, points_of_master};
 use pob_data_gen::tree::atlas::{AtlasMaster, AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
 use rubigo::{FocusableRow, Theme, Tooltip};
 
 pub(super) use self::icons::MasterIcons;
-use super::labels::number_ranges;
+use super::labels::{number_ranges, points_label};
 use super::workspace::AtlasWorkspace;
 use crate::tabs::tree::toolbar::panel::PANEL_PADDING;
 use crate::widgets::colors;
@@ -27,6 +27,17 @@ use crate::widgets::form::toggle_button::ToggleButton;
 const ICON_SIZE_PX: f32 = 40.;
 /// The keystones of a level row.
 const ROW_LEN: usize = 3;
+
+/// What a click on a keystone does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PickState {
+    /// The keystone is picked. A click removes it.
+    Picked,
+    /// A click picks the keystone.
+    Available,
+    /// The Master has no points left. A click does nothing.
+    Unavailable,
+}
 
 impl AtlasWorkspace {
     /// The scrollable body of the `Masters` tab.
@@ -48,32 +59,31 @@ impl AtlasWorkspace {
         let Some((snapshot, tree)) = self.open_tree(cx) else {
             return body;
         };
-        let empty = BTreeSet::new();
-        let picks = snapshot
-            .tree
-            .active()
-            .map_or(&empty, |loadout| &loadout.master_keystones);
+        let empty = AtlasLoadout::default();
+        let loadout = snapshot.tree.active().unwrap_or(&empty);
         let icons = self.master_icons();
         let masters = tree.masters.iter().map(|master| {
-            let used = master
-                .keystones
-                .iter()
-                .filter(|keystone| picks.contains(&keystone.id))
-                .count();
+            let points = points_of_master(master, loadout);
             let rows = (1..=MASTER_KEYSTONE_ROWS).map(|row| {
                 let keystones = master
                     .keystones
                     .iter()
                     .filter(|keystone| keystone.row == row)
                     .map(|keystone| {
-                        let picked = picks.contains(&keystone.id);
-                        let icon_path = if picked {
+                        let state = if loadout.master_keystones.contains(&keystone.id) {
+                            PickState::Picked
+                        } else if points.remaining() > 0 {
+                            PickState::Available
+                        } else {
+                            PickState::Unavailable
+                        };
+                        let icon_path = if state == PickState::Picked {
                             &keystone.icon_active
                         } else {
                             &keystone.icon
                         };
                         let icon = icons.and_then(|icons| icons.get(icon_path));
-                        render_keystone(keystone, picked, icon, cx)
+                        render_keystone(keystone, state, icon, cx)
                     });
                 div()
                     .flex()
@@ -93,17 +103,17 @@ impl AtlasWorkspace {
                 .flex_col()
                 .gap(px(4.))
                 .pb(px(8.))
-                .child(render_master_heading(master, used, cx))
+                .child(render_master_heading(master, points, cx))
                 .children(rows)
         });
         body.children(masters).child(render_hint(cx))
     }
 }
 
-/// The name of a Master with its picks out of its rows, and its school.
+/// The name of a Master with its picks out of its points, and its school.
 fn render_master_heading(
     master: &AtlasMaster,
-    used: usize,
+    points: AtlasPoints,
     cx: &Context<AtlasWorkspace>,
 ) -> impl IntoElement {
     let theme = Theme::get(cx);
@@ -120,19 +130,21 @@ fn render_master_heading(
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.colors.text)
                 .child(master.name.clone())
-                .child(format!("{used}/{MASTER_KEYSTONE_ROWS}")),
+                .child(points_label(points)),
         )
         .child(master.description.clone())
 }
 
-/// A keystone button: its icon (the active icon while picked) and its name, gold while picked.
+/// A keystone button: its icon (the active icon while picked) and its name, gold while picked and
+/// dimmed while unavailable.
 fn render_keystone(
     keystone: &AtlasMasterKeystone,
-    picked: bool,
+    state: PickState,
     icon: Option<Arc<RenderImage>>,
     cx: &Context<AtlasWorkspace>,
 ) -> AnyElement {
     let theme = Theme::get(cx);
+    let picked = state == PickState::Picked;
     let selector = format!("atlas-master-pick-{}", keystone.id);
     let id = keystone.id.clone();
     let tooltip = keystone.clone();
@@ -161,17 +173,24 @@ fn render_keystone(
             theme.colors.text_muted
         })
         .text_center()
-        .cursor_pointer()
-        .hover(|style| style.bg(theme.controls.button.bg.hover))
         .tooltip(move |_, cx| {
             let keystone = tooltip.clone();
             cx.new(|_| KeystoneTooltip(keystone)).into()
         })
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.controller.update(cx, |controller, cx| {
-                controller.toggle_master_keystone(&id, cx);
-            });
-        }))
+        .map(|el| {
+            if state == PickState::Unavailable {
+                return el
+                    .opacity(theme.controls.disabled_opacity)
+                    .cursor(CursorStyle::OperationNotAllowed);
+            }
+            el.cursor_pointer()
+                .hover(|style| style.bg(theme.controls.button.bg.hover))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.controller.update(cx, |controller, cx| {
+                        controller.toggle_master_keystone(&id, cx);
+                    });
+                }))
+        })
         .child(div().size(px(ICON_SIZE_PX)).when_some(icon, |el, icon| {
             el.child(
                 img(icon)
@@ -192,7 +211,7 @@ fn render_hint(cx: &Context<AtlasWorkspace>) -> impl IntoElement {
         .text_size(px(13.))
         .text_color(theme.colors.text_muted)
         .child(
-            "Click a keystone to select it (one per level for each Master). Selected keystones \
+            "Click a keystone to select it. You can pick any 4 for each Master. Selected keystones \
              are included in Totals.",
         )
 }

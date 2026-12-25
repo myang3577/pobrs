@@ -415,9 +415,9 @@ its own, not a part of a build. The two Atlases differ:
 - **PoE 2**: seven trees on one canvas, in one variant (Standard). The main tree (Core, 75 points)
   and six mechanic sub-trees (Breach, Expedition, Delirium, Ritual, Abyss, and Atziri's Temple, 24
   to 36 points each) each have their own start node and point budget. All three Atlas Masters
-  (Doryani, Hilda, and Jado) are active at once, and a loadout picks one keystone in each level
-  row of each Master (up to 4 for each Master). GGG publishes no
-  export of it, so the data and art come from the game client.
+  (Doryani, Hilda, and Jado) are active at once, and a loadout picks any 4 of the 12
+  keystones of each Master. GGG publishes no export of it, so the data and art come from the game
+  client.
 
 ```mermaid
 flowchart TD
@@ -525,9 +525,9 @@ flowchart TD
       parent line as `{parent}: {label}`. Any other option is a sentence: its lines stand alone,
       so they sum with the same lines of other nodes and Masters. A parent line stays only when it
       has a value that the option lines do not repeat.
-  - Masters (`masters.rs`): all Masters are active at once. A loadout has at most one keystone in
-    each level row of each Master. A pick in a row that has a pick of the same Master replaces
-    that pick. Validation refuses an unknown keystone and two picks in one row of one Master.
+  - Masters (`masters.rs`): all Masters are active at once. A loadout picks any keystones
+    of a Master, in any rows, up to the point budget of the Master (`points`, 4). A pick over the
+    budget is refused. Validation refuses an unknown keystone and a Master over its budget.
   - Totals: only numbers that end with `%` or start with `+` are summed. Other numbers (tiers,
     levels, ranges) stay part of the line, and identical lines without such numbers show
     `(×N)`. Unchosen choice nodes add no lines. Stat lines and the separate keystone list are
@@ -615,11 +615,12 @@ flowchart TD
     `0` or `Show the whole tree` shows all trees. The panel has two tabs: `Totals` (stats grouped
     by tree, then the Master keystones of each Master, and the keystone list) and
     `Masters <used> / 12`.
-  - The Masters tab shows each Master: its name with `<picks>/4`, its school, and 4 rows
+  - The Masters tab shows each Master: its name with `<picks> / 4`, its school, and 4 rows
     (`Level 1` to `Level 4`) of 3 keystone buttons with the client icons. A keystone tooltip shows
-    its name, level, stats, and flavor text. A pick in a row replaces the other pick of that
-    Master in the row. Each pick is an undoable step. Tab reaches each keystone (a
-    `focusable_row` with `toggle_button`), and Enter or Space picks or removes it.
+    its name, level, stats, and flavor text. While a Master has 4 picks, its other
+    keystones are dimmed and a click on them does nothing. Each pick is an undoable step. Tab
+    reaches each keystone (a `focusable_row` with `toggle_button`), and Enter or Space picks or
+    removes it.
 
 ## Data Strategy
 

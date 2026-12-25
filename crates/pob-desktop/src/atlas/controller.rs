@@ -339,8 +339,7 @@ impl AtlasController {
         self.edit(|session| session.set_choice(node_id, effect_id), cx);
     }
 
-    /// Picks or removes the Atlas Master keystone `keystone_id`. A pick replaces the other pick
-    /// of its Master in the same level row.
+    /// Picks or removes the Atlas Master keystone `keystone_id`.
     pub fn toggle_master_keystone(&mut self, keystone_id: &str, cx: &mut Context<Self>) {
         self.edit(|session| session.toggle_master_keystone(keystone_id), cx);
     }
