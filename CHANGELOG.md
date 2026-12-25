@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/myang3577/pobrs/compare/v0.15.0...v0.16.0) (2026-12-25)
+
+
+### Features
+
+* **desktop:** Download only the changed game data in an update ([#781](https://github.com/myang3577/pobrs/issues/781)) ([2386621](https://github.com/myang3577/pobrs/commit/2386621b389d1b1188a773ec25f36699b9926f44))
+
 ## [0.15.0](https://github.com/myang3577/pobrs/compare/v0.14.0...v0.15.0) (2026-12-25)
 
 
