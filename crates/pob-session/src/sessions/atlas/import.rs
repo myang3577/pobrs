@@ -266,6 +266,7 @@ mod tests {
                 nodes: [START_NEIGHBOR_A].into_iter().collect(),
                 choices: BTreeMap::new(),
                 master_keystones: BTreeSet::new(),
+                active_master: None,
             }
         );
 

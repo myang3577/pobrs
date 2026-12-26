@@ -1,6 +1,7 @@
 //! The `Masters` tab of the panel (`PoE` 2): every Atlas Master with its keystones in their
-//! four level rows. All Masters are active at once. A click picks any keystone while its Master
-//! has points left, or removes a pick; the pointer on a keystone shows its stats.
+//! four level rows. The button of a Master makes it the active one, whose keystones are in the
+//! totals. A click picks any keystone while its Master has points left, or removes a pick; the
+//! pointer on a keystone shows its stats.
 
 mod icons;
 
@@ -14,7 +15,7 @@ use gpui::{
 use pob_build::atlas::AtlasLoadout;
 use pob_build::atlas::planner::{AtlasPoints, points_of_master};
 use pob_data_gen::tree::atlas::{AtlasMaster, AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
-use rubigo::{FocusableRow, Theme, Tooltip};
+use rubigo::{Button, FocusableRow, Theme, Tooltip};
 
 pub(super) use self::icons::MasterIcons;
 use super::labels::{number_ranges, points_label};
@@ -64,6 +65,7 @@ impl AtlasWorkspace {
         let icons = self.master_icons();
         let masters = tree.masters.iter().map(|master| {
             let points = points_of_master(master, loadout);
+            let active = loadout.active_master.as_deref() == Some(master.id.as_str());
             let rows = (1..=MASTER_KEYSTONE_ROWS).map(|row| {
                 let keystones = master
                     .keystones
@@ -103,21 +105,36 @@ impl AtlasWorkspace {
                 .flex_col()
                 .gap(px(4.))
                 .pb(px(8.))
-                .child(render_master_heading(master, points, cx))
+                .child(render_master_heading(master, active, points, cx))
                 .children(rows)
         });
         body.children(masters).child(render_hint(cx))
     }
 }
 
-/// The name of a Master with its picks out of its points, and its school.
+/// The name of a Master with its picks out of its points and the button that activates it, and its
+/// school. A click on the button of the active Master leaves no Master active.
 fn render_master_heading(
     master: &AtlasMaster,
+    active: bool,
     points: AtlasPoints,
     cx: &Context<AtlasWorkspace>,
 ) -> impl IntoElement {
     let theme = Theme::get(cx);
     let selector = format!("atlas-master-{}", master.id);
+    let next = (!active).then(|| master.id.clone());
+    let activate = Button::new(
+        ElementId::Name(format!("atlas-master-activate-{}", master.id).into()),
+        if active { "Active" } else { "Set active" },
+    )
+    .aria_label(format!("{} is active", master.name))
+    .pressed(active)
+    .compact()
+    .on_click(cx.listener(move |this, _, _, cx| {
+        this.controller.update(cx, |controller, cx| {
+            controller.set_active_master(next.as_deref(), cx);
+        });
+    }));
     div()
         .debug_selector(move || selector.clone())
         .flex()
@@ -126,11 +143,13 @@ fn render_master_heading(
         .child(
             div()
                 .flex()
-                .justify_between()
+                .items_center()
+                .gap(px(8.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.colors.text)
-                .child(master.name.clone())
-                .child(points_label(points)),
+                .child(div().flex_1().child(master.name.clone()))
+                .child(points_label(points))
+                .child(activate),
         )
         .child(master.description.clone())
 }
@@ -211,8 +230,8 @@ fn render_hint(cx: &Context<AtlasWorkspace>) -> impl IntoElement {
         .text_size(px(13.))
         .text_color(theme.colors.text_muted)
         .child(
-            "Click a keystone to select it. You can pick any 4 for each Master. Selected keystones \
-             are included in Totals.",
+            "Click a keystone to select it. You can pick any 4 for each Master. Only the active \
+             Master counts in Totals.",
         )
 }
 

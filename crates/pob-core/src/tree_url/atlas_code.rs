@@ -1,8 +1,8 @@
 //! Binary encoder, decoder, and text detector for `pobrs-atlas:` share codes.
 //!
 //! Encodes one `PoE 2` atlas loadout as `pobrs-atlas:` + unpadded URL-safe base64 of a
-//! raw-deflate big-endian payload (`format=2`, `game=2`, tree version, nodes, choices, and the
-//! picked Atlas Master keystones of all Masters).
+//! raw-deflate big-endian payload (`format=3`, `game=2`, tree version, nodes, choices, the
+//! picked Atlas Master keystones of all Masters, and the active Master).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
@@ -20,7 +20,7 @@ use crate::Game;
 pub const ATLAS_CODE_PREFIX: &str = "pobrs-atlas:";
 
 /// Binary payload format version produced and accepted by this codec.
-pub const ATLAS_CODE_FORMAT: u8 = 2;
+pub const ATLAS_CODE_FORMAT: u8 = 3;
 
 /// Maximum decompressed payload size in bytes, protecting against decompression bombs.
 pub const MAX_ATLAS_CODE_PAYLOAD_BYTES: usize = 64 * 1024;
@@ -56,6 +56,8 @@ pub struct DecodedAtlasCode {
     pub choices: Vec<(u32, u32)>,
     /// Picked Atlas Master keystone identifiers of all Masters.
     pub master_keystones: Vec<String>,
+    /// Identifier of the active Atlas Master, if any.
+    pub active_master: Option<String>,
 }
 
 /// Cursor over a decompressed binary atlas share-code payload.
@@ -249,6 +251,18 @@ pub fn decode_atlas_code(input: &str) -> Result<DecodedAtlasCode, TreeUrlError> 
         master_keystones.push(reader.read_string("master keystone")?);
     }
 
+    let active_master = match reader.read_u8("has active master")? {
+        0 => None,
+        1 => Some(reader.read_string("active master")?),
+        other => {
+            return Err(TreeUrlError::UnexpectedHeaderValue {
+                field: "has active master",
+                expected: 1,
+                actual: u32::from(other),
+            });
+        }
+    };
+
     let trailing = reader.remaining();
     if trailing > 0 {
         return Err(TreeUrlError::TrailingBytes(trailing));
@@ -260,6 +274,7 @@ pub fn decode_atlas_code(input: &str) -> Result<DecodedAtlasCode, TreeUrlError> 
         nodes,
         choices,
         master_keystones,
+        active_master,
     })
 }
 
@@ -330,6 +345,10 @@ pub fn encode_atlas_code(code: &DecodedAtlasCode) -> Result<String, TreeUrlError
     payload.push(u8::try_from(keystones.len()).unwrap_or(u8::MAX));
     for keystone in keystones {
         write_string(&mut payload, "master keystone", keystone)?;
+    }
+    payload.push(u8::from(code.active_master.is_some()));
+    if let Some(master) = &code.active_master {
+        write_string(&mut payload, "active master", master)?;
     }
 
     let mut deflater = DeflateEncoder::new(Vec::new(), Compression::default());

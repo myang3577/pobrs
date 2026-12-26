@@ -24,6 +24,7 @@ fn encode_poe2_code(nodes: &[u32], master_keystones: &[&str]) -> String {
         nodes: nodes.iter().copied().collect(),
         choices: std::collections::BTreeMap::new(),
         master_keystones: master_keystones.iter().map(|&k| k.to_owned()).collect(),
+        active_master: (!master_keystones.is_empty()).then(|| "Doryani".to_owned()),
     };
     match loadout.encode_code("1_0") {
         Ok(code) => code,

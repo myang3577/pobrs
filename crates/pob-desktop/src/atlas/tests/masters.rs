@@ -1,4 +1,4 @@
-//! GPUI tests for the `Masters` tab of the `PoE` 2 sidebar: the tabs, every Master at once,
+//! GPUI tests for the `Masters` tab of the `PoE` 2 sidebar: the tabs, the active Master,
 //! up to four keystone picks of each Master in any rows, undo and redo, Totals, and the round
 //! trips through a save and a `pobrs-atlas:` code.
 
@@ -19,6 +19,14 @@ fn keystones(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> Vec<String
         .tree
         .active()
         .map_or_default(|loadout| loadout.master_keystones.iter().cloned().collect())
+}
+
+/// The active Master of the active loadout.
+fn active_master(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> Option<String> {
+    snapshot(app, visual)
+        .tree
+        .active()
+        .and_then(|loadout| loadout.active_master.clone())
 }
 
 /// Starts a new `PoE` 2 atlas tree, which has no Master keystones.
@@ -60,7 +68,7 @@ fn masters_tab_picks_any_four_keystones_of_each_master_with_undo(cx: &mut TestAp
     show_atlas_tree(&app, visual);
     assert!(visual.debug_bounds("atlas-tab-totals").is_some());
 
-    // The tab shows every Master and its keystones, with no Master to choose first.
+    // The tab shows every Master and its keystones, also when no Master is active.
     // The rows of two Masters show without a scroll.
     visual.simulate_resize(size(px(1600.), px(1400.)));
     click(visual, "atlas-tab-masters");
@@ -74,8 +82,6 @@ fn masters_tab_picks_any_four_keystones_of_each_master_with_undo(cx: &mut TestAp
     ] {
         assert!(visual.debug_bounds(selector).is_some(), "{selector}");
     }
-    assert!(visual.debug_bounds("atlas-master-none").is_none());
-
     // Picks of two Masters stay together.
     pick_four_of_doryani_and_hilda(&app, visual);
 
@@ -134,6 +140,65 @@ fn masters_tab_picks_any_four_keystones_of_each_master_with_undo(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn only_the_active_master_is_in_the_totals_and_a_switch_keeps_the_picks(cx: &mut TestAppContext) {
+    let Some((_fixture, (app, _, mut visual))) =
+        open_game_window("atlas_masters_active", Game::Poe2, cx)
+    else {
+        return;
+    };
+    let visual = &mut visual;
+    show_atlas_tree(&app, visual);
+    assert_eq!(active_master(&app, visual), None);
+
+    // The first pick activates its Master.
+    pick_four_of_doryani_and_hilda(&app, visual);
+    let picks = keystones(&app, visual);
+    assert_eq!(active_master(&app, visual).as_deref(), Some("Doryani"));
+    click(visual, "atlas-tab-totals");
+    assert_totals_group(visual, Some("Doryani"));
+
+    // The button of another Master switches the totals and keeps all picks.
+    click(visual, "atlas-tab-masters");
+    click(visual, "atlas-master-activate-Hilda");
+    assert_eq!(active_master(&app, visual).as_deref(), Some("Hilda"));
+    assert_eq!(keystones(&app, visual), picks);
+    click(visual, "atlas-tab-totals");
+    assert_totals_group(visual, Some("Hilda"));
+
+    // A second click on the button leaves no Master active, and undo activates it again.
+    click(visual, "atlas-tab-masters");
+    click(visual, "atlas-master-activate-Hilda");
+    assert_eq!(active_master(&app, visual), None);
+    assert_eq!(keystones(&app, visual), picks);
+    click(visual, "atlas-tab-totals");
+    assert_totals_group(visual, None);
+    let (controller, _) = atlas_parts(&app, visual);
+    controller.update(visual, AtlasController::undo);
+    settle(visual);
+    assert_totals_group(visual, Some("Hilda"));
+}
+
+/// Checks that the Totals tab shows the group and the keystones of only `master`.
+fn assert_totals_group(visual: &mut VisualTestContext, master: Option<&str>) {
+    for (id, group, keystone) in [
+        (
+            "Doryani",
+            "atlas-total-group-master-Doryani",
+            "atlas-master-keystone-DoryaniKeystone1",
+        ),
+        (
+            "Hilda",
+            "atlas-total-group-master-Hilda",
+            "atlas-master-keystone-HildaKeystone1",
+        ),
+    ] {
+        let shown = master == Some(id);
+        assert_eq!(visual.debug_bounds(group).is_some(), shown, "{group}");
+        assert_eq!(visual.debug_bounds(keystone).is_some(), shown, "{keystone}");
+    }
+}
+
+#[gpui::test]
 fn master_picks_round_trip_through_save_and_pobrs_code(cx: &mut TestAppContext) {
     let Some((_fixture, (app, _, mut visual))) =
         open_game_window("atlas_masters_round_trip", Game::Poe2, cx)
@@ -143,6 +208,7 @@ fn master_picks_round_trip_through_save_and_pobrs_code(cx: &mut TestAppContext) 
     let visual = &mut visual;
     show_atlas_tree(&app, visual);
     pick_four_of_doryani_and_hilda(&app, visual);
+    click(visual, "atlas-master-activate-Hilda");
     let picked = keystones(&app, visual);
 
     // Save, start a new tree, and open the saved tree again.
@@ -158,6 +224,7 @@ fn master_picks_round_trip_through_save_and_pobrs_code(cx: &mut TestAppContext) 
     });
     settle(visual);
     assert_eq!(keystones(&app, visual), picked);
+    assert_eq!(active_master(&app, visual).as_deref(), Some("Hilda"));
     assert_eq!(snapshot(&app, visual).master_points.used, 5);
 
     // Copy the pobrs code and import it as a new tree.
@@ -169,6 +236,7 @@ fn master_picks_round_trip_through_save_and_pobrs_code(cx: &mut TestAppContext) 
     assert!(imported.is_ok(), "{imported:?}");
     settle(visual);
     assert_eq!(keystones(&app, visual), picked);
+    assert_eq!(active_master(&app, visual).as_deref(), Some("Hilda"));
 }
 
 #[gpui::test]

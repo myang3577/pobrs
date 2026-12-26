@@ -33,6 +33,7 @@ fn sample_code() -> DecodedAtlasCode {
             "DoryaniKeystone1".to_owned(),
             "HildaKeystone4".to_owned(),
         ],
+        active_master: Some("Hilda".to_owned()),
     }
 }
 
@@ -63,6 +64,7 @@ fn round_trips_full_loadout_with_deterministic_canonical_bytes() -> TestResult {
                 "DoryaniKeystone10".to_owned(),
                 "HildaKeystone4".to_owned(),
             ],
+            active_master: Some("Hilda".to_owned()),
         }
     );
 
@@ -90,6 +92,7 @@ fn round_trips_empty_loadout() -> TestResult {
         nodes: Vec::new(),
         choices: Vec::new(),
         master_keystones: Vec::new(),
+        active_master: None,
     };
     let encoded = encode_atlas_code(&empty)?;
     assert_eq!(decode_atlas_code(&format!("  {encoded}\n"))?, empty);
@@ -149,8 +152,8 @@ fn rejects_prefix_base64_compression_and_bomb_errors() -> TestResult {
     ));
 
     // Padded base64url is rejected because the format is unpadded.
-    let valid_compressed = compress_raw(&[2, 2, 3, b'1', b'_', b'0', 0, 0, 0, 0])?;
-    let padded_input = compress_raw(&[2, 2, 4, b'1', b'_', b'0', b'a', 0, 0, 0, 0])?;
+    let valid_compressed = compress_raw(&[3, 2, 3, b'1', b'_', b'0', 0, 0, 0, 0, 0])?;
+    let padded_input = compress_raw(&[3, 2, 4, b'1', b'_', b'0', b'a', 0, 0, 0, 0, 0])?;
     let mut padded = format!("{ATLAS_CODE_PREFIX}{}", URL_SAFE.encode(&padded_input));
     if !padded.contains('=') {
         padded.push('=');
@@ -177,7 +180,7 @@ fn rejects_prefix_base64_compression_and_bomb_errors() -> TestResult {
         Err(TreeUrlError::InvalidCompression(_))
     ));
     let mut zlib = ZlibEncoder::new(Vec::new(), Compression::default());
-    zlib.write_all(&[2, 2, 3, b'1', b'_', b'0', 0, 0, 0, 0])?;
+    zlib.write_all(&[3, 2, 3, b'1', b'_', b'0', 0, 0, 0, 0, 0])?;
     let zlib_code = format!(
         "{ATLAS_CODE_PREFIX}{}",
         URL_SAFE_NO_PAD.encode(zlib.finish()?)
@@ -216,51 +219,60 @@ fn rejects_invalid_header_utf8_and_trailing_bytes() -> TestResult {
         Err(TreeUrlError::UnsupportedAtlasCodeFormat(0))
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[1, 2, 3, b'1', b'_', b'0', 0, 0, 0, 0])?),
-        Err(TreeUrlError::UnsupportedAtlasCodeFormat(1))
+        decode_atlas_code(&pack_raw(&[2, 2, 3, b'1', b'_', b'0', 0, 0, 0, 0])?),
+        Err(TreeUrlError::UnsupportedAtlasCodeFormat(2))
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 1, 3, b'1', b'_', b'0', 0, 0, 0, 0])?),
+        decode_atlas_code(&pack_raw(&[3, 1, 3, b'1', b'_', b'0', 0, 0, 0, 0])?),
         Err(TreeUrlError::UnsupportedAtlasCodeGame(1))
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 9, 3, b'1', b'_', b'0', 0, 0, 0, 0])?),
+        decode_atlas_code(&pack_raw(&[3, 9, 3, b'1', b'_', b'0', 0, 0, 0, 0])?),
         Err(TreeUrlError::UnsupportedAtlasCodeGame(9))
     );
 
     // Invalid UTF-8 and empty string fields.
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 2, 2, 0xff, 0xfe, 0, 0, 0, 0])?),
+        decode_atlas_code(&pack_raw(&[3, 2, 2, 0xff, 0xfe, 0, 0, 0, 0])?),
         Err(TreeUrlError::InvalidUtf8 {
             field: "tree_version",
         })
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 2, 0, 0, 0, 0, 0])?),
+        decode_atlas_code(&pack_raw(&[3, 2, 0, 0, 0, 0, 0])?),
         Err(TreeUrlError::EmptyField {
             field: "tree_version",
         })
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 2, 2, b' ', b' ', 0, 0, 0, 0])?),
+        decode_atlas_code(&pack_raw(&[3, 2, 2, b' ', b' ', 0, 0, 0, 0])?),
         Err(TreeUrlError::EmptyField {
             field: "tree_version",
         })
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 2, 1, b'1', 0, 0, 0, 1, 2, 0xff, 0xfe])?),
+        decode_atlas_code(&pack_raw(&[3, 2, 1, b'1', 0, 0, 0, 1, 2, 0xff, 0xfe])?),
         Err(TreeUrlError::InvalidUtf8 {
             field: "master keystone",
         })
     );
 
-    // Trailing bytes after no keystones and after one keystone.
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 2, 1, b'1', 0, 0, 0, 0, 0x42])?),
+        decode_atlas_code(&pack_raw(&[3, 2, 1, b'1', 0, 0, 0, 0, 2])?),
+        Err(TreeUrlError::UnexpectedHeaderValue {
+            field: "has active master",
+            expected: 1,
+            actual: 2,
+        })
+    );
+
+    // Trailing bytes after no active Master and after an active Master.
+    assert_eq!(
+        decode_atlas_code(&pack_raw(&[3, 2, 1, b'1', 0, 0, 0, 0, 0, 0x42])?),
         Err(TreeUrlError::TrailingBytes(1))
     );
     assert_eq!(
-        decode_atlas_code(&pack_raw(&[2, 2, 1, b'1', 0, 0, 0, 1, 1, b'D', 1, 2])?),
+        decode_atlas_code(&pack_raw(&[3, 2, 1, b'1', 0, 0, 0, 0, 1, 1, b'D', 1, 2])?),
         Err(TreeUrlError::TrailingBytes(2))
     );
     Ok(())
@@ -270,7 +282,7 @@ fn rejects_invalid_header_utf8_and_trailing_bytes() -> TestResult {
 fn rejects_truncation_and_limit_violations_on_decode() -> TestResult {
     // Exceeding limits on decode: string length and node count.
     let mut long_ver = vec![
-        2,
+        3,
         2,
         u8::try_from(MAX_ATLAS_CODE_STRING_BYTES + 1).unwrap_or(u8::MAX),
     ];
@@ -285,7 +297,7 @@ fn rejects_truncation_and_limit_violations_on_decode() -> TestResult {
     );
 
     let too_many_nodes_count = u16::try_from(MAX_ATLAS_CODE_NODES + 1).unwrap_or(u16::MAX);
-    let mut too_many_nodes = vec![2, 2, 1, b'1'];
+    let mut too_many_nodes = vec![3, 2, 1, b'1'];
     too_many_nodes.extend_from_slice(&too_many_nodes_count.to_be_bytes());
     assert_eq!(
         decode_atlas_code(&pack_raw(&too_many_nodes)?),
@@ -297,19 +309,21 @@ fn rejects_truncation_and_limit_violations_on_decode() -> TestResult {
     );
 
     // Truncated payloads at every section boundary.
-    let truncated_cases: [(&[u8], &str); 9] = [
+    let truncated_cases: [(&[u8], &str); 11] = [
         (&[], "format"),
-        (&[2], "game"),
-        (&[2, 2, 3, b'1'], "tree_version"),
-        (&[2, 2, 1, b'1', 0], "node count"),
-        (&[2, 2, 1, b'1', 0, 1, 0x01], "nodes"),
-        (&[2, 2, 1, b'1', 0, 0, 1, 0x01, 0x02], "choices"),
-        (&[2, 2, 1, b'1', 0, 0, 0], "master keystone count"),
-        (&[2, 2, 1, b'1', 0, 0, 0, 1, 3, b'D'], "master keystone"),
+        (&[3], "game"),
+        (&[3, 2, 3, b'1'], "tree_version"),
+        (&[3, 2, 1, b'1', 0], "node count"),
+        (&[3, 2, 1, b'1', 0, 1, 0x01], "nodes"),
+        (&[3, 2, 1, b'1', 0, 0, 1, 0x01, 0x02], "choices"),
+        (&[3, 2, 1, b'1', 0, 0, 0], "master keystone count"),
+        (&[3, 2, 1, b'1', 0, 0, 0, 1, 3, b'D'], "master keystone"),
         (
-            &[2, 2, 1, b'1', 0, 0, 0, 2, 1, b'D', 2, b'K'],
+            &[3, 2, 1, b'1', 0, 0, 0, 2, 1, b'D', 2, b'K'],
             "master keystone",
         ),
+        (&[3, 2, 1, b'1', 0, 0, 0, 0], "has active master"),
+        (&[3, 2, 1, b'1', 0, 0, 0, 0, 1, 2, b'D'], "active master"),
     ];
     for (payload, expected_section) in truncated_cases {
         assert!(

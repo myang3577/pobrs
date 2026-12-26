@@ -260,10 +260,8 @@ fn render_grouped_stats(totals: &AtlasStatTotals, cx: &Context<AtlasWorkspace>) 
             index += 1;
         }
     }
-    for master in totals
-        .masters
-        .iter()
-        .filter(|master| !master.stats.is_empty())
+    if let Some(master) = &totals.master
+        && !master.stats.is_empty()
     {
         rows.push(
             group_heading(
@@ -315,7 +313,7 @@ fn render_keystone_rows(totals: &AtlasStatTotals) -> Vec<AnyElement> {
                 .into_any_element()
         })
         .collect();
-    for master in &totals.masters {
+    if let Some(master) = &totals.master {
         for keystone in &master.keystones {
             rows.push(
                 div()

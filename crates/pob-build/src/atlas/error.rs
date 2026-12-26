@@ -98,6 +98,9 @@ pub enum AtlasError {
         /// Rejected effect ID.
         effect: u32,
     },
+    /// A Master operation or loadout referenced a Master ID not present in the atlas tree data.
+    #[error("no atlas master has the ID '{0}'")]
+    UnknownMaster(String),
     /// A Master operation or loadout referenced a keystone ID that no Atlas Master offers.
     #[error("no atlas master has keystone '{0}'")]
     UnknownMasterKeystone(String),

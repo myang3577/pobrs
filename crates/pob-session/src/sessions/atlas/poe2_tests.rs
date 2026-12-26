@@ -126,13 +126,18 @@ fn new_tree_undoable_masters_and_snapshot_for_poe2() -> TestResult {
             budget: 12
         }
     );
-    let keystones: Vec<usize> = snap
-        .totals
-        .masters
-        .iter()
-        .map(|master| master.keystones.len())
-        .collect();
-    assert_eq!(keystones, [4, 1]);
+    let active_keystones = |session: &AtlasSession| -> Result<Option<usize>, SessionError> {
+        let totals = session.snapshot()?.totals;
+        Ok(totals.master.map(|master| master.keystones.len()))
+    };
+    assert_eq!(active_keystones(&session)?, Some(4));
+
+    // A change of the active Master changes the totals, keeps all picks, and undoes.
+    session.set_active_master(Some("Hilda"))?;
+    assert_eq!(active_keystones(&session)?, Some(1));
+    assert_eq!(session.snapshot()?.master_points.used, 5);
+    session.undo()?;
+    assert_eq!(active_keystones(&session)?, Some(4));
 
     // A second toggle removes a pick; undo restores it.
     assert!(!session.toggle_master_keystone("DoryaniKeystone1")?);
@@ -144,11 +149,12 @@ fn new_tree_undoable_masters_and_snapshot_for_poe2() -> TestResult {
             .contains("DoryaniKeystone1")
     );
 
-    // Reset clears nodes, choices, and Master keystones, and undoes cleanly.
+    // Reset clears nodes, choices, Master keystones, and the active Master, and undoes cleanly.
     session.reset_loadout()?;
     assert!(session.document().loadouts[0].nodes.is_empty());
     assert!(session.document().loadouts[0].choices.is_empty());
     assert!(session.document().loadouts[0].master_keystones.is_empty());
+    assert_eq!(session.document().loadouts[0].active_master, None);
     session.undo()?;
     assert_eq!(session.snapshot()?.master_points.used, 5);
     Ok(())
@@ -191,6 +197,7 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         nodes: vec![THE_JOURNEY_AHEAD],
         choices: Vec::new(),
         master_keystones: Vec::new(),
+        active_master: None,
     })?;
     let fallback = target.prepare_import_code(&future_code)?;
     assert_eq!(fallback.tree_version, "1_0");
@@ -203,6 +210,7 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         nodes: vec![64_999],
         choices: Vec::new(),
         master_keystones: Vec::new(),
+        active_master: None,
     })?;
     assert!(matches!(
         target.import_code(&bad_node_code),
@@ -215,6 +223,7 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         nodes: Vec::new(),
         choices: Vec::new(),
         master_keystones: (1..=5).map(|n| format!("JadoKeystone{n}")).collect(),
+        active_master: None,
     })?;
     assert!(matches!(
         target.import_code(&bad_keystone_code),

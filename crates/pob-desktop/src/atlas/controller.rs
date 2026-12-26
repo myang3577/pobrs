@@ -339,6 +339,11 @@ impl AtlasController {
         self.edit(|session| session.set_choice(node_id, effect_id), cx);
     }
 
+    /// Makes `master_id` the active Atlas Master, or no Master when `None`.
+    pub fn set_active_master(&mut self, master_id: Option<&str>, cx: &mut Context<Self>) {
+        self.edit(|session| session.set_active_master(master_id), cx);
+    }
+
     /// Picks or removes the Atlas Master keystone `keystone_id`.
     pub fn toggle_master_keystone(&mut self, keystone_id: &str, cx: &mut Context<Self>) {
         self.edit(|session| session.toggle_master_keystone(keystone_id), cx);
