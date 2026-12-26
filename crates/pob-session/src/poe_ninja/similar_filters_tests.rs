@@ -49,6 +49,7 @@ fn active(name: &str) -> GemView {
         skill_id: None,
         base_id: None,
         color: None,
+        uncut_support_level: None,
         vaal_skills: Vec::new(),
         corruption: None,
         is_granted: false,

@@ -18,6 +18,7 @@ fn sample_gem(name: &str) -> GemView {
         skill_id: None,
         base_id: None,
         color: Some("int".to_owned()),
+        uncut_support_level: None,
         vaal_skills: Vec::new(),
         corruption: None,
         is_granted: false,

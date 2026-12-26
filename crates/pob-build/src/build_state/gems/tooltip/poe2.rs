@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use pob_core::breakdown::lua_format;
 use pob_core::skills::gem_state::GemBonusSource;
-use pob_data_gen::game_data::{CostDef, SkillDef, SkillLevelDef, StatSetDef};
+use pob_data_gen::game_data::{CostDef, GemDef, SkillDef, SkillLevelDef, StatSetDef};
 
 use super::costs::cost_text;
 use super::lines::{GemLineStyle, GemTextColor, GemTooltipLine, Lines, span};
@@ -188,7 +188,9 @@ fn effect_info(
     let row = level_at(skill, instance.display_level()).unwrap_or(&empty);
     let gem = instance.gem;
     let lineage = gem.is_some_and(|gem| gem.is_lineage);
-    if let Some(tier) = gem.and_then(|gem| gem.tier).filter(|tier| *tier > 0)
+    if let Some(level) = gem.and_then(GemDef::uncut_support_level) {
+        lines.labeled("Uncut Support Gem: ", format!("Level {level}"));
+    } else if let Some(tier) = gem.and_then(|gem| gem.tier).filter(|tier| *tier > 0)
         && !lineage
         && !skill.hidden
     {

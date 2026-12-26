@@ -124,6 +124,10 @@ fn skills_game_data(game: Game) -> Result<GameDataBundle, serde_json::Error> {
             }
         }
     });
+    let mut wildfire = gem_json("Wildfire Support", true, &["support", "fire"]);
+    if game == Game::Poe2 {
+        wildfire["tier"] = json!(3);
+    }
     serde_json::from_value(complete_game_data(json!({
         "timeless_index": {
             "size": 0,
@@ -137,7 +141,7 @@ fn skills_game_data(game: Game) -> Result<GameDataBundle, serde_json::Error> {
             gem_json("Controlled Destruction Support", true, &["support", "spell"]),
             gem_json("Fireball", false, &["grants_active_skill", "fire", "area"]),
             gem_json("Spell Echo Support", true, &["support", "spell"]),
-            gem_json("Wildfire Support", true, &["support", "fire"]),
+            wildfire,
         ],
         "skills": [
             skill_json("Arc", false, &["Spell", "Damage", "Hit", "Lightning"], &[], 100.0, None),

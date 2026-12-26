@@ -16,6 +16,7 @@ use super::{
     ACTIONS_COL_W, GemRowControls, LockedQualityTooltip, NUM_COL_W, gain_column, name_column,
 };
 use crate::tabs::skills::detail::gem_icon::FIELD_ICON_PX;
+use crate::tabs::skills::detail::gem_option::uncut_level;
 use crate::widgets::colors;
 use crate::widgets::context_menu::object_menu;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
@@ -228,6 +229,14 @@ impl Render for GemRowControls {
                                 .when(gem.fields.level, |cell| {
                                     cell.debug_selector(move || format!("skills-gem-level-{idx}"))
                                         .child(self.level_field.clone())
+                                })
+                                // A `PoE` 2 support has no level of its own.
+                                .when(!gem.fields.level, |cell| {
+                                    cell.children(gem.uncut_support_level.map(|level| {
+                                        uncut_level(level, theme).debug_selector(move || {
+                                            format!("skills-gem-uncut-{idx}-{level}")
+                                        })
+                                    }))
                                 }),
                         )
                         .child(quality_cell.unwrap_or_else(|| {

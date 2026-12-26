@@ -46,8 +46,9 @@ pub use gems::{
     MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimizeSockets,
     PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate,
     SupportGain, SupportGainSnapshot, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
-    gem_spec_base_id, gem_spec_color, group_active_skill_options, group_display_label,
-    group_sockets, group_source, is_granted_gem, optimize_sockets_states, vaal_gem_skills,
+    gem_spec_base_id, gem_spec_color, gem_spec_uncut_support_level, group_active_skill_options,
+    group_display_label, group_sockets, group_source, is_granted_gem, optimize_sockets_states,
+    vaal_gem_skills,
 };
 pub(crate) use items::active_item_set_ref;
 pub use items::trade;

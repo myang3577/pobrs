@@ -4,7 +4,7 @@
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 
 use super::fixture::{click_row, click_selector};
-use super::{main_group, open_skills_tab, shows};
+use super::{main_group, open_skills_tab, show_poe2, shows};
 
 /// Adds a group with `gems` through the page. Each entry is the keys that find the gem.
 fn add_group(gems: &[&str], visual: &mut VisualTestContext) {
@@ -112,4 +112,20 @@ fn an_empty_build_explains_the_page_and_the_commands_work(cx: &mut TestAppContex
     assert!(shows("skills-default-quality", visual));
     visual.simulate_keystrokes("escape");
     assert!(!shows("skills-default-quality", visual));
+}
+
+#[gpui::test]
+fn a_poe2_support_shows_the_level_of_its_uncut_gem(cx: &mut TestAppContext) {
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_uncut_level", cx) else {
+        return;
+    };
+    show_poe2(&app, &session, visual);
+    add_group(&["f i r e b"], visual);
+    click_selector("gem-select-slot-1", visual);
+    visual.simulate_keystrokes("w i l d f");
+    assert!(shows("gem-option-name-0-Wildfire Support", visual));
+    assert!(shows("gem-option-uncut-0-3", visual));
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(shows("skills-gem-uncut-1-3", visual));
 }

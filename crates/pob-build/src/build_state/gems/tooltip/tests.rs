@@ -404,3 +404,32 @@ fn skill_without_a_gem_and_lookup_errors() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn poe2_support_shows_the_level_of_its_uncut_gem() -> TestResult {
+    let cut = |name: &str, tier: u32, is_lineage: bool| {
+        let mut gem = gem(name, name, "Support", true);
+        gem["tier"] = json!(tier);
+        gem["is_lineage"] = json!(is_lineage);
+        gem
+    };
+    let gems = [
+        cut("Cut", 3, false),
+        cut("Uncuttable", 0, false),
+        cut("Lineage", 3, true),
+    ];
+    let skills = ["Cut", "Uncuttable", "Lineage"].map(|id| support(id, &json!({})));
+    let state = state(Game::Poe2, &gems, &skills)?;
+    for (name, level) in [("Cut", Some(3)), ("Uncuttable", None), ("Lineage", None)] {
+        let options = state.list_gems(Game::Poe2);
+        let option = options.iter().find(|gem| gem.name == name);
+        assert_eq!(option.map(|gem| gem.uncut_support_level), Some(level));
+        let tooltip = state.gem_tooltip(Game::Poe2, &GemPick::named(name), 1, 0)?;
+        let lines = texts(&tooltip.lines);
+        let line = lines.iter().find(|line| line.starts_with("Uncut"));
+        let expected = level.map(|level| format!("Uncut Support Gem: Level {level}"));
+        assert_eq!(line, expected.as_ref(), "{lines:?}");
+        assert!(!lines.iter().any(|line| line.starts_with("Tier")));
+    }
+    Ok(())
+}
