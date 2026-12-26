@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.1](https://github.com/myang3577/pobrs/compare/v0.17.0...v0.17.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **atlas:** allow any 4 keystones of each PoE 2 Atlas Master ([#785](https://github.com/myang3577/pobrs/issues/785)) ([a509db5](https://github.com/myang3577/pobrs/commit/a509db5570559fcefc62550585d750249dc8998d))
+* **atlas:** count only the active PoE 2 Atlas Master in the totals ([#787](https://github.com/myang3577/pobrs/issues/787)) ([14aac83](https://github.com/myang3577/pobrs/commit/14aac83d29fd68d71974e02ee8b537fb2732e2f9))
+
 ## [0.17.0](https://github.com/myang3577/pobrs/compare/v0.16.0...v0.17.0) (2026-12-25)
 
 
