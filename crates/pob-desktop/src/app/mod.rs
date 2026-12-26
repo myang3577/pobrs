@@ -137,7 +137,9 @@ impl DesktopApp {
             &config, &skills, &items, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
-        crate::atlas::panel::restore(&session.read(cx).build_session().clone(), cx);
+        let build_session = session.read(cx).build_session().clone();
+        crate::atlas::panel::restore(&build_session, cx);
+        rail::expanded::restore(&build_session, cx);
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
         subscriptions.extend(Self::observe_window(window, cx));
 
@@ -257,13 +259,14 @@ impl DesktopApp {
         items: &Entity<ItemsTab>,
         compare: &Entity<CompareTab>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 6] {
+    ) -> [Subscription; 7] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
             cx.observe(skills, |_, _, cx| cx.notify()),
             cx.observe(items, |_, _, cx| cx.notify()),
             cx.observe(compare, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
+            rail::expanded::observe(cx),
             Self::observe_updates(cx),
         ]
     }
@@ -480,6 +483,7 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_save_as))
             .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_select_page))
+            .on_action(cx.listener(Self::handle_toggle_sidebar))
             .on_action(cx.listener(Self::handle_pin_stats))
             .on_action(cx.listener(Self::handle_import_build))
             .on_action(cx.listener(Self::handle_share_build))

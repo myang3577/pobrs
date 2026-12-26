@@ -6,13 +6,15 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Div, Hsla, IntoElement, ParentElement, ScrollHandle, Styled, Window, div,
-    prelude::*, px, rgb,
+    AnyElement, App, Context, Div, Hsla, IntoElement, ParentElement, ScrollHandle, Styled, Window,
+    div, prelude::*, px, rgb,
 };
 use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::ItemsTab;
 use super::equipment::grid_width;
+use crate::rail;
+use crate::sidebar::SIDEBAR_WIDTH_PX;
 use crate::widgets::breakdown::bounds_probe;
 
 /// Padding of the page.
@@ -31,8 +33,6 @@ const LARGE_CELL: f32 = 46.;
 const SMALL_CELL: f32 = 40.;
 /// Width of the list of items below which its columns are narrow.
 const COMPACT_LIST_BELOW: f32 = 560.;
-/// Width of the rail and the stats list beside the page, for the first frame.
-const SHELL_WIDTH: f32 = 456.;
 
 /// The measures that the width of the page sets.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -75,17 +75,17 @@ pub(super) struct PageState {
 }
 
 impl PageState {
-    fn layout(&self, window: &Window) -> PageLayout {
-        let width = self
-            .width
-            .get()
-            .unwrap_or_else(|| f32::from(window.viewport_size().width) - SHELL_WIDTH);
+    fn layout(&self, window: &Window, cx: &App) -> PageLayout {
+        // The first frame has no measured width.
+        let width = self.width.get().unwrap_or_else(|| {
+            f32::from(window.viewport_size().width - rail::width(cx)) - SIDEBAR_WIDTH_PX
+        });
         PageLayout::of(width)
     }
 
     /// Scrolls the one-column page to the selected item and the list, which are its last panel.
-    pub(super) fn scroll_to_detail(&self, window: &Window) {
-        if self.layout(window).stacked {
+    pub(super) fn scroll_to_detail(&self, window: &Window, cx: &App) {
+        if self.layout(window, cx).stacked {
             self.scroll.scroll_to_bottom();
         }
     }
@@ -197,7 +197,7 @@ impl ItemsTab {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.sync_hover_lock(window, cx);
-        let layout = self.page.layout(window);
+        let layout = self.page.layout(window, cx);
         let content = if layout.stacked {
             self.render_stack(layout, window, cx)
         } else {

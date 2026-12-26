@@ -9,7 +9,7 @@ use crate::atlas::labels::document_label;
 use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
-use crate::rail::{Page, RailState, ToolId, render_rail};
+use crate::rail::{Page, RailState, ToolId, expanded, render_rail};
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::widgets::input::key_repeat;
@@ -134,6 +134,7 @@ impl DesktopApp {
             builds_dirty: self.is_tool_dirty(ToolId::Builds, cx),
             atlas_dirty: self.is_tool_dirty(ToolId::Atlas, cx),
             update: self.update_button.as_ref(),
+            expanded: expanded::is_expanded(cx),
         };
         render_rail(&state, &cx.entity().downgrade(), cx)
     }

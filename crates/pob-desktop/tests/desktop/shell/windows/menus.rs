@@ -33,6 +33,8 @@ fn the_menu_bar_has_the_standard_macos_menus(cx: &mut TestAppContext) {
     let pages = Page::all().map(|page| Some(page.label().to_owned()));
     let view = [
         None,
+        Some("Toggle Sidebar"),
+        None,
         Some("Make Text Larger"),
         Some("Make Text Smaller"),
         Some("Reset Text Size"),

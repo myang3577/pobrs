@@ -1,8 +1,11 @@
 //! The navigation rail on the far left of a desktop window: the game, then Build with its pages
 //! or Atlas, and the app buttons at the bottom.
 //!
+//! The user can collapse the rail to its icons ([`expanded`]).
+//!
 //! Each tool keeps its open document, undo history, and home page while another page shows.
 
+pub(crate) mod expanded;
 mod games;
 pub(crate) mod menu;
 mod page;
@@ -11,7 +14,7 @@ mod pages;
 mod tests;
 mod update_button;
 
-use gpui::{App, IntoElement, Role, WeakEntity, div, prelude::*, px};
+use gpui::{App, IntoElement, Pixels, Role, WeakEntity, div, prelude::*, px};
 use pob_core::Game;
 use rubigo::{IconName, Theme};
 
@@ -22,8 +25,19 @@ use crate::app::DesktopApp;
 use crate::header::game_metadata::GAMES;
 use crate::widgets::colors;
 
-/// Width of the rail in pixels.
-pub const RAIL_WIDTH_PX: f32 = 172.;
+/// Width of the rail with the names.
+const EXPANDED_WIDTH_PX: f32 = 172.;
+/// Width of the rail with only the icons. The icons of the tools stay where they are.
+const COLLAPSED_WIDTH_PX: f32 = 54.;
+
+/// Width of the rail.
+pub(crate) fn width(cx: &App) -> Pixels {
+    px(if expanded::is_expanded(cx) {
+        EXPANDED_WIDTH_PX
+    } else {
+        COLLAPSED_WIDTH_PX
+    })
+}
 
 const DIRTY_DOT_PX: f32 = 7.;
 
@@ -118,6 +132,8 @@ pub(super) struct RailState<'a> {
     pub atlas_dirty: bool,
     /// The update that waits for the user.
     pub update: Option<&'a UpdateButton>,
+    /// Whether the rail shows the names, or only the icons.
+    pub expanded: bool,
 }
 
 /// Renders the rail.
@@ -136,7 +152,7 @@ pub(super) fn render_rail(
         .flex_none()
         .flex_col()
         .h_full()
-        .w(px(RAIL_WIDTH_PX))
+        .w(width(cx))
         .px(px(8.))
         .py(px(10.))
         .gap(px(2.))
@@ -145,7 +161,7 @@ pub(super) fn render_rail(
         .child(games::render_games(state, app, theme))
         .children(pages::render_pages(state, app, theme))
         .child(div().flex_1())
-        .child(pages::render_app_buttons(state.update, app, theme))
+        .child(pages::render_app_buttons(state, app, theme))
 }
 
 /// The dot of a document with unsaved changes, at the top right of its positioned parent.
