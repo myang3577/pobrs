@@ -12,8 +12,8 @@ pub mod options;
 use pob_build::{
     GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
     OptimizeSockets, gem_error, gem_is_support, gem_skill, gem_spec_base_id, gem_spec_color,
-    group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
-    optimize_sockets_states, vaal_gem_skills,
+    gem_spec_uncut_support_level, group_active_skill_options, group_display_label, group_sockets,
+    group_source, is_granted_gem, optimize_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillCount, SkillGroup};
@@ -84,6 +84,8 @@ pub struct GemView {
     /// Gem color from the game data: `str`, `dex`, `int`, or `none`, as `GemOption::color`.
     /// `None` when the game data is not loaded or no gem matches, for example an item skill.
     pub color: Option<String>,
+    /// Level of the Uncut Support Gem that makes the gem, as `GemOption::uncut_support_level`.
+    pub uncut_support_level: Option<u32>,
     /// The skills of a Vaal gem. Empty for other gems.
     pub vaal_skills: Vec<VaalSkillView>,
     /// Corruption of the gem (`PoE` 2). `None` for a `PoE` 1 gem and for a granted gem.
@@ -181,6 +183,7 @@ fn gem_view(
         color: data
             .and_then(|data| gem_spec_color(data, gem))
             .map(str::to_owned),
+        uncut_support_level: data.and_then(|data| gem_spec_uncut_support_level(data, gem)),
         err_msg: data.and_then(|data| gem_error(data, gem)),
     }
 }
@@ -273,6 +276,7 @@ pub(crate) fn test_gem(name: &str, color: &str, is_support: bool) -> GemView {
         skill_id: None,
         base_id: None,
         color: Some(color.to_owned()),
+        uncut_support_level: None,
         vaal_skills: Vec::new(),
         corruption: None,
         is_granted: false,

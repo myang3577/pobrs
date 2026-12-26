@@ -9,6 +9,15 @@ use crate::widgets::colors;
 /// Height of a row.
 pub(in crate::tabs::skills) const OPTION_HEIGHT_PX: f32 = 36.0;
 
+/// The level of the Uncut Support Gem that makes a support.
+pub(super) fn uncut_level(level: u32, theme: &Theme) -> Div {
+    div()
+        .flex_none()
+        .text_size(theme.text.small)
+        .text_color(theme.colors.text_muted)
+        .child(format!("Uncut {level}"))
+}
+
 /// Where a row is, and how it shows.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::tabs::skills) struct GemOptionRow {
@@ -22,7 +31,8 @@ pub(in crate::tabs::skills) struct GemOptionRow {
 }
 
 impl GemOptionRow {
-    /// The row of `gem`: its icon, its name, and a check mark on the chosen gem.
+    /// The row of `gem`: its icon, its name, the level of its uncut gem, and a check mark on the
+    /// chosen gem.
     pub(in crate::tabs::skills) fn render(
         self,
         gem: &GemOption,
@@ -63,6 +73,10 @@ impl GemOptionRow {
                     .text_color(colors::gem_color(Some(&gem.color), theme.colors.text))
                     .child(gem.name.clone()),
             )
+            .when_some(gem.uncut_support_level, |el, level| {
+                let selector = format!("{list}-uncut-{row}-{level}");
+                el.child(uncut_level(level, theme).debug_selector(move || selector))
+            })
             .when(chosen, |el| {
                 el.child(
                     div().debug_selector(named("chosen")).flex_none().child(

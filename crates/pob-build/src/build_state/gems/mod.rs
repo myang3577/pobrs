@@ -77,6 +77,8 @@ pub struct GemOption {
     pub listing: GemListing,
     /// Whether the gem can be the imbued support of a skill group (`PoE` 1).
     pub can_imbue: bool,
+    /// See [`GemDef::uncut_support_level`].
+    pub uncut_support_level: Option<u32>,
 }
 
 /// The gem that the user picked, by name and optional ids.
@@ -158,6 +160,13 @@ pub fn gem_spec_base_id<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&
     spec_gem(data, gem).map(|def| def.game_id.as_str())
 }
 
+/// The level of the Uncut Support Gem (see [`GemDef::uncut_support_level`]) of the gem definition
+/// of `gem`, resolved like [`gem_spec_color`].
+#[must_use]
+pub fn gem_spec_uncut_support_level(data: &GameDataBundle, gem: &GemSpec) -> Option<u32> {
+    spec_gem(data, gem).and_then(GemDef::uncut_support_level)
+}
+
 fn spec_gem<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
     let pick = GemPick {
         name: &gem.name_spec,
@@ -200,6 +209,7 @@ impl GemOption {
                 && !is_legacy
                 && !has_tag("exceptional")
                 && !grants_skill,
+            uncut_support_level: def.uncut_support_level(),
         })
     }
 }

@@ -286,6 +286,7 @@ mod tests {
             tags: tags.iter().map(|t| (*t).to_owned()).collect(),
             listing: GemListing::Listed,
             can_imbue: false,
+            uncut_support_level: None,
         }
     }
 

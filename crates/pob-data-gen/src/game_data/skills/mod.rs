@@ -73,6 +73,16 @@ pub struct GemDef {
     pub listing: GemListing,
 }
 
+impl GemDef {
+    /// Level of the Uncut Support Gem that makes the support (`PoE` 2). `None` for a skill gem, a
+    /// lineage support, and a support that no uncut gem makes (tier 0).
+    #[must_use]
+    pub fn uncut_support_level(&self) -> Option<u32> {
+        self.tier
+            .filter(|tier| self.is_support && !self.is_lineage && *tier > 0)
+    }
+}
+
 /// A resource of skill costs (`Data/Costs.lua`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CostDef {
