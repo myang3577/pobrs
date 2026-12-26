@@ -5,7 +5,7 @@ use gpui::{App, Menu, MenuItem};
 
 use crate::actions::{
     MakeTextLarger, MakeTextSmaller, NewWindow, OpenBuildList, Quit, ResetTextSize, Save, SaveAs,
-    SelectPage, ToggleAbout,
+    SelectPage, ToggleAbout, ToggleSidebar,
 };
 use crate::rail::Page;
 
@@ -43,12 +43,14 @@ pub fn menus(cx: &App) -> Vec<Menu> {
     }
 }
 
-/// The items of the View menu: the pages and the text size.
+/// The items of the View menu: the pages, the sidebar, and the text size.
 fn view_items() -> impl Iterator<Item = MenuItem> {
     Page::all()
         .enumerate()
         .map(|(position, page)| MenuItem::action(page.label(), SelectPage(position)))
         .chain([
+            MenuItem::separator(),
+            MenuItem::action("Toggle Sidebar", ToggleSidebar),
             MenuItem::separator(),
             MenuItem::action("Make Text Larger", MakeTextLarger),
             MenuItem::action("Make Text Smaller", MakeTextSmaller),

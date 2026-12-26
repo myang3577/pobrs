@@ -1,6 +1,6 @@
 //! The switch between `PoE` 1 and `PoE` 2 at the top of the rail.
 
-use gpui::{Div, FontWeight, IntoElement, Role, WeakEntity, div, prelude::*, px};
+use gpui::{Div, FontWeight, IntoElement, Role, Styled, WeakEntity, div, prelude::*, px};
 use pob_core::Game;
 use rubigo::{FocusableRow, TextTooltip, Theme};
 
@@ -9,6 +9,8 @@ use crate::app::DesktopApp;
 use crate::header::game_metadata::{GAMES, game_color, game_logo};
 
 const LOGO_PX: f32 = 34.;
+/// The height of a logo on the collapsed rail.
+const COLLAPSED_LOGO_PX: f32 = 22.;
 
 /// Renders the switch. A click on the other game switches to it.
 pub(super) fn render_games(
@@ -19,6 +21,7 @@ pub(super) fn render_games(
     div()
         .flex()
         .flex_none()
+        .when(!state.expanded, Styled::flex_col)
         .gap(px(2.))
         .p(px(3.))
         .mb(px(8.))
@@ -28,7 +31,7 @@ pub(super) fn render_games(
             GAMES
                 .into_iter()
                 .zip(state.dirty_games)
-                .map(|(game, dirty)| render_game(game, game == state.game, dirty, app, theme)),
+                .map(|(game, dirty)| render_game(game, dirty, state, app, theme)),
         )
 }
 
@@ -42,14 +45,17 @@ const fn segment(game: Game) -> (&'static str, &'static str) {
 
 fn render_game(
     game: Game,
-    active: bool,
     dirty: bool,
+    state: &RailState<'_>,
     app: &WeakEntity<DesktopApp>,
     theme: &Theme,
 ) -> impl IntoElement {
     let (id, number) = segment(game);
     let name = game.display_name();
     let app = app.clone();
+    let (active, expanded) = (game == state.game, state.expanded);
+    let logo = game_logo(game, if expanded { LOGO_PX } else { COLLAPSED_LOGO_PX });
+    let dot = || dirty.then(|| dirty_dot("rail-dirty-game"));
     div()
         .id(id)
         .debug_selector(move || id.to_owned())
@@ -58,7 +64,7 @@ fn render_game(
         .aria_selected(active)
         .focusable_row(theme)
         .flex()
-        .flex_1()
+        .when(expanded, Styled::flex_1)
         .items_center()
         .justify_center()
         .flex_col()
@@ -85,20 +91,27 @@ fn render_game(
                 }
             });
         })
-        .child(game_logo(game, LOGO_PX).when(!active, |logo| logo.opacity(0.55)))
         .child(
             div()
                 .relative()
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .text_size(theme.text.compact)
-                .child("PoE")
-                .child(
-                    div()
-                        .when(active, |label| label.text_color(game_color(game)))
-                        .child(number),
-                )
-                .when(dirty, |label| label.child(dirty_dot("rail-dirty-game"))),
+                .child(logo.when(!active, |logo| logo.opacity(0.55)))
+                .when(!expanded, |logo| logo.children(dot())),
         )
+        .when(expanded, |segment| {
+            segment.child(
+                div()
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .text_size(theme.text.compact)
+                    .child("PoE")
+                    .child(
+                        div()
+                            .when(active, |label| label.text_color(game_color(game)))
+                            .child(number),
+                    )
+                    .children(dot()),
+            )
+        })
 }

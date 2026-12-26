@@ -150,8 +150,8 @@ The main number of a group in the stats list is 20px.
 
 ## Layout
 
-From left to right: the rail (172px), the stats list (284px), and the page. The header (56px) is
-above the stats list and the page.
+From left to right: the rail (172px, or 54px when it is collapsed to its icons), the stats list
+(284px), and the page. The header (56px) is above the stats list and the page.
 
 - The library pages (Builds and Atlas trees) have a centered column of at most 1112px.
 - The other pages fill the width. They change their column count by the width of the page, and not

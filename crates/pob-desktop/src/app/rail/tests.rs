@@ -61,6 +61,62 @@ fn rail_tooltips_show_platform_shortcut() {
 }
 
 #[gpui::test]
+fn the_rail_collapses_to_its_icons_in_every_window_and_the_app_remembers_it(
+    cx: &mut TestAppContext,
+) {
+    let Some((_fixture, (app, _, mut first), (_, _, mut second))) =
+        open_two_windows("rail_collapse", cx)
+    else {
+        return;
+    };
+    let width = |visual: &mut VisualTestContext| {
+        settle(visual);
+        visual
+            .debug_bounds("rail")
+            .map(|bounds| f32::from(bounds.size.width))
+    };
+    let remembered = |visual: &VisualTestContext| {
+        app.read_with(visual, |app, cx| {
+            app.session().read(cx).build_session().rail_expanded()
+        })
+    };
+    assert_eq!(width(&mut first), Some(172.), "the rail starts expanded");
+    let icon_left = first.debug_bounds("rail-item-build").map(|b| b.left());
+
+    click(&mut first, "rail-toggle");
+    assert_eq!(width(&mut first), Some(54.));
+    assert_eq!(width(&mut second), Some(54.));
+    assert!(!remembered(&first));
+    assert_eq!(
+        first.debug_bounds("rail-item-build").map(|b| b.left()),
+        icon_left,
+        "the icons of the tools do not move"
+    );
+
+    // The icons still open the pages.
+    click(&mut first, "rail-item-calcs");
+    assert_eq!(
+        app.read_with(&first, |app, _| app.active_tab()),
+        Some(TabId::Calcs)
+    );
+
+    first.simulate_keystrokes("secondary-b");
+    assert_eq!(width(&mut first), Some(172.));
+    assert_eq!(width(&mut second), Some(172.));
+    assert!(remembered(&first));
+}
+
+#[gpui::test]
+fn a_collapsed_rail_names_a_tool_in_its_tooltip(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_test_shell("rail_collapse_tooltip", (1280., 800.), cx) else {
+        return;
+    };
+    click(shell.cx, "rail-toggle");
+    shell.rest_on("rail-item-build");
+    assert!(shell.cx.debug_bounds("tooltip-Build").is_some());
+}
+
+#[gpui::test]
 fn combined_close_prompt_handles_two_dirty_tools_save_cancel_and_discard(cx: &mut TestAppContext) {
     let Some(shell) = open_atlas_test_shell("rail_two_dirty_tools", (1280., 800.), cx) else {
         return;

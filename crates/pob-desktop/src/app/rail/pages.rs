@@ -1,13 +1,16 @@
 //! The pages on the rail: Build with the pages of the open build, and Atlas. The app buttons are
 //! under them.
 
-use gpui::{AnyElement, Div, FontWeight, IntoElement, Role, Stateful, WeakEntity, div};
+use gpui::{
+    AnyElement, Div, FontWeight, IntoElement, Role, SharedString, Stateful, Styled, WeakEntity, div,
+};
 use gpui::{prelude::*, px};
 use rubigo::{Button, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
 use super::{Page, RailState, ToolId, UpdateButton, dirty_dot, menu};
+use crate::actions::ToggleSidebar;
 use crate::app::DesktopApp;
-use crate::widgets::context_menu::object_menu;
+use crate::widgets::context_menu::{mod_key, object_menu};
 
 /// The space before the line beside the pages of a build. It puts the line under the icon of Build.
 const LINE_INDENT_PX: f32 = 18.;
@@ -26,7 +29,8 @@ pub(super) fn render_pages(
     rows
 }
 
-/// The pages of a build, beside a line from the icon of Build.
+/// The pages of a build, beside a line from the icon of Build. The collapsed rail has no room for
+/// the line.
 fn render_build_pages(state: &RailState<'_>, app: &WeakEntity<DesktopApp>, theme: &Theme) -> Div {
     let page = |page| render_page(page, state, app, theme);
     let groups = Page::BUILD_GROUPS.iter().flat_map(|group| {
@@ -44,21 +48,25 @@ fn render_build_pages(state: &RailState<'_>, app: &WeakEntity<DesktopApp>, theme
         .flex_none()
         .flex_col()
         .gap(px(2.))
-        .ml(px(LINE_INDENT_PX))
-        .pl(px(7.))
         .mb(px(8.))
-        .border_l_1()
-        .border_color(theme.colors.hairline)
+        .when(state.expanded, |pages| {
+            pages
+                .ml(px(LINE_INDENT_PX))
+                .pl(px(7.))
+                .border_l_1()
+                .border_color(theme.colors.hairline)
+        })
         .child(page(Page::Builds))
         .children(groups)
 }
 
-/// A row of the rail with an icon and a label.
+/// A row of the rail with an icon, and a label while the rail is expanded.
 fn row(
     id: &'static str,
     label: &'static str,
     icon: impl IntoElement,
     selected: bool,
+    expanded: bool,
     theme: &Theme,
 ) -> Stateful<Div> {
     div()
@@ -82,7 +90,13 @@ fn row(
         })
         .hover(|style| style.bg(theme.colors.raised).text_color(theme.colors.text))
         .child(icon)
-        .child(label)
+        .when(expanded, |row| row.child(label))
+}
+
+/// Shows `text` while the pointer is on `row`.
+fn with_tooltip(row: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    row.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
 }
 
 fn render_tool(
@@ -92,9 +106,9 @@ fn render_tool(
     theme: &Theme,
 ) -> AnyElement {
     let is_open = state.tool == tool;
-    let (is_dirty, icon) = match tool {
-        ToolId::Builds => (state.builds_dirty, IconName::Swords),
-        ToolId::Atlas => (state.atlas_dirty, Page::Atlas.icon()),
+    let (is_dirty, icon, tooltip) = match tool {
+        ToolId::Builds => (state.builds_dirty, IconName::Swords, tool.label().into()),
+        ToolId::Atlas => (state.atlas_dirty, Page::Atlas.icon(), Page::Atlas.tooltip()),
     };
     let icon = div()
         .relative()
@@ -107,7 +121,8 @@ fn render_tool(
             icon.child(dirty_dot(tool.dirty_debug_id()))
         });
     let click_app = app.clone();
-    let entry = row(tool.rail_id(), tool.label(), icon, is_open, theme)
+    let (id, label) = (tool.rail_id(), tool.label());
+    let entry = row(id, label, icon, is_open, state.expanded, theme)
         .role(Role::Link)
         .aria_selected(is_open)
         .font_weight(FontWeight::SEMIBOLD)
@@ -116,7 +131,8 @@ fn render_tool(
         })
         .on_click(move |_, window, cx| {
             let _ = click_app.update(cx, |app, cx| app.click_rail_tool(tool, window, cx));
-        });
+        })
+        .when(!state.expanded, |entry| with_tooltip(entry, tooltip));
     let menu_app = app.clone();
     object_menu(tool.menu_id(), entry, move |_, cx| {
         menu::rail_item_menu(tool, &menu_app, cx)
@@ -131,20 +147,17 @@ fn render_page(
     theme: &Theme,
 ) -> impl IntoElement {
     let active = state.active == Some(page);
-    let tooltip = page.tooltip();
     let app = app.clone();
     let icon = Icon::new(page.icon()).size(px(18.)).color(page.hue());
-    row(page.debug_id(), page.label(), icon, active, theme)
+    let (id, label) = (page.debug_id(), page.label());
+    let entry = row(id, label, icon, active, state.expanded, theme);
+    with_tooltip(entry, page.tooltip())
         .role(Role::Link)
         .aria_selected(active)
         .when(active, |entry| {
             entry
                 .bg(theme.colors.raised)
                 .font_weight(FontWeight::SEMIBOLD)
-        })
-        .tooltip(move |_, cx| {
-            let text = tooltip.clone();
-            cx.new(|_| TextTooltip(text)).into()
         })
         .on_click(move |_, window, cx| {
             let _ = app.update(cx, |app, cx| {
@@ -155,47 +168,68 @@ fn render_page(
         })
 }
 
-/// The update button while an update waits, then Agent and About.
+/// The update button while an update waits, then Agent and About, and the button that collapses or
+/// expands the rail.
 pub(super) fn render_app_buttons(
-    update: Option<&UpdateButton>,
+    state: &RailState<'_>,
     app: &WeakEntity<DesktopApp>,
     theme: &Theme,
 ) -> Div {
-    let agent = app.clone();
-    let about = app.clone();
-    let icon = Icon::new(IconName::Bot)
-        .size(px(18.))
-        .color(theme.colors.text_muted);
+    let expanded = state.expanded;
+    let agent_app = app.clone();
+    let about_app = app.clone();
+    let muted_icon = |icon| Icon::new(icon).size(px(18.)).color(theme.colors.text_muted);
+    let agent = row(
+        "rail-agent",
+        "Agent",
+        muted_icon(IconName::Bot),
+        false,
+        expanded,
+        theme,
+    );
+    let agent = with_tooltip(agent, "Connect an AI agent")
+        .role(Role::Button)
+        .when(expanded, Styled::flex_1)
+        .on_click(move |_, window, cx| {
+            let _ = agent_app.update(cx, |app, cx| app.open_agent(window, cx));
+        });
+    let about = Button::new("rail-about", "About pobrs")
+        .icon_only(IconName::Info)
+        .on_click(move |_, _, cx| {
+            let _ = about_app.update(cx, DesktopApp::toggle_about);
+        });
+    let (toggle_icon, toggle_name) = if expanded {
+        (IconName::PanelLeftClose, "Collapse sidebar")
+    } else {
+        (IconName::PanelLeftOpen, "Expand sidebar")
+    };
+    let toggle = row(
+        "rail-toggle",
+        "Collapse",
+        muted_icon(toggle_icon),
+        false,
+        expanded,
+        theme,
+    );
+    let toggle = with_tooltip(toggle, format!("{toggle_name} {}", mod_key("B")))
+        .role(Role::Button)
+        .aria_label(toggle_name)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSidebar), cx));
     div()
         .flex()
         .flex_none()
         .flex_col()
         .gap(px(6.))
         .pt(px(8.))
-        .children(update.map(UpdateButton::render))
+        .children(state.update.map(UpdateButton::render))
         .child(
             div()
                 .flex()
+                .when(!expanded, Styled::flex_col)
                 .items_center()
                 .gap(px(4.))
-                .child(
-                    row("rail-agent", "Agent", icon, false, theme)
-                        .role(Role::Button)
-                        .flex_1()
-                        .tooltip(|_, cx| {
-                            let text = "Connect an AI agent";
-                            cx.new(|_| TextTooltip(text.into())).into()
-                        })
-                        .on_click(move |_, window, cx| {
-                            let _ = agent.update(cx, |app, cx| app.open_agent(window, cx));
-                        }),
-                )
-                .child(
-                    Button::new("rail-about", "About pobrs")
-                        .icon_only(IconName::Info)
-                        .on_click(move |_, _, cx| {
-                            let _ = about.update(cx, DesktopApp::toggle_about);
-                        }),
-                ),
+                .child(agent)
+                .child(about),
         )
+        .child(toggle)
 }

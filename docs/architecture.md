@@ -234,8 +234,10 @@ flowchart TD
     switch between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are
     the two tools, Build and Atlas. The open Build tool shows its pages (`Page`): All builds, then
     Tree, Gear, Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the
-    update button, Agent, and About. `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open the pages of the
-    build in rail order, then Atlas.
+    update button, Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
+    icons, 54 px wide, with the names in tooltips. The settings of the user folder keep this state,
+    and all windows share it (`app/rail/expanded.rs`). `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open
+    the pages of the build in rail order, then Atlas.
   - Build and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game

@@ -8,12 +8,12 @@ use rubigo::controls::text_edit;
 use super::super::DesktopApp;
 use crate::actions::{
     CloseBuild, ConnectAgent, DismissPopover, ImportBuild, OpenBuildList, PinStats, Redo, Save,
-    SaveAs, ShareBuild, Undo, in_text_control,
+    SaveAs, ShareBuild, ToggleSidebar, Undo, in_text_control,
 };
 use crate::atlas::controller::AtlasController;
 use crate::header::HeaderPopover;
 use crate::home::document_home::DocumentHome;
-use crate::rail::ToolId;
+use crate::rail::{ToolId, expanded};
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::widgets::input::key_repeat;
@@ -140,6 +140,21 @@ impl DesktopApp {
         if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
             self.open_active_tool_home(window, cx);
         }
+    }
+
+    /// Collapses or expands the rail of every window and remembers it for the next launch.
+    pub(in crate::app) fn handle_toggle_sidebar(
+        &mut self,
+        _: &ToggleSidebar,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_open_modal(cx) || key_repeat::is_repeat(cx) {
+            return;
+        }
+        let expand = !expanded::is_expanded(cx);
+        expanded::set_expanded(expand, cx);
+        self.remember(move |session| session.remember_rail_expanded(expand), cx);
     }
 
     pub(in crate::app) fn handle_close_build(

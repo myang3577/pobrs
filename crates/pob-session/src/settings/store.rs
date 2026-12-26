@@ -60,6 +60,8 @@ pub(crate) struct Settings {
     auto_update: bool,
     /// Whether the panel at the right of the atlas tree shows.
     atlas_panel_open: bool,
+    /// Whether the navigation rail shows the names of its pages.
+    rail_expanded: bool,
     /// Zoom of the app in percent.
     zoom_percent: u16,
     /// The folder of the build planner of the game that the user chose. `None` for the default.
@@ -73,6 +75,7 @@ impl Default for Settings {
             build_sort: BuildSort::default(),
             auto_update: true,
             atlas_panel_open: true,
+            rail_expanded: true,
             zoom_percent: 100,
             planner_folder: None,
         }
@@ -250,6 +253,16 @@ impl SettingsStore {
     fn remember_atlas_panel_open(&self, open: bool) -> io::Result<()> {
         self.update(|settings| settings.atlas_panel_open = open)
     }
+
+    /// Whether the navigation rail shows the names of its pages.
+    fn rail_expanded(&self) -> bool {
+        self.lock().settings.rail_expanded
+    }
+
+    /// Remembers whether the navigation rail shows the names of its pages.
+    fn remember_rail_expanded(&self, expanded: bool) -> io::Result<()> {
+        self.update(|settings| settings.rail_expanded = expanded)
+    }
 }
 
 /// Session status and startup errors.
@@ -374,6 +387,21 @@ impl BuildSession {
     /// Returns an error if the settings file cannot be written.
     pub fn remember_atlas_panel_open(&self, open: bool) -> Result<(), SessionError> {
         self.settings_result(self.settings.remember_atlas_panel_open(open))
+    }
+
+    /// Whether the navigation rail shows the names of its pages. The default is `true`.
+    #[must_use]
+    pub fn rail_expanded(&self) -> bool {
+        self.settings.rail_expanded()
+    }
+
+    /// Remembers for the next launch whether the navigation rail shows the names of its pages.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_rail_expanded(&self, expanded: bool) -> Result<(), SessionError> {
+        self.settings_result(self.settings.remember_rail_expanded(expanded))
     }
 
     /// The folder of the build planner of the game that the user chose. `None` for the default

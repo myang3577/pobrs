@@ -199,7 +199,7 @@ impl ItemsTab {
 
     /// Lists every item of the build, and scrolls to the list.
     fn show_all_items(&self, window: &Window, cx: &mut Context<Self>) {
-        self.page.scroll_to_detail(window);
+        self.page.scroll_to_detail(window, cx);
         self.upgrades
             .update(cx, UpgradeBrowser::show_all_build_items);
     }

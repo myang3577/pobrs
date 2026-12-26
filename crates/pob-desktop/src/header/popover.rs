@@ -7,7 +7,7 @@ use gpui::{
 use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme, layers};
 
 use super::HeaderView;
-use crate::rail::RAIL_WIDTH_PX;
+use crate::rail;
 use crate::rail::menu::recent_paths;
 
 /// The space for the header over a popover and for a gap under it.
@@ -233,7 +233,7 @@ impl HeaderView {
             HeaderPopover::Agent => (
                 place,
                 anchored_panel.position(point(
-                    px(RAIL_WIDTH_PX + AGENT_GAP_PX),
+                    rail::width(cx) + px(AGENT_GAP_PX),
                     view.height - px(AGENT_GAP_PX),
                 )),
             ),

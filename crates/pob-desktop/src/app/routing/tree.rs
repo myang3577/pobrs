@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use pob_core::Game;
+use pob_session::{BuildSession, SessionError};
 
 use super::super::DesktopApp;
 use crate::actions::SHELL_CONTEXT;
@@ -123,13 +124,19 @@ impl DesktopApp {
             return;
         }
         panel::set_open(open, cx);
-        let remember = self
-            .session
-            .read(cx)
-            .query(move |session| session.remember_atlas_panel_open(open), cx);
+        self.remember(move |session| session.remember_atlas_panel_open(open), cx);
+    }
+
+    /// Writes a setting for the next launch in the background and shows a failure as an error.
+    pub(in crate::app) fn remember(
+        &self,
+        write: impl FnOnce(&BuildSession) -> Result<(), SessionError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let written = self.session.read(cx).query(write, cx);
         let session = self.session.clone();
         cx.spawn(async move |_, cx| {
-            if let Err(err) = remember.await {
+            if let Err(err) = written.await {
                 session.update(cx, |session, cx| session.set_error(err.to_string(), cx));
             }
         })

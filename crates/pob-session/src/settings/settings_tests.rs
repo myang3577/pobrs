@@ -41,6 +41,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "build_sort": "name",
             "auto_update": true,
             "atlas_panel_open": true,
+            "rail_expanded": true,
             "zoom_percent": 100,
             "planner_folder": null
         })
@@ -139,6 +140,16 @@ fn the_atlas_panel_is_open_until_the_user_closes_it() -> TestResult {
     let next = session(&dir);
     assert!(!next.atlas_panel_open());
     assert_eq!(next.build_sort(), BuildSort::Level);
+    Ok(())
+}
+
+#[test]
+fn the_rail_is_expanded_until_the_user_collapses_it() -> TestResult {
+    let dir = DesktopFixture::new("rail_expanded")?;
+    let state = session(&dir);
+    assert!(state.rail_expanded());
+    state.remember_rail_expanded(false)?;
+    assert!(!session(&dir).rail_expanded());
     Ok(())
 }
 
