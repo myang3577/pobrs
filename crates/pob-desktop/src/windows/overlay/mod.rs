@@ -21,7 +21,7 @@ pub(super) mod tray;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task};
+use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task, Window};
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayKey;
@@ -103,6 +103,22 @@ fn ask_for_permission(cx: &mut App) {
             let overlay = active.overlay.clone();
             overlay.update(cx, Overlay::ask_for_permission);
         }
+    });
+}
+
+/// Calls `close` when the system closes the window of a view, for example after `Alt+F4`. The
+/// overlay then removes the window itself, so that it gives the keyboard back to the game.
+fn on_system_close<V: 'static>(
+    window: &Window,
+    close: fn(&mut V, &mut Context<V>),
+    cx: &Context<V>,
+) {
+    let view = cx.weak_entity();
+    window.on_window_should_close(cx, move |_, cx| {
+        // The system still uses the window during this call.
+        let view = view.clone();
+        cx.spawn(async move |cx| view.update(cx, close)).detach();
+        false
     });
 }
 

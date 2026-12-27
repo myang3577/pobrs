@@ -7,7 +7,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point, TestAppContext, point, size,
+    AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point, TestAppContext,
+    VisualTestContext, point, size,
 };
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
@@ -233,11 +234,26 @@ impl TestOverlay {
         keys.iter().map(ToString::to_string).collect()
     }
 
+    /// Fails unless the overlay gave the keyboard back to the game once, and has its keys again.
+    pub(in crate::windows::overlay) fn assert_game_has_keyboard(&self, cx: &mut TestAppContext) {
+        assert_eq!(self.input.focused_again.get(), 1);
+        wait(FOCUS_INTERVAL, cx);
+        assert!(self.keys().contains(&"F5".to_owned()));
+    }
+
     /// The strokes that the overlay sent since the last call.
     pub(in crate::windows::overlay) fn sent(&self) -> Vec<Vec<Stroke>> {
         let sent = self.input.sent.take();
         sent.into_iter().map(|(_, strokes)| strokes).collect()
     }
+}
+
+/// Closes the window of `cx` as `Alt+F4` does.
+pub(in crate::windows::overlay) fn close_by_the_system(cx: &mut VisualTestContext) {
+    if cx.simulate_close() {
+        cx.update(|window, _| window.remove_window());
+    }
+    cx.run_until_parked();
 }
 
 pub(in crate::windows::overlay) fn overlay_key(key: &str) -> OverlayKey {
