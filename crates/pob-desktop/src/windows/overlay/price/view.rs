@@ -166,13 +166,19 @@ impl PricePopup {
         };
         let check = Checkbox::new(("price-filter", index), filter.text.clone(), filter.on)
             .text_color(color)
-            .on_change(cx.listener(move |popup, on, _, cx| popup.set_filter(index, *on, cx)));
+            .on_change(cx.listener(move |popup, on, _, cx| popup.switch_filter(index, *on, cx)));
         div()
             .flex()
             .items_center()
             .gap(px(10.))
             .min_h(px(40.))
-            .child(div().flex_1().min_w_0().child(check))
+            .child(
+                div()
+                    .debug_selector(move || format!("price-filter-{index}"))
+                    .flex_1()
+                    .min_w_0()
+                    .child(check),
+            )
             .children(
                 fields.min.as_ref().map(|min| {
                     field("min", min).debug_selector(move || format!("price-min-{index}"))
@@ -286,7 +292,7 @@ impl PricePopup {
             Exchange::Failed => {
                 let text = "Check your connection, or try again in a few minutes.";
                 let button = Button::new("price-retry", "Try again")
-                    .on_click(cx.listener(|popup, _, _, cx| popup.search(cx)));
+                    .on_click(cx.listener(|popup, _, _, cx| popup.search_again(cx)));
                 return message("Couldn't get the exchange price", text, cx)
                     .child(div().flex().pt(px(8.)).child(button));
             }
@@ -325,8 +331,11 @@ impl PricePopup {
             .py(px(0.))
             .child(muted("poe.ninja", cx).min_w(px(72.)));
         let found = match self.ninja.as_ref()? {
-            Ninja::Loading => return Some(row.child(muted("Loading…", cx))),
-            Ninja::Absent => return Some(row.child(muted("No price for this item", cx))),
+            Ninja::Loading => {
+                let text = muted("Loading…", cx);
+                return Some(row.child(text.debug_selector(|| "price-ninja-loading".to_owned())));
+            }
+            Ninja::Absent => return Some(row.child(muted("No price available", cx))),
             Ninja::Found(found) => found,
         };
         let (amount, currency) = (found.price.amount, found.price.currency.id());
