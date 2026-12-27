@@ -321,11 +321,12 @@ flowchart TD
   - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It stands
     beside the stash or the inventory, so that it does not cover the item. It searches the trade
     site at once, in the league of the settings or else in the current league, for instant buyouts
-    only. An edit of a filter sends nothing until the user searches again. The search gets one page
-    of ten listings, of which the card shows five. The same search uses its listings again for
-    three minutes. When the trade site asks the app to wait, the card shows the time, and the
-    search continues after it. A closed card cancels its search. For currency and other items that
-    stack, the card shows the average price of the exchange in the game and sends no search. An item
+    only. The league list is at most an hour old, and a league that ended is not searched. An edit
+    of a filter sends nothing until the user searches again. The search gets one page of ten
+    listings, of which the card shows five. The same search uses its listings again for three
+    minutes. When the trade site asks the app to wait, the card shows the time, and the search
+    continues after it. A closed card cancels its search. For currency and other items that stack,
+    the card shows the average price of the exchange in the game and sends no search. An item
     without a price there gets a search. The price of poe.ninja is above the filters, and opens its
     page. Its line also shows while it loads and after an error, so that the filters do not move.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app

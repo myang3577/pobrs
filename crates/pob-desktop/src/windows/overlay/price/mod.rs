@@ -14,12 +14,12 @@ use gpui::{
 use pob_build::CancelToken;
 use pob_core::Game;
 use pob_session::Sessions;
-use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceItemKind};
+use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceFilter, PriceItemKind};
 use pob_session::import::trade::{ExchangeItem, ExchangePrice};
 use pob_session::poe_ninja::prices::{NinjaItem, NinjaPrice, PoeNinjaPrices};
 use pob_session::views::items::clipboard::game_item::GameItem;
 use pob_trade::{Realm, TradeClient};
-use rubigo::{NumberField, TextInputEvent};
+use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 
 use self::search::{Found, Search, SearchFailure};
 use super::Overlay;
@@ -148,30 +148,20 @@ impl PricePopup {
         })];
         let mut fields = Vec::new();
         for (index, filter) in item.check.filters.iter().enumerate() {
-            let mut field = |label: &str, value, cx: &mut Context<Self>| {
-                let label = format!("{label} {}", filter.text);
-                let field = cx.new(|cx| {
-                    NumberField::new(value, window, cx)
-                        .clearable()
-                        .aria_label(label, cx)
-                });
-                let input = field.read(cx).input().clone();
-                subscriptions.push(cx.subscribe(&input, move |popup, _, event, cx| {
-                    if matches!(event, TextInputEvent::Change) {
-                        popup.set_filter(index, true, cx);
-                    }
-                }));
-                field
-            };
             let (has_min, has_max) = match filter.bound {
                 PriceBound::Fixed => (false, false),
                 PriceBound::Min => (true, false),
                 PriceBound::Max => (false, true),
                 PriceBound::Both => (true, true),
             };
+            let mut field = |is_min: bool, cx: &mut Context<Self>| {
+                let (field, changes) = Self::field(index, filter, is_min, window, cx);
+                subscriptions.extend(changes);
+                field
+            };
             fields.push(FilterFields {
-                min: has_min.then(|| field("Minimum", filter.min, cx)),
-                max: has_max.then(|| field("Maximum", filter.max, cx)),
+                min: has_min.then(|| field(true, cx)),
+                max: has_max.then(|| field(false, cx)),
             });
         }
         let item_is_searched = !item.check.unidentified;
@@ -192,10 +182,52 @@ impl PricePopup {
             _subscriptions: subscriptions,
         };
         if item_is_searched {
-            TradeSite::retry_leagues(popup.realm(), cx);
+            TradeSite::refresh_leagues(popup.realm(), cx);
             popup.search(cx);
         }
         popup
+    }
+
+    /// The field for the minimum or the maximum of `filter`, which is the filter `index`.
+    fn field(
+        index: usize,
+        filter: &PriceFilter,
+        is_min: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<NumberField>, [Subscription; 2]) {
+        let (label, value) = if is_min {
+            ("Minimum", filter.min)
+        } else {
+            ("Maximum", filter.max)
+        };
+        let label = format!("{label} {}", filter.text);
+        let field = cx.new(|cx| {
+            NumberField::new(value, window, cx)
+                .clearable()
+                .aria_label(label, cx)
+        });
+        let input = field.read(cx).input().clone();
+        let typed = cx.subscribe(&input, move |popup, _, event, cx| {
+            if matches!(event, TextInputEvent::Change) {
+                popup.set_filter(index, true, cx);
+            }
+        });
+        // The arrow keys change the value without a change of the text by the user.
+        let committed = cx.subscribe(&field, move |popup, _, event, cx| {
+            let NumberFieldEvent::Commit(value) = *event;
+            let filter = &mut popup.item.check.filters[index];
+            let stored = if is_min {
+                &mut filter.min
+            } else {
+                &mut filter.max
+            };
+            if *stored != value {
+                *stored = value;
+                popup.set_filter(index, true, cx);
+            }
+        });
+        (field, [typed, committed])
     }
 
     const fn realm(&self) -> Realm {
@@ -218,37 +250,49 @@ impl PricePopup {
         }
     }
 
-    /// Reads the fields, also one that the user still edits.
-    fn read_fields(&mut self, cx: &mut Context<Self>) {
-        let read = |field: &Option<Entity<NumberField>>, value: &mut Option<f64>, cx: &mut App| {
-            if let Some(field) = field {
-                *value = field.update(cx, |field, cx| {
-                    field.commit(cx);
-                    field.value()
-                });
-            }
-        };
+    /// Reads the fields, also one that the user still edits. `false` when a field has no number.
+    /// That field shows it.
+    fn read_fields(&mut self, cx: &mut Context<Self>) -> bool {
+        let mut valid = true;
+        let mut read =
+            |field: &Option<Entity<NumberField>>, value: &mut Option<f64>, cx: &mut App| {
+                if let Some(field) = field {
+                    *value = field.update(cx, |field, cx| {
+                        field.commit(cx);
+                        valid &= !field.input().read(cx).is_invalid();
+                        field.value()
+                    });
+                }
+            };
         for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
             read(&fields.min, &mut filter.min, cx);
             read(&fields.max, &mut filter.max, cx);
         }
+        valid
     }
 
     /// The league of the settings, else the current league. `None` while the list of the leagues
     /// loads.
     fn find_league(&self, cx: &mut App) -> Option<Result<String, SearchFailure>> {
         let settings = self.item.sessions.overlay();
-        if let Some(league) = settings.league(self.item.check.game) {
-            return Some(Ok(league.to_owned()));
-        }
+        let chosen = settings.league(self.item.check.game).map(str::to_owned);
         let choices = TradeSite::leagues(self.realm(), cx);
         if choices.loading {
             return None;
         }
-        // The list has the current league first, but not when the app could not load it.
-        let current = choices.leagues.into_iter().next();
-        let current = current.filter(|_| choices.error.is_none());
-        Some(current.ok_or(SearchFailure::NoLeague))
+        if choices.error.is_some() {
+            return Some(chosen.ok_or(SearchFailure::NoLeague));
+        }
+        // A league that ended is not in the list, which has the current league first.
+        let chosen = chosen.filter(|league| choices.leagues.contains(league));
+        let league = chosen.or_else(|| choices.leagues.into_iter().next());
+        Some(league.ok_or(SearchFailure::NoLeague))
+    }
+
+    /// Searches again, because the user asks for it.
+    fn search_again(&mut self, cx: &mut Context<Self>) {
+        TradeSite::retry_leagues(self.realm(), cx);
+        self.search(cx);
     }
 
     /// Gets the price of the exchange, or else searches the trade site with the filters.
@@ -341,7 +385,10 @@ impl PricePopup {
     }
 
     fn search_trade_site(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
-        self.read_fields(cx);
+        if !self.read_fields(cx) {
+            cx.notify();
+            return;
+        }
         self.changed = false;
         self.listings = Some(Listings::Searching);
         let search = Search {
@@ -361,7 +408,10 @@ impl PricePopup {
             // The channel closes at the end of the search.
             while let Ok(seconds) = waited.recv().await {
                 let _ = popup.update(cx, |popup, cx| {
-                    popup.listings = Some(Listings::Waiting(seconds));
+                    popup.listings = Some(match seconds {
+                        0 => Listings::Searching,
+                        seconds => Listings::Waiting(seconds),
+                    });
                     cx.notify();
                 });
             }
@@ -382,8 +432,9 @@ impl PricePopup {
 
     /// Opens the search with the present filters on the trade site.
     fn open_trade_site(&mut self, cx: &mut Context<Self>) {
-        self.read_fields(cx);
-        if let Some(league) = &self.league {
+        if self.read_fields(cx)
+            && let Some(league) = &self.league
+        {
             cx.open_url(&self.item.check.page_url(league));
         }
     }

@@ -10,7 +10,7 @@
     "[ ] Monsters deal 17% of Damage as Extra Chaos | min 15",
     "[ ] +31% Monster Elemental Resistances | min 27",
     "[ ] Players are periodically Cursed with Elemental Weakness",
-    "[ ] 40% less effect of Curses on Monsters | min 36"
+    "[ ] 40% less effect of Curses on Monsters | max 44"
   ],
   "item": "Twisted Vector (Waystone (Tier 14)), Map, Rare",
   "query": {
