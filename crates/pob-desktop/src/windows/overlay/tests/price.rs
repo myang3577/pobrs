@@ -294,6 +294,18 @@ fn a_failed_exchange_can_be_asked_again_and_starts_no_search(cx: &mut TestAppCon
 }
 
 #[gpui::test]
+fn try_again_also_loads_the_leagues_again(cx: &mut TestAppContext) {
+    let site = TestSite::default();
+    site.has_no_leagues.store(true, Ordering::SeqCst);
+    let overlay = TestOverlay::start("price_orb_leagues", cx);
+    let orbs = currency("Divine Orb");
+    let (site, mut popup) = check_price_on(site, &orbs, &overlay, cx);
+    site.has_no_leagues.store(false, Ordering::SeqCst);
+    click("price-retry", &mut popup);
+    assert!(popup.debug_bounds("price-exchange-1").is_some());
+}
+
+#[gpui::test]
 fn an_item_that_the_exchange_does_not_have_gets_a_search(cx: &mut TestAppContext) {
     let shards = currency("Mirror Shard");
     let (_overlay, site, mut popup) = check_price_of(&shards, "price_shard", Vec::new(), cx);

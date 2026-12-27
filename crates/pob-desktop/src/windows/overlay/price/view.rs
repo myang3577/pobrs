@@ -292,7 +292,7 @@ impl PricePopup {
             Exchange::Failed => {
                 let text = "Check your connection, or try again in a few minutes.";
                 let button = Button::new("price-retry", "Try again")
-                    .on_click(cx.listener(|popup, _, _, cx| popup.search(cx)));
+                    .on_click(cx.listener(|popup, _, _, cx| popup.search_again(cx)));
                 return message("Couldn't get the exchange price", text, cx)
                     .child(div().flex().pt(px(8.)).child(button));
             }
