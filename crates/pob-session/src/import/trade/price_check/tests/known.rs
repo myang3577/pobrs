@@ -58,6 +58,21 @@ fn an_item_with_an_unknown_name_is_new() -> TestResult {
             "Mj\u{f6}lner\nGavel",
             false,
         ),
+        // The data has these names without accents.
+        (
+            Game::Poe1,
+            "Staves",
+            "Rare",
+            "Gale Loop\nMaelstr\u{f6}m Staff",
+            false,
+        ),
+        (
+            Game::Poe2,
+            "Support Gems",
+            "Gem",
+            "M\u{f3}rrigan's Insight",
+            false,
+        ),
         (
             Game::Poe1,
             "Belts",

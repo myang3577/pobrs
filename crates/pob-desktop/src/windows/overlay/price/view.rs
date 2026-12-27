@@ -45,6 +45,7 @@ pub(super) fn section(cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
         .flex()
+        .flex_none()
         .flex_col()
         .px(px(SIDE))
         .py(px(8.))
@@ -403,7 +404,6 @@ impl PricePopup {
         let league = muted(self.league.clone().unwrap_or_default(), cx);
         section(cx)
             .debug_selector(|| "price-footer".to_owned())
-            .flex_none()
             .flex_row()
             .items_center()
             .justify_between()
@@ -464,6 +464,6 @@ impl Render for PricePopup {
             .line_height(relative(1.3))
             .child(self.header(window, cx))
             .child(div().relative().flex_1().min_h_0().child(parts).child(bar))
-            .child(self.footer(cx))
+            .children((!self.item.check.unidentified).then(|| self.footer(cx)))
     }
 }

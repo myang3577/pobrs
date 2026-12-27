@@ -96,7 +96,8 @@ impl CardPlace {
         let has_room = right + card.width <= origin.x + size.width - edge;
         let x = if self.spot == CardSpot::Bottom {
             origin.x + (size.width - card.width) / 2.0
-        } else if has_room {
+        } else if has_room || left <= origin.x {
+            // Beside the left panel, a card that is too wide covers a part of the panel.
             right
         } else {
             left - distance - card.width
@@ -177,6 +178,19 @@ mod tests {
         place.game.size.width = 1100.0;
         place.game.size.height = 400.0;
         assert!((place.bounds(card, None).right() - 776.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_price_that_is_too_wide_covers_only_a_part_of_the_panel() {
+        let card = size(px(930.0), px(900.0));
+        let left = |x: f64| {
+            let mut place = place(x, 450.0, 1.0);
+            place.spot = CardSpot::Panel;
+            place.bounds(card, None).left()
+        };
+        // The panels end at 655 and 985, and the window ends at 1540.
+        assert!((left(300.0) - 610.0).abs() < 0.1);
+        assert!((left(1400.0) - 100.0).abs() < 0.1);
     }
 
     #[test]

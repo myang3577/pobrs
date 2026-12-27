@@ -88,6 +88,25 @@ fn each_row_has_the_same_space_on_both_sides(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_parts_keep_their_size_in_a_low_window(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price_of(BELT, "price_low", Vec::new(), cx);
+    let height = |popup: &mut VisualTestContext| {
+        let row = popup.debug_bounds("price-ninja");
+        row.map(|row| row.size.height)
+    };
+    let full = height(&mut popup);
+    assert!(full.is_some());
+    popup.simulate_resize(size(WIDTH, px(200.)));
+    popup.run_until_parked();
+    assert_eq!(height(&mut popup), full);
+    let footer = popup.debug_bounds("price-footer");
+    let listing = popup.debug_bounds("price-listing-1");
+    let is_below = footer.zip(listing);
+    assert!(is_below.is_some_and(|(footer, listing)| listing.top() > footer.bottom()));
+    assert_same_sides("price-filter-1", "price-min-1", &mut popup);
+}
+
+#[gpui::test]
 fn in_your_build_opens_with_the_mouse_and_the_keyboard(cx: &mut TestAppContext) {
     let (overlay, _site, mut popup) = check_price("price_build_part", Vec::new(), cx);
     open_build(&overlay, cx);

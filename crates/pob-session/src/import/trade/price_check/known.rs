@@ -6,7 +6,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::category;
 use crate::Sessions;
-use crate::assets::item_art::is_same_unique;
+use crate::assets::item_art::is_same_name;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 
 /// Whether the game data has each base of the trade category `category`.
@@ -17,18 +17,18 @@ fn has_all_bases(category: &str) -> bool {
 /// Whether `data` has the base `name`. It has more than one base for a name such as
 /// `Two-Toned Boots`, with the difference in parentheses.
 fn has_base(data: &GameDataBundle, name: &str) -> bool {
-    let is_variant = |base: &str| {
-        base.strip_prefix(name)
-            .is_some_and(|end| end.starts_with(" ("))
+    let is_base = |base: &str| {
+        let common = base.split_once(" (").map(|(common, _)| common);
+        is_same_name(base, name) || common.is_some_and(|common| is_same_name(common, name))
     };
-    data.base_by_name(name).is_some() || data.bases.iter().any(|base| is_variant(&base.name))
+    data.bases.iter().any(|base| is_base(&base.name))
 }
 
 /// Whether `data` has the gem `name`. It has a support gem without the last word of its name.
 fn has_gem(data: &GameDataBundle, name: &str) -> bool {
     let names = [Some(name), name.strip_suffix(" Support")];
     let mut names = names.into_iter().flatten();
-    names.any(|name| data.gem_by_name(name).is_some())
+    names.any(|name| data.gems.iter().any(|gem| is_same_name(&gem.name, name)))
 }
 
 impl Sessions {
@@ -76,10 +76,10 @@ impl Sessions {
     fn has_unique(&self, game: Game, data: &GameDataBundle, title: &str) -> bool {
         let name = title.strip_prefix("Foulborn ").unwrap_or(title);
         let mut uniques = data.uniques.iter();
-        if uniques.any(|unique| is_same_unique(&unique.name, name)) {
+        if uniques.any(|unique| is_same_name(&unique.name, name)) {
             return true;
         }
         let art = self.assets().item_art_manifest(game).ok().flatten();
-        art.is_some_and(|art| art.uniques.keys().any(|known| is_same_unique(known, name)))
+        art.is_some_and(|art| art.uniques.keys().any(|known| is_same_name(known, name)))
     }
 }

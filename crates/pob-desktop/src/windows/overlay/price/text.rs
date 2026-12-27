@@ -139,8 +139,8 @@ pub(super) fn failure(failure: &SearchFailure) -> (&'static str, String) {
 /// The title and the text for an item that the data of pobrs does not have.
 pub(super) const NEW_ITEM: (&str, &str) = (
     "pobrs doesn't know this item yet",
-    "It's probably new in the game, and an app update should add it soon. Until then, the price \
-     check can miss some of its details.",
+    "If it's new in the game, an app update should add it soon. Until then, the price check can \
+     miss some of its details.",
 );
 
 /// Tells that the search leaves out the mod lines `unknown`.
