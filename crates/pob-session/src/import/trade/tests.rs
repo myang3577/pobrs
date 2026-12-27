@@ -29,6 +29,8 @@ fn trade_data() -> Result<TradeData, serde_json::Error> {
             "AllocatesXEnchant": { "1": query_mod("enchant.stat_9|123", "Allocates Heavy Buffer") },
         },
         "pseudo_stats": [],
+        "stats": [],
+        "wordings": [],
         "currency_names": BTreeMap::<String, String>::new(),
     }))
 }

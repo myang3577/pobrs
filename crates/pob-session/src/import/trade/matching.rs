@@ -259,6 +259,8 @@ mod tests {
                 "5": stat("explicit.stat_5", "You gain its Modifiers for 60 seconds"),
             } },
             "pseudo_stats": [],
+            "stats": [],
+            "wordings": [],
             "currency_names": {},
         }))?;
         let index = StatIndex::new(&trade);
