@@ -61,21 +61,27 @@ fn the_default_keys_pass_the_checks_of_the_keys_that_a_user_picks() -> TestResul
 
 #[test]
 fn a_key_reads_the_names_of_the_window_system() -> TestResult {
-    let held = KeyModifiers {
-        ctrl: true,
-        alt: true,
-        shift: true,
-    };
     for (name, label) in [
         ("d", "Ctrl+Alt+Shift+D"),
         ("f12", "Ctrl+Alt+Shift+F12"),
         ("pageup", "Ctrl+Alt+Shift+PageUp"),
-        (";", "Ctrl+Alt+Shift+;"),
+        ("!", "Ctrl+Alt+Shift+1"),
+        ("_", "Ctrl+Alt+Shift+-"),
+        ("+", "Ctrl+Alt+Shift+="),
+        (":", "Ctrl+Alt+Shift+;"),
     ] {
+        // The window system gives Shift for a letter, but not for a character that needs Shift.
+        let held = KeyModifiers {
+            ctrl: true,
+            alt: true,
+            shift: name.chars().all(char::is_alphanumeric),
+        };
         let key = OverlayKey::new(held, name)?;
         assert_eq!(key.to_string(), label);
         assert_eq!(label.parse(), Ok(key));
     }
+    let typed = OverlayKey::new(KeyModifiers::default(), "&");
+    assert_eq!(typed, Err(OverlayKeyError::TypesText("Shift+7".to_owned())));
     Ok(())
 }
 
@@ -97,6 +103,8 @@ fn the_keys_of_the_game_and_its_chat_are_refused() {
         "Ctrl+A",
         "Ctrl+F",
         "Ctrl+Enter",
+        "Ctrl+Left",
+        "Ctrl+Right",
     ] {
         let message = format!("{key} is used by the game. Pick another key.");
         assert_eq!(error(key), Some(message));
@@ -170,7 +178,8 @@ fn a_chat_key_can_send_another_text_in_the_other_game() -> TestResult {
 #[test]
 fn a_chat_key_sends_one_line() -> TestResult {
     assert_eq!(ChatText::new("  /global 1 ")?.as_str(), "/global 1");
-    for text in ["", "  ", "/hideout\n/exit", "a\rb", "a\u{2028}b"] {
+    assert_eq!(ChatText::new("a\tb")?.as_str(), "a b");
+    for text in ["", " \t ", "/hideout\n/exit", "a\rb", "a\u{2028}b"] {
         assert!(ChatText::new(text).is_err(), "{text:?}");
     }
     Ok(())
@@ -220,13 +229,49 @@ fn the_overlay_settings_stay_for_the_next_launch() -> TestResult {
 }
 
 #[test]
-fn a_settings_file_cannot_make_a_key_send_two_messages() {
-    let read = |key: &str, text: &str| {
-        serde_json::from_value::<OverlaySettings>(json!({
-            "chat_keys": [{ "key": key, "text": text, "game": "both" }]
-        }))
+fn a_settings_file_with_unusable_keys_keeps_its_other_settings() -> TestResult {
+    let dir = DesktopFixture::new("overlay_unusable_keys")?;
+    let saved = json!({
+        "zoom_percent": 125,
+        "overlay": {
+            "poe1_league": "Standard",
+            "check_price_key": "Enter",
+            "open_wiki_key": "F6",
+            "chat_keys": [
+                { "key": "F5", "text": "/hideout\n/exit", "game": "both" },
+                { "key": "Up", "text": "/hideout", "game": "both" },
+                { "key": "F6", "text": "/hideout", "game": "both" },
+                { "key": "F7", "text": "/hideout", "game": "both" },
+                { "key": "F7", "text": "/exit", "game": "poe2" }
+            ]
+        }
+    });
+    std::fs::write(dir.root().join("settings.json"), saved.to_string())?;
+    let sessions = Sessions::new(dir.root(), AssetStore::default());
+    assert_eq!(sessions.zoom_percent(), 125);
+    let mut overlay = sessions.overlay();
+    assert!(overlay.enabled());
+    assert_eq!(overlay.league(Game::Poe1), Some("Standard"));
+    assert_eq!(overlay.key(OverlayAction::CheckPrice).to_string(), "Ctrl+D");
+    assert_eq!(overlay.key(OverlayAction::OpenWiki).to_string(), "F6");
+    let usable = [chat("F7", "/hideout", ChatGames::Both)?];
+    assert_eq!(overlay.chat_keys(), usable);
+    overlay.set_chat_keys(usable.to_vec())?;
+    Ok(())
+}
+
+#[test]
+fn two_actions_never_have_one_key() -> TestResult {
+    let read = |price: &str, wiki: &str| {
+        serde_json::from_value::<OverlaySettings>(
+            json!({ "check_price_key": price, "open_wiki_key": wiki }),
+        )
+        .map(|settings| {
+            [OverlayAction::CheckPrice, OverlayAction::OpenWiki]
+                .map(|action| settings.key(action).to_string())
+        })
     };
-    assert!(read("F5", "/hideout").is_ok());
-    assert!(read("F5", "/hideout\n/exit").is_err());
-    assert!(read("Enter", "/hideout").is_err());
+    assert_eq!(read("Alt+W", "Ctrl+D")?, ["Alt+W", "Ctrl+D"], "a swap");
+    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "Alt+W"]);
+    Ok(())
 }

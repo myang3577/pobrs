@@ -3,7 +3,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// The keys that have a name and not a character: the name that the user reads, and the name that
 /// the window system gives.
@@ -28,11 +28,37 @@ const NAMED_KEYS: [(&str, &str); 15] = [
 /// The punctuation keys of a US keyboard.
 const PUNCTUATION: &str = "`-=[]\\;',./";
 
+/// The characters that a US keyboard types with Shift, and the key of each. The window system gives
+/// the character and does not say that the user holds Shift.
+const SHIFTED: [(char, char); 21] = [
+    ('~', '`'),
+    ('!', '1'),
+    ('@', '2'),
+    ('#', '3'),
+    ('$', '4'),
+    ('%', '5'),
+    ('^', '6'),
+    ('&', '7'),
+    ('*', '8'),
+    ('(', '9'),
+    (')', '0'),
+    ('_', '-'),
+    ('+', '='),
+    ('{', '['),
+    ('}', ']'),
+    ('|', '\\'),
+    (':', ';'),
+    ('"', '\''),
+    ('<', ','),
+    ('>', '.'),
+    ('?', '/'),
+];
+
 /// The number of the last function key.
 const LAST_FUNCTION_KEY: u8 = 24;
 
-/// The keys that the game needs: for its chat, and to copy an item.
-const GAME_KEYS: [&str; 14] = [
+/// The keys that the game needs: for its chat, to copy an item, and to change the stash tab.
+const GAME_KEYS: [&str; 16] = [
     "Enter",
     "Esc",
     "Home",
@@ -47,6 +73,8 @@ const GAME_KEYS: [&str; 14] = [
     "Ctrl+A",
     "Ctrl+F",
     "Ctrl+Enter",
+    "Ctrl+Left",
+    "Ctrl+Right",
 ];
 
 /// Why the overlay cannot use a key.
@@ -120,8 +148,8 @@ impl fmt::Display for BaseKey {
 
 /// A key with its modifiers that the overlay can use in the game. It is never a key that the game
 /// needs or that types text in its chat.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(into = "String", try_from = "String")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(into = "String")]
 pub struct OverlayKey {
     modifiers: KeyModifiers,
     base: BaseKey,
@@ -129,13 +157,20 @@ pub struct OverlayKey {
 
 impl OverlayKey {
     /// The key `name` with `modifiers`. `name` is the name that the user reads or that the window
-    /// system gives, such as `D` or `d`, `F5` or `f5`, and `Space` or `space`.
+    /// system gives, such as `D` or `d`, `F5` or `f5`, `Space` or `space`, and `!` for `Shift+1`.
     ///
     /// # Errors
     ///
     /// Returns an error if the overlay does not know the key, or if the game needs it.
-    pub fn new(modifiers: KeyModifiers, name: &str) -> Result<Self, OverlayKeyError> {
-        let base = BaseKey::parse(name).ok_or_else(|| OverlayKeyError::Unknown(name.to_owned()))?;
+    pub fn new(mut modifiers: KeyModifiers, name: &str) -> Result<Self, OverlayKeyError> {
+        let shifted = SHIFTED
+            .iter()
+            .find(|(typed, _)| name.chars().eq([*typed]))
+            .map(|(_, key)| BaseKey::Character(*key));
+        modifiers.shift |= shifted.is_some();
+        let base = shifted
+            .or_else(|| BaseKey::parse(name))
+            .ok_or_else(|| OverlayKeyError::Unknown(name.to_owned()))?;
         let key = Self { modifiers, base };
         let label = key.to_string();
         if GAME_KEYS.contains(&label.as_str()) {
@@ -240,14 +275,6 @@ impl FromStr for OverlayKey {
             OverlayKeyError::Unknown(_) => OverlayKeyError::Unknown(text.to_owned()),
             error => error,
         })
-    }
-}
-
-impl TryFrom<String> for OverlayKey {
-    type Error = OverlayKeyError;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        text.parse()
     }
 }
 

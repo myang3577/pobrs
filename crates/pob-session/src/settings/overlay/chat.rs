@@ -20,17 +20,18 @@ pub enum ChatTextError {
 }
 
 /// The text of one chat message: one line that is not empty.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(into = "String", try_from = "String")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(into = "String")]
 pub struct ChatText(String);
 
 impl ChatText {
-    /// The text with no spaces at its ends.
+    /// The text with no spaces at its ends, and with a space for each tab.
     ///
     /// # Errors
     ///
     /// Returns an error if the text is empty or has more than one line.
     pub fn new(text: &str) -> Result<Self, ChatTextError> {
+        let text = text.replace('\t', " ");
         let text = text.trim();
         if text.is_empty() {
             return Err(ChatTextError::Empty);
@@ -52,14 +53,6 @@ impl ChatText {
 impl fmt::Display for ChatText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
-    }
-}
-
-impl TryFrom<String> for ChatText {
-    type Error = ChatTextError;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        Self::new(&text)
     }
 }
 
@@ -112,7 +105,7 @@ impl ChatGames {
 }
 
 /// A key that sends one chat message.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChatKey {
     /// The key.
     pub key: OverlayKey,

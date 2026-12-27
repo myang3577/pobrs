@@ -2,6 +2,7 @@
 
 mod chat;
 mod key;
+mod saved;
 #[cfg(test)]
 mod tests;
 
@@ -71,7 +72,7 @@ fn action_in_use(key: OverlayKey, action: OverlayAction) -> String {
 /// The settings of the in-game overlay. A key has no saved value until the user changes it, so that
 /// a new version of the app can change a default.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(from = "saved::SavedOverlay")]
 pub struct OverlaySettings {
     enabled: bool,
     poe1_league: Option<String>,
@@ -180,6 +181,29 @@ impl OverlaySettings {
         self.open_wiki_key = None;
         self.open_settings_key = None;
         self.chat_keys = None;
+    }
+
+    /// The settings with only the chat keys that the overlay can use. An action keeps its key, and
+    /// the first of two chat keys keeps it. Two actions with one key get their default keys.
+    fn without_conflicts(mut self) -> Self {
+        let [first, second, third] = OverlayAction::ALL.map(|action| self.key(action));
+        if first == second || first == third || second == third {
+            self.check_price_key = None;
+            self.open_wiki_key = None;
+            self.open_settings_key = None;
+        }
+        if let Some(keys) = self.chat_keys.take() {
+            let mut usable: Vec<ChatKey> = Vec::new();
+            for chat in keys {
+                if self.check_actions(chat.key, None).is_ok()
+                    && check_chat_keys(&usable, chat.key, chat.games).is_ok()
+                {
+                    usable.push(chat);
+                }
+            }
+            self.chat_keys = Some(usable);
+        }
+        self
     }
 
     /// Fails if an action other than `except` has `key`.

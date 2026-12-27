@@ -132,7 +132,8 @@ flowchart TD
   - Overlay settings (`settings/overlay`): whether the in-game overlay is on, the league of each
     game, and the keys. `OverlayKey` refuses a key that the game needs or that types text in its
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
-    or the chat key list only after the user changes it.
+    or the chat key list only after the user changes it. A key of the file that the overlay cannot
+    use is skipped, and the other settings stay.
   - Upstream import: "Copy from Path of Building..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
