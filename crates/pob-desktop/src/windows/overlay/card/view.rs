@@ -1,0 +1,134 @@
+//! The window of a card.
+
+use gpui::{
+    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, ParentElement,
+    Render, Styled, WeakEntity, Window, div, prelude::*,
+};
+use rubigo::Theme;
+
+use super::{CARD_WIDTH, CardContent, messages};
+use crate::windows::overlay::Overlay;
+use crate::windows::overlay::price::{PriceClosed, PricePopup};
+
+/// What the window shows.
+enum Body {
+    Notice(&'static str),
+    Price(Entity<PricePopup>),
+    Permission,
+}
+
+/// The view of a card. It has the size of the card in the window, and nothing around it.
+pub(super) struct CardView {
+    number: u64,
+    body: Body,
+    overlay: WeakEntity<Overlay>,
+    focus: FocusHandle,
+}
+
+impl CardView {
+    pub(super) fn new(
+        number: u64,
+        content: CardContent,
+        overlay: WeakEntity<Overlay>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        cx.observe_window_activation(window, |view, window, cx| {
+            let active = window.is_window_active();
+            view.tell(cx, move |overlay, number, _| {
+                if let Some(card) = overlay.open_card_mut(number) {
+                    card.has_keyboard = active;
+                }
+            });
+        })
+        .detach();
+        let body = match content {
+            CardContent::Notice(text) => Body::Notice(text),
+            CardContent::Permission => Body::Permission,
+            CardContent::Price(item) => {
+                let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
+                cx.subscribe(&popup, |view, _, _: &PriceClosed, cx| view.close(cx))
+                    .detach();
+                Body::Price(popup)
+            }
+        };
+        Self {
+            number,
+            body,
+            overlay,
+            focus,
+        }
+    }
+
+    /// Calls `act` on the overlay after the current event, because the overlay can close the window
+    /// that handles the event.
+    pub(super) fn tell(
+        &self,
+        cx: &mut App,
+        act: impl FnOnce(&mut Overlay, u64, &mut Context<Overlay>) + 'static,
+    ) {
+        let overlay = self.overlay.clone();
+        let number = self.number;
+        cx.defer(move |cx| {
+            let _ = overlay.update(cx, |overlay, cx| act(overlay, number, cx));
+        });
+    }
+
+    pub(super) fn close(&self, cx: &mut App) {
+        self.tell(cx, |overlay, _, cx| overlay.close_card(cx));
+    }
+}
+
+impl Render for CardView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let content = match &self.body {
+            Body::Notice(text) => messages::notice(text, cx),
+            Body::Permission => messages::permission(cx),
+            Body::Price(popup) => popup.clone().into_any_element(),
+        };
+        let theme = Theme::get(cx);
+        let view = cx.weak_entity();
+        let card = div()
+            .id("overlay-card")
+            .max_w(CARD_WIDTH)
+            .max_h_full()
+            .overflow_y_scroll()
+            .bg(theme.colors.surface)
+            .border(theme.border.width)
+            .border_color(theme.colors.border_strong)
+            .rounded(theme.border.panel_radius)
+            .on_mouse_move(cx.listener(|view, _, window, cx| {
+                if !window.is_window_active() {
+                    view.tell(cx, |overlay, number, cx| overlay.enter_card(number, cx));
+                }
+            }))
+            .child(content);
+        div()
+            .size_full()
+            .flex()
+            .items_start()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|view, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    view.close(cx);
+                }
+            }))
+            .on_children_prepainted(move |children, _, cx| {
+                if let Some(card) = children.first() {
+                    let size = card.size;
+                    let _ = view.update(cx, |view, cx| {
+                        view.tell(cx, move |overlay, number, cx| {
+                            overlay.fit_card(number, size, cx);
+                        });
+                    });
+                }
+            })
+            .font_family(theme.text.family.clone())
+            .font_features(theme.text.features.clone())
+            .text_size(theme.text.size)
+            .text_color(theme.colors.text)
+            .child(card)
+    }
+}

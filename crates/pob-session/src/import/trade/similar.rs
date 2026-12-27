@@ -211,11 +211,11 @@ fn similar_mods(card: &ItemCard, index: &StatIndex) -> Vec<SimilarMod> {
 }
 
 /// `{ min, max }` of a range, with the sign of the trade stat. `None` without a value.
-fn range_value(range: &SimilarRange, invert: bool) -> Option<Value> {
+pub(super) fn range_value(min: Option<f64>, max: Option<f64>, invert: bool) -> Option<Value> {
     let (min, max) = if invert {
-        (range.max.map(|max| -max), range.min.map(|min| -min))
+        (max.map(|max| -max), min.map(|min| -min))
     } else {
-        (range.min, range.max)
+        (min, max)
     };
     let mut value = Map::new();
     if let Some(min) = min {
@@ -225,6 +225,23 @@ fn range_value(range: &SimilarRange, invert: bool) -> Option<Value> {
         value.insert("max".to_owned(), json!(max));
     }
     (!value.is_empty()).then_some(Value::Object(value))
+}
+
+/// The stat groups of a query for `mods`, which has the filters of the trade stats of each mod.
+pub(super) fn stat_groups(mods: impl IntoIterator<Item = Vec<Value>>) -> Vec<Value> {
+    let mut and = Vec::new();
+    let mut groups = Vec::new();
+    for filters in mods {
+        if filters.len() == 1 {
+            and.extend(filters);
+        } else {
+            // An ambiguous text matches any of its stats.
+            groups.push(json!({ "type": "count", "value": { "min": 1 }, "filters": filters }));
+        }
+    }
+    let mut stats = vec![json!({ "type": "and", "filters": and })];
+    stats.extend(groups);
+    stats
 }
 
 impl SimilarItem {
@@ -304,10 +321,9 @@ impl SimilarItem {
     /// The filter of the trade stat `id` of `entry`.
     fn stat_filter(entry: &SimilarMod, range: &SimilarRange, id: &str) -> Value {
         let mut filter = json!({ "id": id });
-        let value = entry
-            .option
-            .clone()
-            .or_else(|| range_value(range, entry.invert).filter(|_| entry.has_range()));
+        let value = entry.option.clone().or_else(|| {
+            range_value(range.min, range.max, entry.invert).filter(|_| entry.has_range())
+        });
         if let Some(value) = value {
             filter["value"] = value;
         }
@@ -317,26 +333,14 @@ impl SimilarItem {
     /// The query of the trade site for `choices`.
     #[must_use]
     pub fn query(&self, choices: &SimilarChoices) -> Value {
-        let mut and = Vec::new();
-        let mut groups = Vec::new();
-        for (entry, range) in self.mods.iter().zip(&choices.mods) {
-            if !range.on || !entry.searchable() {
-                continue;
-            }
-            let filters: Vec<Value> = entry
-                .ids
-                .iter()
-                .map(|id| Self::stat_filter(entry, range, id))
-                .collect();
-            if filters.len() == 1 {
-                and.extend(filters);
-            } else {
-                // An ambiguous text matches any of its stats.
-                groups.push(json!({ "type": "count", "value": { "min": 1 }, "filters": filters }));
-            }
-        }
-        let mut stats = vec![json!({ "type": "and", "filters": and })];
-        stats.extend(groups);
+        let on = self.mods.iter().zip(&choices.mods);
+        let stats = stat_groups(
+            on.filter(|(entry, range)| range.on && entry.searchable())
+                .map(|(entry, range)| {
+                    let ids = entry.ids.iter();
+                    ids.map(|id| Self::stat_filter(entry, range, id)).collect()
+                }),
+        );
         let mut query = json!({ "status": { "option": choices.status.id() }, "stats": stats });
         let mut filters = Map::new();
         if let Some(name) = &self.unique {
@@ -377,7 +381,7 @@ impl SimilarItem {
         {
             query["type"] = json!(base);
         }
-        if let Some(level) = range_value(&choices.item_level, false) {
+        if let Some(level) = range_value(choices.item_level.min, choices.item_level.max, false) {
             filters.insert(
                 "misc_filters".to_owned(),
                 json!({ "filters": { "ilvl": level } }),
@@ -389,7 +393,10 @@ impl SimilarItem {
             .zip(&choices.defences)
             .filter(|(_, range)| range.on)
             .filter_map(|(defence, range)| {
-                Some((defence.trade_key.to_owned(), range_value(range, false)?))
+                Some((
+                    defence.trade_key.to_owned(),
+                    range_value(range.min, range.max, false)?,
+                ))
             })
             .collect();
         if !defences.is_empty() {

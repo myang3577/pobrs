@@ -1,0 +1,50 @@
+{
+  "filters": [
+    "[x] Item level | min 86",
+    "[x] Shaper influence",
+    "[x] Hunter influence",
+    "[ ] Quality | min 28",
+    "[ ] Linked sockets | min 5"
+  ],
+  "item": "Vaal Regalia (Vaal Regalia), Base, Normal",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "ilvl": {
+            "min": 86.0
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "armour.chest"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_has_shaper_influence"
+          },
+          {
+            "id": "pseudo.pseudo_has_hunter_influence"
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Vaal Regalia"
+  },
+  "unknown": []
+}

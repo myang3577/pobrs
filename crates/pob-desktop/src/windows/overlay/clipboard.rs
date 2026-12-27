@@ -14,33 +14,31 @@ pub(super) const RESTORE_INTERVAL: Duration = Duration::from_millis(25);
 /// The number of tries to restore the clipboard.
 const RESTORE_TRIES: u32 = 8;
 
-/// The text of `item`, which is empty when it has none.
-fn text_of(item: Option<&ClipboardItem>) -> String {
-    item.and_then(ClipboardItem::text).unwrap_or_default()
-}
-
 impl Overlay {
-    /// The text of the clipboard.
-    pub(super) fn clipboard_text(&self, cx: &Context<Self>) -> String {
-        text_of(self.input.read_clipboard(cx).as_ref())
+    /// The text of the clipboard, which is empty when it has none. `None` when the system refuses
+    /// to open the clipboard.
+    pub(super) fn clipboard_text(&self, cx: &Context<Self>) -> Option<String> {
+        let item = self.input.read_clipboard(cx)?;
+        Some(item.text().unwrap_or_default())
     }
 
     /// Writes `item` to the clipboard. Returns whether the clipboard has its text.
     fn write_clipboard(&self, item: ClipboardItem, cx: &Context<Self>) -> bool {
-        let text = text_of(Some(&item));
+        let text = item.text().unwrap_or_default();
         self.input.write_clipboard(item, cx);
-        self.clipboard_text(cx) == text
+        self.clipboard_text(cx) == Some(text)
     }
 
-    /// Puts `text` in the clipboard and returns what the clipboard had. `None` when the clipboard
-    /// does not have `text` after that.
+    /// Puts `text` in the clipboard and returns what the clipboard had. `None` when the system
+    /// refuses to open the clipboard.
     pub(super) fn borrow_clipboard(&self, text: &str, cx: &Context<Self>) -> Option<ClipboardItem> {
-        let saved = self
-            .input
-            .read_clipboard(cx)
-            .unwrap_or_else(|| ClipboardItem::new_string(String::new()));
-        self.write_clipboard(ClipboardItem::new_string(text.to_owned()), cx)
-            .then_some(saved)
+        let saved = self.input.read_clipboard(cx)?;
+        if self.write_clipboard(ClipboardItem::new_string(text.to_owned()), cx) {
+            return Some(saved);
+        }
+        // The write can work although the look after it does not.
+        self.input.write_clipboard(saved, cx);
+        None
     }
 
     /// Writes `saved` to the clipboard while it has no text or a text that `is_borrowed` knows:
@@ -51,8 +49,9 @@ impl Overlay {
         is_borrowed: impl Fn(&str) -> bool,
         cx: &Context<Self>,
     ) -> bool {
-        let now = self.clipboard_text(cx);
-        !(now.is_empty() || is_borrowed(&now)) || self.write_clipboard(saved.clone(), cx)
+        self.clipboard_text(cx).is_some_and(|now| {
+            !(now.is_empty() || is_borrowed(&now)) || self.write_clipboard(saved.clone(), cx)
+        })
     }
 }
 

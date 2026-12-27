@@ -12,6 +12,7 @@ fn rated(id: &str) -> (TradeListing, TradeListingRating) {
         id: id.to_owned(),
         item_text: String::new(),
         price: None,
+        listed_at: None,
         whisper: None,
         seller: String::new(),
         weight: 0.0,

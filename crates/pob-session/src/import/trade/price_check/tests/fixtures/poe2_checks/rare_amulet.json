@@ -1,0 +1,53 @@
+{
+  "filters": [
+    "[x] Total elemental resistance | min 48",
+    "[x] Total chaos resistance | min 15",
+    "[ ] Total mana | min 81",
+    "[ ] Allocates Cooked",
+    "[ ] 18% increased Rarity of Items found | min 16",
+    "[ ] +30 to Spirit | min 27",
+    "[ ] 29% increased Spell Damage | min 26",
+    "[ ] +3 to Level of all Spell Skills | min 3",
+    "[ ] Item level | min 81",
+    "[ ] Fractured"
+  ],
+  "item": "Brood Locket (Gold Amulet), Gear, Rare",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.amulet"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_total_elemental_resistance",
+            "value": {
+              "min": 48.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_chaos_resistance",
+            "value": {
+              "min": 15.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

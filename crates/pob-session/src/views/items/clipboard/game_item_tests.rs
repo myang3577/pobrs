@@ -1,8 +1,11 @@
 //! Tests with item texts of both games.
 
 use pob_core::Game;
+use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree, item_base};
 
 use super::game_item::{GameItem, GameItemRarity, is_game_item_text};
+use crate::Sessions;
+use crate::assets::AssetStore;
 use crate::tests::{test_data_internal, test_data_with_bases};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -67,6 +70,7 @@ fn an_unidentified_item_has_the_page_of_its_base() -> TestResult {
 fn the_words_before_a_base_are_not_a_part_of_it() -> TestResult {
     for (rarity, name) in [
         ("Normal", "Superior Divine Crown"),
+        ("Normal", "Exceptional Divine Crown"),
         ("Normal", "Synthesised Divine Crown"),
         ("Rare", "Grim Peak\nSynthesised Divine Crown"),
         ("Unique", "Kaom's Heart\nVestigial Divine Crown"),
@@ -142,5 +146,43 @@ fn other_texts_are_not_items_of_the_game() -> TestResult {
     }
     assert!(is_game_item_text(MAGIC_MAUL));
     assert!(!is_game_item_text("Rarity: Rare\nGale Loop\nRuby Ring"));
+    Ok(())
+}
+
+#[test]
+fn a_map_has_one_page_for_all_tiers_and_a_waystone_has_one_for_each() -> TestResult {
+    for (class, name, expected) in [
+        ("Maps", "Map (Tier 16)", "Map"),
+        ("Maps", "Blighted Map (Tier 14)", "Blighted Map"),
+        ("Waystones", "Waystone (Tier 15)", "Waystone (Tier 15)"),
+    ] {
+        let text = format!("Item Class: {class}\nRarity: Rare\nGrim Way\n{name}\n--------\n");
+        assert_eq!(page(&text)?, expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_name_has_no_invisible_characters() -> TestResult {
+    let text = "Item Class: Skill Gems\nRarity: Gem\n\u{200b}Arc\n--------\nSpell\n";
+    assert_eq!(page(text)?, "Arc");
+    Ok(())
+}
+
+#[test]
+fn the_sessions_read_an_item_with_the_data_of_its_game() -> TestResult {
+    let fixture = DesktopFixture::new("game_item_data")?;
+    let mut data = desktop_game_data(Game::Poe2)?;
+    data.bases = vec![serde_json::from_value(item_base("Ruby Ring", "Ring", &[]))?];
+    let dir = fixture.write_game_data_with_tree("data", &desktop_tree(Game::Poe2)?, &data)?;
+    let sessions = Sessions::new(fixture.root(), AssetStore::default());
+    sessions.load_game_data(&Ok(dir));
+    let text = "Item Class: Rings\nRarity: Magic\nHale Ruby Ring of Skill\n--------\n";
+    let base = |game| {
+        let item = sessions.read_game_item(game, text);
+        item.map(|item| item.base_type)
+    };
+    assert_eq!(base(Game::Poe2).as_deref(), Some("Ruby Ring"));
+    assert_eq!(base(Game::Poe1).as_deref(), Some("Hale Ruby Ring of Skill"));
     Ok(())
 }

@@ -1,0 +1,49 @@
+{
+  "filters": [
+    "[x] 56% increased Energy Shield | min 50",
+    "[ ] 40% increased Mana Regeneration Rate while stationary | min 36",
+    "[x] +26% to Lightning Resistance | min 23",
+    "[ ] +5% to Maximum Lightning Resistance | min 5",
+    "[ ] 40% increased Mana Regeneration Rate | min 36",
+    "[ ] Energy shield | min 47",
+    "[x] Not corrupted"
+  ],
+  "item": "The Eternal Spark (Crystal Focus), Unique, Unique",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      }
+    },
+    "name": "The Eternal Spark",
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_4015621042",
+            "value": {
+              "min": 50.0
+            }
+          },
+          {
+            "id": "explicit.stat_1671376347",
+            "value": {
+              "min": 23.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Crystal Focus"
+  },
+  "unknown": []
+}

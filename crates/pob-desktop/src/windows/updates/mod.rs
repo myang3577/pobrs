@@ -1,9 +1,9 @@
 //! The updates of a packaged app in its windows. [`start`] makes the [`AppUpdates`] global:
 //! it removes old update files at startup, and with automatic updates on it checks once at launch
-//! right after cleanup and downloads a newer release in the background. With them off, it uses
-//! the network only when the user checks. Restart to Update quits through the unsaved-changes
-//! prompts of every window, and only then installs the release (see [`super::quit`]). A
-//! development build has no [`AppUpdates`].
+//! right after cleanup, and at each Open pobrs in the tray menu, and downloads a newer release in
+//! the background. With them off, it uses the network only when the user checks. Restart to Update
+//! quits through the unsaved-changes prompts of every window, and only then installs the release
+//! (see [`super::quit`]). A development build has no [`AppUpdates`].
 
 mod notices;
 #[cfg(test)]
@@ -16,8 +16,8 @@ use gpui::{App, AppContext, BorrowAppContext, Global, Task};
 use pob_session::Sessions;
 use semver::Version;
 
-use super::WindowSessions;
 use super::quit::{self, QuitPurpose};
+use super::{WindowSessions, with_window};
 use crate::actions::{
     CheckForUpdates, DownloadUpdate, OpenReleases, RestartToUpdate, ToggleAutomaticUpdates,
 };
@@ -159,9 +159,17 @@ pub fn run(command: UpdateCommand, cx: &mut App) {
 }
 
 /// Checks for a newer release because the user asked. With automatic updates on, a newer release
-/// downloads at once.
+/// downloads at once. A window shows the result.
 pub fn check_now(cx: &mut App) {
-    check(CheckTrigger::User, cx);
+    with_window(|cx| check(CheckTrigger::User, cx), cx);
+}
+
+/// Checks for a newer release with automatic updates on. With them off, it does nothing.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(super) fn check_automatically(cx: &mut App) {
+    if is_automatic(cx) {
+        check(CheckTrigger::Automatic, cx);
+    }
 }
 
 /// Downloads the newer release that a check found. Ignored unless a release is `Available`.
@@ -192,7 +200,8 @@ pub(super) fn install(cx: &mut App) -> Result<(), UpdateError> {
     let result = updates.updater.install();
     if let Err(err) = &result {
         cx.update_global(|updates: &mut AppUpdates, _| updates.install_failed = true);
-        notices::show_install_failure(err, cx);
+        let message = err.to_string();
+        with_window(move |cx| notices::show_install_failure(&message, cx), cx);
     }
     sync(cx);
     result
