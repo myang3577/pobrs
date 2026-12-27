@@ -12,6 +12,7 @@ use crate::assets::AssetStore;
 use crate::library::Library;
 use crate::settings::UserFolder;
 use crate::settings::data_load::LoadedGameData;
+use crate::settings::overlay::OverlaySettings;
 use crate::settings::store::SettingsStore;
 use crate::{BuildRevision, BuildSession, SessionError};
 
@@ -218,6 +219,21 @@ impl Sessions {
     /// Returns an error if the settings file cannot be written.
     pub fn set_zoom_percent(&self, percent: u16) -> Result<(), SessionError> {
         self.settings_result(self.inner.settings.remember_zoom_percent(percent))
+    }
+
+    /// The settings of the in-game overlay.
+    #[must_use]
+    pub fn overlay(&self) -> OverlaySettings {
+        self.inner.settings.overlay()
+    }
+
+    /// Remembers the settings of the in-game overlay.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn set_overlay(&self, overlay: OverlaySettings) -> Result<(), SessionError> {
+        self.settings_result(self.inner.settings.remember_overlay(overlay))
     }
 
     /// The result of a write of the settings file, with the path of the file in the error.
