@@ -1,0 +1,137 @@
+{
+  "next_change_id": 1798351200,
+  "markets": [
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/SoulCores/RuneWardSpecial3",
+        "Metadata/Items/Currency/CurrencyRerollRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 9,
+        "Metadata/Items/Currency/CurrencyRerollRare": 9
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/SoulCores/RuneWardSpecial3",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 4,
+        "Metadata/Items/Currency/CurrencyModValues": 1
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/SoulCores/RuneWardSpecial3",
+        "Metadata/Items/Currency/CurrencyAddModToRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 32,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 322
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare2",
+        "Metadata/Items/Currency/CurrencyRerollRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare2": 28346,
+        "Metadata/Items/Currency/CurrencyRerollRare": 82350
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare2",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare2": 24690,
+        "Metadata/Items/Currency/CurrencyModValues": 3108
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare2",
+        "Metadata/Items/Currency/CurrencyAddModToRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare2": 3790,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 148555
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare": 6673254,
+        "Metadata/Items/Currency/CurrencyModValues": 273022
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare",
+        "Metadata/Items/Currency/CurrencyAddModToRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare": 83338,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 1277600
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare",
+        "Metadata/Items/Gems/SkillGemUncut19"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare": 1849,
+        "Metadata/Items/Gems/SkillGemUncut19": 1698
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyModValues",
+        "Metadata/Items/Currency/CurrencyAddModToRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyModValues": 12685,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 4533752
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyModValues",
+        "Metadata/Items/Gems/SkillGemUncut19"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyModValues": 15,
+        "Metadata/Items/Gems/SkillGemUncut19": 280
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyAddModToRare",
+        "Metadata/Items/Gems/SkillGemUncut19"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyAddModToRare": 24076,
+        "Metadata/Items/Gems/SkillGemUncut19": 1991
+      }
+    }
+  ]
+}

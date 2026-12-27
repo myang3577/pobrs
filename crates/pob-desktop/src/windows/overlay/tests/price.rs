@@ -43,6 +43,8 @@ impl TradeClock for WaitClock {
 struct TestSite {
     answers: Mutex<Vec<TradeAnswer>>,
     requests: Mutex<Vec<TradeRequest>>,
+    /// The next request to the exchange fails.
+    no_exchange: AtomicBool,
     /// Whether the site refuses the list of the leagues.
     has_no_leagues: AtomicBool,
 }
@@ -78,6 +80,18 @@ impl TradeTransport for TestSite {
                 { "id": "Covens", "realm": "pc" }]);
             return Ok(answer(200, &json!({ "result": leagues })));
         }
+        if request.url.contains("currency-exchange") {
+            if self.no_exchange.swap(false, Ordering::SeqCst) {
+                return Err(TradeError::Request("no connection".to_owned()));
+            }
+            let (divine, chaos) = (
+                "Metadata/Items/Currency/CurrencyModValues",
+                "Metadata/Items/Currency/CurrencyRerollRare",
+            );
+            let market = json!({ "league": "Covens", "market_pair": [divine, chaos],
+                "volume_traded": { divine: 10, chaos: 2036 } });
+            return Ok(answer(200, &json!({ "markets": [market] })));
+        }
         if request.url.contains("/fetch/") {
             let listing = |id: &str, amount: u32| {
                 json!({
@@ -102,8 +116,9 @@ impl TradeTransport for TestSite {
     }
 }
 
-/// Opens the price check of [`RING`] in `PoE` 1. The site gives `answers` first.
-fn check_price(
+/// Opens the price check of `item` in `PoE` 1. The site gives `answers` first.
+fn check_price_of(
+    item: &str,
     label: &str,
     answers: Vec<TradeAnswer>,
     cx: &mut TestAppContext,
@@ -113,12 +128,13 @@ fn check_price(
         ..TestSite::default()
     };
     let overlay = TestOverlay::start(label, cx);
-    let (site, popup) = check_price_on(site, &overlay, cx);
+    let (site, popup) = check_price_on(site, item, &overlay, cx);
     (overlay, site, popup)
 }
 
 fn check_price_on(
     site: TestSite,
+    item: &str,
     overlay: &TestOverlay,
     cx: &mut TestAppContext,
 ) -> (Arc<TestSite>, VisualTestContext) {
@@ -127,16 +143,29 @@ fn check_price_on(
     let transport: Arc<dyn TradeTransport> = site.clone();
     cx.update(|cx| cx.set_global(TradeSite::new(transport, Arc::new(WaitClock::default()))));
     overlay.focus(Some(Game::Poe1), cx);
-    press(overlay, cx);
-    let window = cx.windows().into_iter().next();
-    let window = window.unwrap_or_else(|| unreachable!("the popup"));
-    (site, VisualTestContext::from_window(window, cx))
+    press(item, overlay, cx);
+    (site, open_popup(cx))
 }
 
-/// Presses the price check key with the cursor on [`RING`].
-fn press(overlay: &TestOverlay, cx: &mut TestAppContext) {
+fn open_popup(cx: &TestAppContext) -> VisualTestContext {
+    let window = cx.windows().into_iter().next();
+    let window = window.unwrap_or_else(|| unreachable!("the popup"));
+    VisualTestContext::from_window(window, cx)
+}
+
+/// Opens the price check of [`RING`].
+fn check_price(
+    label: &str,
+    answers: Vec<TradeAnswer>,
+    cx: &mut TestAppContext,
+) -> (TestOverlay, Arc<TestSite>, VisualTestContext) {
+    check_price_of(RING, label, answers, cx)
+}
+
+/// Presses the price check key with the cursor on `item`.
+fn press(item: &str, overlay: &TestOverlay, cx: &mut TestAppContext) {
     overlay.press("Ctrl+D", cx);
-    overlay.input.copy(RING);
+    overlay.input.copy(item);
     wait_for_the_copy(cx);
     cx.run_until_parked();
 }
@@ -179,7 +208,7 @@ fn a_price_check_searches_at_once_in_the_current_league(cx: &mut TestAppContext)
     assert_eq!(overlay.sent().len(), 1, "one key press copies one item");
 
     // The same item gets the answer from before.
-    press(&overlay, cx);
+    press(RING, &overlay, cx);
     assert_eq!(site.searches().len(), 1);
 }
 
@@ -230,6 +259,61 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
     assert!(popup.debug_bounds("price-listing-0").is_some());
 }
 
+/// Currency named `name` in a stack of 3.
+fn currency(name: &str) -> String {
+    format!(
+        "Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\n\
+         Stack Size: 3/20\r\n--------\r\n"
+    )
+}
+
+#[gpui::test]
+fn currency_has_the_price_of_the_exchange_and_no_search(cx: &mut TestAppContext) {
+    let orbs = currency("Divine Orb");
+    let (_overlay, site, mut popup) = check_price_of(&orbs, "price_orb", Vec::new(), cx);
+    assert_eq!(site.searches(), [] as [Value; 0]);
+    for part in ["price-exchange-1", "price-exchange-3"] {
+        assert!(popup.debug_bounds(part).is_some(), "{part}");
+    }
+}
+
+#[gpui::test]
+fn a_failed_exchange_can_be_asked_again_and_starts_no_search(cx: &mut TestAppContext) {
+    let orbs = currency("Divine Orb");
+    let (overlay, site, _popup) = check_price_of(&orbs, "price_orb_failed", Vec::new(), cx);
+    // A new client does not have the prices of the first check.
+    let transport: Arc<dyn TradeTransport> = site.clone();
+    site.no_exchange.store(true, Ordering::SeqCst);
+    cx.update(|cx| cx.set_global(TradeSite::new(transport, Arc::new(WaitClock::default()))));
+    press(&orbs, &overlay, cx);
+    let mut popup = open_popup(cx);
+    assert!(popup.debug_bounds("price-exchange-1").is_none());
+    click("price-retry", &mut popup);
+    assert!(popup.debug_bounds("price-exchange-1").is_some());
+    assert_eq!(site.searches(), [] as [Value; 0]);
+}
+
+#[gpui::test]
+fn try_again_also_loads_the_leagues_again(cx: &mut TestAppContext) {
+    let site = TestSite::default();
+    site.has_no_leagues.store(true, Ordering::SeqCst);
+    let overlay = TestOverlay::start("price_orb_leagues", cx);
+    let orbs = currency("Divine Orb");
+    let (site, mut popup) = check_price_on(site, &orbs, &overlay, cx);
+    site.has_no_leagues.store(false, Ordering::SeqCst);
+    click("price-retry", &mut popup);
+    assert!(popup.debug_bounds("price-exchange-1").is_some());
+}
+
+#[gpui::test]
+fn an_item_that_the_exchange_does_not_have_gets_a_search(cx: &mut TestAppContext) {
+    let shards = currency("Mirror Shard");
+    let (_overlay, site, mut popup) = check_price_of(&shards, "price_shard", Vec::new(), cx);
+    assert_eq!(site.searches().len(), 1);
+    assert!(popup.debug_bounds("price-exchange-1").is_none());
+    assert!(popup.debug_bounds("price-listing-0").is_some());
+}
+
 #[gpui::test]
 fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
     let (overlay, _site, popup) = check_price("price_grows", Vec::new(), cx);
@@ -272,7 +356,7 @@ fn search_again_loads_the_leagues_again(cx: &mut TestAppContext) {
     let site = TestSite::default();
     site.has_no_leagues.store(true, Ordering::SeqCst);
     let overlay = TestOverlay::start("price_leagues", cx);
-    let (site, mut popup) = check_price_on(site, &overlay, cx);
+    let (site, mut popup) = check_price_on(site, RING, &overlay, cx);
     assert_eq!(site.searches().len(), 0);
     site.has_no_leagues.store(false, Ordering::SeqCst);
     click("price-search", &mut popup);
@@ -286,7 +370,7 @@ fn a_league_that_ended_is_not_searched(cx: &mut TestAppContext) {
     let mut settings = overlay.sessions.overlay();
     settings.set_league(Game::Poe1, Some("Keepers".to_owned()));
     assert!(overlay.sessions.set_overlay(settings).is_ok());
-    let (site, _popup) = check_price_on(TestSite::default(), &overlay, cx);
+    let (site, _popup) = check_price_on(TestSite::default(), RING, &overlay, cx);
     let requests = site.requests.lock().unwrap_or_else(PoisonError::into_inner);
     assert!(
         requests

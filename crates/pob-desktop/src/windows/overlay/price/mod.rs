@@ -1,5 +1,5 @@
-//! The price check of the item under the cursor: a card with the filters of the item and the
-//! cheapest listings of the trade site.
+//! The price check of the item under the cursor: a card with the price of the exchange in the game,
+//! or with the filters of the item and the cheapest listings of the trade site.
 
 mod search;
 mod text;
@@ -11,9 +11,10 @@ use gpui::{App, AppContext, Context, Entity, EventEmitter, SharedString, Subscri
 use pob_build::CancelToken;
 use pob_core::Game;
 use pob_session::Sessions;
-use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceFilter};
+use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceFilter, PriceItemKind};
+use pob_session::import::trade::{ExchangeItem, ExchangePrice};
 use pob_session::views::items::clipboard::game_item::GameItem;
-use pob_trade::Realm;
+use pob_trade::{Realm, TradeClient};
 use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 
 use self::search::{Found, Search, SearchFailure};
@@ -36,6 +37,13 @@ pub(super) struct PricedItem {
 
 /// The user closed the price check.
 pub(super) struct PriceClosed;
+
+/// The price of the exchange in the game.
+enum Exchange {
+    Loading,
+    Found(ExchangePrice),
+    Failed,
+}
 
 /// What the popup shows below the filters.
 enum Listings {
@@ -61,6 +69,8 @@ pub(super) struct PricePopup {
     fields: Vec<FilterFields>,
     /// The league of the search, when it is known.
     league: Option<String>,
+    /// `None` for an item that the exchange does not have.
+    exchange: Option<Exchange>,
     /// `None` for an item that is not identified.
     listings: Option<Listings>,
     /// Whether the user changed a filter after the last search started.
@@ -136,18 +146,21 @@ impl PricePopup {
                 max: has_max.then(|| field(false, cx)),
             });
         }
+        let item_is_searched = !item.check.unidentified;
+        let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let mut popup = Self {
             icon: icon.map(|path| asset_path(game, &path).into()),
             item,
             fields,
             league: None,
-            listings: None,
+            exchange: on_exchange.then_some(Exchange::Loading),
+            listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
             changed: false,
             waits_for_league: false,
             task: None,
             _subscriptions: subscriptions,
         };
-        if !popup.item.check.unidentified {
+        if item_is_searched {
             TradeSite::refresh_leagues(popup.realm(), cx);
             popup.search(cx);
         }
@@ -270,38 +283,92 @@ impl PricePopup {
         self.search(cx);
     }
 
-    /// Searches the trade site with the filters.
+    /// Gets the price of the exchange, or else searches the trade site with the filters.
     fn search(&mut self, cx: &mut Context<Self>) {
+        self.waits_for_league = false;
+        cx.notify();
+        let league = match self.find_league(cx) {
+            None => {
+                self.waits_for_league = true;
+                self.show_loading();
+                return;
+            }
+            Some(Ok(league)) => league,
+            Some(Err(failure)) => {
+                self.fail(failure);
+                return;
+            }
+        };
+        self.league = Some(league.clone());
+        let Some(client) = TradeSite::client(self.item.check.game, cx) else {
+            self.fail(SearchFailure::Offline);
+            return;
+        };
+        if self.exchange.is_some() {
+            self.ask_exchange(client, league, cx);
+        } else {
+            self.search_trade_site(client, league, cx);
+        }
+    }
+
+    /// Shows that the price loads, also while only the league list loads.
+    fn show_loading(&mut self) {
+        if self.exchange.is_some() {
+            self.exchange = Some(Exchange::Loading);
+        } else {
+            self.listings = Some(Listings::Searching);
+        }
+    }
+
+    fn fail(&mut self, failure: SearchFailure) {
+        if self.exchange.is_some() {
+            self.exchange = Some(Exchange::Failed);
+        } else {
+            self.listings = Some(Listings::Failed(failure));
+        }
+    }
+
+    /// Gets the price of the exchange. An item without one gets a search of the trade site.
+    fn ask_exchange(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
+        self.exchange = Some(Exchange::Loading);
+        let PricedItem { sessions, item, .. } = self.item.clone();
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
+        let price = cx.background_spawn(async move {
+            let item = ExchangeItem {
+                name: &item.base_type,
+                count: item.facts.stack_size.unwrap_or(1),
+            };
+            sessions.exchange_price(&client, &league, item, &token)
+        });
+        let task = cx.spawn(async move |popup, cx| {
+            let price = price.await;
+            let _ = popup.update(cx, |popup, cx| {
+                popup.exchange = match price {
+                    Ok(price) => price.map(Exchange::Found),
+                    Err(_) => Some(Exchange::Failed),
+                };
+                if popup.exchange.is_none() {
+                    popup.search(cx);
+                }
+                cx.notify();
+            });
+        });
+        self.task = Some(CancelableTask::new(cancel, task));
+    }
+
+    fn search_trade_site(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
         if !self.read_fields(cx) {
             cx.notify();
             return;
         }
         self.changed = false;
         self.listings = Some(Listings::Searching);
-        self.waits_for_league = false;
-        cx.notify();
-        let league = match self.find_league(cx) {
-            None => {
-                self.waits_for_league = true;
-                return;
-            }
-            Some(Ok(league)) => league,
-            Some(Err(failure)) => {
-                self.listings = Some(Listings::Failed(failure));
-                return;
-            }
-        };
-        self.league = Some(league.clone());
-        let check = &self.item.check;
-        let Some(client) = TradeSite::client(check.game, cx) else {
-            self.listings = Some(Listings::Failed(SearchFailure::Offline));
-            return;
-        };
         let search = Search {
             client,
             realm: self.realm(),
             league,
-            body: check.body(),
+            body: self.item.check.body(),
         };
         if let Some(found) = search.recent(cx) {
             self.listings = Some(Listings::Found(found));

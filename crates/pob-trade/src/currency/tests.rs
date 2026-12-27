@@ -100,7 +100,7 @@ fn a_league_without_usable_markets_has_no_rates() {
 }
 
 #[test]
-fn fetches_the_exchange_of_the_hour_before_the_last_full_hour() -> Result<(), TradeError> {
+fn fetches_the_exchange_of_the_last_full_hour() -> Result<(), TradeError> {
     let (client, site) = fake_client(Game::Poe1, |request| {
         Ok(if request.url.ends_with("data/static") {
             answer(200, &static_data(), &[])
