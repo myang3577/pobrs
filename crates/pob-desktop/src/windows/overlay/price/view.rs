@@ -165,13 +165,13 @@ impl PricePopup {
                 .child(div().w(px(FIELD_WIDTH)).child(field.clone()))
         };
         let check = Checkbox::new(("price-filter", index), filter.text.clone(), filter.on)
+            .text_color(color)
             .on_change(cx.listener(move |popup, on, _, cx| popup.set_filter(index, *on, cx)));
         div()
             .flex()
             .items_center()
             .gap(px(10.))
             .min_h(px(40.))
-            .text_color(color)
             .child(div().flex_1().min_w_0().child(check))
             .children(
                 fields.min.as_ref().map(|min| {
@@ -207,10 +207,13 @@ impl PricePopup {
     }
 
     fn filters(&self, cx: &Context<Self>) -> Div {
-        let button = Button::new("price-search", "Search again")
-            .icon(IconName::Search)
-            .primary()
-            .disabled(!self.can_search())
+        let button = Button::new("price-search", "Search again").icon(IconName::Search);
+        let button = if self.can_search() {
+            button.primary()
+        } else {
+            button.disabled(true)
+        };
+        let button = button
             .w_full()
             .on_click(cx.listener(|popup, _, _, cx| popup.search(cx)));
         section(cx)
