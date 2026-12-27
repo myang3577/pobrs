@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use gpui::{Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
 use pob_trade::{TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
@@ -210,4 +210,21 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
     let (_overlay, site, mut popup) = check_price("price_limit", vec![limited], cx);
     assert_eq!(site.searches().len(), 2);
     assert!(popup.debug_bounds("price-listing-0").is_some());
+}
+
+#[gpui::test]
+fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
+    let (overlay, _site, popup) = check_price("price_grows", Vec::new(), cx);
+    let height = || {
+        overlay
+            .input
+            .card_place
+            .get()
+            .map(|place| place.size.height)
+    };
+    let before = height();
+    assert!(before.is_some_and(|height| height > 300.0), "{before:?}");
+    popup.simulate_resize(size(px(400.), px(200.)));
+    popup.run_until_parked();
+    assert_eq!(height(), before);
 }

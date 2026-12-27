@@ -102,7 +102,8 @@ impl Overlay {
         };
         // The window has the largest size and shows nothing around the card, until the card has its
         // size.
-        let largest = place.bounds(size(CARD_WIDTH, place.max_height()), None);
+        let max_height = place.max_height();
+        let largest = place.bounds(size(CARD_WIDTH, max_height), None);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
             titlebar: None,
@@ -122,7 +123,7 @@ impl Overlay {
         self.follow_keys();
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
-            cx.new(|cx| CardView::new(number, content, overlay, window, cx))
+            cx.new(|cx| CardView::new(number, max_height, content, overlay, window, cx))
         });
         cx.spawn(async move |overlay, cx| {
             let Ok(window) = opening.await else {
