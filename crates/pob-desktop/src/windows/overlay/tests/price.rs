@@ -464,5 +464,7 @@ fn poe_ninja_does_not_load_while_the_league_is_not_known(cx: &mut TestAppContext
     assert!(popup.debug_bounds("price-ninja-loading").is_none());
     site.has_no_leagues.store(false, Ordering::SeqCst);
     click("price-search", &mut popup);
-    assert!(popup.debug_bounds("price-ninja").is_some());
+    // Only a price has a link.
+    click("price-ninja", &mut popup);
+    assert!(cx.opened_url().is_some());
 }

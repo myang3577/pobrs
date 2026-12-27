@@ -340,6 +340,9 @@ impl PricePopup {
         } else {
             self.listings = Some(Listings::Searching);
         }
+        if self.ninja.is_some() && self.ninja_task.is_none() {
+            self.ninja = Some(Ninja::Loading);
+        }
     }
 
     fn fail(&mut self, failure: SearchFailure) {
