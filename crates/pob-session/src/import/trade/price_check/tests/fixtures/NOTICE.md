@@ -69,8 +69,8 @@ made these texts, and their values can be impossible:
 
 - `base.txt`
 - `divination_card.txt`
-- `gem.txt`, `gem_transfigured.txt`, and `gem_vaal.txt`
-- `map.txt` and `map_blighted.txt`
+- `gem.txt`, `gem_transfigured.txt`, `gem_vaal.txt`, and `gem_vaal_transfigured.txt`
+- `map.txt`, `map_blighted.txt`, and `map_vaal_temple.txt`
 - `rare_bow.txt` and `rare_gloves.txt`
 - `unidentified.txt`
 - `unique_belt.txt` and `unique_body_armour.txt`

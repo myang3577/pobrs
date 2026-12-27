@@ -1,6 +1,8 @@
 //! The price checks of whole items of both games, with the shipped data. Each item text in
 //! `fixtures/<game>` has its price check in `fixtures/<game>_checks`.
 
+mod directions;
+
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;

@@ -2,7 +2,8 @@
   "filters": [
     "[ ] Used when you are affected by a Slow",
     "[x] Recover 106 Life when Used | min 95",
-    "[ ] Item level | min 80"
+    "[ ] Item level | min 80",
+    "[ ] Not corrupted"
   ],
   "item": "Silver Charm (Silver Charm), Gear, Magic",
   "query": {
