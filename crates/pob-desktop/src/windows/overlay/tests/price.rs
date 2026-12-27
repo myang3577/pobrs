@@ -5,14 +5,18 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
+use gpui::{
+    Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
+    VisualTestContext, point, px, size,
+};
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
 use pob_trade::{TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
 use serde_json::{Value, json};
 
-use super::{TestOverlay, wait_for_the_copy};
+use super::{TestOverlay, wait, wait_for_the_copy};
 use crate::dialogs::trade::site::TradeSite;
+use crate::windows::overlay::FOCUS_INTERVAL;
 
 const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\n\
     Item Level: 84\r\n--------\r\n+30% to Fire Resistance (implicit)\r\n--------\r\n\
@@ -361,4 +365,68 @@ fn a_league_that_ended_is_not_searched(cx: &mut TestAppContext) {
             .iter()
             .any(|request| request.url.contains("search/Covens"))
     );
+}
+
+/// Clicks the checkbox of the first filter within one frame, so that a field loses the focus only
+/// after the click.
+fn switch_filter(popup: &mut VisualTestContext) {
+    let filter = popup.debug_bounds("price-filter-0");
+    let filter = filter.unwrap_or_else(|| unreachable!("the filter"));
+    let at = filter.origin + point(px(8.), filter.size.height / 2.);
+    let button = MouseButton::Left;
+    popup.update(|window, cx| {
+        let down = MouseDownEvent {
+            button,
+            position: at,
+            click_count: 1,
+            ..MouseDownEvent::default()
+        };
+        window.dispatch_event(PlatformInput::MouseDown(down), cx);
+        let up = MouseUpEvent {
+            button,
+            position: at,
+            click_count: 1,
+            ..MouseUpEvent::default()
+        };
+        window.dispatch_event(PlatformInput::MouseUp(up), cx);
+        window.draw(cx).clear(cx);
+    });
+    popup.run_until_parked();
+}
+
+#[gpui::test]
+fn a_filter_stays_off_after_an_edit(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_off", Vec::new(), cx);
+    // Only an active window tells a field that it lost the focus.
+    popup.update(|window, _| window.activate_window());
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a");
+    popup.simulate_input("50");
+    switch_filter(&mut popup);
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 2);
+    let changed = stats(&searches[1]);
+    assert!(!changed.contains("50"), "{changed}");
+}
+
+#[gpui::test]
+fn a_filter_that_is_off_needs_no_number(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_invalid_off", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    popup.simulate_input("o");
+    switch_filter(&mut popup);
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 2);
+}
+
+#[gpui::test]
+fn the_popup_closes_when_the_overlay_goes_off(cx: &mut TestAppContext) {
+    let (overlay, _site, mut popup) = check_price("price_overlay_off", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    let mut settings = overlay.sessions.overlay();
+    settings.set_enabled(false);
+    assert!(overlay.sessions.set_overlay(settings).is_ok());
+    wait(FOCUS_INTERVAL, cx);
+    assert_eq!(cx.windows().len(), 0);
 }
