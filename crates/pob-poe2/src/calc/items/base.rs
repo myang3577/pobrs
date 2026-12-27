@@ -86,6 +86,7 @@ fn base_name<'a>(data: &'a GameDataBundle, item: &'a Item) -> Option<&'a str> {
         .find(known)
         .or_else(|| written.filter(known))
         .or_else(|| written.and_then(without_suffix).filter(known))
+        .or_else(|| written.map(without_quality_word).filter(known))
         .or_else(|| data.longest_base_name_in(&item.name))
 }
 
@@ -105,6 +106,15 @@ fn variant_bases(item: &Item) -> impl Iterator<Item = &str> {
 /// some shared base names with a suffix.
 fn without_suffix(name: &str) -> Option<&str> {
     Some(name.strip_suffix(')')?.rsplit_once(" (")?.0)
+}
+
+/// Removes the word that the game puts before the base name of an item with quality or with more
+/// sockets than usual.
+fn without_quality_word(name: &str) -> &str {
+    ["Superior ", "Exceptional "]
+        .iter()
+        .find_map(|word| name.strip_prefix(word))
+        .unwrap_or(name)
 }
 
 /// Returns the candidate with the highest score. The first one wins a tie.

@@ -553,6 +553,9 @@ crafting editor write in-game text that reads back the same way.
 - **Advanced copy headers**: The editor writes `{ Modifier }` before a new modifier that would
   otherwise follow a `{ ... }` group. This header sets no flags or tags, so the new line does not
   get the crafted, fractured, implicit, or tag values of the group above it.
+- **Rolls of an advanced copy (PoE 2)**: `+30(30-33)` keeps the value `+30` and drops the range, so
+  the line has no roll slider. Upstream finds the affix of the header or keeps the range with the
+  roll.
 
 ## PoE 1 Mod Parser Divergences
 
