@@ -8,7 +8,7 @@ use pob_data_gen::default_tree_version;
 use pob_fixtures::DesktopFixture;
 use pob_session::SessionKind;
 
-use super::tree_art::warm_agent_sessions;
+use super::warm_agent_sessions;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 use crate::tabs::tree::test_support::sessions_with_art;
 

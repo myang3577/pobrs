@@ -2,6 +2,9 @@
 //! window that shows such a tree later draws it at once. The art stays while the session is open
 //! and its build uses that tree version. The Tree tab of a window decodes the art of its own build.
 
+#[cfg(test)]
+mod tests;
+
 use std::sync::Arc;
 
 use gpui::App;

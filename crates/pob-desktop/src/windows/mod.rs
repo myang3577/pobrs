@@ -9,11 +9,11 @@ pub mod menus;
 mod motion;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub mod overlay;
 pub(crate) mod prompts;
 pub(crate) mod quit;
 mod tree_art;
-#[cfg(test)]
-mod tree_art_tests;
 pub mod updates;
 pub mod welcome;
 pub(crate) mod window_tabs;

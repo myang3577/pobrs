@@ -53,6 +53,10 @@ thiserror.workspace = true
 tiny-skia.workspace = true
 ureq.workspace = true
 
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+enigo.workspace = true
+global-hotkey.workspace = true
+
 [target.'cfg(target_os = "macos")'.dependencies]
 block2.workspace = true
 objc2.workspace = true
@@ -61,6 +65,7 @@ objc2-foundation.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg.workspace = true
+winsafe.workspace = true
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_platform = { workspace = true, features = ["test-support"] }

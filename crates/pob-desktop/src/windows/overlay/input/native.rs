@@ -1,0 +1,278 @@
+//! The system calls of the overlay on macOS and Windows.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use enigo::{Direction, Enigo, InputResult, Key, Keyboard, Settings};
+use global_hotkey::hotkey::HotKey;
+use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use pob_core::Game;
+use pob_session::settings::overlay::{KeyModifiers, OverlayKey};
+
+use super::{GameInput, KeyPresses, Stroke};
+
+/// The bundle ID of each game.
+#[cfg(target_os = "macos")]
+const GAMES: [(&str, Game); 2] = [
+    ("com.GGG.PathOfExile", Game::Poe1),
+    ("com.GGG.PathOfExile2", Game::Poe2),
+];
+
+/// The window title of each game.
+#[cfg(target_os = "windows")]
+const GAMES: [(&str, Game); 2] = [
+    ("Path of Exile", Game::Poe1),
+    ("Path of Exile 2", Game::Poe2),
+];
+
+/// The window classes of File Explorer. The window of the install folder of a game can have the
+/// same title as the game.
+#[cfg(target_os = "windows")]
+const EXPLORER_CLASSES: [&str; 2] = ["CabinetWClass", "ExploreWClass"];
+
+/// The modifier of a paste.
+#[cfg(target_os = "macos")]
+const PASTE_MODIFIER: Key = Key::Meta;
+#[cfg(target_os = "windows")]
+const PASTE_MODIFIER: Key = Key::Control;
+
+/// The keys `A` and `V` by their place on the keyboard. A search by character reads the keyboard
+/// layout, which macOS permits only on the main thread and which some layouts do not have.
+#[cfg(target_os = "macos")]
+const KEY_A: Key = Key::Other(0);
+#[cfg(target_os = "macos")]
+const KEY_V: Key = Key::Other(9);
+#[cfg(target_os = "windows")]
+const KEY_A: Key = Key::A;
+#[cfg(target_os = "windows")]
+const KEY_V: Key = Key::V;
+
+/// Why the overlay has no global keys.
+#[derive(Debug, thiserror::Error)]
+#[error("the system has no global keys for the overlay: {0}")]
+pub struct NativeInputError(#[from] global_hotkey::Error);
+
+/// The keys that the system knows by a number.
+type KeyNumbers = Arc<Mutex<HashMap<u32, OverlayKey>>>;
+
+/// The system calls of the overlay on macOS and Windows.
+pub struct NativeInput {
+    manager: GlobalHotKeyManager,
+    registered: KeyNumbers,
+    /// The sender of the keys, from the first time that the system lets the app send keys.
+    sender: RefCell<Option<Enigo>>,
+}
+
+impl NativeInput {
+    /// Connects to the global keys of the system. Call it on the main thread, once in a process.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the system refuses the connection.
+    pub fn new() -> Result<(Self, KeyPresses), NativeInputError> {
+        let manager = GlobalHotKeyManager::new()?;
+        let registered = KeyNumbers::default();
+        let (sender, presses) = async_channel::unbounded();
+        let known = registered.clone();
+        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+            if event.state != HotKeyState::Pressed {
+                return;
+            }
+            let known = known.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(key) = known.get(&event.id) {
+                let _ = sender.try_send(*key);
+            }
+        }));
+        let input = Self {
+            manager,
+            registered,
+            sender: RefCell::default(),
+        };
+        Ok((input, presses))
+    }
+}
+
+/// The key of the system for `key`. Its text has the names that the library reads.
+fn hot_key(key: OverlayKey) -> Option<HotKey> {
+    key.to_string().parse().ok()
+}
+
+/// A connection for the keys that the overlay sends. `None` when the system does not let the app
+/// send keys. With `ask`, macOS then asks the user.
+fn connect(ask: bool) -> Option<Enigo> {
+    Enigo::new(&Settings {
+        open_prompt_to_get_permissions: ask,
+        ..Settings::default()
+    })
+    .ok()
+}
+
+impl GameInput for NativeInput {
+    #[cfg(target_os = "macos")]
+    fn focused_game(&self) -> Option<Game> {
+        let app = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication()?;
+        game_of(&app.bundleIdentifier()?.to_string())
+    }
+
+    #[cfg(target_os = "windows")]
+    fn focused_game(&self) -> Option<Game> {
+        use winsafe::prelude::*;
+        let window = winsafe::HWND::GetForegroundWindow()?;
+        let game = game_of(&window.GetWindowText().ok()?)?;
+        let class = window.GetClassName().ok()?;
+        (!EXPLORER_CLASSES.contains(&class.as_str())).then_some(game)
+    }
+
+    fn register(&self, key: OverlayKey) -> bool {
+        let Some(hot_key) = hot_key(key) else {
+            return false;
+        };
+        let accepted = self.manager.register(hot_key).is_ok();
+        if accepted {
+            self.registered
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(hot_key.id(), key);
+        }
+        accepted
+    }
+
+    fn unregister(&self, key: OverlayKey) {
+        let Some(hot_key) = hot_key(key) else {
+            return;
+        };
+        let known = self
+            .registered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&hot_key.id());
+        if known.is_some() {
+            let _ = self.manager.unregister(hot_key);
+        }
+    }
+
+    fn may_send_keys(&self) -> bool {
+        connect(false).is_some()
+    }
+
+    fn ask_to_send_keys(&self) {
+        let _ = connect(true);
+    }
+
+    fn send(&self, held: KeyModifiers, strokes: &[Stroke]) {
+        let mut sender = self.sender.borrow_mut();
+        if sender.is_none() {
+            *sender = connect(false);
+        }
+        let Some(sender) = sender.as_mut() else {
+            return;
+        };
+        release(sender, held);
+        for stroke in strokes {
+            // The next keys would act on another text when one fails.
+            if send_stroke(sender, *stroke).is_err() {
+                return;
+            }
+        }
+    }
+}
+
+fn game_of(name: &str) -> Option<Game> {
+    GAMES
+        .into_iter()
+        .find_map(|(known, game)| (known == name).then_some(game))
+}
+
+/// Releases the modifiers that the user holds, because Windows adds them to each key that an app
+/// sends.
+#[cfg(target_os = "windows")]
+fn release(sender: &mut Enigo, held: KeyModifiers) {
+    for (held, key) in [
+        (held.ctrl, Key::Control),
+        (held.alt, Key::Alt),
+        (held.shift, Key::Shift),
+    ] {
+        if held {
+            let _ = sender.key(key, Direction::Release);
+        }
+    }
+}
+
+/// Does nothing: on macOS, each key that the overlay sends has its own modifiers.
+#[cfg(target_os = "macos")]
+fn release(_: &mut Enigo, _: KeyModifiers) {}
+
+fn send_stroke(sender: &mut Enigo, stroke: Stroke) -> InputResult<()> {
+    match stroke {
+        Stroke::Enter => sender.key(Key::Return, Direction::Click),
+        Stroke::SelectAll => send_with(sender, PASTE_MODIFIER, KEY_A),
+        Stroke::Paste => send_with(sender, PASTE_MODIFIER, KEY_V),
+    }
+}
+
+/// Sends `key` with `modifier`. It always releases the modifier.
+fn send_with(sender: &mut Enigo, modifier: Key, key: Key) -> InputResult<()> {
+    sender.key(modifier, Direction::Press)?;
+    let sent = sender.key(key, Direction::Click);
+    sender.key(modifier, Direction::Release)?;
+    sent
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
+    use pob_session::settings::overlay::{KeyModifiers, OverlayKey};
+
+    use super::{game_of, hot_key};
+
+    #[test]
+    fn the_system_knows_each_key_that_the_overlay_accepts() {
+        let held = KeyModifiers {
+            ctrl: true,
+            alt: true,
+            shift: false,
+        };
+        let characters = ('A'..='Z').chain('0'..='9').chain("`-=[]\\;',./".chars());
+        let functions = (1..=24).map(|number| format!("F{number}"));
+        let words = [
+            "Space",
+            "Tab",
+            "Backspace",
+            "Enter",
+            "Esc",
+            "Home",
+            "End",
+            "PageUp",
+            "PageDown",
+            "Insert",
+            "Delete",
+            "Up",
+            "Down",
+            "Left",
+            "Right",
+        ];
+        let names = characters
+            .map(|character| character.to_string())
+            .chain(functions)
+            .chain(words.map(str::to_owned));
+        for name in names {
+            let key = OverlayKey::new(held, &name);
+            assert!(key.is_ok_and(|key| hot_key(key).is_some()), "{name}");
+        }
+    }
+
+    #[test]
+    fn only_the_two_games_are_games() {
+        let games = super::GAMES.map(|(name, _)| game_of(name));
+        assert_eq!(games, [Some(Game::Poe1), Some(Game::Poe2)]);
+        for name in [
+            "",
+            "Path of Exile 3",
+            "Path of Exile - Wiki",
+            "com.GGG.PathOfExile22",
+        ] {
+            assert_eq!(game_of(name), None);
+        }
+    }
+}
