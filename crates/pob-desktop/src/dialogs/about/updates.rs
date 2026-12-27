@@ -1,8 +1,9 @@
 //! The update row of the About dialog, the only update control on Windows, which has no menu bar:
-//! the state, the button of the next step, and the Automatic Updates check box.
+//! the state with the progress of a download, the button of the next step, and the Automatic
+//! Updates check box.
 
 use gpui::{App, IntoElement, div, prelude::*, px};
-use rubigo::{Button, Checkbox, Theme};
+use rubigo::{Button, Checkbox, ProgressBar, Theme};
 
 use crate::windows::updates::{self, text, text::UpdateCommand};
 
@@ -27,8 +28,14 @@ pub(super) fn render_update_row(cx: &App) -> impl IntoElement {
         div()
             .flex_1()
             .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
             .text_color(theme.colors.text_muted)
-            .child(text::about_status(&status, updates::has_checked(cx))),
+            .child(text::about_status(&status, updates::has_checked(cx)))
+            .children(text::progress_toast(&status).map(|(_, percent)| {
+                ProgressBar::new("about-update-progress", "Downloading update", percent)
+            })),
     )
     .child(
         Button::new("about-update", label)

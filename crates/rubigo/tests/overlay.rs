@@ -167,6 +167,38 @@ fn toast_action_runs_and_dismisses_the_toast(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui::test]
+fn a_progress_toast_fills_its_bar_and_stays_hidden_after_a_dismiss(cx: &mut TestAppContext) {
+    let cx = open(cx);
+    let id = cx.update(|window, cx| {
+        let window = window.window_handle().window_id();
+        Toasts::add_with_progress(window, "Downloading\n1 of 4 MB", 25, cx)
+    });
+    cx.run_until_parked();
+    assert!(filled(cx, 0.25), "a quarter of the bar is filled");
+
+    cx.update(|_, cx| Toasts::set_progress(id, "Downloading\n3 of 4 MB", 75, cx));
+    cx.run_until_parked();
+    assert_eq!(messages(cx), ["Downloading\n3 of 4 MB"]);
+    assert!(filled(cx, 0.75), "three quarters of the bar are filled");
+
+    cx.update(|_, cx| {
+        Toasts::remove(id, cx);
+        Toasts::set_progress(id, "Downloading\n4 of 4 MB", 100, cx);
+    });
+    assert_eq!(messages(cx), Vec::<String>::new());
+}
+
+/// Whether the bar of the first toast is filled to `fraction` of its width.
+fn filled(cx: &mut VisualTestContext, fraction: f32) -> bool {
+    let bar = cx.debug_bounds("toast-progress-1");
+    let fill = cx.debug_bounds("toast-progress-1-fill");
+    let (Some(bar), Some(fill)) = (bar, fill) else {
+        return false;
+    };
+    bar.size.width > px(200.) && (fill.size.width - bar.size.width * fraction).abs() < px(1.)
+}
+
 /// Rests the pointer on the button `id` until a tooltip can show.
 fn rest_on(id: &'static str, cx: &mut VisualTestContext) {
     let bounds = cx.debug_bounds(id);

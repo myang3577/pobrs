@@ -37,8 +37,11 @@ pub struct AppUpdates {
     checked: bool,
     /// Whether the last error came from a failed install, so About offers Open Releases.
     install_failed: bool,
-    /// The versions whose toast showed in this launch.
+    /// The toasts that show, and the versions whose toast showed in this launch.
     notices: notices::Shown,
+    /// Whether the user started the running step, or checked while it runs, so a window shows its
+    /// progress and its result.
+    followed: bool,
     /// Reads the progress while a check or a download runs.
     progress: Option<Task<()>>,
     /// Startup cleanup when manual mode did not chain a launch check after it.
@@ -70,6 +73,7 @@ pub fn start(updater: Updater, cx: &mut App) {
         checked: false,
         install_failed: false,
         notices: notices::Shown::default(),
+        followed: false,
         progress: None,
         cleanup,
     });
@@ -160,7 +164,7 @@ pub fn run(command: UpdateCommand, cx: &mut App) {
 }
 
 /// Checks for a newer release because the user asked. With automatic updates on, a newer release
-/// downloads at once. A window shows the result.
+/// downloads at once. A window shows the progress of the download and the result.
 pub fn check_now(cx: &mut App) {
     with_window(|cx| check(CheckTrigger::User, cx), cx);
 }
@@ -174,7 +178,7 @@ pub(super) fn check_automatically(cx: &mut App) {
 }
 
 /// Downloads the newer release that a check found. Ignored unless a release is `Available`. A
-/// window shows the result.
+/// window shows the progress and the result.
 pub fn download(cx: &mut App) {
     if !matches!(status(cx), Some(UpdateStatus::Available { .. })) {
         return;
@@ -228,7 +232,7 @@ fn check(trigger: CheckTrigger, cx: &mut App) {
 }
 
 /// Runs `step` of the updater in the background and reads its progress until it ends. While a
-/// step runs, another one does not start.
+/// step runs, another one does not start, and a request of the user follows the running one.
 fn run_step(
     user_initiated: bool,
     step: impl FnOnce(&Updater) -> Option<UpdateStatus> + Send + 'static,
@@ -238,10 +242,16 @@ fn run_step(
         return;
     };
     if updates.progress.is_some() {
+        if user_initiated {
+            cx.global_mut::<AppUpdates>().followed = true;
+            // The user can have hidden the toast of the progress.
+            notices::clear_step(cx);
+            show_progress(cx);
+        }
         return;
     }
     let runner = updates.updater.clone();
-    notices::clear_available(cx);
+    notices::clear_step(cx);
     let cleanup = cx.global_mut::<AppUpdates>().cleanup.take();
     let progress = cx.spawn(async move |cx| {
         loop {
@@ -251,6 +261,7 @@ fn run_step(
     });
     cx.update_global(|updates: &mut AppUpdates, _| {
         updates.install_failed = false;
+        updates.followed = user_initiated;
         updates.progress = Some(progress);
     });
     cx.spawn(async move |cx| {
@@ -258,25 +269,27 @@ fn run_step(
             cleanup.await;
         }
         let status = cx.background_spawn(async move { step(&runner) }).await;
-        cx.update(|cx| finish_step(status, user_initiated, cx));
+        cx.update(|cx| finish_step(status, cx));
     })
     .detach();
 }
 
-fn finish_step(status: Option<UpdateStatus>, user_initiated: bool, cx: &mut App) {
-    cx.update_global(|updates: &mut AppUpdates, _| {
+fn finish_step(status: Option<UpdateStatus>, cx: &mut App) {
+    let followed = cx.update_global(|updates: &mut AppUpdates, _| {
         updates.progress = None;
         if let Some(status) = &status {
             updates.checked |= matches!(status, UpdateStatus::Idle);
         }
         updates.status = updates.updater.status();
+        std::mem::take(&mut updates.followed)
     });
     super::menus::refresh(cx);
+    notices::clear_step(cx);
     let Some(status) = status else {
         return;
     };
-    let show = move |cx: &mut App| notices::show_result(&status, user_initiated, cx);
-    if user_initiated {
+    let show = move |cx: &mut App| notices::show_result(&status, followed, cx);
+    if followed {
         // The user can close the last window while the step runs.
         with_window(show, cx);
     } else {
@@ -298,6 +311,19 @@ fn sync(cx: &mut App) {
     cx.update_global(|updates: &mut AppUpdates, _| updates.status = status);
     if menu_changed {
         super::menus::refresh(cx);
+    }
+    show_progress(cx);
+}
+
+/// Shows the progress of a download that the user follows. A download that starts by itself shows
+/// only in the About dialog and the app menu.
+fn show_progress(cx: &mut App) {
+    let status = cx
+        .try_global::<AppUpdates>()
+        .filter(|updates| updates.followed)
+        .map(|updates| updates.status.clone());
+    if let Some(status) = status {
+        notices::show_progress(&status, cx);
     }
 }
 

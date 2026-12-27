@@ -3,6 +3,7 @@
 
 mod flow;
 mod menu;
+mod progress;
 mod restart;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod tray;
