@@ -33,7 +33,7 @@ pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem, OpenContextMenu};
 pub use number_field::{NumberField, NumberFieldEvent};
 pub use overlay::{Modal, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip};
-pub use panel::{Chip, Panel, SectionHeader};
+pub use panel::{Chip, Panel, ProgressBar, SectionHeader};
 pub use scroll::{
     ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
 };

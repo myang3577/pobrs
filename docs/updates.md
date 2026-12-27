@@ -234,14 +234,16 @@ flowchart TD
   and the Automatic Updates check mark, which writes `auto_update`.
 - **Sidebar footer**: Restart to update when an update is ready, and Update vX when a check in
   manual mode found one.
-- **About dialog** (the only control on Windows, which has no menu bar): the state, a button for
-  the next step, and the Download updates automatically check box.
+- **About dialog** (the only control on Windows, which has no menu bar): the state with the progress
+  bar of a download, a button for the next step, and the Download updates automatically check box.
 - **Toasts**: Update ready (with Restart) and the manual-install notice show once for each version
-  in a launch. A check by the user always shows its result: Update available (with Download), Up
-  to date, or the error. A failed automatic check shows nothing; the About dialog shows its error.
-  When no window is open, a check or a download by the user, a failed install, and a failed save of
-  Automatic Updates open one for their toast, also when the user closes the last window while the
-  check or the download runs. Update ready of an automatic check waits for the check of Open pobrs.
+  in a launch. A check by the user always shows its result: Update ready, Update available (with
+  Download), the manual-install notice, Up to date, or the error. A download that the user started
+  shows its progress, and so does a background download when the user checks while it runs. A failed
+  automatic check shows nothing; the About dialog shows its error. When no window is open, a check
+  or a download by the user, a failed install, and a failed save of Automatic Updates open one for
+  their toast, also when the user closes the last window while the check or the download runs.
+  Update ready of an automatic check waits for the check of Open pobrs.
 
 ## Files
 

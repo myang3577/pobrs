@@ -65,6 +65,11 @@ pub fn about_status(status: &UpdateStatus, checked: bool) -> String {
             version,
             downloaded,
             total,
+        } if downloaded >= total => format!("Getting v{version} ready…"),
+        UpdateStatus::Downloading {
+            version,
+            downloaded,
+            total,
         } => format!(
             "Downloading v{version} ({} / {} MB)…",
             megabytes(*downloaded),
@@ -109,6 +114,30 @@ pub fn ready_toast(version: &Version) -> String {
     format!("Update ready\npobrs v{version} will install when you restart.")
 }
 
+/// The toast of a running download and its progress in percent, or `None` in another state. After
+/// the last byte, the updater still unpacks and checks the release.
+#[must_use]
+pub fn progress_toast(status: &UpdateStatus) -> Option<(String, u8)> {
+    let UpdateStatus::Downloading {
+        version,
+        downloaded,
+        total,
+    } = status
+    else {
+        return None;
+    };
+    let message = if downloaded >= total {
+        format!("Downloading update\nGetting pobrs v{version} ready…")
+    } else {
+        format!(
+            "Downloading update\npobrs v{version}: {} of {} MB",
+            megabytes(*downloaded),
+            megabytes(*total)
+        )
+    };
+    Some((message, percent(*downloaded, *total)))
+}
+
 /// The toast of a newer release that a check by the user found.
 #[must_use]
 pub fn available_toast(version: &Version) -> String {
@@ -140,11 +169,9 @@ pub fn setting_failure_toast(message: &str) -> String {
     format!("Couldn't save update setting\n{message}")
 }
 
-fn percent(done: u64, total: u64) -> u64 {
-    if total == 0 {
-        return 0;
-    }
-    done.saturating_mul(100) / total
+fn percent(done: u64, total: u64) -> u8 {
+    let percent = done.saturating_mul(100).checked_div(total).unwrap_or(0);
+    u8::try_from(percent.min(100)).unwrap_or(100)
 }
 
 fn megabytes(bytes: u64) -> u64 {

@@ -1,7 +1,8 @@
 //! The toasts of the updates. Update ready shows once for each version in a launch, whatever
-//! starts it. A check by the user always shows its result (Update available, Up to date, manual
-//! install, or error). An automatic check that fails shows nothing, and the About dialog shows
-//! its error.
+//! starts it, and again after a check by the user. A download that the user follows shows its
+//! progress. A check by the user always shows its result (Update ready, Update available, Up to
+//! date, manual install, or error). An automatic check that fails shows nothing, and the About
+//! dialog shows its error.
 
 use gpui::App;
 use rubigo::{ToastAction, ToastId, Toasts};
@@ -20,37 +21,53 @@ enum Notice {
     ManualInstall,
 }
 
-/// The toasts that showed in this launch.
+/// The toasts that show, and the once-only toasts that showed in this launch.
 #[derive(Default)]
 pub(super) struct Shown {
     notices: FxHashSet<(Notice, Version)>,
-    available: Option<ToastId>,
+    /// Update available, or the progress of a download. The next step makes it stale.
+    step: Option<ToastId>,
+    ready: Option<ToastId>,
 }
 
-/// Hides the "Update available" toast when a download or another check makes its action stale.
-pub(super) fn clear_available(cx: &mut App) {
-    let Some(id) = cx
-        .try_global::<AppUpdates>()
-        .and_then(|updates| updates.notices.available)
-    else {
+/// Hides the toast of the last step: Update available, or the progress of a download.
+pub(super) fn clear_step(cx: &mut App) {
+    if let Some(id) = cx.global_mut::<AppUpdates>().notices.step.take() {
+        Toasts::remove(id, cx);
+    }
+}
+
+/// Shows the progress of a download in one toast. It stays hidden after the user hides it, until
+/// [`clear_step`].
+pub(super) fn show_progress(status: &UpdateStatus, cx: &mut App) {
+    let Some((message, percent)) = text::progress_toast(status) else {
         return;
     };
-    cx.global_mut::<AppUpdates>().notices.available = None;
-    Toasts::remove(id, cx);
+    if let Some(id) = cx.global::<AppUpdates>().notices.step {
+        Toasts::set_progress(id, message, percent, cx);
+    } else if let Some(window) = toast_window(cx) {
+        let id = Toasts::add_with_progress(window, message, percent, cx);
+        cx.global_mut::<AppUpdates>().notices.step = Some(id);
+    }
 }
 
-/// Shows the toast of a check or a download that ended with `status`.
+/// Shows the toast of a check or a download that ended with `status`. `user_initiated` tells
+/// whether the user started it, or checked while it ran.
 pub(super) fn show_result(status: &UpdateStatus, user_initiated: bool, cx: &mut App) {
     match status {
         UpdateStatus::ReadyToRestart { version, .. } => {
-            if record(Notice::Ready, version, cx) {
-                show(
+            if record(Notice::Ready, version, cx) || user_initiated {
+                if let Some(id) = cx.global_mut::<AppUpdates>().notices.ready.take() {
+                    Toasts::remove(id, cx);
+                }
+                let id = show(
                     text::ready_toast(version),
                     Some(ToastAction::new("Restart", |_, cx| {
                         super::restart_to_update(cx);
                     })),
                     cx,
                 );
+                cx.global_mut::<AppUpdates>().notices.ready = id;
             }
         }
         UpdateStatus::ManualInstallRequired {
@@ -65,23 +82,19 @@ pub(super) fn show_result(status: &UpdateStatus, user_initiated: bool, cx: &mut 
             }
         }
         UpdateStatus::Available { version, .. } if user_initiated => {
-            clear_available(cx);
             let id = show(
                 text::available_toast(version),
                 Some(ToastAction::new("Download", |_, cx| super::download(cx))),
                 cx,
             );
-            cx.global_mut::<AppUpdates>().notices.available = id;
+            cx.global_mut::<AppUpdates>().notices.step = id;
         }
         UpdateStatus::Idle if user_initiated => {
             if let Some(current) = current_version(cx) {
                 show(text::up_to_date_toast(&current), None, cx);
             }
         }
-        UpdateStatus::Error {
-            message,
-            user_initiated: true,
-        } => show_failure(message, cx),
+        UpdateStatus::Error { message, .. } if user_initiated => show_failure(message, cx),
         UpdateStatus::Idle
         | UpdateStatus::Checking
         | UpdateStatus::Available { .. }

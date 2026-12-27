@@ -9,7 +9,7 @@ use gpui::{
     StyleRefinement, Window, WindowId, div, ease_out_quint, prelude::*, relative,
 };
 
-use crate::controls::Button;
+use crate::controls::{Button, ProgressBar};
 use crate::{IconName, Theme};
 
 /// The fade-in time of a new toast.
@@ -48,6 +48,8 @@ struct Toast {
     window: WindowId,
     message: SharedString,
     action: Option<ToastAction>,
+    /// The progress of the running task that the toast shows, in percent.
+    progress: Option<u8>,
 }
 
 /// The shown toasts of all windows, oldest first. [`crate::init`] sets this global and removes
@@ -64,7 +66,7 @@ impl Toasts {
     /// Shows a toast in the window `window`. The first line of `message` is its title, and the
     /// other lines its body.
     pub fn add(window: WindowId, message: impl Into<SharedString>, cx: &mut App) -> ToastId {
-        Self::push(window, message.into(), None, cx)
+        Self::push(window, message.into(), None, None, cx)
     }
 
     /// Shows a toast in `window` with an `action` button (such as `View`) that hides the toast
@@ -75,13 +77,43 @@ impl Toasts {
         action: ToastAction,
         cx: &mut App,
     ) -> ToastId {
-        Self::push(window, message.into(), Some(action), cx)
+        Self::push(window, message.into(), Some(action), None, cx)
+    }
+
+    /// Shows a toast in `window` with a bar of the progress of a running task, in percent.
+    /// [`Self::set_progress`] changes it.
+    pub fn add_with_progress(
+        window: WindowId,
+        message: impl Into<SharedString>,
+        percent: u8,
+        cx: &mut App,
+    ) -> ToastId {
+        Self::push(window, message.into(), None, Some(percent), cx)
+    }
+
+    /// Changes the message and the progress of the toast `id`. An ID that is not shown does
+    /// nothing, so a toast that the user hid stays hidden.
+    pub fn set_progress(id: ToastId, message: impl Into<SharedString>, percent: u8, cx: &mut App) {
+        let message = message.into();
+        let progress = Some(percent);
+        let changes = |toast: &Toast| {
+            toast.id == id && (toast.message != message || toast.progress != progress)
+        };
+        let Some(index) = cx.global::<Self>().shown.iter().position(changes) else {
+            return;
+        };
+        cx.update_global(|toasts: &mut Self, _| {
+            let toast = &mut toasts.shown[index];
+            toast.message = message;
+            toast.progress = progress;
+        });
     }
 
     fn push(
         window: WindowId,
         message: SharedString,
         action: Option<ToastAction>,
+        progress: Option<u8>,
         cx: &mut App,
     ) -> ToastId {
         cx.update_global(|toasts: &mut Self, _| {
@@ -92,6 +124,7 @@ impl Toasts {
                 window,
                 message,
                 action,
+                progress,
             });
             id
         })
@@ -160,7 +193,7 @@ impl RenderOnce for ToastStack {
             .shown
             .iter()
             .filter(|toast| toast.window == window)
-            .map(|toast| toast_card(toast.id, &toast.message, toast.action.as_ref(), theme))
+            .map(|toast| toast_card(toast, theme))
             .collect();
         let mut stack = div()
             .id(self.id)
@@ -180,15 +213,13 @@ impl RenderOnce for ToastStack {
     }
 }
 
-fn toast_card(
-    id: ToastId,
-    message: &SharedString,
-    action: Option<&ToastAction>,
-    theme: &Theme,
-) -> impl IntoElement {
-    let (title, body) = message
+fn toast_card(toast: &Toast, theme: &Theme) -> impl IntoElement + use<> {
+    let id = toast.id;
+    let action = toast.action.as_ref();
+    let (title, body) = toast
+        .message
         .split_once('\n')
-        .map_or((message.as_ref(), ""), |(title, body)| (title, body));
+        .unwrap_or((toast.message.as_ref(), ""));
     let card = div()
         .id(("toast", id.0))
         .debug_selector(move || format!("toast-{}", id.0))
@@ -199,10 +230,18 @@ fn toast_card(
         .border_color(theme.colors.border_strong)
         .rounded(theme.border.panel_radius);
 
-    let card = if body.is_empty() {
+    let card = if body.is_empty() && toast.progress.is_none() {
         one_line_toast_card(card, id, title, action, theme)
     } else {
-        standard_toast_card(card, id, title, body, action, theme)
+        standard_toast_card(card, id, title, body, action, theme).children(toast.progress.map(
+            |percent| {
+                div().w_full().py(theme.space.xs).child(ProgressBar::new(
+                    ("toast-progress", id.0),
+                    title.to_owned(),
+                    percent,
+                ))
+            },
+        ))
     };
 
     card.with_animation(
