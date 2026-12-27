@@ -3,6 +3,7 @@
 #   icon.png   1024 px macOS layout (cargo-packager PNG icon)
 #   icon.icns  macOS layout, 16 to 512 pt at @1x and @2x (iconutil)
 #   icon.ico   Windows layout, PNG entries from 16 to 256 px
+#   tray-macos.png  menu bar template image, 18 pt at @2x
 # Needs resvg (pinned in mise.toml) and the macOS iconutil.
 set -euo pipefail
 
@@ -40,6 +41,9 @@ for pt in 16 32 128 256 512; do
 done
 iconutil --convert icns --output "$ICONS_DIR/icon.icns" "$ICONSET"
 cp "$ICONSET/icon_512x512@2x.png" "$ICONS_DIR/icon.png"
+
+# The menu bar of macOS.
+render "$SRC/tray-macos.svg" 36 "$ICONS_DIR/tray-macos.png"
 
 # Little-endian integers for the ICO header.
 u8() { printf '%b' "\\0$(printf %03o "$1")"; }

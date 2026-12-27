@@ -106,12 +106,17 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             let app = cx.clone();
             cx.foreground_executor()
                 .spawn(async move {
-                    app.update(OpenedLinkQueue::notify);
+                    app.update(windows::open_links);
                 })
                 .detach();
         }
     });
+    // A click on the Dock icon while no window shows.
+    app.on_reopen(windows::ensure_window);
     app.run(move |cx: &mut App| {
+        // GPUI would quit when the last window closes, and pobrs has its own rule.
+        #[cfg(target_os = "windows")]
+        cx.set_quit_mode(gpui::QuitMode::Explicit);
         init_app(cx);
         windows::zoom::init(zoom, cx);
         cx.set_global(OpenedLinkQueue {

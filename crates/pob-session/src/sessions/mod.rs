@@ -314,6 +314,12 @@ impl Sessions {
         self.with_open_sessions(|open| open.focused = Some(id));
     }
 
+    /// The session of the window that the user used last. `None` when that window is closed.
+    #[must_use]
+    pub fn focused_window(&self) -> Option<SessionId> {
+        self.with_open_sessions(|open| open.focused)
+    }
+
     /// Returns a receiver of each later change: a session that opens or closes, and each change
     /// that [`BuildSession::notify_change`] reports.
     #[must_use]

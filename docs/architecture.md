@@ -210,7 +210,8 @@ flowchart TD
   `pob-session`, and `pob-tree-model`: window shell, rail, header, stats list, pages, modals, keyboard
   actions, and visual assets. One process shows many windows:
   - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
-    session, and closing the last window quits the app.
+    session. Closing the last window quits the app, except while its icon is in the tray (see
+    below).
   - Each window keeps one open build and one atlas tree per game. A game switch asks nothing: it
     keeps the documents of the game that it leaves and shows the documents of the other game as
     they were. The first switch to a game starts a new build and a new atlas tree. Each game also
@@ -221,7 +222,8 @@ flowchart TD
     switches to that game. The unsaved-changes prompt then covers only the build that it replaces.
     An atlas tree does the same. When the open fails, nothing changes.
   - New Window (Cmd+N on macOS, Ctrl+N on Windows) opens a new build of the game of the active
-    window. Only the first window opens the last saved build again.
+    window. Only a window that opens while no other is open, such as the first window of a
+    launch, opens the last saved build again.
   - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
     launches follow the macOS preference "Prefer tabs when opening documents". GPUI hides the
     native tab bar, so each window draws a tab bar above its header from GPUI's
@@ -292,6 +294,21 @@ flowchart TD
     keyboard, the overlay sends no key, although macOS still names the game as the active app.
     On macOS, the first key press in the game shows a card that asks for the Accessibility
     permission.
+  - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
+    (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
+    the sessions of agents without a window continue. The icon follows the overlay setting, and the
+    quit rule follows the icon: without the icon, for example because the system refuses it, the
+    last window quits the app. When the overlay goes off and no window is open, a window opens, so
+    the user can always reach the app. `TrayIcon` has the system calls, and the `tray-icon` crate
+    is only in the macOS and Windows builds. GPUI would quit on Windows with the last window, so
+    `main` sets `QuitMode::Explicit` there.
+    - Open pobrs shows the window that the user used last, or opens one. With automatic updates on,
+      it also checks for an update. Overlay turns the overlay off, which removes the icon. Quit
+      pobrs asks the windows as each quit does.
+    - A later launch, a build link, and a click on the Dock icon also open a window when none is
+      open. A crash and an automatic update check do not. Their result shows in the next window,
+      for an update after a check by Open pobrs. Check for Updates and a failed Restart to Update
+      open a window for their result (`windows::with_window`).
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
@@ -420,7 +437,7 @@ flowchart TD
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
     owner can read that file. A later launch sends its links and the token to that port and exits.
-    Without links, the first process opens a new window.
+    Without links, the first process opens a window.
   - The first process reads each request on its own thread, at most four at a time, and each
     request must arrive in 2 seconds. It answers `ok` when the app took the links, and an error
     after the quit started.
@@ -1007,9 +1024,10 @@ the `pob` and `pob2` URL schemes.
   build the packages for the current platform into `target/release/bundle`.
 - **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
   continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
-  canvas, and a light macOS variant that the packages do not use. On macOS, `task icons` renders
-  `icon.png`, `icon.icns`, and `icon.ico` from them with `resvg` and `iconutil`. At 16 and 24 px the
-  ring gets a thicker stroke so that it stays visible.
+  canvas, a menu bar layout without the plate and the colors, and a light macOS variant that the
+  packages do not use. On macOS, `task icons` renders `icon.png`, `icon.icns`, `icon.ico`, and
+  `tray-macos.png` from them with `resvg` and `iconutil`. At 16 and 24 px the ring gets a thicker
+  stroke so that it stays visible. The Windows tray shows `icon.ico` from the executable.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory
   (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Builds page
