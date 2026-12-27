@@ -6,6 +6,7 @@ mod leagues;
 use std::sync::Arc;
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
+use pob_core::Game;
 use pob_session::settings::overlay::{OverlayAction, OverlaySettings};
 use pob_trade::TradeTransport;
 
@@ -137,6 +138,44 @@ fn a_key_that_the_overlay_cannot_use_shows_why_and_changes_nothing(cx: &mut Test
     page.record("overlay-key-wiki", "alt-q");
     assert!(!page.shows(platform_error));
     assert_eq!(page.key(OverlayAction::OpenWiki), "Alt+Q");
+}
+
+#[gpui::test]
+fn a_saved_key_that_the_system_refuses_shows_why(cx: &mut TestAppContext) {
+    let mut page = TestPage::open("overlay_page_refused", cx);
+    let wiki = "Your system or another app uses Alt+W. Pick another key.";
+    let chat = "Your system or another app uses F5. Pick another key.";
+    let refused = ["Alt+W", "F5"].map(overlay_key);
+    page.overlay.input.refused_keys.borrow_mut().extend(refused);
+    wait(SETTINGS_INTERVAL, page.cx);
+    assert!(!page.shows(wiki), "the overlay did not try the key yet");
+
+    page.overlay.focus(Some(Game::Poe1), page.cx);
+    page.overlay.focus(None, page.cx);
+    wait(SETTINGS_INTERVAL, page.cx);
+    assert!(page.shows(wiki));
+    assert!(page.shows(chat));
+    assert!(!page.shows("Your system or another app uses F4. Pick another key."));
+    page.record("overlay-key-wiki", "alt-q");
+    assert!(!page.shows(wiki));
+
+    page.overlay.input.refused_keys.borrow_mut().clear();
+    page.overlay.focus(Some(Game::Poe1), page.cx);
+    wait(SETTINGS_INTERVAL, page.cx);
+    assert!(!page.shows(chat), "the overlay has the key now");
+}
+
+#[gpui::test]
+fn an_error_of_a_key_does_not_move_the_fields(cx: &mut TestAppContext) {
+    let mut page = TestPage::open("overlay_page_error_place", cx);
+    let fields = ["overlay-key-wiki", "PoE 1 league"];
+    let places = |page: &mut TestPage<'_>| fields.map(|field| page.cx.debug_bounds(field));
+    let before = places(&mut page);
+    assert!(before.iter().all(Option::is_some));
+    page.record("overlay-key-price", "ctrl-c");
+    page.record("overlay-key-wiki", "ctrl-c");
+    assert!(page.shows("Ctrl+C is used by the game. Pick another key."));
+    assert_eq!(places(&mut page), before);
 }
 
 #[gpui::test]

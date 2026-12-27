@@ -15,8 +15,8 @@ use std::time::Duration;
 use gpui::{Context, FocusHandle, Focusable, ScrollHandle, Subscription, Task, Window};
 use pob_core::Game;
 use pob_session::Sessions;
-use pob_session::settings::overlay::{OverlayAction, OverlaySettings};
-use rustc_hash::FxHashMap;
+use pob_session::settings::overlay::{OverlayAction, OverlayKey, OverlaySettings};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::dialogs::trade::site::TradeSite;
 use chat_rows::ChatRow;
@@ -34,6 +34,8 @@ pub(crate) struct OverlayPage {
     settings: OverlaySettings,
     /// Why the last key of an action was refused.
     key_errors: FxHashMap<OverlayAction, String>,
+    /// The keys that the system refused when the overlay tried them last.
+    refused_keys: FxHashSet<OverlayKey>,
     /// The focus of the key button of each action, in the order of [`OverlayAction::ALL`].
     key_focus: [FocusHandle; 3],
     rows: Vec<ChatRow>,
@@ -65,6 +67,7 @@ impl OverlayPage {
             settings: sessions.overlay(),
             sessions,
             key_errors: FxHashMap::default(),
+            refused_keys: FxHashSet::default(),
             key_focus: OverlayAction::ALL.map(|_| cx.focus_handle()),
             rows: Vec::new(),
             rows_made: 0,
@@ -95,11 +98,16 @@ impl OverlayPage {
         self.refresh_errors(cx);
     }
 
-    /// Shows a change of the settings from another place, and hides the request for the permission
-    /// after the user gives it.
+    /// Shows a change of the settings from another place, and the keys that the system refuses.
+    /// Hides the request for the permission after the user gives it.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.lacks_permission && super::may_send_keys(cx) {
             self.lacks_permission = false;
+            cx.notify();
+        }
+        let refused_keys = super::refused_keys(cx);
+        if refused_keys != self.refused_keys {
+            self.refused_keys = refused_keys;
             cx.notify();
         }
         let settings = self.sessions.overlay();
