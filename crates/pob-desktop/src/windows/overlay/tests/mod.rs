@@ -6,7 +6,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, Bounds, ClipboardItem, Point, TestAppContext, point, size};
+use gpui::{
+    AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point, TestAppContext, point, size,
+};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
@@ -31,6 +33,7 @@ struct RecordingInput {
     permitted: Cell<bool>,
     asked: Cell<u32>,
     cursor: Cell<Point<f64>>,
+    watches_clicks: Cell<bool>,
     /// The last place of the card.
     card_place: Cell<Option<Bounds<f64>>>,
     /// The number of times that the overlay gave the keyboard back to the game.
@@ -95,6 +98,14 @@ impl GameInput for RecordingInput {
         self.card_place.set(Some(to));
     }
 
+    fn watch_clicks(&self, on: bool) {
+        self.watches_clicks.set(on);
+    }
+
+    fn focus_window(&self, _: &str, window: AnyWindowHandle, cx: &mut AsyncApp) {
+        let _ = window.update(cx, |_, window, _| window.activate_window());
+    }
+
     fn focus_game(&self) {
         self.focused_again.set(self.focused_again.get() + 1);
     }
@@ -154,6 +165,7 @@ impl TestOverlay {
             permitted: Cell::new(true),
             asked: Cell::default(),
             cursor: Cell::new(point(GAME_LEFT + 300.0, 450.0)),
+            watches_clicks: Cell::default(),
             card_place: Cell::default(),
             focused_again: Cell::default(),
             keys: RefCell::default(),
@@ -195,7 +207,12 @@ impl TestOverlay {
         self.event(InputEvent::Wheel { turn, at }, cx);
     }
 
+    /// Clicks at `x` and `y` in the window of the game.
     fn click(&self, x: f64, y: f64, cx: &mut TestAppContext) {
+        assert!(
+            self.input.watches_clicks.get(),
+            "the system reports no click"
+        );
         let at = point(GAME_LEFT + x, y);
         self.event(InputEvent::Click { at }, cx);
     }

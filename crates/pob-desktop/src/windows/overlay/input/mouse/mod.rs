@@ -1,8 +1,10 @@
-//! The turns of the mouse wheel while the user holds `Ctrl`, and the presses of the mouse buttons.
-//! The overlay only listens, on a thread of its own, and changes nothing for the other apps.
+//! The turns of the mouse wheel while the user holds `Ctrl`, and the presses of the mouse buttons
+//! while a card is open. The overlay only listens, and changes nothing for the other apps.
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod macos_clicks;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -13,8 +15,10 @@ use std::thread;
 
 #[cfg(target_os = "macos")]
 pub(super) use macos::MouseWatch;
+#[cfg(target_os = "macos")]
+pub(super) use macos_clicks::ClickWatch;
 #[cfg(target_os = "windows")]
-pub(super) use windows::MouseWatch;
+pub(super) use windows::{ClickWatch, MouseWatch};
 
 /// Runs `listen` on a thread of its own. `listen` sends a value when it listens to the mouse, and
 /// ends when the flag is on. Returns the flag and the value, or `None` when the system refuses.

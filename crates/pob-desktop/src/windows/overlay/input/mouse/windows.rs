@@ -21,6 +21,24 @@ const STOP_INTERVAL_MS: u32 = 100;
 /// The wheel value of one step (`WHEEL_DELTA`).
 const DELTA_PER_STEP: f64 = 120.0;
 
+/// Whether the hook reports the presses of the mouse buttons.
+static REPORTS_CLICKS: AtomicBool = AtomicBool::new(false);
+
+/// Reports the presses of the mouse buttons while it is on. The hook of [`MouseWatch`] sees them.
+#[derive(Default)]
+pub(in crate::windows::overlay::input) struct ClickWatch {}
+
+impl ClickWatch {
+    /// Starts or stops to send the presses.
+    #[expect(
+        clippy::unused_self,
+        reason = "the watch of macOS has a state with the same methods"
+    )]
+    pub(in crate::windows::overlay::input) fn turn(&self, on: bool, _: &Sender<InputEvent>) {
+        REPORTS_CLICKS.store(on, Ordering::Relaxed);
+    }
+}
+
 /// The watch of the hook thread.
 struct HookState {
     events: Sender<InputEvent>,
@@ -91,6 +109,9 @@ extern "system" fn on_mouse(code: i32, message: usize, data: isize) -> isize {
 fn input_event(message: usize, data: isize, steps: &mut WheelSteps) -> Option<InputEvent> {
     let is = |known: co::WM| u32::try_from(message).is_ok_and(|message| message == known.raw());
     if is(co::WM::LBUTTONDOWN) || is(co::WM::RBUTTONDOWN) {
+        if !REPORTS_CLICKS.load(Ordering::Relaxed) {
+            return None;
+        }
         let (at, _) = mouse_data(data)?;
         return Some(InputEvent::Click { at });
     }
