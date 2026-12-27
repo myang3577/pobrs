@@ -39,6 +39,7 @@ impl<'a> TestPage<'a> {
         let sessions = overlay.sessions.clone();
         let (page, cx) = cx.add_window_view(|window, cx| OverlayPage::new(sessions, window, cx));
         cx.simulate_resize(size(px(1000.), px(1000.)));
+        cx.update(|window, _| window.activate_window());
         cx.run_until_parked();
         Self { overlay, page, cx }
     }

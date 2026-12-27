@@ -108,6 +108,19 @@ fn the_keys_of_the_page_work_after_the_user_removes_a_row(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn a_text_applies_when_the_page_closes(cx: &mut TestAppContext) {
+    let overlay = in_game("overlay_window_text", cx);
+    let mut page = open(&overlay, cx);
+    click("overlay-text-1", &mut page);
+    page.simulate_keystrokes("secondary-a");
+    page.simulate_input("hi");
+    page.simulate_keystrokes("escape");
+    assert_eq!(cx.windows().len(), 0);
+    let keys = overlay.sessions.overlay().chat_keys();
+    assert_eq!(keys[1].text.as_str(), "hi");
+}
+
+#[gpui::test]
 fn the_page_has_the_height_of_its_content_when_the_game_is_tall(cx: &mut TestAppContext) {
     let overlay = in_game("overlay_window_tall", cx);
     let mut page = open(&overlay, cx);

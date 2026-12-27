@@ -79,6 +79,8 @@ impl OverlayPage {
         };
         page.show_rows(window, cx);
         page.open(window, cx);
+        // The window can close, or the app can quit, while the user still types.
+        cx.on_release(|page, cx| page.save_last_texts(cx)).detach();
         page
     }
 
@@ -111,6 +113,11 @@ impl OverlayPage {
     /// Saves `settings`. When that fails, the overlay keeps its settings, and the page shows why.
     fn save(&mut self, settings: OverlaySettings, cx: &mut Context<Self>) -> bool {
         cx.notify();
+        self.store(settings)
+    }
+
+    /// Does the work of [`Self::save`], also when no window shows the page any more.
+    fn store(&mut self, settings: OverlaySettings) -> bool {
         match self.sessions.set_overlay(settings.clone()) {
             Ok(()) => {
                 self.settings = settings;
