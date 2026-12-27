@@ -43,7 +43,16 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "atlas_panel_open": true,
             "rail_expanded": true,
             "zoom_percent": 100,
-            "planner_folder": null
+            "planner_folder": null,
+            "overlay": {
+                "enabled": true,
+                "poe1_league": null,
+                "poe2_league": null,
+                "check_price_key": null,
+                "open_wiki_key": null,
+                "open_settings_key": null,
+                "chat_keys": null
+            }
         })
     );
     Ok(())

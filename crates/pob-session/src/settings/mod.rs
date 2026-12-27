@@ -5,6 +5,7 @@
 pub mod bundled_data;
 mod close_guard;
 pub(crate) mod data_load;
+pub mod overlay;
 pub(crate) mod store;
 mod user_folder;
 /// Saved view state and edits.

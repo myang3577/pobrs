@@ -10,6 +10,7 @@ use pob_build::{BuildState, SessionStatus};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+use super::overlay::OverlaySettings;
 use super::{LocationFile, RestoreError, UserFolder};
 use crate::{BuildSession, SessionKind};
 
@@ -66,6 +67,8 @@ pub(crate) struct Settings {
     zoom_percent: u16,
     /// The folder of the build planner of the game that the user chose. `None` for the default.
     planner_folder: Option<PathBuf>,
+    /// The settings of the in-game overlay.
+    overlay: OverlaySettings,
 }
 
 impl Default for Settings {
@@ -78,6 +81,7 @@ impl Default for Settings {
             rail_expanded: true,
             zoom_percent: 100,
             planner_folder: None,
+            overlay: OverlaySettings::default(),
         }
     }
 }
@@ -242,6 +246,16 @@ impl SettingsStore {
     /// Remembers the zoom of the app in percent.
     pub(crate) fn remember_zoom_percent(&self, percent: u16) -> io::Result<()> {
         self.update(|settings| settings.zoom_percent = percent)
+    }
+
+    /// The settings of the in-game overlay.
+    pub(crate) fn overlay(&self) -> OverlaySettings {
+        self.lock().settings.overlay.clone()
+    }
+
+    /// Remembers the settings of the in-game overlay.
+    pub(crate) fn remember_overlay(&self, overlay: OverlaySettings) -> io::Result<()> {
+        self.update(|settings| settings.overlay = overlay)
     }
 
     /// Whether the panel at the right of the atlas tree shows.
