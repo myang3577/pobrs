@@ -17,7 +17,7 @@ pub(super) fn subtitle(item: &GameItem, check: &PriceCheck) -> String {
         GameItemRarity::Magic => "Magic",
         GameItemRarity::Rare => "Rare",
         GameItemRarity::Unique => "Unique",
-        GameItemRarity::Gem => return item.class.trim_end_matches('s').to_owned(),
+        GameItemRarity::Gem => return gem_class(&item.class),
         GameItemRarity::Other => {
             return item.facts.stack_size.map_or_else(
                 || item.class.clone(),
@@ -36,6 +36,19 @@ pub(super) fn subtitle(item: &GameItem, check: &PriceCheck) -> String {
         Some(level) => format!("{first}, item level {level}"),
         None => first.to_owned(),
     }
+}
+
+/// The class of a gem as a text, for example `Support gem` for `Support Gems`.
+fn gem_class(class: &str) -> String {
+    let class = class.trim_end_matches('s').to_lowercase();
+    sentence(&class)
+}
+
+/// `text` with a capital letter at its start.
+fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    let first = chars.next().map(|first| first.to_uppercase().to_string());
+    first.unwrap_or_default() + chars.as_str()
 }
 
 /// The number of items that a search found.
@@ -95,6 +108,7 @@ pub(super) fn failure(failure: &SearchFailure) -> (&'static str, String) {
             "Check your connection, then search again.",
         ),
         SearchFailure::Other(error) => {
+            let error = sentence(error.trim_end_matches('.'));
             return ("The search didn't work", format!("{error}."));
         }
     };
@@ -121,7 +135,7 @@ pub(super) fn unknown_mods(unknown: &[String]) -> Option<(&'static str, String)>
 mod tests {
     use jiff::Timestamp;
 
-    use super::{age, amount, found, unknown_mods, wait};
+    use super::{SearchFailure, age, amount, failure, found, gem_class, unknown_mods, wait};
 
     #[test]
     fn an_age_is_short() -> Result<(), jiff::Error> {
@@ -148,6 +162,14 @@ mod tests {
         assert!(wait(42).1.ends_with("again in 42 seconds."));
         assert!(wait(290).1.ends_with("again in 5 minutes."));
         assert!(wait(20_000).1.ends_with("again in 6 hours."));
+    }
+
+    #[test]
+    fn a_text_starts_with_a_capital_letter_and_has_one_period() {
+        assert_eq!(gem_class("Support Gems"), "Support gem");
+        let text = |error: &str| failure(&SearchFailure::Other(error.to_owned())).1;
+        assert_eq!(text("Invalid query."), "Invalid query.");
+        assert_eq!(text("the site is down"), "The site is down.");
     }
 
     #[test]
