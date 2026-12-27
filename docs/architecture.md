@@ -134,6 +134,14 @@ flowchart TD
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
     or the chat key list only after the user changes it. A key of the file that the overlay cannot
     use is skipped, and the other settings stay.
+  - A copied item in the open build (`BuildSession::compare_game_item`, `edit/items/game_item`): the
+    stat changes of an item that the game copied, for the overlay. It takes the first place of
+    `compare_item`, the comparison of the item cards: a free slot, then the slot of a similar item,
+    then the best stats. It calculates on a copy of the build, outside the session lock. It gives
+    nothing for the other game, a new build that nothing changed, an item without known mods, an
+    item whose base is not in the game data (such as a map), and an item that changes no stat. The
+    result is of the build at the time of the call, so the caller compares again after a
+    `SessionChange` of the session.
   - Upstream import: "Copy from Path of Building..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports

@@ -1,0 +1,25 @@
+Item Class: Belts
+Rarity: Unique
+Headhunter
+Leather Belt
+--------
+Requirements:
+Level: 40
+--------
+Item Level: 85
+--------
+{ Implicit Modifier — Life }
++35(25-40) to maximum Life
+--------
+{ Unique Modifier — Attribute }
++49(40-55) to Strength
+{ Unique Modifier — Attribute }
++52(40-55) to Dexterity
+{ Unique Modifier — Life }
++58(50-60) to maximum Life
+{ Unique Modifier }
+When you Kill a Rare monster, you gain its Modifiers for 60 seconds
+--------
+"A man's soul rules from a cavern of bone, learns and
+judges through flesh-born windows."
+- Lavianga, Advisor to Kaom

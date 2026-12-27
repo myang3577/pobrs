@@ -1,0 +1,12 @@
+Item Class: Jewels
+Rarity: Magic
+Vivid Emerald of Skill
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Vivid" (Tier: 1) — Evasion }
+20(10-20)% increased Evasion Rating
+{ Suffix Modifier "of Skill" (Tier: 1) — Attack, Speed }
+4(2-4)% increased Attack Speed
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

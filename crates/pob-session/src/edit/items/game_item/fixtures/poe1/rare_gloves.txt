@@ -1,0 +1,27 @@
+Item Class: Gloves
+Rarity: Rare
+Dread Grip
+Slink Gloves
+--------
+Quality: +20% (augmented)
+Evasion Rating: 600 (augmented)
+--------
+Requirements:
+Level: 70
+Dex: 95
+--------
+Sockets: G-G-B 
+--------
+Item Level: 85
+--------
+{ Searing Exarch Implicit Modifier (Lesser) — Damage }
+Damage Penetrates 1% Cold Resistance
+--------
+{ Prefix Modifier "Mummy's" (Tier: 2) — Defences, Evasion }
+100(92-100)% increased Evasion Rating
+{ Prefix Modifier "Stout" (Tier: 5) — Life }
++63(60-69) to maximum Life
+{ Master Crafted Suffix Modifier "of Craft" (Rank: 3) — Elemental, Fire, Chaos, Resistance }
++16(16-20)% to Fire and Chaos Resistances (crafted)
+--------
+Searing Exarch Item
