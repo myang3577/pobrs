@@ -6,6 +6,7 @@
 //! need no game and no keyboard.
 
 mod chat;
+mod clipboard;
 pub mod input;
 mod keys;
 #[cfg(test)]
@@ -14,7 +15,7 @@ mod tests;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, AppContext, Context, Entity, Global, Task};
+use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task};
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayKey;
@@ -42,6 +43,8 @@ struct Overlay {
     keys: Vec<GameKey>,
     /// The work of the last key press. A key press does nothing while it runs.
     work: Option<Task<()>>,
+    /// Keeps macOS from slowing down the timers while a game covers the windows of the app.
+    awake: Option<ActivityGuard>,
     _focus: Task<()>,
     _presses: Task<()>,
 }
@@ -71,7 +74,7 @@ impl Overlay {
     ) -> Self {
         let focus = cx.spawn(async move |overlay, cx| {
             while overlay
-                .update(cx, |overlay, _| overlay.follow_focus())
+                .update(cx, |overlay, cx| overlay.follow_focus(cx))
                 .is_ok()
             {
                 cx.background_executor().timer(FOCUS_INTERVAL).await;
@@ -93,6 +96,7 @@ impl Overlay {
             game: None,
             keys: Vec::new(),
             work: None,
+            awake: None,
             _focus: focus,
             _presses: receiver,
         }
@@ -100,8 +104,14 @@ impl Overlay {
 
     /// Registers the keys of the game that has the keyboard, and gives back the others. It also
     /// applies a change of the settings.
-    fn follow_focus(&mut self) {
+    fn follow_focus(&mut self, cx: &Context<Self>) {
         let settings = self.sessions.overlay();
+        if !settings.enabled() {
+            self.awake = None;
+        } else if self.awake.is_none() {
+            let guard = cx.background_executor().prevent_app_nap("in-game overlay");
+            self.awake = Some(guard);
+        }
         self.game = settings
             .enabled()
             .then(|| self.input.focused_game())
@@ -138,7 +148,7 @@ impl Overlay {
             return;
         }
         match pressed.press.clone() {
-            KeyPress::Chat(text) => self.send_chat(key, &text, cx),
+            KeyPress::Chat(text) => self.send_chat(text, cx),
         }
     }
 }

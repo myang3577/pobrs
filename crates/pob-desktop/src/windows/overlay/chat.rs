@@ -3,14 +3,15 @@
 
 use std::time::Duration;
 
-use gpui::{ClipboardItem, Context};
-use pob_session::settings::overlay::{ChatText, OverlayKey};
+use gpui::Context;
+use pob_session::settings::overlay::ChatText;
 
 use super::Overlay;
+use super::clipboard::restore_clipboard;
 use super::input::Stroke;
 
 /// The time that the game gets to read the clipboard before the overlay restores it.
-const PASTE_TIME: Duration = Duration::from_millis(120);
+pub(super) const PASTE_TIME: Duration = Duration::from_millis(120);
 
 /// The first characters of a text that replaces the channel that the chat line starts with.
 const CHANNELS: [char; 6] = ['/', '#', '%', '@', '$', '&'];
@@ -31,24 +32,17 @@ fn strokes(text: &ChatText) -> &'static [Stroke] {
 }
 
 impl Overlay {
-    /// Sends `text` as one chat message, and then restores the clipboard. `key` is the key that the
-    /// user pressed.
-    pub(super) fn send_chat(&mut self, key: OverlayKey, text: &ChatText, cx: &mut Context<Self>) {
-        let saved = cx.read_from_clipboard();
-        cx.write_to_clipboard(ClipboardItem::new_string(text.as_str().to_owned()));
-        self.input.send(key.modifiers(), strokes(text));
-        let sent = text.clone();
+    /// Sends `text` as one chat message, and then restores the clipboard. It sends nothing when the
+    /// clipboard refuses the text, because the paste would send what the user copied before.
+    pub(super) fn send_chat(&mut self, text: ChatText, cx: &mut Context<Self>) {
+        let Some(saved) = self.borrow_clipboard(text.as_str(), cx) else {
+            return;
+        };
+        self.input.send(strokes(&text));
         self.work = Some(cx.spawn(async move |overlay, cx| {
             cx.background_executor().timer(PASTE_TIME).await;
-            let _ = overlay.update(cx, |overlay, cx| {
-                overlay.work = None;
-                // The user can copy something in this time.
-                let now = cx.read_from_clipboard().and_then(|item| item.text());
-                if now.as_deref() == Some(sent.as_str()) {
-                    let empty = || ClipboardItem::new_string(String::new());
-                    cx.write_to_clipboard(saved.unwrap_or_else(empty));
-                }
-            });
+            restore_clipboard(&overlay, saved, |now| now == text.as_str(), cx).await;
+            let _ = overlay.update(cx, |overlay, _| overlay.work = None);
         }));
     }
 }

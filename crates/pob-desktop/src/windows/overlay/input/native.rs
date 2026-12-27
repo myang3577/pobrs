@@ -8,7 +8,7 @@ use enigo::{Direction, Enigo, InputResult, Key, Keyboard, Settings};
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use pob_core::Game;
-use pob_session::settings::overlay::{KeyModifiers, OverlayKey};
+use pob_session::settings::overlay::OverlayKey;
 
 use super::{GameInput, KeyPresses, Stroke};
 
@@ -160,7 +160,7 @@ impl GameInput for NativeInput {
         let _ = connect(true);
     }
 
-    fn send(&self, held: KeyModifiers, strokes: &[Stroke]) {
+    fn send(&self, strokes: &[Stroke]) {
         let mut sender = self.sender.borrow_mut();
         if sender.is_none() {
             *sender = connect(false);
@@ -168,7 +168,7 @@ impl GameInput for NativeInput {
         let Some(sender) = sender.as_mut() else {
             return;
         };
-        release(sender, held);
+        release_modifiers(sender);
         for stroke in strokes {
             // The next keys would act on another text when one fails.
             if send_stroke(sender, *stroke).is_err() {
@@ -185,15 +185,19 @@ fn game_of(name: &str) -> Option<Game> {
 }
 
 /// Releases the modifiers that the user holds, because Windows adds them to each key that an app
-/// sends.
+/// sends. The left and the right key of a modifier are different keys.
 #[cfg(target_os = "windows")]
-fn release(sender: &mut Enigo, held: KeyModifiers) {
-    for (held, key) in [
-        (held.ctrl, Key::Control),
-        (held.alt, Key::Alt),
-        (held.shift, Key::Shift),
+fn release_modifiers(sender: &mut Enigo) {
+    use winsafe::{GetAsyncKeyState, co::VK};
+    for (code, key) in [
+        (VK::LCONTROL, Key::LControl),
+        (VK::RCONTROL, Key::RControl),
+        (VK::LMENU, Key::LMenu),
+        (VK::RMENU, Key::RMenu),
+        (VK::LSHIFT, Key::LShift),
+        (VK::RSHIFT, Key::RShift),
     ] {
-        if held {
+        if GetAsyncKeyState(code) {
             let _ = sender.key(key, Direction::Release);
         }
     }
@@ -201,7 +205,7 @@ fn release(sender: &mut Enigo, held: KeyModifiers) {
 
 /// Does nothing: on macOS, each key that the overlay sends has its own modifiers.
 #[cfg(target_os = "macos")]
-fn release(_: &mut Enigo, _: KeyModifiers) {}
+const fn release_modifiers(_: &mut Enigo) {}
 
 fn send_stroke(sender: &mut Enigo, stroke: Stroke) -> InputResult<()> {
     match stroke {
@@ -221,6 +225,9 @@ fn send_with(sender: &mut Enigo, modifier: Key, key: Key) -> InputResult<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
+    use global_hotkey::hotkey::{Code, Modifiers};
     use pob_core::Game;
     use pob_session::settings::overlay::{KeyModifiers, OverlayKey};
 
@@ -256,9 +263,27 @@ mod tests {
             .map(|character| character.to_string())
             .chain(functions)
             .chain(words.map(str::to_owned));
+        let mut known = HashSet::new();
         for name in names {
-            let key = OverlayKey::new(held, &name);
-            assert!(key.is_ok_and(|key| hot_key(key).is_some()), "{name}");
+            let key = OverlayKey::new(held, &name).ok().and_then(hot_key);
+            assert!(
+                key.is_some_and(|key| {
+                    key.mods == Modifiers::CONTROL | Modifiers::ALT && known.insert(key.key)
+                }),
+                "{name}"
+            );
+        }
+        for (text, code) in [
+            ("Ctrl+D", Code::KeyD),
+            ("Alt+W", Code::KeyW),
+            ("Ctrl+1", Code::Digit1),
+            ("Ctrl+`", Code::Backquote),
+            ("Shift+Space", Code::Space),
+            ("PageUp", Code::PageUp),
+            ("F11", Code::F11),
+        ] {
+            let key = text.parse::<OverlayKey>().ok().and_then(hot_key);
+            assert_eq!(key.map(|key| key.key), Some(code), "{text}");
         }
     }
 

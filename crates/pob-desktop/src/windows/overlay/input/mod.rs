@@ -3,8 +3,9 @@
 
 mod native;
 
+use gpui::{App, ClipboardItem};
 use pob_core::Game;
-use pob_session::settings::overlay::{KeyModifiers, OverlayKey};
+use pob_session::settings::overlay::OverlayKey;
 
 pub use native::{NativeInput, NativeInputError};
 
@@ -40,7 +41,17 @@ pub trait GameInput {
     /// Makes the system ask the user to let the app send keys.
     fn ask_to_send_keys(&self);
 
-    /// Sends `strokes` to the window that has the keyboard. The user still holds the modifiers
-    /// `held` of the key that they pressed, and the strokes must not get them.
-    fn send(&self, held: KeyModifiers, strokes: &[Stroke]);
+    /// Sends `strokes` to the window that has the keyboard. The user can still hold the modifiers
+    /// of the key that they pressed, and the strokes must not get them.
+    fn send(&self, strokes: &[Stroke]);
+
+    /// What the clipboard has. `None` when it is empty, or when the system refuses to open it.
+    fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem> {
+        cx.read_from_clipboard()
+    }
+
+    /// Writes `item` to the clipboard. The system can refuse it.
+    fn write_clipboard(&self, item: ClipboardItem, cx: &App) {
+        cx.write_to_clipboard(item);
+    }
 }
