@@ -14,6 +14,7 @@ mod keys;
 mod stash;
 #[cfg(test)]
 mod tests;
+pub(super) mod tray;
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -59,14 +60,15 @@ struct Overlay {
     _events: Task<()>,
 }
 
-/// Starts the overlay with the settings of `sessions`.
+/// Starts the overlay with the settings of `sessions`, and its icon in the menu bar or the tray.
 ///
 /// # Errors
 ///
 /// Returns an error if the system has no global keys for the app.
 pub fn start(sessions: Sessions, cx: &mut App) -> Result<(), NativeInputError> {
     let (input, events) = NativeInput::new()?;
-    start_with(sessions, Rc::new(input), events, cx);
+    start_with(sessions.clone(), Rc::new(input), events, cx);
+    tray::start(sessions, cx);
     Ok(())
 }
 

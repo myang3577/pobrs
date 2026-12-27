@@ -169,9 +169,10 @@ flowchart TD
 
 - **Automatic mode** (`"auto_update": true` in `settings.json`, the default): one check runs in
   the background at launch, right after startup cleanup. A newer release downloads in the
-  background. Turning Automatic Updates on starts an automatic check at once (downloading an
-  available release); turning it off stops a pending check from starting a download, without
-  canceling a running download.
+  background. Open pobrs in the menu of the tray icon starts the same check, because pobrs can stay
+  in the tray for days. Turning Automatic Updates on starts an automatic check at once
+  (downloading an available release); turning it off stops a pending check from starting a
+  download, without canceling a running download.
 - **Manual mode** (`"auto_update": false`): no network use until the user checks. A newer release
   stops at `Available` until the user downloads it.
 - **Install**: only Restart to Update installs; a normal quit does not. Restart to Update asks
@@ -238,6 +239,9 @@ flowchart TD
 - **Toasts**: Update ready (with Restart) and the manual-install notice show once for each version
   in a launch. A check by the user always shows its result: Update available (with Download), Up
   to date, or the error. A failed automatic check shows nothing; the About dialog shows its error.
+  When no window is open, a check or a download by the user, a failed install, and a failed save of
+  Automatic Updates open one for their toast, also when the user closes the last window while the
+  check or the download runs. Update ready of an automatic check waits for the check of Open pobrs.
 
 ## Files
 

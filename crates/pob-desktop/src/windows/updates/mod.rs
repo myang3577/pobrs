@@ -1,9 +1,9 @@
 //! The updates of a packaged app in its windows. [`start`] makes the [`AppUpdates`] global:
 //! it removes old update files at startup, and with automatic updates on it checks once at launch
-//! right after cleanup and downloads a newer release in the background. With them off, it uses
-//! the network only when the user checks. Restart to Update quits through the unsaved-changes
-//! prompts of every window, and only then installs the release (see [`super::quit`]). A
-//! development build has no [`AppUpdates`].
+//! right after cleanup, and at each Open pobrs in the tray menu, and downloads a newer release in
+//! the background. With them off, it uses the network only when the user checks. Restart to Update
+//! quits through the unsaved-changes prompts of every window, and only then installs the release
+//! (see [`super::quit`]). A development build has no [`AppUpdates`].
 
 mod notices;
 #[cfg(test)]
@@ -16,8 +16,8 @@ use gpui::{App, AppContext, BorrowAppContext, Global, Task};
 use pob_session::Sessions;
 use semver::Version;
 
-use super::WindowSessions;
 use super::quit::{self, QuitPurpose};
+use super::{WindowSessions, with_window};
 use crate::actions::{
     CheckForUpdates, DownloadUpdate, OpenReleases, RestartToUpdate, ToggleAutomaticUpdates,
 };
@@ -135,7 +135,8 @@ pub fn set_automatic(enabled: bool, cx: &mut App) {
         return;
     };
     if let Err(err) = state.sessions.set_auto_update(enabled) {
-        notices::show_setting_failure(&err.to_string(), cx);
+        let message = err.to_string();
+        with_window(move |cx| notices::show_setting_failure(&message, cx), cx);
     }
     // The windows and the menus show the setting.
     if cx.has_global::<AppUpdates>() {
@@ -159,17 +160,29 @@ pub fn run(command: UpdateCommand, cx: &mut App) {
 }
 
 /// Checks for a newer release because the user asked. With automatic updates on, a newer release
-/// downloads at once.
+/// downloads at once. A window shows the result.
 pub fn check_now(cx: &mut App) {
-    check(CheckTrigger::User, cx);
+    with_window(|cx| check(CheckTrigger::User, cx), cx);
 }
 
-/// Downloads the newer release that a check found. Ignored unless a release is `Available`.
+/// Checks for a newer release with automatic updates on. With them off, it does nothing.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(super) fn check_automatically(cx: &mut App) {
+    if is_automatic(cx) {
+        check(CheckTrigger::Automatic, cx);
+    }
+}
+
+/// Downloads the newer release that a check found. Ignored unless a release is `Available`. A
+/// window shows the result.
 pub fn download(cx: &mut App) {
     if !matches!(status(cx), Some(UpdateStatus::Available { .. })) {
         return;
     }
-    run_step(true, |updater| Some(updater.download()), cx);
+    with_window(
+        |cx| run_step(true, |updater| Some(updater.download()), cx),
+        cx,
+    );
 }
 
 /// Quits through the unsaved-changes prompts of every window, then installs the downloaded
@@ -192,7 +205,8 @@ pub(super) fn install(cx: &mut App) -> Result<(), UpdateError> {
     let result = updates.updater.install();
     if let Err(err) = &result {
         cx.update_global(|updates: &mut AppUpdates, _| updates.install_failed = true);
-        notices::show_install_failure(err, cx);
+        let message = err.to_string();
+        with_window(move |cx| notices::show_install_failure(&message, cx), cx);
     }
     sync(cx);
     result
@@ -244,22 +258,29 @@ fn run_step(
             cleanup.await;
         }
         let status = cx.background_spawn(async move { step(&runner) }).await;
-        cx.update(|cx| finish_step(status.as_ref(), user_initiated, cx));
+        cx.update(|cx| finish_step(status, user_initiated, cx));
     })
     .detach();
 }
 
-fn finish_step(status: Option<&UpdateStatus>, user_initiated: bool, cx: &mut App) {
+fn finish_step(status: Option<UpdateStatus>, user_initiated: bool, cx: &mut App) {
     cx.update_global(|updates: &mut AppUpdates, _| {
         updates.progress = None;
-        if let Some(status) = status {
+        if let Some(status) = &status {
             updates.checked |= matches!(status, UpdateStatus::Idle);
         }
         updates.status = updates.updater.status();
     });
     super::menus::refresh(cx);
-    if let Some(status) = status {
-        notices::show_result(status, user_initiated, cx);
+    let Some(status) = status else {
+        return;
+    };
+    let show = move |cx: &mut App| notices::show_result(&status, user_initiated, cx);
+    if user_initiated {
+        // The user can close the last window while the step runs.
+        with_window(show, cx);
+    } else {
+        show(cx);
     }
 }
 
