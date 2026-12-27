@@ -1,0 +1,33 @@
+{
+  "filters": ["[x] Item level | min 81"],
+  "item": "Divine Crown (Divine Crown), Base, Normal",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "armour.helmet"
+          },
+          "ilvl": {
+            "min": 81.0
+          },
+          "rarity": {
+            "option": "normal"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Divine Crown"
+  },
+  "unknown": []
+}

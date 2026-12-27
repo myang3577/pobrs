@@ -1,0 +1,45 @@
+{
+  "filters": [
+    "[x] Total DPS | min 155",
+    "[ ] Physical DPS | min 62",
+    "[ ] Elemental DPS | min 92",
+    "[ ] Critical hit chance | min 5",
+    "[ ] Attacks per second | min 1.08",
+    "[ ] +57 to Accuracy Rating | min 51",
+    "[ ] 15% increased Light Radius | min 13",
+    "[ ] Item level | min 80"
+  ],
+  "item": "Oblivion Strike (Rider Bow), Gear, Rare",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "equipment_filters": {
+        "filters": {
+          "dps": {
+            "min": 155.0
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "weapon.bow"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

@@ -1,0 +1,47 @@
+{
+  "filters": ["[x] Map tier | min 14 | max 14"],
+  "item": "Blighted Map (Tier 14) (Blighted Map (Tier 14)), Map, Normal",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "map_blighted": {
+            "option": "true"
+          },
+          "map_tier": {
+            "max": 14.0,
+            "min": 14.0
+          },
+          "map_uberblighted": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": {
+      "discriminator": "map",
+      "option": "Map"
+    }
+  },
+  "unknown": [
+    "Area is infested with Fungal Growths",
+    "Natural inhabitants of this area have been removed"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "filters": ["[ ] Corrupted"],
+  "item": "Planar Challenge (Delirium Precursor Tablet), Map, Rare",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Delirium Precursor Tablet"
+  },
+  "unknown": [
+    "Adds a Mirror of Delirium to a Map",
+    "17 uses remaining",
+    "7% increased Pack Size in Map",
+    "Map has 16% increased Magic Monsters",
+    "6% increased Stack size of Simulacrum Splinters found in Map",
+    "Delirium Encounters in Map are 5% more likely to spawn Unique Bosses"
+  ]
+}

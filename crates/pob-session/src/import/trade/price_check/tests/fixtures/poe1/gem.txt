@@ -1,0 +1,18 @@
+Item Class: Support Gems
+Rarity: Gem
+Awakened Enlighten Support
+--------
+Exceptional, Support, Awakened
+Level: 4
+Quality: +12% (augmented)
+Alternate Quality
+--------
+Requirements:
+Level: 80
+Int: 159
+--------
+Supports any skill gem. Once this gem reaches level 2 or above, will apply a cost and reservation multiplier to supported gems. Cannot support skills that don't come from gems.
+--------
+Supported Skills have 88% Cost & Reservation Multiplier
+--------
+This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it.

@@ -1,0 +1,48 @@
+{
+  "filters": [
+    "[x] Total DPS | min 1357",
+    "[ ] Critical hit chance | min 5",
+    "[ ] Attacks per second | min 1.86",
+    "[ ] Reload time | max 0.66",
+    "[ ] Grenade Skills Fire an additional Projectile",
+    "[ ] +175 to Accuracy Rating | min 157",
+    "[ ] +7 to Level of all Projectile Skills | min 7",
+    "[ ] Item level | min 82",
+    "[ ] Quality | min 29",
+    "[ ] Rune sockets | min 2",
+    "[ ] Fractured"
+  ],
+  "item": "Dragon Core (Siege Crossbow), Gear, Rare",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "equipment_filters": {
+        "filters": {
+          "dps": {
+            "min": 1357.0
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "weapon.crossbow"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": ["Loads 2 additional bolts"]
+}
