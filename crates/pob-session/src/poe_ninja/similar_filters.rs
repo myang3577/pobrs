@@ -3,10 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use super::PoeNinjaSearch;
 use super::names::{support_name, unique_item_name};
+use super::{LinkedSupports, PoeNinjaSearch};
 use crate::views::one_based_index;
 use crate::views::skill_views::{GemView, SkillGroupView};
 use crate::views::tree::nodes::TreeNodeKind;
@@ -18,17 +19,27 @@ const NO_ASCENDANCY: &str = "None";
 /// Source of the synthetic group of on-kill explosions (`EnemyExplode`) that upstream generates.
 const EXPLODE_SOURCE: &str = "Explode";
 
+/// A skill gem of a build with the support gems that are linked to it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SkillFilter {
+    /// The name of the skill gem.
+    pub name: String,
+    /// Whether it is the main active skill of the main socket group.
+    pub is_main: bool,
+    /// Whether it reserves Spirit (`PoE` 2). poe.ninja has separate filters for these skills.
+    pub is_spirit: bool,
+    /// The support gems of its groups, as poe.ninja names them.
+    pub supports: Vec<String>,
+}
+
 /// Filters of a poe.ninja builds search that match a build.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SimilarBuildFilters {
     /// The ascendancy, else the class. Empty when the build has neither.
     pub classes: Vec<String>,
-    /// The main active skill of the main socket group. `None` when the build has none.
-    pub main_skill: Option<String>,
-    /// The other active skill gems of the enabled groups.
-    pub skills: Vec<String>,
-    /// The support gems of the enabled groups, as poe.ninja names them.
-    pub supports: Vec<String>,
+    /// The active skill gems of the enabled groups, each with its support gems. The main skill is
+    /// first.
+    pub skills: Vec<SkillFilter>,
     /// The allocated keystones of the active tree spec.
     pub keystones: Vec<String>,
     /// The equipped unique items and the unique jewels in the tree sockets.
@@ -36,25 +47,15 @@ pub struct SimilarBuildFilters {
 }
 
 impl SimilarBuildFilters {
-    /// The candidate filters of a search for builds like `build`. `tree` is the passive tree of
-    /// its active spec. Without a tree (no game data), only cluster jewels give keystones.
+    /// The candidate filters of a search for builds like `build`. `data` is the data of its game
+    /// and the passive tree of its active spec. Without it, only cluster jewels give keystones, and
+    /// no skill is a Spirit skill.
     #[must_use]
-    pub fn of(build: &BuildView, tree: Option<&PassiveTreeData>) -> Self {
-        let main_skill = main_skill_name(build);
-        let gems = enabled_gems(build);
-        let skills = unique(gem_names(&gems, false))
-            .into_iter()
-            .filter(|name| main_skill.as_ref() != Some(name))
-            .collect();
-        let supports = gem_names(&gems, true)
-            .into_iter()
-            .map(|name| support_name(build.game, &name));
+    pub fn of(build: &BuildView, data: Option<(&GameDataBundle, &PassiveTreeData)>) -> Self {
         Self {
             classes: class_filter(build),
-            main_skill,
-            skills,
-            supports: unique(supports),
-            keystones: keystone_names(build, tree),
+            skills: skill_filters(build, data.map(|(data, _)| data)),
+            keystones: keystone_names(build, data.map(|(_, tree)| tree)),
             uniques: unique_names(build),
         }
     }
@@ -63,30 +64,57 @@ impl SimilarBuildFilters {
     /// skill.
     #[must_use]
     pub fn default_selection(&self) -> Self {
+        let main_skill = self.skills.iter().filter(|skill| skill.is_main);
         Self {
             classes: self.classes.clone(),
-            main_skill: self.main_skill.clone(),
+            skills: main_skill.map(SkillFilter::without_supports).collect(),
             ..Self::default()
         }
     }
 
-    /// The poe.ninja search of these filters in `league`. The main skill, the skills, and the
-    /// supports all go into the skills parameter.
+    /// The poe.ninja search of these filters in `league`. poe.ninja knows linked support gems only
+    /// for its main skills and its Spirit skills. It finds a skill without support gems, such as
+    /// an aura, in any role.
     #[must_use]
     pub fn search(&self, game: Game, league: &str) -> PoeNinjaSearch {
-        let skills = self
-            .main_skill
-            .iter()
-            .chain(&self.skills)
-            .chain(&self.supports)
-            .cloned();
-        PoeNinjaSearch {
+        let mut search = PoeNinjaSearch {
             game,
             league: league.to_owned(),
             classes: self.classes.clone(),
-            skills: unique(skills),
+            skills: Vec::new(),
+            spirit_gems: Vec::new(),
+            any_gems: Vec::new(),
+            linked_supports: Vec::new(),
             keystones: self.keystones.clone(),
             items: self.uniques.clone(),
+        };
+        for skill in &self.skills {
+            let names = if skill.is_spirit {
+                &mut search.spirit_gems
+            } else if skill.is_main || !skill.supports.is_empty() {
+                &mut search.skills
+            } else {
+                &mut search.any_gems
+            };
+            names.push(skill.name.clone());
+            if !skill.supports.is_empty() {
+                search.linked_supports.push(LinkedSupports {
+                    skill: skill.name.clone(),
+                    is_spirit: skill.is_spirit,
+                    supports: skill.supports.clone(),
+                });
+            }
+        }
+        search
+    }
+}
+
+impl SkillFilter {
+    /// The filter of only the skill gem.
+    pub(super) fn without_supports(&self) -> Self {
+        Self {
+            supports: Vec::new(),
+            ..self.clone()
         }
     }
 }
@@ -102,8 +130,8 @@ impl BuildSession {
         &self,
         build: &BuildView,
     ) -> Result<SimilarBuildFilters, SessionError> {
-        let filters = self.with_game_tree(build.game, |_, tree| {
-            SimilarBuildFilters::of(build, Some(tree))
+        let filters = self.with_game_tree(build.game, |game_data, tree| {
+            SimilarBuildFilters::of(build, Some((&game_data.data, tree)))
         })?;
         Ok(filters.unwrap_or_else(|| SimilarBuildFilters::of(build, None)))
     }
@@ -139,31 +167,74 @@ fn gem_name(gem: &GemView) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// The main skill gem. When a support gem grants the main active skill, it is the first enabled
+/// skill gem of the group.
 fn main_skill_name(build: &BuildView) -> Option<String> {
     let group = build.skills.get(build.main_group_index()?)?;
     if is_explode(group) {
         return None;
     }
     let active = one_based_index(group.main_active_skill, group.active_skill_gems.len());
-    let gem_index = group.active_skill_gems.get(active)?;
-    gem_name(group.gems.get(*gem_index)?)
+    let main = group.gems.get(*group.active_skill_gems.get(active)?)?;
+    std::iter::once(main)
+        .chain(group.gems.iter().filter(|gem| gem.enabled))
+        .find(|gem| !gem.is_support)
+        .and_then(gem_name)
 }
 
-/// The enabled gems of the enabled groups that are not explosions, in build order.
-fn enabled_gems(build: &BuildView) -> Vec<&GemView> {
-    build
-        .skills
-        .iter()
-        .filter(|group| group.enabled && !is_explode(group))
-        .flat_map(|group| group.gems.iter().filter(|gem| gem.enabled))
-        .collect()
+/// Whether the skill of `gem` has a reservation. In `PoE` 2, only Spirit is reserved.
+fn has_reservation(gem: &GemView, data: Option<&GameDataBundle>) -> bool {
+    data.zip(gem.skill_id.as_deref())
+        .and_then(|(data, id)| data.skill_by_id(id))
+        .is_some_and(|skill| {
+            skill
+                .skill_types
+                .iter()
+                .any(|kind| kind == "HasReservation")
+        })
 }
 
-fn gem_names(gems: &[&GemView], is_support: bool) -> Vec<String> {
-    gems.iter()
-        .filter(|gem| gem.is_support == is_support)
-        .filter_map(|gem| gem_name(gem))
-        .collect()
+/// The skill gems of the groups that are not explosions, each once, with the support gems of all
+/// its groups. The main skill is first, and the others are in build order. The main group counts
+/// also when it is disabled, as in the calculation.
+fn skill_filters(build: &BuildView, data: Option<&GameDataBundle>) -> Vec<SkillFilter> {
+    let main_skill = main_skill_name(build);
+    let mut skills: Vec<SkillFilter> = Vec::new();
+    for (index, group) in build.skills.iter().enumerate() {
+        let is_used = group.enabled || build.main_group_index() == Some(index);
+        if !is_used || is_explode(group) {
+            continue;
+        }
+        let (supports, actives): (Vec<_>, Vec<_>) = group
+            .gems
+            .iter()
+            .filter(|gem| gem.enabled)
+            .filter_map(|gem| Some((gem, gem_name(gem)?)))
+            .partition(|(gem, _)| gem.is_support);
+        let supports: Vec<String> = supports
+            .into_iter()
+            .map(|(_, name)| support_name(build.game, &name))
+            .collect();
+        for (gem, name) in actives {
+            let index = skills
+                .iter()
+                .position(|skill| skill.name == name)
+                .unwrap_or_else(|| {
+                    skills.push(SkillFilter {
+                        is_main: main_skill.as_ref() == Some(&name),
+                        is_spirit: build.game == Game::Poe2 && has_reservation(gem, data),
+                        name,
+                        supports: Vec::new(),
+                    });
+                    skills.len() - 1
+                });
+            let skill = &mut skills[index];
+            let known = std::mem::take(&mut skill.supports);
+            skill.supports = unique(known.into_iter().chain(supports.iter().cloned()));
+        }
+    }
+    skills.sort_by_key(|skill| !skill.is_main);
+    skills
 }
 
 /// The allocated keystones of the tree, then those of the cluster jewels. Timeless jewels rename

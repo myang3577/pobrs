@@ -2,18 +2,16 @@
 
 use pob_core::Game;
 use pob_core::build_xml::SkillCount;
-use pob_core::tree_annotations::TimelessNodeAnnotation;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::{PoeNinjaSearch, SimilarBuildFilters};
+use super::{LinkedSupports, PoeNinjaSearch, SimilarBuildFilters, SkillFilter};
 use crate::BuildView;
 use crate::tests::{POE1_XML, test_state};
-use crate::views::jewel_views::{JewelItemView, TreeJewelSocketView};
 use crate::views::skill_views::{GemFields, GemView, SkillGroupView};
-use crate::views::tree::nodes::tree_node_view;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// The `PoE` 1 test build: a Marauder with one Cleave group and a rare ring. Without game data,
 /// each enabled gem whose name does not end with " Support" grants an active skill.
@@ -23,18 +21,31 @@ fn base_build() -> Result<BuildView, Box<dyn std::error::Error>> {
     Ok(state.build_view()?.ok_or("no build view")?)
 }
 
-fn build_with(edit: impl FnOnce(&mut BuildView)) -> Result<BuildView, Box<dyn std::error::Error>> {
+pub(super) fn build_with(
+    edit: impl FnOnce(&mut BuildView),
+) -> Result<BuildView, Box<dyn std::error::Error>> {
     let mut build = base_build()?;
     edit(&mut build);
     Ok(build)
 }
 
-fn tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
+pub(super) fn tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
     Ok(pob_fixtures::desktop_tree(Game::Poe1)?)
 }
 
-fn filters(build: &BuildView) -> Result<SimilarBuildFilters, Box<dyn std::error::Error>> {
-    Ok(SimilarBuildFilters::of(build, Some(&tree()?)))
+pub(super) fn filters(
+    build: &BuildView,
+) -> Result<SimilarBuildFilters, Box<dyn std::error::Error>> {
+    filters_with(build, &tree()?)
+}
+
+/// The filters of `build` with the test game data and `tree`.
+pub(super) fn filters_with(
+    build: &BuildView,
+    tree: &PassiveTreeData,
+) -> Result<SimilarBuildFilters, Box<dyn std::error::Error>> {
+    let data = pob_fixtures::desktop_game_data(build.game)?;
+    Ok(SimilarBuildFilters::of(build, Some((&data, tree))))
 }
 
 fn active(name: &str) -> GemView {
@@ -109,7 +120,31 @@ fn build_with_groups(
     Ok(build)
 }
 
-fn names(names: &[&str]) -> Vec<String> {
+pub(super) fn skill(name: &str, supports: &[&str]) -> SkillFilter {
+    SkillFilter {
+        name: name.to_owned(),
+        supports: names(supports),
+        ..SkillFilter::default()
+    }
+}
+
+pub(super) fn main_skill(name: &str, supports: &[&str]) -> SkillFilter {
+    SkillFilter {
+        is_main: true,
+        ..skill(name, supports)
+    }
+}
+
+/// The name of the main skill of `build`.
+fn main_name(build: &BuildView) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let skills = filters(build)?.skills;
+    Ok(skills
+        .into_iter()
+        .find(|skill| skill.is_main)
+        .map(|skill| skill.name))
+}
+
+pub(super) fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|&name| name.to_owned()).collect()
 }
 
@@ -119,7 +154,7 @@ fn reads_the_class_main_skill_and_nothing_else_from_the_test_build() -> TestResu
         filters(&base_build()?)?,
         SimilarBuildFilters {
             classes: names(&["Marauder"]),
-            main_skill: Some("Cleave".to_owned()),
+            skills: vec![main_skill("Cleave", &[])],
             ..SimilarBuildFilters::default()
         }
     );
@@ -155,7 +190,7 @@ fn herald_and_movement_groups(
 #[test]
 fn takes_the_chosen_main_active_skill_of_the_main_socket_group() -> TestResult {
     let build = build_with_groups(2, |template| herald_and_movement_groups(template, 2))?;
-    assert_eq!(filters(&build)?.main_skill.as_deref(), Some("Cyclone"));
+    assert_eq!(main_name(&build)?.as_deref(), Some("Cyclone"));
     Ok(())
 }
 
@@ -164,7 +199,41 @@ fn has_no_main_skill_when_the_main_socket_group_has_no_active_skill() -> TestRes
     let build = build_with_groups(1, |template| {
         vec![group(template, vec![support("Brutality")], |_| {})]
     })?;
-    assert_eq!(filters(&build)?.main_skill, None);
+    assert_eq!(main_name(&build)?, None);
+    Ok(())
+}
+
+#[test]
+fn a_disabled_main_group_still_gives_the_main_skill() -> TestResult {
+    let build = build_with_groups(2, |template| {
+        let gems = || vec![active("Cyclone"), support("Brutality")];
+        let mut other = gems();
+        other[0].name_spec = "Leap Slam".to_owned();
+        vec![
+            group(template, other, |group| group.enabled = false),
+            group(template, gems(), |group| group.enabled = false),
+        ]
+    })?;
+    assert_eq!(
+        filters(&build)?.skills,
+        [main_skill("Cyclone", &["Brutality Support"])]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_support_that_grants_the_main_active_skill_leaves_the_skill_gem_as_the_main_skill() -> TestResult
+{
+    let build = build_with_groups(1, |template| {
+        let gems = vec![support("Impending Doom"), active("Despair")];
+        vec![group(template, gems, |group| {
+            group.active_skill_gems = vec![0, 1];
+        })]
+    })?;
+    assert_eq!(
+        filters(&build)?.skills,
+        [main_skill("Despair", &["Impending Doom Support"])]
+    );
     Ok(())
 }
 
@@ -172,16 +241,13 @@ fn has_no_main_skill_when_the_main_socket_group_has_no_active_skill() -> TestRes
 fn clamps_out_of_range_main_socket_group_and_main_active_skill() -> TestResult {
     let groups = herald_and_movement_groups;
     let high = build_with_groups(6, |template| groups(template, 5))?;
-    assert_eq!(filters(&high)?.main_skill.as_deref(), Some("Cyclone"));
+    assert_eq!(main_name(&high)?.as_deref(), Some("Cyclone"));
     let low = build_with_groups(0, |template| groups(template, 5))?;
-    assert_eq!(filters(&low)?.main_skill.as_deref(), Some("Herald of Ash"));
+    assert_eq!(main_name(&low)?.as_deref(), Some("Herald of Ash"));
     let low_active = build_with_groups(2, |template| groups(template, 0))?;
-    assert_eq!(
-        filters(&low_active)?.main_skill.as_deref(),
-        Some("Flame Dash")
-    );
+    assert_eq!(main_name(&low_active)?.as_deref(), Some("Flame Dash"));
     let empty = build_with_groups(1, |_| Vec::new())?;
-    assert_eq!(filters(&empty)?.main_skill, None);
+    assert_eq!(main_name(&empty)?, None);
     Ok(())
 }
 
@@ -192,14 +258,12 @@ fn skips_gems_with_a_blank_name() -> TestResult {
         vec![group(template, gems, |_| {})]
     })?;
     let found = filters(&build)?;
-    assert_eq!(found.main_skill.as_deref(), Some("Cyclone"));
-    assert_eq!(found.skills, Vec::<String>::new());
-    assert_eq!(found.supports, Vec::<String>::new());
+    assert_eq!(found.skills, [main_skill("Cyclone", &[])]);
 
     let blank_main = build_with_groups(1, |template| {
         vec![group(template, vec![active("  ")], |_| {})]
     })?;
-    assert_eq!(filters(&blank_main)?.main_skill, None);
+    assert_eq!(main_name(&blank_main)?, None);
     Ok(())
 }
 
@@ -223,8 +287,7 @@ fn skips_the_groups_of_enemy_explosions() -> TestResult {
         ]
     })?;
     let found = filters(&build)?;
-    assert_eq!(found.skills, Vec::<String>::new());
-    assert_eq!(found.supports, Vec::<String>::new());
+    assert_eq!(found.skills, [main_skill("Cyclone", &[])]);
 
     let main_explode = build_with_groups(2, |template| {
         vec![
@@ -232,14 +295,14 @@ fn skips_the_groups_of_enemy_explosions() -> TestResult {
             explode(template),
         ]
     })?;
-    assert_eq!(filters(&main_explode)?.main_skill, None);
+    assert_eq!(main_name(&main_explode)?, None);
     Ok(())
 }
 
 #[test]
-fn lists_the_other_enabled_skills_and_supports_of_enabled_groups_once_in_build_order() -> TestResult
-{
-    let build = build_with_groups(1, |template| {
+fn lists_each_enabled_skill_once_with_the_supports_of_its_groups_and_the_main_skill_first()
+-> TestResult {
+    let build = build_with_groups(2, |template| {
         let granted = GemView {
             is_granted: true,
             ..active("Herald of Thunder")
@@ -248,18 +311,19 @@ fn lists_the_other_enabled_skills_and_supports_of_enabled_groups_once_in_build_o
             group(
                 template,
                 vec![
+                    active("Blood Rage"),
                     active("Cyclone"),
                     support("Brutality"),
-                    support("Melee Splash"),
                 ],
                 |_| {},
             ),
             group(
                 template,
                 vec![
-                    active("Blood Rage"),
                     active("Cyclone"),
                     support("Brutality"),
+                    support("Melee Splash"),
+                    disabled(support("Fortify")),
                 ],
                 |_| {},
             ),
@@ -276,17 +340,19 @@ fn lists_the_other_enabled_skills_and_supports_of_enabled_groups_once_in_build_o
             group(template, vec![disabled(support("Fortify"))], |_| {}),
         ]
     })?;
-    let found = filters(&build)?;
-    assert_eq!(found.skills, names(&["Blood Rage", "Herald of Thunder"]));
     assert_eq!(
-        found.supports,
-        names(&["Brutality Support", "Melee Splash Support"])
+        filters(&build)?.skills,
+        [
+            main_skill("Cyclone", &["Brutality Support", "Melee Splash Support"]),
+            skill("Blood Rage", &["Brutality Support"]),
+            skill("Herald of Thunder", &[]),
+        ]
     );
     Ok(())
 }
 
 #[test]
-fn keeps_the_poe2_support_gem_names() -> TestResult {
+fn keeps_the_poe2_support_gem_names_and_knows_the_spirit_skills() -> TestResult {
     let state = test_state();
     state.import_build(
         "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
@@ -296,128 +362,34 @@ fn keeps_the_poe2_support_gem_names() -> TestResult {
     )?;
     let mut build = state.build_view()?.ok_or("no build view")?;
     let template = build.skills.first().ok_or("no skill group")?.clone();
+    // The meta gem and the skill in it are in one group, but only the meta gem reserves Spirit.
+    let meta = GemView {
+        skill_id: Some("MirageArcher".to_owned()),
+        ..active("Projected Mirage")
+    };
     build.skills = vec![group(
         &template,
-        vec![active("Spark"), support("Brutality")],
+        vec![active("Ice Shot"), meta, support("Brutality")],
         |_| {},
     )];
     let tree = pob_fixtures::desktop_tree(Game::Poe2)?;
+    let reservation = pob_fixtures::complete_skill(json!({
+        "id": "MirageArcher", "name": "Projected Mirage", "is_support": false,
+        "skill_types": ["Meta", "HasReservation"], "levels": [], "stat_sets": [],
+    }));
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test", "bases": [], "gems": [],
+        "skills": [reservation],
+    })))?;
     assert_eq!(
-        SimilarBuildFilters::of(&build, Some(&tree)).supports,
-        names(&["Brutality"])
-    );
-    Ok(())
-}
-
-/// The test tree with `nodes` (`id`, kind, name) added to it.
-fn tree_with(nodes: &[(u32, &str, &str)]) -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
-    let mut raw = serde_json::to_value(tree()?)?;
-    let list = raw["nodes"].as_array_mut().ok_or("tree without nodes")?;
-    let template = list.last().ok_or("tree without nodes")?.clone();
-    for &(id, kind, name) in nodes {
-        let mut node = template.clone();
-        node["id"] = json!(id);
-        node["kind"] = json!(kind);
-        node["name"] = json!(name);
-        node["out_edges"] = Value::Array(Vec::new());
-        node["in_edges"] = Value::Array(Vec::new());
-        list.push(node);
-    }
-    Ok(serde_json::from_value(raw)?)
-}
-
-#[test]
-fn lists_the_allocated_keystones_of_the_tree() -> TestResult {
-    let tree = tree_with(&[
-        (20, "keystone", "Resolute Technique"),
-        (21, "keystone", "Elemental Overload"),
-        (22, "notable", "Heart of Oak"),
-    ])?;
-    let build = build_with(|build| build.allocated_nodes = vec![1, 21, 22])?;
-    assert_eq!(
-        SimilarBuildFilters::of(&build, Some(&tree)).keystones,
-        names(&["Elemental Overload"])
-    );
-    Ok(())
-}
-
-#[test]
-fn uses_timeless_jewel_keystone_names_and_includes_allocated_cluster_keystones() -> TestResult {
-    let tree = tree_with(&[
-        (30, "keystone", "Pain Attunement"),
-        (31, "keystone", "Zealot's Oath"),
-    ])?;
-    let cluster_tree = tree_with(&[
-        (65_536, "keystone", "Hollow Palm Technique"),
-        (65_537, "keystone", "Lone Messenger"),
-        (65_538, "notable", "Fettle"),
-    ])?;
-    let cluster_nodes = [65_536, 65_537, 65_538]
-        .into_iter()
-        .map(|id| {
-            let node = cluster_tree.node(id).ok_or("missing cluster node")?;
-            Ok(tree_node_view(&cluster_tree, node, (0.0, 0.0)))
-        })
-        .collect::<Result<Vec<_>, &str>>()?;
-    let build = build_with(|build| {
-        build.allocated_nodes = vec![30, 31, 65_536, 65_538];
-        build.cluster_graph.nodes = cluster_nodes;
-        build.tree_annotations.timeless_nodes = vec![TimelessNodeAnnotation {
-            node_id: 30,
-            original_name: "Pain Attunement".to_owned(),
-            display_name: "Divine Flesh".to_owned(),
-            stats: vec!["50% of Elemental Damage taken as Chaos Damage".to_owned()],
-            replaced: true,
-            jewel_name: "Glorious Vanity".to_owned(),
-        }];
-    })?;
-    assert_eq!(
-        SimilarBuildFilters::of(&build, Some(&tree)).keystones,
-        names(&["Divine Flesh", "Zealot's Oath", "Hollow Palm Technique"])
-    );
-    // Without game data there is no tree, so only the cluster jewels give keystones.
-    assert_eq!(
-        SimilarBuildFilters::of(&build, None).keystones,
-        names(&["Hollow Palm Technique"])
-    );
-    Ok(())
-}
-
-#[test]
-fn lists_the_equipped_uniques_once_and_the_socketed_unique_jewels() -> TestResult {
-    let build = build_with(|build| {
-        let template = build.items[0].clone();
-        let equipped = |id, slot: &str, raw: &str| crate::views::items::ItemView {
-            id,
-            slot: slot.to_owned(),
-            raw: raw.to_owned(),
-            ..template.clone()
-        };
-        build.items = vec![
-            equipped(1, "Ring 1", "Rarity: UNIQUE\nVentor's Gamble\nGold Ring"),
-            equipped(2, "Ring 2", "Rarity: UNIQUE\nVentor's Gamble\nGold Ring"),
-            equipped(4, "Body Armour", "Rarity: RARE\nDoom Shell\nAstral Plate"),
-            equipped(5, "Flask 1", "Rarity: UNIQUE\nBottled Faith\nSulphur Flask"),
-        ];
-        let jewel = |id, raw: &str| JewelItemView {
-            id,
-            title: String::new(),
-            raw: raw.to_owned(),
-        };
-        build.jewel_items = vec![
-            jewel(7, "Rarity: UNIQUE\nWatcher's Eye\nPrismatic Jewel"),
-            jewel(8, "Rarity: UNIQUE\nForbidden Flame\nCrimson Jewel"),
-        ];
-        build.jewel_sockets = vec![TreeJewelSocketView {
-            node_id: 8,
-            node_name: "Jewel Socket".to_owned(),
-            item_id: Some(7),
-            item_title: Some("Watcher's Eye".to_owned()),
-        }];
-    })?;
-    assert_eq!(
-        filters(&build)?.uniques,
-        names(&["Ventor's Gamble", "Bottled Faith", "Watcher's Eye"])
+        SimilarBuildFilters::of(&build, Some((&data, &tree))).skills,
+        [
+            main_skill("Ice Shot", &["Brutality"]),
+            SkillFilter {
+                is_spirit: true,
+                ..skill("Projected Mirage", &["Brutality"])
+            },
+        ]
     );
     Ok(())
 }
@@ -425,9 +397,15 @@ fn lists_the_equipped_uniques_once_and_the_socketed_unique_jewels() -> TestResul
 fn selected() -> SimilarBuildFilters {
     SimilarBuildFilters {
         classes: names(&["Juggernaut"]),
-        main_skill: Some("Cyclone".to_owned()),
-        skills: names(&["Blood Rage"]),
-        supports: names(&["Brutality Support"]),
+        skills: vec![
+            main_skill("Cyclone", &["Brutality Support"]),
+            skill("Leap Slam", &["Faster Attacks Support"]),
+            skill("Blood Rage", &[]),
+            SkillFilter {
+                is_spirit: true,
+                ..skill("Archmage", &["Clarity I"])
+            },
+        ],
         keystones: names(&["Resolute Technique"]),
         uniques: names(&["Ventor's Gamble"]),
     }
@@ -439,35 +417,35 @@ fn default_selection_selects_only_the_class_and_the_main_skill() {
         selected().default_selection(),
         SimilarBuildFilters {
             classes: names(&["Juggernaut"]),
-            main_skill: Some("Cyclone".to_owned()),
+            skills: vec![main_skill("Cyclone", &[])],
             ..SimilarBuildFilters::default()
         }
     );
 }
 
 #[test]
-fn search_puts_the_main_skill_skills_and_supports_in_the_skills_parameter() {
+fn search_links_each_support_to_its_skill_and_finds_other_skills_in_any_role() {
+    let linked = |skill: &str, is_spirit, support: &str| LinkedSupports {
+        skill: skill.to_owned(),
+        is_spirit,
+        supports: names(&[support]),
+    };
     assert_eq!(
         selected().search(Game::Poe1, "settlers"),
         PoeNinjaSearch {
             game: Game::Poe1,
             league: "settlers".to_owned(),
             classes: names(&["Juggernaut"]),
-            skills: names(&["Cyclone", "Blood Rage", "Brutality Support"]),
+            skills: names(&["Cyclone", "Leap Slam"]),
+            spirit_gems: names(&["Archmage"]),
+            any_gems: names(&["Blood Rage"]),
+            linked_supports: vec![
+                linked("Cyclone", false, "Brutality Support"),
+                linked("Leap Slam", false, "Faster Attacks Support"),
+                linked("Archmage", true, "Clarity I"),
+            ],
             keystones: names(&["Resolute Technique"]),
             items: names(&["Ventor's Gamble"]),
         }
-    );
-}
-
-#[test]
-fn search_has_no_skill_when_no_main_skill_is_selected() {
-    let selection = SimilarBuildFilters {
-        main_skill: None,
-        ..selected().default_selection()
-    };
-    assert_eq!(
-        selection.search(Game::Poe2, "vaal").skills,
-        Vec::<String>::new()
     );
 }

@@ -6,8 +6,7 @@ use pob_core::compare::item_identity;
 const SUPPORT_SUFFIX: &str = " Support";
 
 /// The in-game name of a support gem, which poe.ninja uses. `PoE` 1 support gems end with
-/// " Support" in game, but `name_spec` drops it. Assumption, not checked on poe.ninja: `PoE` 2
-/// support gems have no suffix.
+/// " Support" in game, but `name_spec` drops it. `PoE` 2 support gems have no suffix.
 pub(super) fn support_name(game: Game, name_spec: &str) -> String {
     if game == Game::Poe2 || name_spec.ends_with(SUPPORT_SUFFIX) {
         return name_spec.to_owned();

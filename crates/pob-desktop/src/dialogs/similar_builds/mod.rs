@@ -10,7 +10,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_session::BuildView;
-use pob_session::poe_ninja::{BuildLeague, FilterGroup, SimilarBuildFilters};
+use pob_session::poe_ninja::{BuildLeague, FilterGroup, SimilarBuildFilters, SkillFilter};
 use rubigo::{
     Button, Checkbox, Modal, Scrollbar, Select, SelectEntry, SelectEvent, TextInput, Theme,
 };
@@ -30,6 +30,15 @@ pub enum SimilarBuildsEvent {
 
 /// The widest the league drop-down grows.
 const LEAGUE_SELECT_MAX_WIDTH: f32 = 320.;
+
+/// The width of a column of filters. Three columns fit in the dialog.
+const COLUMN_WIDTH: f32 = 196.;
+
+/// The width of a column of skill gems. Two columns fit in the dialog, because gem names are long.
+const SKILL_COLUMN_WIDTH: f32 = 308.;
+
+/// The space before the support gems of a skill gem.
+const SUPPORT_INDENT: f32 = 20.;
 
 /// The dialog that makes a poe.ninja link to builds like the active build.
 pub struct SimilarBuildsModal {
@@ -233,19 +242,45 @@ impl SimilarBuildsModal {
             .update(cx, |input, cx| input.set_text(text, cx));
     }
 
-    fn set_checked(
+    /// Changes the checked filters with `change`, which also gets the filters of the build.
+    fn change_selection(
         &mut self,
-        (group, name): (FilterGroup, &str),
-        checked: bool,
+        change: impl FnOnce(&mut SimilarBuildFilters, &SimilarBuildFilters),
         cx: &mut Context<Self>,
     ) {
         let Some(candidates) = &self.candidates else {
             return;
         };
-        self.selection
-            .set_checked(candidates, (group, name), checked);
+        change(&mut self.selection, candidates);
         self.refresh_link(cx);
         cx.notify();
+    }
+
+    /// The checkbox `name` with the ID `id`. A click runs `set` with the new state. The ID has the
+    /// kind of the filter, because an item, a keystone, and a skill can have the same name.
+    fn render_check(
+        (id, name): (String, &str),
+        checked: bool,
+        set: impl Fn(&mut SimilarBuildFilters, &SimilarBuildFilters, bool) + 'static,
+        cx: &Context<Self>,
+    ) -> Div {
+        let selector = format!("similar-builds-check-{id}");
+        let entity = cx.entity().downgrade();
+        div().debug_selector(move || selector).child(
+            Checkbox::new(
+                SharedString::from(format!("similar-builds-{id}")),
+                name.to_owned(),
+                checked,
+            )
+            .on_change(move |&checked, _, cx| {
+                let _ = entity.update(cx, |this, cx| {
+                    this.change_selection(
+                        |selection, candidates| set(selection, candidates, checked),
+                        cx,
+                    );
+                });
+            }),
+        )
     }
 
     fn render_group(
@@ -254,43 +289,92 @@ impl SimilarBuildsModal {
         group: FilterGroup,
         cx: &Context<Self>,
     ) -> Div {
-        let theme = Theme::get(cx);
         let selected = self.selection.names(group);
         let checks = candidates.names(group).iter().map(|name| {
-            let checked = selected.contains(name);
-            let selector = format!("similar-builds-check-{name}");
             let target = name.clone();
-            let entity = cx.entity().downgrade();
-            div()
-                .debug_selector(move || selector.clone())
-                .child(
-                    Checkbox::new(
-                        SharedString::from(format!("similar-builds-{group:?}-{name}")),
-                        name.clone(),
-                        checked,
-                    )
-                    .on_change(move |&checked, _, cx| {
-                        let _ = entity.update(cx, |this, cx| {
-                            this.set_checked((group, &target), checked, cx);
-                        });
-                    }),
-                )
-                .into_any_element()
+            Self::render_check(
+                (format!("{group:?}-{name}"), name),
+                selected.contains(name),
+                move |selection, candidates, checked| {
+                    selection.set_checked(candidates, (group, &target), checked);
+                },
+                cx,
+            )
         });
+        column(cx)
+            .child(group_title(group.title(), cx))
+            .children(checks)
+    }
+
+    /// The checkbox of a skill gem, with its support gems below it.
+    fn render_skill(&self, skill: &SkillFilter, cx: &Context<Self>) -> Div {
+        let theme = Theme::get(cx);
+        let target = skill.name.clone();
+        let checked = self.selection.skill(&skill.name).is_some();
+        let supports = skill.supports.iter().map(|support| {
+            let target = (skill.name.clone(), support.clone());
+            Self::render_check(
+                (
+                    format!("support-{}/{support}", skill.name),
+                    support.strip_suffix(" Support").unwrap_or(support),
+                ),
+                self.selection.has_support(&skill.name, support),
+                move |selection, candidates, checked| {
+                    let (skill, support) = &target;
+                    selection.set_support_checked(candidates, (skill, support), checked);
+                },
+                cx,
+            )
+        });
+        column(cx)
+            .w(px(SKILL_COLUMN_WIDTH))
+            .child(Self::render_check(
+                (format!("skill-{}", skill.name), &skill.name),
+                checked,
+                move |selection, candidates, checked| {
+                    selection.set_skill_checked(candidates, &target, checked);
+                },
+                cx,
+            ))
+            .when(!skill.supports.is_empty(), |block| {
+                block.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_start()
+                        .gap(theme.space.xs)
+                        .pl(px(SUPPORT_INDENT))
+                        .children(supports),
+                )
+            })
+    }
+
+    /// The main skill and the skill gems with support gems, each in a block, then the other skill
+    /// gems in one column.
+    fn render_skills(&self, candidates: &SimilarBuildFilters, cx: &Context<Self>) -> Div {
+        let theme = Theme::get(cx);
+        let (linked, single): (Vec<_>, Vec<_>) = candidates
+            .skills
+            .iter()
+            .partition(|skill| skill.is_main || !skill.supports.is_empty());
+        let single = single.into_iter().map(|skill| self.render_skill(skill, cx));
+        let single =
+            (single.len() > 0).then(|| column(cx).w(px(SKILL_COLUMN_WIDTH)).children(single));
         div()
             .flex()
             .flex_col()
-            .items_start()
             .gap(theme.space.xs)
-            .w(px(196.))
+            .w_full()
+            .child(group_title("Skills and their supports", cx))
             .child(
                 div()
-                    .text_size(theme.text.compact)
-                    .font_weight(theme.text.section_weight)
-                    .text_color(theme.colors.text_muted)
-                    .child(group.title()),
+                    .flex()
+                    .flex_wrap()
+                    .items_start()
+                    .gap(theme.space.md)
+                    .children(linked.into_iter().map(|skill| self.render_skill(skill, cx)))
+                    .children(single),
             )
-            .children(checks)
     }
 
     /// The checkbox groups of the build. Groups without a filter do not show. Only this area
@@ -318,13 +402,35 @@ impl SimilarBuildsModal {
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.filter_scroll)
-                    .children(groups),
+                    .children(groups)
+                    .when(!candidates.skills.is_empty(), |filters| {
+                        filters.child(self.render_skills(candidates, cx))
+                    }),
             )
             .child(
                 Scrollbar::vertical("similar-builds-filters-scrollbar", &self.filter_scroll)
                     .overlay(),
             )
     }
+}
+
+/// A column of checkboxes.
+fn column(cx: &Context<SimilarBuildsModal>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(Theme::get(cx).space.xs)
+        .w(px(COLUMN_WIDTH))
+}
+
+fn group_title(title: &'static str, cx: &Context<SimilarBuildsModal>) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .text_size(theme.text.compact)
+        .font_weight(theme.text.section_weight)
+        .text_color(theme.colors.text_muted)
+        .child(title)
 }
 
 impl Render for SimilarBuildsModal {

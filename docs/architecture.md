@@ -98,11 +98,13 @@ flowchart TD
   `windows::init` in `Sites`; the tests pass one without the network.
 - **Similar builds on poe.ninja** (`pob-desktop/src/dialogs/similar_builds`, on
   `pob_session::poe_ninja`): a link to the poe.ninja builds search for builds like the active
-  build. The league drop-down lists the public `buildLeagues` of
-  `https://poe.ninja/<poe1|poe2>/api/data/index-state` in the order of poe.ninja, and each dialog
-  starts with the first, the current league. `pob_session::poe_ninja::PoeNinjaHttps` gets the list
-  with the HTTPS transport of build downloads, the User-Agent of the app, and nothing about the
-  user or the build. One app state fetches the list of each game once and shares it; after a
+  build. The dialog shows the support gems below their skill gem, and the link has one
+  `linkedgems-<skill>` parameter for each skill with checked support gems. The league drop-down
+  lists the public `buildLeagues` of `https://poe.ninja/<poe1|poe2>/api/data/index-state` in the
+  order of poe.ninja, and each dialog starts with the first, the current league.
+  `pob_session::poe_ninja::PoeNinjaHttps` gets the list with the HTTPS transport of build downloads,
+  the User-Agent of the app, and nothing about the user or the build. One app state fetches the list
+  of each game once and shares it; after a
   failure, the next dialog fetches again, and the drop-down has only Standard. The app
   passes the source to `windows::init` in `Sites`; the tests pass one without the network.
 - **Item prices of poe.ninja** (`pob_session::poe_ninja::prices`): the price of an item, its change
