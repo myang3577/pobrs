@@ -256,7 +256,8 @@ impl SimilarBuildsModal {
         cx.notify();
     }
 
-    /// The checkbox `name` with the ID `id`. A click runs `set` with the new state.
+    /// The checkbox `name` with the ID `id`. A click runs `set` with the new state. The ID has the
+    /// kind of the filter, because an item, a keystone, and a skill can have the same name.
     fn render_check(
         (id, name): (String, &str),
         checked: bool,
@@ -292,7 +293,7 @@ impl SimilarBuildsModal {
         let checks = candidates.names(group).iter().map(|name| {
             let target = name.clone();
             Self::render_check(
-                (name.clone(), name),
+                (format!("{group:?}-{name}"), name),
                 selected.contains(name),
                 move |selection, candidates, checked| {
                     selection.set_checked(candidates, (group, &target), checked);
@@ -314,7 +315,7 @@ impl SimilarBuildsModal {
             let target = (skill.name.clone(), support.clone());
             Self::render_check(
                 (
-                    format!("{}/{support}", skill.name),
+                    format!("support-{}/{support}", skill.name),
                     support.strip_suffix(" Support").unwrap_or(support),
                 ),
                 self.selection.has_support(&skill.name, support),
@@ -328,7 +329,7 @@ impl SimilarBuildsModal {
         column(cx)
             .w(px(SKILL_COLUMN_WIDTH))
             .child(Self::render_check(
-                (skill.name.clone(), &skill.name),
+                (format!("skill-{}", skill.name), &skill.name),
                 checked,
                 move |selection, candidates, checked| {
                     selection.set_skill_checked(candidates, &target, checked);

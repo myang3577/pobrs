@@ -167,14 +167,19 @@ fn gem_name(gem: &GemView) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// The main skill gem. When a support gem grants the main active skill, it is the first enabled
+/// skill gem of the group.
 fn main_skill_name(build: &BuildView) -> Option<String> {
     let group = build.skills.get(build.main_group_index()?)?;
     if is_explode(group) {
         return None;
     }
     let active = one_based_index(group.main_active_skill, group.active_skill_gems.len());
-    let gem_index = group.active_skill_gems.get(active)?;
-    gem_name(group.gems.get(*gem_index)?)
+    let main = group.gems.get(*group.active_skill_gems.get(active)?)?;
+    std::iter::once(main)
+        .chain(group.gems.iter().filter(|gem| gem.enabled))
+        .find(|gem| !gem.is_support)
+        .and_then(gem_name)
 }
 
 /// Whether the skill of `gem` has a reservation. In `PoE` 2, only Spirit is reserved.
@@ -189,13 +194,15 @@ fn has_reservation(gem: &GemView, data: Option<&GameDataBundle>) -> bool {
         })
 }
 
-/// The skill gems of the enabled groups that are not explosions, each once, with the support gems
-/// of all its groups. The main skill is first, and the others are in build order.
+/// The skill gems of the groups that are not explosions, each once, with the support gems of all
+/// its groups. The main skill is first, and the others are in build order. The main group counts
+/// also when it is disabled, as in the calculation.
 fn skill_filters(build: &BuildView, data: Option<&GameDataBundle>) -> Vec<SkillFilter> {
     let main_skill = main_skill_name(build);
     let mut skills: Vec<SkillFilter> = Vec::new();
-    for group in &build.skills {
-        if !group.enabled || is_explode(group) {
+    for (index, group) in build.skills.iter().enumerate() {
+        let is_used = group.enabled || build.main_group_index() == Some(index);
+        if !is_used || is_explode(group) {
             continue;
         }
         let (supports, actives): (Vec<_>, Vec<_>) = group

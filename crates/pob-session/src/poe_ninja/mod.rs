@@ -21,6 +21,8 @@ mod builds_url_tests;
 #[cfg(test)]
 mod filter_groups_tests;
 #[cfg(test)]
+mod keystone_and_unique_tests;
+#[cfg(test)]
 mod leagues_tests;
 #[cfg(test)]
 mod names_tests;

@@ -94,10 +94,20 @@ fn open_with_build<'a>(
     ninja: &Arc<FakeNinja>,
     cx: &'a mut TestAppContext,
 ) -> Option<DialogShell<'a>> {
+    open_with_xml(label, BUILD_XML, ninja, cx)
+}
+
+/// [`open_with_build`] with the build `xml`.
+fn open_with_xml<'a>(
+    label: &str,
+    xml: &str,
+    ninja: &Arc<FakeNinja>,
+    cx: &'a mut TestAppContext,
+) -> Option<DialogShell<'a>> {
     let fixture = new_fixture(label)?;
     let data_dir = write_both_games(&fixture);
     let (app, session, visual) = open_shell_with(&fixture, data_dir, sites(ninja), cx);
-    import(&session, BUILD_XML, visual);
+    import(&session, xml, visual);
     let modal = open_dialog(&app, visual)?;
     Some(DialogShell {
         _fixture: fixture,
@@ -175,10 +185,10 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
 
     // The groups without a filter do not show.
     for selector in [
-        "similar-builds-check-Juggernaut",
-        "similar-builds-check-Cleave",
-        "similar-builds-check-Cleave/Brutality Support",
-        "similar-builds-check-Leap Slam/Brutality Support",
+        "similar-builds-check-Classes-Juggernaut",
+        "similar-builds-check-skill-Cleave",
+        "similar-builds-check-support-Cleave/Brutality Support",
+        "similar-builds-check-support-Leap Slam/Brutality Support",
     ] {
         assert!(visual.debug_bounds(selector).is_some(), "{selector} shows");
     }
@@ -189,8 +199,11 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
     );
 
     // A support belongs to one skill, and checks it.
-    click("similar-builds-check-Cleave/Brutality Support", visual);
-    click("similar-builds-check-Juggernaut", visual);
+    click(
+        "similar-builds-check-support-Cleave/Brutality Support",
+        visual,
+    );
+    click("similar-builds-check-Classes-Juggernaut", visual);
     let expected = "https://poe.ninja/poe1/builds/covens?skills=Cleave\
         &linkedgems-Cleave=Brutality%20Support";
     assert_eq!(url(&modal, visual).as_deref(), Some(expected));
@@ -204,6 +217,33 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
     assert_eq!(
         modal.read_with(visual, |modal, _| modal.error().map(str::to_owned)),
         None
+    );
+}
+
+#[gpui::test]
+fn an_item_and_a_skill_with_the_same_name_have_separate_checkboxes(cx: &mut TestAppContext) {
+    let ninja = Arc::new(FakeNinja::default());
+    let item = "</Skills><Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nCleave\nIron Ring\
+        </Item><ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items>";
+    let xml = BUILD_XML.replace("</Skills>", item);
+    let Some(DialogShell {
+        _fixture,
+        modal,
+        visual,
+        ..
+    }) = open_with_xml("similar_builds_names", &xml, &ninja, cx)
+    else {
+        return;
+    };
+    click("similar-builds-check-Uniques-Cleave", visual);
+    assert_eq!(
+        url(&modal, visual).as_deref(),
+        Some("https://poe.ninja/poe1/builds/covens?class=Juggernaut&items=Cleave")
+    );
+    click("similar-builds-check-skill-Cleave", visual);
+    assert_eq!(
+        url(&modal, visual).as_deref(),
+        Some("https://poe.ninja/poe1/builds/covens?class=Juggernaut&allskills=Cleave&items=Cleave")
     );
 }
 
@@ -341,12 +381,12 @@ fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
     );
     assert!(
         second
-            .debug_bounds("similar-builds-check-Marauder")
+            .debug_bounds("similar-builds-check-Classes-Marauder")
             .is_some()
     );
     assert!(
         second
-            .debug_bounds("similar-builds-check-Juggernaut")
+            .debug_bounds("similar-builds-check-Classes-Juggernaut")
             .is_none()
     );
     choose_league(&modal, 2, second);
