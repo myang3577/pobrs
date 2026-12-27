@@ -58,13 +58,16 @@ fn sites(ninja: &Arc<FakeNinja>) -> Sites {
     }
 }
 
-/// A Juggernaut with one Cleave group that has a support gem. The test game data has no gems, so
-/// no gem grants a main skill and Cleave is one of the other skills.
+/// A Juggernaut with a Cleave group and a Leap Slam group that have the same support gem. The test
+/// game data has no gems, so no gem grants a main skill.
 const BUILD_XML: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"90\" className=\"Marauder\" \
     ascendClassName=\"Juggernaut\" mainSocketGroup=\"1\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" ascendClassId=\"1\" nodes=\"\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
     <Gem nameSpec=\"Cleave\" level=\"20\" enabled=\"true\" count=\"1\"/>\
+    <Gem nameSpec=\"Brutality Support\" level=\"20\" enabled=\"true\" count=\"1\"/>\
+    </Skill><Skill enabled=\"true\">\
+    <Gem nameSpec=\"Leap Slam\" level=\"20\" enabled=\"true\" count=\"1\"/>\
     <Gem nameSpec=\"Brutality Support\" level=\"20\" enabled=\"true\" count=\"1\"/>\
     </Skill></SkillSet></Skills></PathOfBuilding>";
 
@@ -174,20 +177,22 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
     for selector in [
         "similar-builds-check-Juggernaut",
         "similar-builds-check-Cleave",
-        "similar-builds-check-Brutality Support",
+        "similar-builds-check-Cleave/Brutality Support",
+        "similar-builds-check-Leap Slam/Brutality Support",
     ] {
         assert!(visual.debug_bounds(selector).is_some(), "{selector} shows");
     }
     assert_eq!(
         url(&modal, visual).as_deref(),
-        Some("https://poe.ninja/builds/covens?class=Juggernaut"),
+        Some("https://poe.ninja/poe1/builds/covens?class=Juggernaut"),
         "the current league and the class are chosen"
     );
 
-    click("similar-builds-check-Brutality Support", visual);
-    click("similar-builds-check-Cleave", visual);
+    // A support belongs to one skill, and checks it.
+    click("similar-builds-check-Cleave/Brutality Support", visual);
     click("similar-builds-check-Juggernaut", visual);
-    let expected = "https://poe.ninja/builds/covens?skills=Cleave,Brutality%20Support";
+    let expected = "https://poe.ninja/poe1/builds/covens?skills=Cleave\
+        &linkedgems-Cleave=Brutality%20Support";
     assert_eq!(url(&modal, visual).as_deref(), Some(expected));
 
     click("similar-builds-copy", visual);
@@ -222,7 +227,7 @@ fn a_chosen_league_makes_the_link_and_each_dialog_starts_with_the_current_league
     assert_eq!(league(&modal, visual).as_deref(), Some("covenshc"));
     assert_eq!(
         url(&modal, visual).as_deref(),
-        Some("https://poe.ninja/builds/covenshc?class=Juggernaut")
+        Some("https://poe.ninja/poe1/builds/covenshc?class=Juggernaut")
     );
     app.update(visual, DesktopApp::close_shell_dialog);
     visual.run_until_parked();
@@ -263,7 +268,7 @@ fn a_failed_league_list_shows_the_error_and_only_standard(cx: &mut TestAppContex
     assert_eq!(league(&modal, visual).as_deref(), Some("standard"));
     assert_eq!(
         url(&modal, visual).as_deref(),
-        Some("https://poe.ninja/builds/standard?class=Juggernaut")
+        Some("https://poe.ninja/poe1/builds/standard?class=Juggernaut")
     );
     app.update(visual, DesktopApp::close_shell_dialog);
     visual.run_until_parked();
@@ -347,7 +352,7 @@ fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
     choose_league(&modal, 2, second);
     assert_eq!(
         url(&modal, second).as_deref(),
-        Some("https://poe.ninja/builds/standard?class=Marauder")
+        Some("https://poe.ninja/poe1/builds/standard?class=Marauder")
     );
 
     let first = &mut VisualTestContext::from_window(first_window, cx);
@@ -356,7 +361,7 @@ fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
     };
     assert_eq!(
         url(&modal, first).as_deref(),
-        Some("https://poe.ninja/builds/covens?class=Juggernaut"),
+        Some("https://poe.ninja/poe1/builds/covens?class=Juggernaut"),
         "each dialog starts with the current league"
     );
     assert_eq!(ninja.fetches(), 1, "all windows share the league list");

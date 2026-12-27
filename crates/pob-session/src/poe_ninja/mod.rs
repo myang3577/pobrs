@@ -8,13 +8,13 @@ mod names;
 pub mod prices;
 mod similar_filters;
 
-pub use builds_url::{PoeNinjaSearch, PoeNinjaUrlError};
+pub use builds_url::{LinkedSupports, PoeNinjaSearch, PoeNinjaUrlError};
 pub use filter_groups::FilterGroup;
 pub use leagues::{
     BuildLeague, BuildLeagueSource, BuildLeaguesError, PoeNinjaHttps, index_state_url,
     parse_build_leagues,
 };
-pub use similar_filters::SimilarBuildFilters;
+pub use similar_filters::{SimilarBuildFilters, SkillFilter};
 
 #[cfg(test)]
 mod builds_url_tests;

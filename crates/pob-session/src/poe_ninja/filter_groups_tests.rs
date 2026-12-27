@@ -1,24 +1,31 @@
 //! Tests for the filter groups of a search for similar builds.
 
+use super::similar_filters_tests::{main_skill, names, skill};
 use super::{FilterGroup, SimilarBuildFilters};
-
-fn names(names: &[&str]) -> Vec<String> {
-    names.iter().map(|&name| name.to_owned()).collect()
-}
 
 fn candidates() -> SimilarBuildFilters {
     SimilarBuildFilters {
         classes: names(&["Juggernaut"]),
-        main_skill: Some("Cleave".to_owned()),
-        skills: names(&["Blood Rage", "Leap Slam"]),
-        supports: names(&[
-            "Brutality Support",
-            "Melee Physical Damage Support",
-            "Fortify Support",
-        ]),
+        skills: vec![
+            main_skill("Cleave", &["Brutality Support", "Fortify Support"]),
+            skill("Leap Slam", &["Faster Attacks Support", "Fortify Support"]),
+            skill("Blood Rage", &[]),
+        ],
         keystones: Vec::new(),
-        uniques: names(&["Kaom's Heart"]),
+        uniques: names(&["Kaom's Heart", "Headhunter"]),
     }
+}
+
+/// The checked skills with their checked supports.
+fn checked(selection: &SimilarBuildFilters) -> Vec<(&str, Vec<&str>)> {
+    selection
+        .skills
+        .iter()
+        .map(|skill| {
+            let supports = skill.supports.iter().map(String::as_str).collect();
+            (skill.name.as_str(), supports)
+        })
+        .collect()
 }
 
 #[test]
@@ -32,20 +39,9 @@ fn groups_show_in_dialog_order_with_their_names() {
         groups,
         [
             ("Class/Ascendancy", 1),
-            ("Main skill", 1),
-            ("Other skills", 2),
-            ("Supports", 3),
             ("Keystones", 0),
-            ("Unique items", 1),
+            ("Unique items", 2)
         ]
-    );
-    let without_main = SimilarBuildFilters {
-        main_skill: None,
-        ..filters
-    };
-    assert_eq!(
-        without_main.names(FilterGroup::MainSkill),
-        [] as [String; 0]
     );
 }
 
@@ -53,37 +49,54 @@ fn groups_show_in_dialog_order_with_their_names() {
 fn checking_a_name_keeps_the_order_of_the_candidates() {
     let candidates = candidates();
     let mut selection = candidates.default_selection();
-    selection.set_checked(
-        &candidates,
-        (FilterGroup::Supports, "Fortify Support"),
-        true,
-    );
-    selection.set_checked(
-        &candidates,
-        (FilterGroup::Supports, "Brutality Support"),
-        true,
-    );
-    assert_eq!(
-        selection.supports,
-        names(&["Brutality Support", "Fortify Support"])
-    );
+    let uniques = FilterGroup::Uniques;
+    selection.set_checked(&candidates, (uniques, "Headhunter"), true);
+    selection.set_checked(&candidates, (uniques, "Kaom's Heart"), true);
+    assert_eq!(selection.uniques, names(&["Kaom's Heart", "Headhunter"]));
 
-    selection.set_checked(
-        &candidates,
-        (FilterGroup::Supports, "Brutality Support"),
-        false,
-    );
+    selection.set_checked(&candidates, (uniques, "Kaom's Heart"), false);
     selection.set_checked(&candidates, (FilterGroup::Classes, "Juggernaut"), false);
-    assert_eq!(selection.supports, names(&["Fortify Support"]));
+    assert_eq!(selection.uniques, names(&["Headhunter"]));
     assert_eq!(selection.classes, Vec::<String>::new());
 }
 
 #[test]
-fn the_main_skill_is_checked_or_not() {
+fn a_support_is_checked_only_for_its_skill_and_checks_the_skill() {
     let candidates = candidates();
     let mut selection = candidates.default_selection();
-    selection.set_checked(&candidates, (FilterGroup::MainSkill, "Cleave"), false);
-    assert_eq!(selection.main_skill, None);
-    selection.set_checked(&candidates, (FilterGroup::MainSkill, "Cleave"), true);
-    assert_eq!(selection.main_skill.as_deref(), Some("Cleave"));
+    selection.set_support_checked(&candidates, ("Leap Slam", "Fortify Support"), true);
+    assert_eq!(
+        checked(&selection),
+        [("Cleave", vec![]), ("Leap Slam", vec!["Fortify Support"])]
+    );
+    assert!(selection.has_support("Leap Slam", "Fortify Support"));
+    assert!(!selection.has_support("Cleave", "Fortify Support"));
+
+    selection.set_support_checked(&candidates, ("Leap Slam", "Faster Attacks Support"), true);
+    selection.set_support_checked(&candidates, ("Leap Slam", "Fortify Support"), false);
+    assert_eq!(
+        checked(&selection),
+        [
+            ("Cleave", vec![]),
+            ("Leap Slam", vec!["Faster Attacks Support"])
+        ]
+    );
+}
+
+#[test]
+fn an_unchecked_skill_has_no_checked_supports() {
+    let candidates = candidates();
+    let mut selection = candidates.default_selection();
+    selection.set_support_checked(&candidates, ("Cleave", "Brutality Support"), true);
+    selection.set_skill_checked(&candidates, "Blood Rage", true);
+    selection.set_skill_checked(&candidates, "Cleave", false);
+    assert_eq!(checked(&selection), [("Blood Rage", vec![])]);
+
+    selection.set_support_checked(&candidates, ("Cleave", "Brutality Support"), false);
+    assert_eq!(checked(&selection), [("Blood Rage", vec![])]);
+    selection.set_skill_checked(&candidates, "Cleave", true);
+    assert_eq!(
+        checked(&selection),
+        [("Cleave", vec![]), ("Blood Rage", vec![])]
+    );
 }
