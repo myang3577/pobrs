@@ -30,6 +30,8 @@ struct RecordingInput {
     clipboard: RefCell<Option<ClipboardItem>>,
     /// The number of writes that the system refuses, as when another app has the clipboard.
     refused_writes: Cell<u32>,
+    /// The number of reads that the system refuses.
+    refused_reads: Cell<u32>,
 }
 
 impl GameInput for RecordingInput {
@@ -60,7 +62,14 @@ impl GameInput for RecordingInput {
     }
 
     fn read_clipboard(&self, _: &App) -> Option<ClipboardItem> {
-        self.clipboard.borrow().clone()
+        let empty = || ClipboardItem::new_string(String::new());
+        match self.refused_reads.get() {
+            0 => Some(self.clipboard.borrow().clone().unwrap_or_else(empty)),
+            left => {
+                self.refused_reads.set(left - 1);
+                None
+            }
+        }
     }
 
     fn write_clipboard(&self, item: ClipboardItem, _: &App) {
@@ -104,6 +113,7 @@ impl TestOverlay {
             sent: RefCell::default(),
             clipboard: RefCell::default(),
             refused_writes: Cell::default(),
+            refused_reads: Cell::default(),
         });
         let (sender, presses) = async_channel::unbounded();
         cx.update(|cx| start_with(sessions.clone(), input.clone(), presses, cx));
@@ -194,10 +204,12 @@ fn a_clipboard_that_refuses_the_text_sends_nothing(cx: &mut TestAppContext) {
     let input = &overlay.input;
     input.copy("password");
     overlay.focus(Some(Game::Poe1), cx);
-    input.refused_writes.set(1);
-    overlay.press("F5", cx);
-    assert_eq!(overlay.sent(), [[]; 0]);
-    assert_eq!(input.clipboard_text().as_deref(), Some("password"));
+    for refused in [&input.refused_writes, &input.refused_reads] {
+        refused.set(1);
+        overlay.press("F5", cx);
+        assert_eq!(overlay.sent(), [[]; 0]);
+        assert_eq!(input.clipboard_text().as_deref(), Some("password"));
+    }
     overlay.press("F5", cx);
     assert_eq!(overlay.sent(), [CHAT_COMMAND]);
 }
