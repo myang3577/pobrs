@@ -91,6 +91,7 @@ mod tests {
                 currency: "divine".to_owned(),
                 kind: "~price".to_owned(),
             }),
+            listed_at: None,
             whisper: None,
             seller: String::new(),
             weight: 0.0,

@@ -1,0 +1,263 @@
+//! The card of the overlay: a small window over the game, near the cursor. The game keeps the
+//! keyboard until the user moves the mouse into the card or clicks it.
+
+mod messages;
+mod place;
+mod view;
+
+use std::time::Duration;
+
+use gpui::{
+    AppContext, Context, Pixels, Point, Size, WindowBackgroundAppearance, WindowBounds,
+    WindowHandle, WindowKind, WindowOptions, px, size,
+};
+use rubigo::zoom;
+
+use super::Overlay;
+use super::price::PricedItem;
+use place::CardPlace;
+use view::CardView;
+
+/// The largest width of a card.
+const CARD_WIDTH: Pixels = px(400.);
+
+/// The time that a notice stays.
+pub(super) const NOTICE_TIME: Duration = Duration::from_secs(3);
+
+/// What a card shows.
+pub(super) enum CardContent {
+    /// A short text. It goes away, and it takes no key of the game.
+    Notice(&'static str),
+    /// The price of an item.
+    Price(Box<PricedItem>),
+    /// The system does not let the app send keys.
+    Permission,
+}
+
+/// How a card behaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardKind {
+    /// It goes away, and it takes no key and no keyboard of the game.
+    Notice,
+    /// The user can use it.
+    Dialog,
+}
+
+/// The open card.
+pub(super) struct Card {
+    /// The number of the card in this process.
+    number: u64,
+    kind: CardKind,
+    place: CardPlace,
+    /// The top edge from the first size of the card, so that a new size does not move the card.
+    top: Option<f64>,
+    /// The size of the card in its window, from the first time that the window showed it.
+    size: Option<Size<Pixels>>,
+    /// The window, after it opened.
+    window: Option<WindowHandle<CardView>>,
+    /// Whether the card has the keyboard.
+    pub(super) has_keyboard: bool,
+    /// Whether the mouse moved into the card.
+    entered: bool,
+    /// Whether neither the game nor the card had the keyboard at the last look.
+    left: bool,
+}
+
+impl Card {
+    /// The title of the window, by which the system finds it. The user does not see it.
+    fn title(&self) -> String {
+        format!("pobrs overlay {}", self.number)
+    }
+
+    /// Whether `Esc` closes the card while the game has the keyboard.
+    pub(super) const fn takes_escape(&self) -> bool {
+        matches!(self.kind, CardKind::Dialog)
+    }
+}
+
+impl Overlay {
+    /// Shows `content` in a card beside the cursor. It replaces the open card.
+    pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
+        self.close_card(cx);
+        let kind = match content {
+            CardContent::Notice(_) => CardKind::Notice,
+            CardContent::Price(_) | CardContent::Permission => CardKind::Dialog,
+        };
+        let beside_panel = matches!(content, CardContent::Price(_));
+        let Some(place) = self.card_place(beside_panel, cx) else {
+            return;
+        };
+        self.cards_opened += 1;
+        let number = self.cards_opened;
+        let card = Card {
+            number,
+            kind,
+            place,
+            top: None,
+            size: None,
+            window: None,
+            has_keyboard: false,
+            entered: false,
+            left: false,
+        };
+        // The window has the largest size and shows nothing around the card, until the card has its
+        // size.
+        let largest = place.bounds(size(CARD_WIDTH, place.max_height()), None);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
+            titlebar: None,
+            focus: false,
+            kind: WindowKind::PopUp,
+            is_movable: false,
+            is_resizable: false,
+            is_minimizable: false,
+            display_id: Some(place.screen.display),
+            window_background: WindowBackgroundAppearance::Transparent,
+            ..WindowOptions::default()
+        };
+        let title = card.title();
+        let overlay = cx.weak_entity();
+        self.card = Some(card);
+        self.input.watch_clicks(true);
+        self.follow_keys();
+        let opening = cx.open_window(options, move |window, cx| {
+            window.set_window_title(&title);
+            cx.new(|cx| CardView::new(number, content, overlay, window, cx))
+        });
+        cx.spawn(async move |overlay, cx| {
+            let Ok(window) = opening.await else {
+                let _ = overlay.update(cx, |overlay, cx| {
+                    if overlay.open_card_mut(number).is_some() {
+                        overlay.remove_card(cx);
+                    }
+                });
+                return;
+            };
+            let kept = overlay.update(cx, |overlay, _| {
+                let card = overlay.open_card_mut(number);
+                card.map(|card| card.window = Some(window)).is_some()
+            });
+            if !kept.unwrap_or(false) {
+                // The card closed before its window opened.
+                let _ = window.update(cx, |_, window, _| window.remove_window());
+            } else if kind == CardKind::Notice {
+                cx.background_executor().timer(NOTICE_TIME).await;
+                let _ = overlay.update(cx, |overlay, cx| {
+                    if overlay.open_card_mut(number).is_some() {
+                        overlay.close_card(cx);
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// The place of a card. `None` when the game lost the keyboard, for example during the read of
+    /// an item.
+    fn card_place(&self, beside_panel: bool, cx: &Context<Self>) -> Option<CardPlace> {
+        self.focused_game()?;
+        let cursor = self.input.cursor()?;
+        Some(CardPlace {
+            game: self.input.game_window()?,
+            cursor,
+            screen: self.input.screen_at(cursor, cx)?,
+            zoom: zoom::factor(cx).into(),
+            beside_panel,
+        })
+    }
+
+    /// The open card, if it is the card `number`.
+    fn open_card_mut(&mut self, number: u64) -> Option<&mut Card> {
+        self.card.as_mut().filter(|card| card.number == number)
+    }
+
+    /// Closes the card. The game gets the keyboard back when the card had it. Do not call this
+    /// during an update of the window of the card.
+    pub(super) fn close_card(&mut self, cx: &mut Context<Self>) {
+        let Some(card) = self.remove_card(cx) else {
+            return;
+        };
+        if card.has_keyboard {
+            self.input.focus_game();
+        }
+    }
+
+    fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
+        let card = self.card.take()?;
+        self.input.watch_clicks(false);
+        self.follow_keys();
+        if let Some(window) = card.window {
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        }
+        Some(card)
+    }
+
+    /// Closes the card for a click outside it. The window that the user clicked gets the keyboard
+    /// from the system.
+    pub(super) fn click(&mut self, at: Point<f64>, cx: &mut Context<Self>) {
+        let outside = self.card.as_ref().is_some_and(|card| {
+            card.size
+                .is_some_and(|size| !card.place.bounds(size, card.top).contains(&at))
+        });
+        if outside {
+            self.remove_card(cx);
+        }
+    }
+
+    /// Closes the card when another app has the keyboard at two looks. The keyboard can be between
+    /// the game and the card at one look.
+    pub(super) fn follow_card(&mut self, game_has_keyboard: bool, cx: &mut Context<Self>) {
+        let Some(card) = &mut self.card else {
+            return;
+        };
+        let left = !game_has_keyboard && !card.has_keyboard;
+        if left && card.left {
+            self.remove_card(cx);
+        } else {
+            card.left = left;
+        }
+    }
+
+    /// Fits the window of the card `number` to the size of the card in it.
+    fn fit_card(&mut self, number: u64, size: Size<Pixels>, cx: &Context<Self>) {
+        let input = self.input.clone();
+        let Some(card) = self.open_card_mut(number) else {
+            return;
+        };
+        if card.size == Some(size) {
+            return;
+        }
+        card.size = Some(size);
+        let title = card.title();
+        let bounds = card.place.bounds(size, card.top);
+        card.top.get_or_insert(bounds.origin.y);
+        // The window reports its new size to the app at once, so the app cannot be busy.
+        cx.spawn(async move |_, _| input.move_window(&title, bounds))
+            .detach();
+    }
+
+    /// Gives the keyboard to the card `number` after the mouse moved into it. A card that opened
+    /// under the cursor waits until the mouse moves.
+    fn enter_card(&mut self, number: u64, cx: &Context<Self>) {
+        let input = self.input.clone();
+        let cursor = input.cursor();
+        let Some(card) = self.open_card_mut(number) else {
+            return;
+        };
+        let waits =
+            card.entered || card.kind == CardKind::Notice || cursor == Some(card.place.cursor);
+        if let Some(window) = card.window.filter(|_| !waits) {
+            card.entered = true;
+            let title = card.title();
+            cx.spawn(async move |_, cx| input.focus_window(&title, window.into(), cx))
+                .detach();
+        }
+    }
+
+    /// Makes the system ask the user to let the app send keys, and opens the page for it.
+    fn ask_for_permission(&mut self, cx: &mut Context<Self>) {
+        self.remove_card(cx);
+        self.input.ask_to_send_keys();
+        cx.open_url(messages::PERMISSION_PAGE);
+    }
+}

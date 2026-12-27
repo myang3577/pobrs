@@ -9,6 +9,7 @@ mod exchange;
 #[cfg(test)]
 mod exchange_tests;
 mod matching;
+pub mod price_check;
 mod similar;
 #[cfg(test)]
 mod tests;

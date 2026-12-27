@@ -156,6 +156,17 @@ pub struct OverlayKey {
 }
 
 impl OverlayKey {
+    /// The `Esc` key, which closes a window of the overlay. The user cannot pick it, because the
+    /// game needs it.
+    pub const ESC: Self = Self {
+        modifiers: KeyModifiers {
+            ctrl: false,
+            alt: false,
+            shift: false,
+        },
+        base: BaseKey::Named("Esc"),
+    };
+
     /// The key `name` with `modifiers`. `name` is the name that the user reads or that the window
     /// system gives, such as `D` or `d`, `F5` or `f5`, `Space` or `space`, and `!` for `Shift+1`.
     ///

@@ -1,0 +1,70 @@
+{
+  "filters": [
+    "[x] Evasion rating | min 432",
+    "[x] Total life | min 56",
+    "[x] Total elemental resistance | min 14",
+    "[x] Total chaos resistance | min 14",
+    "[x] Total dexterity | min 27",
+    "[ ] Damage Penetrates 1% Cold Resistance | min 1",
+    "[ ] 16% increased Attack Speed | min 14",
+    "[ ] Item level | min 85"
+  ],
+  "item": "Dread Clutches (Slink Gloves), Gear, Rare",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "armour_filters": {
+        "filters": {
+          "ev": {
+            "min": 432.0
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "armour.gloves"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_total_life",
+            "value": {
+              "min": 56.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_elemental_resistance",
+            "value": {
+              "min": 14.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_chaos_resistance",
+            "value": {
+              "min": 14.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_dexterity",
+            "value": {
+              "min": 27.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

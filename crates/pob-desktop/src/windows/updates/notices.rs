@@ -11,7 +11,7 @@ use semver::Version;
 use super::super::toast_window;
 use super::{AppUpdates, current_version, text};
 use crate::dialogs::about::RELEASES_URL;
-use crate::install::updater::{UpdateError, UpdateStatus};
+use crate::install::updater::UpdateStatus;
 
 /// The kinds of toast that show once for each version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -91,12 +91,8 @@ pub(super) fn show_result(status: &UpdateStatus, user_initiated: bool, cx: &mut 
 }
 
 /// Shows that an install failed. The releases page has the installers.
-pub(super) fn show_install_failure(err: &UpdateError, cx: &mut App) {
-    show(
-        text::failure_toast(&err.to_string()),
-        Some(open_releases()),
-        cx,
-    );
+pub(super) fn show_install_failure(message: &str, cx: &mut App) {
+    show(text::failure_toast(message), Some(open_releases()), cx);
 }
 
 /// Shows that the settings file did not take the Automatic Updates setting.
@@ -109,8 +105,12 @@ fn show_failure(message: &str, cx: &mut App) {
     show(text::failure_toast(message), None, cx);
 }
 
-/// Records `notice` for `version`, and returns `true` the first time in this launch.
+/// Records `notice` for `version`, and returns `true` the first time in this launch. Without a
+/// window it records nothing, so that the notice can show later.
 fn record(notice: Notice, version: &Version, cx: &mut App) -> bool {
+    if toast_window(cx).is_none() {
+        return false;
+    }
     cx.global_mut::<AppUpdates>()
         .notices
         .notices

@@ -45,6 +45,8 @@ base64 = "0.23.1"
 block2 = "0.6.2"
 dds = { version = "0.2.0", default-features = false }
 embed-resource = "3.0.12"
+core-foundation = "0.10.1"
+core-graphics = "0.25.0"
 enigo = { version = "0.6.1", default-features = false }
 fancy-regex = "0.21.0"
 flate2 = "1.1.11"
@@ -62,17 +64,20 @@ minisign-verify = "0.3.2"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "block2",
+  "libc",
   "NSAccessibility",
   "NSApplication",
   "NSEvent",
   "NSResponder",
   "NSRunningApplication",
+  "NSWindow",
   "NSWorkspace",
   "std",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSBundle",
   "NSError",
+  "NSGeometry",
   "NSString",
   "NSURL",
   "std",
@@ -100,6 +105,7 @@ tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "
 tokio = { version = "1.54.2", features = ["net", "rt", "time"] }
 tokio-util = "0.7.20"
 toml = "1.2.3"
+tray-icon = { version = "0.29.0", default-features = false }
 unicode-segmentation = "1.13.3"
 ureq = { version = "3.5.2", default-features = false, features = [
   "gzip",

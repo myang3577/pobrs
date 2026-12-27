@@ -1,0 +1,10 @@
+Item Class: Rings
+Rarity: Rare
+Amethyst Ring
+--------
+Item Level: 84
+--------
+{ Implicit Modifier — Chaos, Resistance }
++20(17-23)% to Chaos Resistance
+--------
+Unidentified

@@ -1,0 +1,49 @@
+{
+  "filters": [
+    "[x] Total elemental resistance | min 35",
+    "[x] Total strength | min 10",
+    "[ ] +143 to Evasion Rating | min 128",
+    "[ ] 8% increased Mana Regeneration Rate | min 8",
+    "[ ] 5% increased Light Radius | min 5",
+    "[ ] Item level | min 79"
+  ],
+  "item": "Rune Loop (Prismatic Ring), Gear, Rare",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.ring"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_total_elemental_resistance",
+            "value": {
+              "min": 35.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_strength",
+            "value": {
+              "min": 10.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

@@ -1,0 +1,185 @@
+//! The texts of a price check.
+
+use jiff::Timestamp;
+use pob_format::localize_number;
+use pob_session::import::trade::price_check::{PriceCheck, PriceItemKind};
+use pob_session::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
+
+use super::search::SearchFailure;
+
+/// The largest number of items that a search counts.
+const LARGEST_TOTAL: u64 = 10_000;
+
+/// The line below the name of an item.
+pub(super) fn subtitle(item: &GameItem, check: &PriceCheck) -> String {
+    let rarity = match item.rarity {
+        GameItemRarity::Normal => "Normal",
+        GameItemRarity::Magic => "Magic",
+        GameItemRarity::Rare => "Rare",
+        GameItemRarity::Unique => "Unique",
+        GameItemRarity::Gem => return item.class.trim_end_matches('s').to_owned(),
+        GameItemRarity::Other => {
+            return item.facts.stack_size.map_or_else(
+                || item.class.clone(),
+                |count| format!("Stack of {}", localize_number(&count.to_string())),
+            );
+        }
+    };
+    if item.facts.has(GameItemState::Unidentified) {
+        return format!("{rarity}, unidentified");
+    }
+    let first = item.title.as_ref().map_or(rarity, |_| &item.base_type);
+    match check
+        .item_level
+        .filter(|_| check.kind == PriceItemKind::Gear)
+    {
+        Some(level) => format!("{first}, item level {level}"),
+        None => first.to_owned(),
+    }
+}
+
+/// The number of items that a search found.
+pub(super) fn found(total: u64) -> String {
+    let number = localize_number(&total.min(LARGEST_TOTAL).to_string());
+    let more = if total >= LARGEST_TOTAL { "+" } else { "" };
+    format!("{number}{more} found")
+}
+
+/// `count` items named `name`, such as `3 orbs`.
+pub(super) fn count(count: u32, name: &str) -> String {
+    let is_orb = name.split(' ').any(|word| word == "Orb");
+    let noun = if is_orb { "orb" } else { "item" };
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{} {noun}{plural}", localize_number(&count.to_string()))
+}
+
+/// A price with the decimals that matter: a small average has more of them.
+pub(super) fn amount(amount: f64) -> String {
+    let decimals = match amount {
+        100.0.. => 1,
+        1.0.. => 2,
+        0.01.. => 3,
+        _ => 5,
+    };
+    let text = format!("{amount:.decimals$}");
+    localize_number(text.trim_end_matches('0').trim_end_matches('.'))
+}
+
+/// The time from `listed_at`, such as `2026-12-08T22:31:05Z`, until `now`.
+pub(super) fn age(listed_at: &str, now: Timestamp) -> Option<String> {
+    let listed: Timestamp = listed_at.parse().ok()?;
+    let minutes = (now.as_second() - listed.as_second()) / 60;
+    Some(match minutes {
+        ..1 => "just now".to_owned(),
+        1..60 => format!("{minutes}m ago"),
+        60..1440 => format!("{}h ago", minutes / 60),
+        _ => format!("{}d ago", minutes / 1440),
+    })
+}
+
+/// The title and the text of a wait of `seconds` for the trade site.
+pub(super) fn wait(seconds: i64) -> (&'static str, String) {
+    let time = match seconds {
+        ..=1 => "1 second".to_owned(),
+        2..120 => format!("{seconds} seconds"),
+        120..7200 => format!("{} minutes", (seconds + 59) / 60),
+        _ => format!("{} hours", (seconds + 3599) / 3600),
+    };
+    let text = format!("The trade site lets you search again in {time}.");
+    ("Too many searches", text)
+}
+
+/// The title and the text of a search with no answer.
+pub(super) fn failure(failure: &SearchFailure) -> (&'static str, String) {
+    let (title, text) = match failure {
+        SearchFailure::Blocked => (
+            "The trade site blocked this search",
+            "Open it on the trade site instead, or try again in a few minutes.",
+        ),
+        SearchFailure::Login => (
+            "The trade site needs a login for this search",
+            "Open it on the trade site instead.",
+        ),
+        SearchFailure::Offline => (
+            "Couldn't reach the trade site",
+            "Check your connection, then search again.",
+        ),
+        SearchFailure::NoLeague => (
+            "Couldn't find the current league",
+            "Check your connection, then search again.",
+        ),
+        SearchFailure::Other(error) => {
+            return ("The search didn't work", format!("{error}."));
+        }
+    };
+    (title, text.to_owned())
+}
+
+/// Tells that the search leaves out the mod lines `unknown`.
+pub(super) fn unknown_mods(unknown: &[String]) -> Option<(&'static str, String)> {
+    let quoted: Vec<String> = unknown.iter().map(|line| format!("\"{line}\"")).collect();
+    match quoted.as_slice() {
+        [] => None,
+        [line] => Some((
+            "pobrs doesn't know this mod yet",
+            format!("{line} isn't part of the search."),
+        )),
+        lines => Some((
+            "pobrs doesn't know these mods yet",
+            format!("{} aren't part of the search.", lines.join(", ")),
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::Timestamp;
+
+    use super::{age, amount, count, found, unknown_mods, wait};
+
+    #[test]
+    fn an_age_is_short() -> Result<(), jiff::Error> {
+        let now: Timestamp = "2026-12-10T12:00:00Z".parse()?;
+        for (listed, expected) in [
+            ("2026-12-10T11:59:30Z", "just now"),
+            ("2026-12-10T11:15:00Z", "45m ago"),
+            ("2026-12-10T09:30:00Z", "2h ago"),
+            ("2026-12-08T22:31:05Z", "1d ago"),
+        ] {
+            assert_eq!(age(listed, now).as_deref(), Some(expected));
+        }
+        assert_eq!(age("yesterday", now), None);
+        Ok(())
+    }
+
+    #[test]
+    fn numbers_are_short() {
+        assert_eq!(
+            [amount(12.0), amount(0.5), amount(200.0)],
+            ["12", "0.5", "200"]
+        );
+        assert_eq!([amount(203.63), amount(0.0042)], ["203.6", "0.0042"]);
+        assert_eq!(count(1, "Divine Orb"), "1 orb");
+        assert_eq!(count(3, "Orb of Fusing"), "3 orbs");
+        assert_eq!(count(20, "Scroll of Wisdom"), "20 items");
+        assert_eq!([found(48), found(10_000)], ["48 found", "10,000+ found"]);
+        assert!(wait(42).1.ends_with("again in 42 seconds."));
+        assert!(wait(290).1.ends_with("again in 5 minutes."));
+        assert!(wait(20_000).1.ends_with("again in 6 hours."));
+    }
+
+    #[test]
+    fn unknown_mods_are_shown() {
+        let lines = ["New mod".to_owned(), "Other mod".to_owned()];
+        let text = |lines: &[String]| unknown_mods(lines).map(|(_, text)| text);
+        assert_eq!(text(&[]), None);
+        let one = text(&lines[..1]);
+        assert_eq!(
+            one.as_deref(),
+            Some("\"New mod\" isn't part of the search.")
+        );
+        let two = text(&lines);
+        let expected = "\"New mod\", \"Other mod\" aren't part of the search.";
+        assert_eq!(two.as_deref(), Some(expected));
+    }
+}

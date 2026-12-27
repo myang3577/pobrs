@@ -1,0 +1,20 @@
+Item Class: Maps
+Rarity: Rare
+Dire Bluff
+Map (Tier 16)
+--------
+Map Area: Strand
+Item Quantity: +89% (augmented)
+Item Rarity: +50% (augmented)
+Monster Pack Size: +32% (augmented)
+Quality: +20% (augmented)
+--------
+Item Level: 84
+Monster Level: 83
+--------
+{ Prefix Modifier "Hexwarded" (Tier: 1) }
+60% less effect of Curses on Monsters
+{ Suffix Modifier "of Smothering" (Tier: 1) }
+Players have 60% less Recovery Rate of Life and Energy Shield
+--------
+Travel to this Map by using it in a personal Map Device. Maps can only be used once.

@@ -2,11 +2,12 @@
 
 use std::time::Duration;
 
-use gpui::{App, Context};
+use gpui::Context;
 use pob_core::Game;
 use pob_session::views::items::clipboard::game_item::{GameItem, is_game_item_text};
 
 use super::Overlay;
+use super::card::CardContent;
 use super::clipboard::restore_clipboard;
 use super::input::Stroke;
 use crate::widgets::context_menu::wiki::wiki_url;
@@ -35,7 +36,7 @@ impl Overlay {
             for _ in 0..COPY_LOOKS {
                 cx.background_executor().timer(COPY_INTERVAL).await;
                 let text = overlay.update(cx, |overlay, cx| overlay.clipboard_text(cx));
-                copied = text.unwrap_or_default();
+                copied = text.ok().flatten().unwrap_or_default();
                 if is_game_item_text(&copied) {
                     break;
                 }
@@ -48,11 +49,12 @@ impl Overlay {
             });
         }));
     }
-}
 
-/// Opens the wiki page of `item` in the browser.
-pub(super) fn open_wiki(game: Game, item: Option<&GameItem>, cx: &App) {
-    if let Some(item) = item {
-        cx.open_url(&wiki_url(game, item.wiki_page()));
+    /// Opens the wiki page of `item` in the browser.
+    pub(super) fn open_wiki(&mut self, game: Game, item: Option<GameItem>, cx: &mut Context<Self>) {
+        match item {
+            Some(item) => cx.open_url(&wiki_url(game, item.wiki_page())),
+            None => self.open_card(CardContent::Notice("No item under the cursor"), cx),
+        }
     }
 }
