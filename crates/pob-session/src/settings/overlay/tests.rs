@@ -275,3 +275,22 @@ fn two_actions_never_have_one_key() -> TestResult {
     assert_eq!(read("F6", "F6")?, ["Ctrl+D", "Alt+W"]);
     Ok(())
 }
+
+#[test]
+fn a_check_of_a_chat_key_names_the_other_chat_key() -> TestResult {
+    let settings = OverlaySettings::default();
+    let check = |key: &str, games, except| -> Result<Option<String>, OverlayKeyError> {
+        let result = settings.check_chat_key(key.parse()?, games, except);
+        Ok(result.err().map(|err| err.to_string()))
+    };
+    let used = Some("F5 already sends /hideout. Pick another key.");
+    assert_eq!(check("F5", ChatGames::Poe1, Some(0))?.as_deref(), used);
+    assert_eq!(check("F5", ChatGames::Poe1, None)?.as_deref(), used);
+    assert_eq!(check("F5", ChatGames::Both, Some(1))?, None);
+    assert_eq!(check("F4", ChatGames::Poe2, None)?, None);
+    assert_eq!(
+        check("Ctrl+D", ChatGames::Poe2, Some(1))?.as_deref(),
+        Some("Ctrl+D is the price check key. Pick another key.")
+    );
+    Ok(())
+}

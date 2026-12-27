@@ -134,6 +134,12 @@ pub fn init(
     .detach();
 }
 
+/// The sessions of the process.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) fn sessions(cx: &App) -> Sessions {
+    cx.global::<WindowSessions>().sessions.clone()
+}
+
 /// Whether the app runs on when no window is open.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn runs_without_window(cx: &mut App) -> bool {

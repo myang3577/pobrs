@@ -26,6 +26,8 @@ pub enum Page {
     Builds,
     /// The atlas tree, or the library of the atlas trees.
     Atlas,
+    /// The settings of the in-game overlay. Linux has no overlay, see [`Page::OVERLAY`].
+    Overlay,
     /// A tab of the open build.
     Tab(TabId),
 }
@@ -47,13 +49,23 @@ impl Page {
         ],
     ];
 
-    /// The pages: those of the open build, the atlas tree, and the library of the builds.
+    /// The page of the overlay on the systems that have one.
+    pub const OVERLAY: Option<Self> = if cfg!(any(target_os = "macos", target_os = "windows")) {
+        Some(Self::Overlay)
+    } else {
+        None
+    };
+
+    /// The pages: those of the open build, the atlas tree, the overlay, and the library of the
+    /// builds.
     pub fn all() -> impl Iterator<Item = Self> {
         Self::BUILD_GROUPS
             .into_iter()
             .flatten()
             .copied()
-            .chain([Self::Atlas, Self::Builds])
+            .chain([Self::Atlas])
+            .chain(Self::OVERLAY)
+            .chain([Self::Builds])
     }
 
     /// The label on the rail.
@@ -62,6 +74,7 @@ impl Page {
         match self {
             Self::Builds => "All builds",
             Self::Atlas => ToolId::Atlas.label(),
+            Self::Overlay => "Overlay",
             Self::Tab(tab) => tab.label(),
         }
     }
@@ -72,6 +85,7 @@ impl Page {
         match self {
             Self::Builds => ToolId::Builds.icon(),
             Self::Atlas => ToolId::Atlas.icon(),
+            Self::Overlay => IconName::PictureInPicture2,
             Self::Tab(tab) => tab.icon(),
         }
     }
@@ -84,7 +98,7 @@ impl Page {
             Self::Atlas | Self::Tab(TabId::Calcs) => 0x007e_aefc,
             Self::Tab(TabId::Tree | TabId::Party) => 0x0069_cf8f,
             Self::Tab(TabId::Items | TabId::Notes) => 0x00f0_a35e,
-            Self::Tab(TabId::Skills) => 0x005f_d0cf,
+            Self::Overlay | Self::Tab(TabId::Skills) => 0x005f_d0cf,
             Self::Tab(TabId::Compare) => 0x009f_b4cf,
         })
         .into()
@@ -96,6 +110,7 @@ impl Page {
         match self {
             Self::Builds => "rail-item-builds",
             Self::Atlas => "rail-item-atlas",
+            Self::Overlay => "rail-item-overlay",
             Self::Tab(TabId::Tree) => "rail-item-tree",
             Self::Tab(TabId::Items) => "rail-item-gear",
             Self::Tab(TabId::Skills) => "rail-item-skills",
@@ -113,7 +128,8 @@ impl Page {
         Self::all().nth(position)
     }
 
-    /// The key that selects the page. The library has none, because Open shows it.
+    /// The key that selects the page. The overlay and the library have none: the digits are in use,
+    /// and Open shows the library.
     #[must_use]
     pub fn keystroke(self) -> Option<&'static str> {
         let position = Self::all().position(|page| page == self)?;
