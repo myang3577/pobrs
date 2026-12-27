@@ -82,6 +82,16 @@ flowchart TD
   search without one finds the items with 2 of the 15 best weighted mods, and the app rates them.
   The crate also writes the trade site addresses of Buy Similar, of one listing, and of the seeds
   of the Timeless Jewel finder.
+- **Exchange prices** (`TradeClient::exchange_hour`, `Sessions::exchange_price`): the average price
+  of an item on the currency exchange in the game, for one item and for a stack, from the public
+  data of GGG: `https://web.poecdn.com/api/currency-exchange[/poe2]/<hour>`. It is the volume of all
+  trades of the last full hour for Chaos, Exalted, or Divine Orbs, divided by the number of items.
+  One file has all leagues, and the client keeps it in memory for the hour. A price is in Divine
+  Orbs from one Divine Orb up, else in Chaos Orbs (`PoE` 1) or Exalted Orbs (`PoE` 2). The exchange
+  names items by base type ID. The names come from `currency_names` of the trade data, and from the
+  gems and runes of the game data. The ID of a divination card or an uncut gem has its name. These
+  names have no known ID, so they have no price: `PoE` 1 map fragments, Threads, and resonators, and
+  `PoE` 2 omens, keys, fragments, and logbooks.
 - **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
   these items" and "Find on trade" of the Gear page, Buy Similar (the display item, the item
   menus, and the Compare tab), and the trade controls of the Timeless Jewel finder. One app state
