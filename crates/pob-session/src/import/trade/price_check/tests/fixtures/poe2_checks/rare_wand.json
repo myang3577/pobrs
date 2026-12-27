@@ -6,7 +6,8 @@
     "[x] 22% increased Mana Regeneration Rate | min 19",
     "[x] 15% increased Light Radius | min 13",
     "[x] 20% reduced Attribute Requirements | min 18",
-    "[ ] Item level | min 82"
+    "[ ] Item level | min 82",
+    "[ ] Not corrupted"
   ],
   "item": "Doom Bite (Withered Wand), Gear, Rare",
   "query": {

@@ -87,11 +87,17 @@ impl PriceFilter {
     }
 
     /// A filter for exactly `value`.
-    pub(super) fn exactly(text: &str, on: bool, value: f64, key: FilterKey) -> Self {
+    pub(super) fn exactly(
+        text: impl Into<String>,
+        on: bool,
+        value: f64,
+        target: FilterTarget,
+    ) -> Self {
         Self {
             bound: PriceBound::Both,
+            min: Some(value),
             max: Some(value),
-            ..Self::at_least(text, on, value, key)
+            ..Self::fixed(text, on, target)
         }
     }
 

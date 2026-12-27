@@ -5,7 +5,8 @@
     "[ ] +143 to Evasion Rating | min 128",
     "[ ] 8% increased Mana Regeneration Rate | min 8",
     "[ ] 5% increased Light Radius | min 5",
-    "[ ] Item level | min 79"
+    "[ ] Item level | min 79",
+    "[ ] Not corrupted"
   ],
   "item": "Rune Loop (Prismatic Ring), Gear, Rare",
   "query": {
