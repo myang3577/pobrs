@@ -333,6 +333,9 @@ impl PricePopup {
     }
 
     fn fail(&mut self, failure: SearchFailure) {
+        if matches!(self.ninja, Some(Ninja::Loading)) {
+            self.ninja = Some(Ninja::Absent);
+        }
         if self.exchange.is_some() {
             self.exchange = Some(Exchange::Failed);
         } else {
@@ -378,6 +381,7 @@ impl PricePopup {
         if self.ninja.is_none() {
             return;
         }
+        self.ninja = Some(Ninja::Loading);
         let game = self.item.check.game;
         let PricedItem { ninja, item, .. } = self.item.clone();
         let price = cx.background_spawn(async move {

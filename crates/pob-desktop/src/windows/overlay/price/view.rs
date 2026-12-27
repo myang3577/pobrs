@@ -331,8 +331,11 @@ impl PricePopup {
             .py(px(0.))
             .child(muted("poe.ninja", cx).min_w(px(72.)));
         let found = match self.ninja.as_ref()? {
-            Ninja::Loading => return Some(row.child(muted("Loading…", cx))),
-            Ninja::Absent => return Some(row.child(muted("No price for this item", cx))),
+            Ninja::Loading => {
+                let text = muted("Loading…", cx);
+                return Some(row.child(text.debug_selector(|| "price-ninja-loading".to_owned())));
+            }
+            Ninja::Absent => return Some(row.child(muted("No price available", cx))),
             Ninja::Found(found) => found,
         };
         let (amount, currency) = (found.price.amount, found.price.currency.id());
