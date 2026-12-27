@@ -1,8 +1,8 @@
 //! The view of a price check.
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render,
-    SharedString, Styled, Window, div, prelude::*, px, relative,
+    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render, Role,
+    SharedString, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use jiff::Timestamp;
 use pob_session::import::trade::price_check::NoSearch;
@@ -307,6 +307,39 @@ impl PricePopup {
             .children(rows)
     }
 
+    /// The price of poe.ninja, which opens its page.
+    fn ninja(&self, window: &Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let found = self.ninja.as_ref()?;
+        let (amount, currency) = (found.price.amount, found.price.currency.id());
+        let price = self.price(amount, currency, window, cx);
+        let change = found.change.and_then(text::change);
+        let page = found.page.clone();
+        let theme = Theme::get(cx);
+        let icon = Icon::new(IconName::ExternalLink).size(px(15.));
+        Some(
+            section(cx)
+                .id("price-ninja")
+                .debug_selector(|| "price-ninja".to_owned())
+                .role(Role::Link)
+                .aria_label("Open poe.ninja")
+                .focusable()
+                .tab_stop(true)
+                .flex_row()
+                .items_center()
+                .gap(px(6.))
+                .h(px(44.))
+                .py(px(0.))
+                .cursor_pointer()
+                .hover(|row| row.bg(theme.colors.raised))
+                .on_click(move |_, _, cx| cx.open_url(&page))
+                .child(muted("poe.ninja", cx).min_w(px(72.)))
+                .child(price)
+                .child(div().flex_1())
+                .children(change.map(|change| muted(change, cx)))
+                .child(icon.color(theme.colors.text_muted)),
+        )
+    }
+
     fn listings(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         Some(match self.listings.as_ref()? {
             Listings::Searching => searching("Searching…", SHOWN, cx),
@@ -364,6 +397,7 @@ impl Render for PricePopup {
         let listings = self.listings(window, cx).map(IntoElement::into_any_element);
         let filters: AnyElement = self.filters(cx).into_any_element();
         popup
+            .children(self.ninja(window, cx))
             .child(filters)
             .children(listings)
             .child(self.footer(cx))

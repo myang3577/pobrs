@@ -19,7 +19,7 @@ use pob_trade::{CurrencyPrice, TradeClock};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-pub use self::item::{NinjaInfluence, NinjaItem};
+pub use self::item::NinjaItem;
 pub use self::source::{NinjaAnswer, PoeNinjaSource};
 
 use self::cache::{FileCache, Kept};

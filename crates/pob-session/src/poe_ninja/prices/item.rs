@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use super::overview::Line;
-use crate::views::items::clipboard::game_item::GameItemRarity;
+use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The item level from which poe.ninja has one price for all levels.
 const TOP_ITEM_LEVEL: u32 = 86;
@@ -11,44 +11,27 @@ const TOP_ITEM_LEVEL: u32 = 86;
 /// Fewer links than this do not change the price.
 const PRICED_LINKS: u32 = 5;
 
-/// An influence of a `PoE` 1 item that poe.ninja has prices for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NinjaInfluence {
-    /// Shaper.
-    Shaper,
-    /// Elder.
-    Elder,
-    /// Crusader.
-    Crusader,
-    /// Redeemer.
-    Redeemer,
-    /// Warlord.
-    Warlord,
-    /// Hunter.
-    Hunter,
-}
+/// The influences of a `PoE` 1 item that poe.ninja has prices for, with their names there.
+const INFLUENCES: [(GameItemState, &str); 6] = [
+    (GameItemState::Shaper, "Shaper"),
+    (GameItemState::Elder, "Elder"),
+    (GameItemState::Crusader, "Crusader"),
+    (GameItemState::Redeemer, "Redeemer"),
+    (GameItemState::Warlord, "Warlord"),
+    (GameItemState::Hunter, "Hunter"),
+];
 
-impl NinjaInfluence {
-    const ALL: [Self; 6] = [
-        Self::Shaper,
-        Self::Elder,
-        Self::Crusader,
-        Self::Redeemer,
-        Self::Warlord,
-        Self::Hunter,
-    ];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Shaper => "Shaper",
-            Self::Elder => "Elder",
-            Self::Crusader => "Crusader",
-            Self::Redeemer => "Redeemer",
-            Self::Warlord => "Warlord",
-            Self::Hunter => "Hunter",
-        }
-    }
-}
+/// The bosses that an implicit mod adds to a map, as the game writes them in the mod.
+const MAP_BOSSES: [(&str, &str); 8] = [
+    ("Map is occupied by The Constrictor", "The Constrictor"),
+    ("Map is occupied by The Enslaver", "The Enslaver"),
+    ("Map is occupied by The Eradicator", "The Eradicator"),
+    ("Map is occupied by The Purifier", "The Purifier"),
+    ("Map contains Al-Hezmin's Citadel", "Al-Hezmin"),
+    ("Map contains Baran's Citadel", "Baran"),
+    ("Map contains Drox's Citadel", "Drox"),
+    ("Map contains Veritania's Citadel", "Veritania"),
+];
 
 /// What the price of an item depends on. Names are those of the item text of the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,8 +66,8 @@ pub enum NinjaItem<'a> {
         base_type: &'a str,
         /// The item level.
         item_level: u32,
-        /// The influences, in any order.
-        influences: &'a [NinjaInfluence],
+        /// The states of the item, with its influences.
+        states: &'a [GameItemState],
         /// Whether the item is corrupted.
         corrupted: bool,
     },
@@ -118,6 +101,55 @@ pub(super) struct PriceFile {
 
 const fn file(kind: &'static str, page: &'static str) -> PriceFile {
     PriceFile { kind, page }
+}
+
+impl<'a> NinjaItem<'a> {
+    /// What the price of `item` of `game` depends on. `None` for an item that poe.ninja has no
+    /// price for: it is not identified, or its price depends on its mods.
+    #[must_use]
+    pub fn of(game: Game, item: &'a GameItem) -> Option<Self> {
+        let facts = &item.facts;
+        let base_type = item.base_type.as_str();
+        let corrupted = facts.has(GameItemState::Corrupted);
+        if facts.has(GameItemState::Unidentified) {
+            return None;
+        }
+        match (item.rarity, item.class.as_str(), game) {
+            (GameItemRarity::Unique, item_class, _) => Some(Self::Unique {
+                item_class,
+                name: item.title.as_deref()?,
+                base_type,
+                links: facts.links.try_into().ok()?,
+                corrupted,
+            }),
+            (GameItemRarity::Gem, _, Game::Poe1) => Some(Self::Gem {
+                name: base_type,
+                level: facts.gem_level?,
+                quality: facts.quality.unwrap_or(0),
+                corrupted,
+            }),
+            (_, "Maps", Game::Poe1) => {
+                let mut bosses = MAP_BOSSES.iter();
+                let boss = bosses.find(|(line, _)| item.text.contains(line));
+                Some(Self::Map {
+                    base_type,
+                    boss: boss.map(|(_, name)| *name),
+                })
+            }
+            (rarity, "Tablet", Game::Poe2) => Some(Self::Tablet {
+                base_type,
+                rarity,
+                corrupted,
+            }),
+            (GameItemRarity::Normal, _, Game::Poe1) => Some(Self::Base {
+                base_type,
+                item_level: facts.item_level?,
+                states: &facts.states,
+                corrupted,
+            }),
+            _ => None,
+        }
+    }
 }
 
 impl NinjaItem<'_> {
@@ -172,12 +204,12 @@ impl NinjaItem<'_> {
             Self::Base {
                 base_type,
                 item_level,
-                influences,
+                states,
                 corrupted,
             } => {
                 line.name == base_type
                     && line.level_required == Some(item_level.min(TOP_ITEM_LEVEL))
-                    && has_influences(variant, influences)
+                    && has_influences(variant, states)
                     && !corrupted
             }
             Self::Map { base_type, boss } => match boss {
@@ -212,17 +244,15 @@ const fn rarity_name(rarity: GameItemRarity) -> Option<&'static str> {
     }
 }
 
-/// Whether the variant of a base type, such as `Shaper/Hunter`, is exactly `influences`.
-fn has_influences(variant: Option<&str>, influences: &[NinjaInfluence]) -> bool {
+/// Whether the variant of a base type, such as `Shaper/Hunter`, has exactly the influences of
+/// `states`.
+fn has_influences(variant: Option<&str>, states: &[GameItemState]) -> bool {
     let named: Vec<&str> = variant.map_or_else(Vec::new, |variant| variant.split('/').collect());
-    NinjaInfluence::ALL
+    let is_known = |name: &&str| INFLUENCES.iter().any(|(_, known)| known == name);
+    INFLUENCES
         .iter()
-        .all(|influence| named.contains(&influence.name()) == influences.contains(influence))
-        && named.iter().all(|name| {
-            NinjaInfluence::ALL
-                .iter()
-                .any(|known| known.name() == *name)
-        })
+        .all(|(state, name)| named.contains(name) == states.contains(state))
+        && named.iter().all(is_known)
 }
 
 /// The file with the unique items of the class `item_class`.

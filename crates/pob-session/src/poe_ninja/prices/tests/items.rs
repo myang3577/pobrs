@@ -3,7 +3,7 @@
 use pob_trade::PriceCurrency;
 
 use super::*;
-use crate::views::items::clipboard::game_item::GameItemRarity;
+use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The price of `item` in Covens, from the overview `body` of the type `kind`.
 fn price(
@@ -172,12 +172,12 @@ fn a_gem_needs_the_same_level_quality_and_corruption() -> TestResult {
 
 #[test]
 fn a_base_needs_the_same_item_level_and_influences() -> TestResult {
-    use NinjaInfluence::{Crusader, Elder, Warlord};
-    let base = |item_level, influences: &[NinjaInfluence], corrupted| {
+    use GameItemState::{Crusader, Elder, Warlord};
+    let base = |item_level, states: &[GameItemState], corrupted| {
         let item = NinjaItem::Base {
             base_type: "Vaal Regalia",
             item_level,
-            influences,
+            states,
             corrupted,
         };
         price(
@@ -278,4 +278,73 @@ fn a_type_that_poe_ninja_does_not_have_makes_no_request() -> TestResult {
     );
     assert_eq!(ninja.requests(), []);
     Ok(())
+}
+
+/// What the price of the saved item `text` depends on.
+fn item_of(game: Game, text: &str, check: fn(Option<NinjaItem<'_>>) -> bool) -> bool {
+    GameItem::read(text, None).is_some_and(|item| check(NinjaItem::of(game, &item)))
+}
+
+macro_rules! saved_item {
+    ($path:literal) => {
+        include_str!(concat!(
+            "../../../import/trade/price_check/tests/fixtures/",
+            $path
+        ))
+    };
+}
+
+#[test]
+fn an_item_of_the_game_tells_what_its_price_depends_on() {
+    let belt = saved_item!("poe1/unique_belt.txt");
+    assert!(item_of(Game::Poe1, belt, |item| {
+        matches!(
+            item,
+            Some(NinjaItem::Unique {
+                name: "Headhunter",
+                ..
+            })
+        )
+    }));
+    let map = saved_item!("poe1/map.txt");
+    assert!(item_of(Game::Poe1, map, |item| {
+        item == Some(NinjaItem::Map {
+            base_type: "Map (Tier 16)",
+            boss: None,
+        })
+    }));
+    let guardian = map.replace(
+        "Item Level: 84",
+        "Map is occupied by The Purifier (implicit)",
+    );
+    assert!(item_of(Game::Poe1, &guardian, |item| {
+        matches!(
+            item,
+            Some(NinjaItem::Map {
+                boss: Some("The Purifier"),
+                ..
+            })
+        )
+    }));
+    let gem = saved_item!("poe1/gem.txt");
+    let is_gem = |item: Option<NinjaItem<'_>>| matches!(item, Some(NinjaItem::Gem { .. }));
+    assert!(item_of(Game::Poe1, gem, is_gem));
+    let base = saved_item!("poe1/base.txt");
+    let is_base = |item: Option<NinjaItem<'_>>| matches!(item, Some(NinjaItem::Base { .. }));
+    assert!(item_of(Game::Poe1, base, is_base));
+    let tablet = saved_item!("poe2/tablet.txt");
+    let is_tablet = |item: Option<NinjaItem<'_>>| matches!(item, Some(NinjaItem::Tablet { .. }));
+    assert!(item_of(Game::Poe2, tablet, is_tablet));
+}
+
+#[test]
+fn an_item_with_a_price_that_depends_on_its_mods_has_none() {
+    for (game, text) in [
+        (Game::Poe1, saved_item!("poe1/rare_ring.txt")),
+        (Game::Poe1, saved_item!("poe1/unidentified.txt")),
+        (Game::Poe2, saved_item!("poe2/rare_ring.txt")),
+        (Game::Poe2, saved_item!("poe2/base.txt")),
+    ] {
+        assert!(item_of(game, text, |item| item.is_none()), "{text}");
+    }
 }

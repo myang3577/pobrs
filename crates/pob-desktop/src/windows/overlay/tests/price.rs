@@ -257,3 +257,14 @@ fn an_item_that_the_exchange_does_not_have_gets_a_search(cx: &mut TestAppContext
     assert!(popup.debug_bounds("price-exchange-1").is_none());
     assert!(popup.debug_bounds("price-listing-0").is_some());
 }
+
+#[gpui::test]
+fn a_unique_item_has_the_price_of_poe_ninja_with_a_link(cx: &mut TestAppContext) {
+    let belt = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nLeather Belt\r\n--------\r\n\
+        Item Level: 84\r\n--------\r\n+58 to maximum Life\r\n";
+    let (_overlay, site, mut popup) = check_price_of(belt, "price_ninja", Vec::new(), cx);
+    assert_eq!(site.searches().len(), 1);
+    click("price-ninja", &mut popup);
+    let page = "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt";
+    assert_eq!(cx.opened_url().as_deref(), Some(page));
+}

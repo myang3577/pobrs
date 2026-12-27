@@ -18,11 +18,13 @@ mod tests;
 pub(super) mod tray;
 
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task};
 use pob_core::Game;
 use pob_session::Sessions;
+use pob_session::poe_ninja::prices::PoeNinjaPrices;
 use pob_session::settings::overlay::OverlayKey;
 
 use card::{Card, CardContent};
@@ -42,6 +44,7 @@ impl Global for ActiveOverlay {}
 /// The state of the overlay.
 struct Overlay {
     sessions: Sessions,
+    ninja: Arc<PoeNinjaPrices>,
     input: Rc<dyn GameInput>,
     /// The game that has the keyboard.
     game: Option<Game>,
@@ -61,26 +64,38 @@ struct Overlay {
     _events: Task<()>,
 }
 
-/// Starts the overlay with the settings of `sessions`, and its icon in the menu bar or the tray.
+/// Starts the overlay with the settings of `sessions` and the prices of `ninja`, and its icon in
+/// the menu bar or the tray.
 ///
 /// # Errors
 ///
 /// Returns an error if the system has no global keys for the app.
-pub fn start(sessions: Sessions, cx: &mut App) -> Result<(), NativeInputError> {
+pub fn start(
+    sessions: Sessions,
+    ninja: PoeNinjaPrices,
+    cx: &mut App,
+) -> Result<(), NativeInputError> {
     let (input, events) = NativeInput::new()?;
-    start_with(sessions.clone(), Rc::new(input), events, cx);
+    start_with(sessions.clone(), ninja, Rc::new(input), events, cx);
     tray::start(sessions, cx);
     Ok(())
 }
 
-fn start_with(sessions: Sessions, input: Rc<dyn GameInput>, events: InputEvents, cx: &mut App) {
-    let overlay = cx.new(|cx| Overlay::new(sessions, input, events, cx));
+fn start_with(
+    sessions: Sessions,
+    ninja: PoeNinjaPrices,
+    input: Rc<dyn GameInput>,
+    events: InputEvents,
+    cx: &mut App,
+) {
+    let overlay = cx.new(|cx| Overlay::new(sessions, ninja, input, events, cx));
     cx.set_global(ActiveOverlay { _overlay: overlay });
 }
 
 impl Overlay {
     fn new(
         sessions: Sessions,
+        ninja: PoeNinjaPrices,
         input: Rc<dyn GameInput>,
         events: InputEvents,
         cx: &mut Context<Self>,
@@ -104,6 +119,7 @@ impl Overlay {
         });
         Self {
             sessions,
+            ninja: Arc::new(ninja),
             input,
             game: None,
             keys: Vec::new(),
