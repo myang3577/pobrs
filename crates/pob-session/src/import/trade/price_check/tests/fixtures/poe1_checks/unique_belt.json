@@ -7,7 +7,6 @@
     "[x] Not corrupted"
   ],
   "item": "Headhunter (Leather Belt), Unique, Unique",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -52,6 +51,7 @@
     },
     "type": "Leather Belt"
   },
+  "unidentified": false,
   "unknown": [
     "25% increased Damage with Hits against Rare monsters",
     "When you Kill a Rare monster, you gain its Modifiers for 60 seconds"

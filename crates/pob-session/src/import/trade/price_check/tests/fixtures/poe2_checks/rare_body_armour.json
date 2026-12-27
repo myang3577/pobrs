@@ -8,7 +8,6 @@
     "[ ] Rune sockets | min 3"
   ],
   "item": "Hate Pelt (Soldier Cuirass), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "equipment_filters": {
@@ -46,5 +45,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }

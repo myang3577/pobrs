@@ -13,7 +13,6 @@
     "[ ] Fractured"
   ],
   "item": "Dragon Core (Siege Crossbow), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "equipment_filters": {
@@ -44,5 +43,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": ["Loads 2 additional bolts"]
 }

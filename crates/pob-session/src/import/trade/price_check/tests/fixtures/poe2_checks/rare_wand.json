@@ -8,7 +8,6 @@
     "[ ] Item level | min 82"
   ],
   "item": "Doom Bite (Withered Wand), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -63,5 +62,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": ["Grants Skill: Level 20 Chaos Bolt"]
 }

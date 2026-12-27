@@ -6,7 +6,6 @@
     "[ ] Pack size | min 28"
   ],
   "item": "Dire Bluff (Map (Tier 16)), Map, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "map_filters": {
@@ -45,6 +44,7 @@
       "option": "Map"
     }
   },
+  "unidentified": false,
   "unknown": [
     "60% less effect of Curses on Monsters",
     "Players have 60% less Recovery Rate of Life and Energy Shield"

@@ -11,7 +11,7 @@ use pob_fixtures::{DesktopFixture, shipped_bundle, workspace_data_dir};
 use serde_json::{Value, json};
 
 use super::super::matching::StatIndex;
-use super::{NoSearch, PriceBound, PriceCheck, facts, properties, totals};
+use super::{PriceBound, PriceCheck, facts, properties, totals};
 use crate::Sessions;
 use crate::assets::AssetStore;
 use crate::views::items::clipboard::game_item::GameItem;
@@ -22,32 +22,18 @@ fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/import/trade/price_check/tests/fixtures")
 }
 
-fn check(
-    game: Game,
-    name: &str,
-    on_exchange: bool,
-) -> Result<PriceCheck, Box<dyn std::error::Error>> {
+fn check(game: Game, name: &str) -> Result<PriceCheck, Box<dyn std::error::Error>> {
     let path = fixtures()
         .join(game.to_string())
         .join(format!("{name}.txt"));
-    check_text(game, &fs::read_to_string(path)?, on_exchange)
+    check_text(game, &fs::read_to_string(path)?)
 }
 
-fn check_text(
-    game: Game,
-    text: &str,
-    on_exchange: bool,
-) -> Result<PriceCheck, Box<dyn std::error::Error>> {
+fn check_text(game: Game, text: &str) -> Result<PriceCheck, Box<dyn std::error::Error>> {
     let data = shipped_bundle(game)?;
     let trade = TradeData::load_from_dir(game, &workspace_data_dir())?;
     let item = GameItem::read(text, Some(data)).ok_or("not an item")?;
-    Ok(PriceCheck::new(
-        game,
-        &item,
-        &trade,
-        Some(data),
-        on_exchange,
-    ))
+    Ok(PriceCheck::new(game, &item, &trade, Some(data)))
 }
 
 /// A price check as the popup shows it, and its query.
@@ -70,7 +56,7 @@ fn summary(check: &PriceCheck) -> Value {
         "item": format!("{} ({}), {:?}, {:?}", check.name, check.base_type, check.kind, check.rarity),
         "filters": filters,
         "unknown": check.unknown,
-        "no_search": check.no_search.map(|reason| format!("{reason:?}")),
+        "unidentified": check.unidentified,
         "query": check.query(),
     })
 }
@@ -97,11 +83,7 @@ fn compare_with_checks(game: Game) -> TestResult {
             .join(format!("{game}_checks"))
             .join(format!("{name}.json"));
         let expected: Value = serde_json::from_str(&fs::read_to_string(path)?)?;
-        assert_eq!(
-            summary(&check(game, &name, false)?),
-            expected,
-            "{game} {name}"
-        );
+        assert_eq!(summary(&check(game, &name)?), expected, "{game} {name}");
     }
     Ok(())
 }
@@ -122,7 +104,7 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
                 --------\n+100 to Accuracy Rating\n+20 to Accuracy Rating\n\
                 20% increased Attribute Requirements\n10% reduced Attribute Requirements\n\
                 -20% to Fire Resistance\nHas a Strange Glow\n--------\nCorrupted";
-    let check = check_text(Game::Poe1, ring, false)?;
+    let check = check_text(Game::Poe1, ring)?;
     let filters = &summary(&check)["filters"];
     assert_eq!(
         *filters,
@@ -139,23 +121,19 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
 }
 
 #[test]
-fn an_item_on_the_exchange_needs_no_search() -> TestResult {
-    let card = check(Game::Poe1, "divination_card", true)?;
-    assert_eq!(card.no_search, Some(NoSearch::OnExchange));
-    assert_eq!(NoSearch::OnExchange.hint(), None);
-    let hidden = check(Game::Poe1, "unidentified", true)?;
-    assert_eq!(hidden.no_search, Some(NoSearch::Unidentified));
-    assert_eq!(
-        hidden.no_search.and_then(NoSearch::hint),
-        Some("Identify this item first")
-    );
-    assert_eq!(hidden.filters, []);
+fn an_unidentified_item_has_no_filters() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let hidden = check(game, "unidentified")?;
+        assert!(hidden.unidentified, "{game}");
+        assert_eq!(hidden.filters, [], "{game}");
+        assert!(!check(game, "rare_ring")?.unidentified, "{game}");
+    }
     Ok(())
 }
 
 #[test]
 fn a_changed_filter_changes_the_next_query() -> TestResult {
-    let mut ring = check(Game::Poe1, "rare_ring", false)?;
+    let mut ring = check(Game::Poe1, "rare_ring")?;
     let life = ring.filters.first_mut().ok_or("no filter")?;
     assert_eq!(
         (life.text.as_str(), life.bound),
@@ -187,7 +165,7 @@ fn a_changed_filter_changes_the_next_query() -> TestResult {
 
 #[test]
 fn the_search_sorts_by_price_and_opens_in_the_league() -> TestResult {
-    let ring = check(Game::Poe2, "rare_ring", false)?;
+    let ring = check(Game::Poe2, "rare_ring")?;
     assert_eq!(
         ring.body(),
         json!({ "query": ring.query(), "sort": { "price": "asc" } })
@@ -209,9 +187,9 @@ fn a_session_checks_an_item_without_an_open_build() -> TestResult {
     let item = sessions
         .read_game_item(Game::Poe2, &text)
         .ok_or("not an item")?;
-    let found = sessions.price_check(Game::Poe2, &item, false)?;
-    assert_eq!(found, check(Game::Poe2, "rare_ring", false)?);
-    assert!(sessions.price_check(Game::Poe1, &item, false).is_err());
+    let found = sessions.price_check(Game::Poe2, &item)?;
+    assert_eq!(found, check(Game::Poe2, "rare_ring")?);
+    assert!(sessions.price_check(Game::Poe1, &item).is_err());
     Ok(())
 }
 

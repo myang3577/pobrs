@@ -8,7 +8,6 @@
     "[x] Not corrupted"
   ],
   "item": "Mageblood (Utility Belt), Unique, Unique",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -56,6 +55,7 @@
     },
     "type": "Utility Belt"
   },
+  "unidentified": false,
   "unknown": [
     "Has 2 Charm Slots",
     "All Mage's Legacies have 39% increased effect per duplicate Mage's Legacy you have"

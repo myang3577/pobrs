@@ -10,7 +10,6 @@
     "[x] Linked sockets | min 6"
   ],
   "item": "Foulborn Belly of the Beast (Full Wyrmscale), Unique, Unique",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -56,5 +55,6 @@
     },
     "type": "Full Wyrmscale"
   },
+  "unidentified": false,
   "unknown": ["Extra Gore"]
 }

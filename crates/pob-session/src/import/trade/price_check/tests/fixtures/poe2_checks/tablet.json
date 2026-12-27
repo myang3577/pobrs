@@ -1,7 +1,6 @@
 {
   "filters": ["[ ] Corrupted"],
   "item": "Planar Challenge (Delirium Precursor Tablet), Map, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -23,6 +22,7 @@
     },
     "type": "Delirium Precursor Tablet"
   },
+  "unidentified": false,
   "unknown": [
     "Adds a Mirror of Delirium to a Map",
     "17 uses remaining",

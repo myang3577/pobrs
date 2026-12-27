@@ -58,26 +58,6 @@ impl PriceItemKind {
     }
 }
 
-/// The reason why an item needs no trade search.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NoSearch {
-    /// The mods of the item are hidden, and its price depends on them.
-    Unidentified,
-    /// The in-game exchange has the item and its price.
-    OnExchange,
-}
-
-impl NoSearch {
-    /// What the user can do. An item on the exchange needs no action.
-    #[must_use]
-    pub const fn hint(self) -> Option<&'static str> {
-        match self {
-            Self::Unidentified => Some("Identify this item first"),
-            Self::OnExchange => None,
-        }
-    }
-}
-
 /// The price check of an item. A change of [`Self::filters`] changes the next
 /// [`Self::query`].
 #[derive(Debug, Clone, PartialEq)]
@@ -98,31 +78,25 @@ pub struct PriceCheck {
     pub filters: Vec<PriceFilter>,
     /// The mod lines that the trade data of pobrs does not have. The search leaves them out.
     pub unknown: Vec<String>,
-    /// Why the item needs no search. It has no filters then.
-    pub no_search: Option<NoSearch>,
+    /// The mods of the item are hidden, and its price depends on them. It has no filters then, and
+    /// needs no search.
+    pub unidentified: bool,
     search: ItemSearch,
 }
 
 impl PriceCheck {
     /// The price check of `item`. `data` finds the normal gem of a transfigured gem and the mods
-    /// of a unique item that can roll. `on_exchange` tells that the in-game exchange has the item.
+    /// of a unique item that can roll.
     #[must_use]
     pub fn new(
         game: Game,
         item: &GameItem,
         trade: &TradeData,
         data: Option<&GameDataBundle>,
-        on_exchange: bool,
     ) -> Self {
         let kind = PriceItemKind::of(game, item);
-        let no_search = if item.facts.has(GameItemState::Unidentified) {
-            Some(NoSearch::Unidentified)
-        } else if on_exchange {
-            Some(NoSearch::OnExchange)
-        } else {
-            None
-        };
-        let (filters, unknown) = if no_search.is_some() {
+        let unidentified = item.facts.has(GameItemState::Unidentified);
+        let (filters, unknown) = if unidentified {
             Default::default()
         } else {
             let mods = ItemMods::find(item, &StatIndex::new(trade), data);
@@ -137,7 +111,7 @@ impl PriceCheck {
             item_level: item.facts.item_level,
             filters,
             unknown,
-            no_search,
+            unidentified,
             search: ItemSearch::new(game, kind, item, data),
         }
     }
@@ -183,23 +157,17 @@ fn first_filters(
 }
 
 impl Sessions {
-    /// The price check of `item` of `game`. `on_exchange` tells that the in-game exchange has the
-    /// item. It needs no open build.
+    /// The price check of `item` of `game`. It needs no open build.
     ///
     /// # Errors
     ///
     /// Returns an error if the game data is not loaded or its trade data cannot be read.
-    pub fn price_check(
-        &self,
-        game: Game,
-        item: &GameItem,
-        on_exchange: bool,
-    ) -> Result<PriceCheck, SessionError> {
+    pub fn price_check(&self, game: Game, item: &GameItem) -> Result<PriceCheck, SessionError> {
         let game_data = self.game_data();
         let trade = game_data.trade(game, self.assets().data_dir(game).as_deref())?;
         let games = game_data.games();
         let data = games.iter().find(|data| data.game == game);
         let data = data.map(|data| &data.data);
-        Ok(PriceCheck::new(game, item, &trade, data, on_exchange))
+        Ok(PriceCheck::new(game, item, &trade, data))
     }
 }

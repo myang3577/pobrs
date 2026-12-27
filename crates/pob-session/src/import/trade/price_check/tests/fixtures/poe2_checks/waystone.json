@@ -7,7 +7,6 @@
     "[ ] Revives | min 2"
   ],
   "item": "Twisted Vector (Waystone (Tier 14)), Map, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "map_filters": {
@@ -39,6 +38,7 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": [
     "20% more Monster Life",
     "Monsters have 10% increased Attack, Cast and Movement Speed",

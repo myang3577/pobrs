@@ -8,7 +8,6 @@
     "[ ] Item level | min 79"
   ],
   "item": "Rune Loop (Prismatic Ring), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -45,5 +44,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }
