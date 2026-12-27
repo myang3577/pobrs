@@ -1,4 +1,5 @@
 mod chip;
+mod progress_bar;
 mod section_header;
 
 use gpui::{
@@ -9,6 +10,7 @@ use gpui::{
 use crate::{Icon, IconName, Theme};
 
 pub use chip::Chip;
+pub use progress_bar::ProgressBar;
 pub use section_header::SectionHeader;
 
 /// A titled container for one subject of a page. The icon and its color let the user find the
