@@ -326,7 +326,8 @@ flowchart TD
     three minutes. When the trade site asks the app to wait, the card shows the time, and the
     search continues after it. A closed card cancels its search. For currency and other items that
     stack, the card shows the average price of the exchange in the game and sends no search. An item
-    without a price there gets a search.
+    without a price there gets a search. A price of poe.ninja shows above the filters when it comes,
+    and opens its page. The card shows nothing in its place after an error.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
