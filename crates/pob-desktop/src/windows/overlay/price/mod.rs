@@ -248,6 +248,13 @@ impl PricePopup {
         cx.notify();
     }
 
+    /// Turns the filter `index` on or off with its checkbox. A field that the user edited gives its
+    /// value first, because a new value turns its filter on.
+    fn switch_filter(&mut self, index: usize, on: bool, cx: &mut Context<Self>) {
+        self.read_fields(cx);
+        self.set_filter(index, on, cx);
+    }
+
     /// Whether **Search again** can start a search.
     const fn can_search(&self) -> bool {
         match self.listings {
@@ -257,23 +264,25 @@ impl PricePopup {
         }
     }
 
-    /// Reads the fields, also one that the user still edits. `false` when a field has no number.
-    /// That field shows it.
+    /// Reads the fields, also one that the user still edits. `false` when a filter that is on
+    /// has a field without a number. That field shows it.
     fn read_fields(&mut self, cx: &mut Context<Self>) -> bool {
         let mut valid = true;
-        let mut read =
-            |field: &Option<Entity<NumberField>>, value: &mut Option<f64>, cx: &mut App| {
-                if let Some(field) = field {
-                    *value = field.update(cx, |field, cx| {
-                        field.commit(cx);
-                        valid &= !field.input().read(cx).is_invalid();
-                        field.value()
-                    });
-                }
-            };
+        let mut read = |field: &Option<Entity<NumberField>>,
+                        on: bool,
+                        value: &mut Option<f64>,
+                        cx: &mut App| {
+            if let Some(field) = field {
+                *value = field.update(cx, |field, cx| {
+                    field.commit(cx);
+                    valid &= !on || !field.input().read(cx).is_invalid();
+                    field.value()
+                });
+            }
+        };
         for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
-            read(&fields.min, &mut filter.min, cx);
-            read(&fields.max, &mut filter.max, cx);
+            read(&fields.min, filter.on, &mut filter.min, cx);
+            read(&fields.max, filter.on, &mut filter.max, cx);
         }
         valid
     }
@@ -331,6 +340,9 @@ impl PricePopup {
     }
 
     fn fail(&mut self, failure: SearchFailure) {
+        if matches!(self.ninja, Some(Ninja::Loading)) {
+            self.ninja = Some(Ninja::Absent);
+        }
         if self.exchange.is_some() {
             self.exchange = Some(Exchange::Failed);
         } else {
@@ -376,6 +388,7 @@ impl PricePopup {
         if self.ninja.is_none() {
             return;
         }
+        self.ninja = Some(Ninja::Loading);
         let game = self.item.check.game;
         let PricedItem { ninja, item, .. } = self.item.clone();
         let price = cx.background_spawn(async move {
