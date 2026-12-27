@@ -11,6 +11,8 @@ mod clipboard;
 pub mod input;
 mod item;
 mod keys;
+pub(crate) mod page;
+mod page_window;
 mod stash;
 #[cfg(test)]
 mod tests;
@@ -27,13 +29,14 @@ use pob_session::settings::overlay::OverlayKey;
 use card::{Card, CardContent};
 use input::{GameInput, InputEvent, InputEvents, NativeInput, NativeInputError};
 use keys::{CLOSE_KEY, GameKey, KeyPress, game_keys};
+use page_window::PageWindow;
 
 /// The time between two looks at the window that has the keyboard.
 const FOCUS_INTERVAL: Duration = Duration::from_millis(200);
 
 /// The overlay of the process.
 struct ActiveOverlay {
-    _overlay: Entity<Overlay>,
+    overlay: Entity<Overlay>,
 }
 
 impl Global for ActiveOverlay {}
@@ -54,6 +57,10 @@ struct Overlay {
     card: Option<Card>,
     /// The number of cards that the overlay opened.
     cards_opened: u64,
+    /// The settings page over the game.
+    page: Option<PageWindow>,
+    /// The number of windows that the overlay opened for the page.
+    pages_opened: u64,
     /// Keeps macOS from slowing down the timers while a game covers the windows of the app.
     awake: Option<ActivityGuard>,
     _focus: Task<()>,
@@ -74,7 +81,29 @@ pub fn start(sessions: Sessions, cx: &mut App) -> Result<(), NativeInputError> {
 
 fn start_with(sessions: Sessions, input: Rc<dyn GameInput>, events: InputEvents, cx: &mut App) {
     let overlay = cx.new(|cx| Overlay::new(sessions, input, events, cx));
-    cx.set_global(ActiveOverlay { _overlay: overlay });
+    cx.set_global(ActiveOverlay { overlay });
+}
+
+/// Whether the system lets the app send keys. It is `true` where no overlay runs.
+fn may_send_keys(cx: &App) -> bool {
+    cx.try_global::<ActiveOverlay>()
+        .is_none_or(|active| active.overlay.read(cx).input.may_send_keys())
+}
+
+/// Whether the overlay can get `key` from the system.
+fn accepts_key(key: OverlayKey, cx: &App) -> bool {
+    cx.try_global::<ActiveOverlay>()
+        .is_none_or(|active| active.overlay.read(cx).accepts_key(key))
+}
+
+/// Makes the system ask the user to let the app send keys, after the current event.
+fn ask_for_permission(cx: &mut App) {
+    cx.defer(|cx| {
+        if let Some(active) = cx.try_global::<ActiveOverlay>() {
+            let overlay = active.overlay.clone();
+            overlay.update(cx, Overlay::ask_for_permission);
+        }
+    });
 }
 
 impl Overlay {
@@ -110,6 +139,8 @@ impl Overlay {
             work: None,
             card: None,
             cards_opened: 0,
+            page: None,
+            pages_opened: 0,
             awake: None,
             _focus: focus,
             _events: receiver,
@@ -128,9 +159,12 @@ impl Overlay {
         }
         self.game = settings.enabled().then(|| self.focused_game()).flatten();
         self.follow_card(self.game.is_some(), cx);
+        self.follow_page(self.game.is_some(), cx);
         self.follow_mouse();
         let mut keys = self.game.map_or_default(|game| game_keys(&settings, game));
-        if self.game.is_some() && self.card.as_ref().is_some_and(Card::takes_escape) {
+        if self.game.is_some()
+            && (self.card.as_ref().is_some_and(Card::takes_escape) || self.page.is_some())
+        {
             keys.push(CLOSE_KEY);
         }
         if keys == self.keys {
@@ -150,10 +184,12 @@ impl Overlay {
         self.keys = keys;
     }
 
-    /// The game that has the keyboard. macOS also names the game while the card has the keyboard.
+    /// The game that has the keyboard. macOS also names the game while a window of the overlay has
+    /// the keyboard.
     fn focused_game(&self) -> Option<Game> {
-        let card_has_keyboard = self.card.as_ref().is_some_and(|card| card.has_keyboard);
-        self.input.focused_game().filter(|_| !card_has_keyboard)
+        let own_window = self.card.as_ref().is_some_and(|card| card.has_keyboard)
+            || self.page.as_ref().is_some_and(|page| page.has_keyboard);
+        self.input.focused_game().filter(|_| !own_window)
     }
 
     /// Listens to the mouse while a game or the card has the keyboard. The overlay cannot use the
@@ -163,6 +199,20 @@ impl Overlay {
         if watch != self.watches_mouse && (!watch || self.input.may_send_keys()) {
             self.watches_mouse = self.input.watch_mouse(watch);
         }
+    }
+
+    /// Whether the system gives `key` to the overlay. The overlay keeps only the keys of the game
+    /// that has the keyboard.
+    fn accepts_key(&self, key: OverlayKey) -> bool {
+        let is_own = self.keys.iter().any(|entry| entry.key == key);
+        if is_own {
+            return true;
+        }
+        let accepted = self.input.register(key);
+        if accepted {
+            self.input.unregister(key);
+        }
+        accepted
     }
 
     /// The game that can get a key now: it has the keyboard, and no work runs. The game can lose
@@ -179,13 +229,26 @@ impl Overlay {
             return;
         };
         let press = pressed.press.clone();
-        if press == KeyPress::CloseCard {
-            self.close_card(cx);
-            return;
+        match press {
+            KeyPress::Close => {
+                self.close_card(cx);
+                self.close_page(cx);
+                return;
+            }
+            KeyPress::OpenSettings if self.page.is_some() => {
+                self.close_page(cx);
+                return;
+            }
+            _ => {}
         }
         let Some(game) = self.ready_game() else {
             return;
         };
+        // The page tells how to give the permission, so it opens without it.
+        if press == KeyPress::OpenSettings {
+            self.open_page(cx);
+            return;
+        }
         if !self.input.may_send_keys() {
             self.open_card(CardContent::Permission, cx);
             return;
@@ -193,7 +256,7 @@ impl Overlay {
         match press {
             KeyPress::OpenWiki => self.read_item(game, Self::open_wiki, cx),
             KeyPress::Chat(text) => self.send_chat(text, cx),
-            KeyPress::CloseCard => {}
+            KeyPress::OpenSettings | KeyPress::Close => {}
         }
     }
 }

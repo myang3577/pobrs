@@ -70,7 +70,7 @@ fn a_press_without_the_permission_shows_a_card_and_sends_nothing(cx: &mut TestAp
 #[gpui::test]
 fn the_card_has_the_size_of_its_content_beside_the_cursor(cx: &mut TestAppContext) {
     let (overlay, _card) = open_card("overlay_card_size", cx);
-    let place = overlay.input.card_place.get();
+    let place = overlay.input.window_place.get();
     let place = place.unwrap_or_else(|| unreachable!("the place"));
     assert!((place.left() - GAME_LEFT - 324.0).abs() < 0.1);
     assert!((f64::midpoint(place.top(), place.bottom()) - 450.0).abs() < 1.0);

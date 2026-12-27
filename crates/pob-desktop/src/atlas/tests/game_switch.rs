@@ -22,7 +22,7 @@ use crate::{home::document_home::DocumentHome, rail::ToolId};
 fn page(
     app: &Entity<DesktopApp>,
     visual: &VisualTestContext,
-) -> (Option<TabId>, ToolId, bool, bool) {
+) -> (Option<TabId>, Option<ToolId>, bool, bool) {
     app.read_with(visual, |app, _| {
         (
             app.active_tab(),
@@ -65,14 +65,17 @@ fn a_switch_back_shows_the_page_and_the_build_of_the_game(cx: &mut TestAppContex
     };
     let visual = &mut visual;
     let startup = page(&app, visual);
-    assert_eq!(startup, (Some(TabId::Tree), ToolId::Builds, false, false));
+    assert_eq!(
+        startup,
+        (Some(TabId::Tree), Some(ToolId::Builds), false, false)
+    );
     app.update(visual, |app, cx| app.select_tab(TabId::Items, cx));
     edit_notes(&session, "Draft", visual);
     session.update(visual, |s, cx| s.set_build_header(Some(20), None, cx));
     session.update(visual, SessionController::undo);
     open_home(&app, visual);
     let poe1 = page(&app, visual);
-    assert_eq!(poe1, (Some(TabId::Items), ToolId::Atlas, false, true));
+    assert_eq!(poe1, (Some(TabId::Items), Some(ToolId::Atlas), false, true));
     let build = session.read_with(visual, |s, _| s.build().cloned());
 
     switch_game(&app, Game::Poe2, visual);
@@ -83,7 +86,10 @@ fn a_switch_back_shows_the_page_and_the_build_of_the_game(cx: &mut TestAppContex
     });
     settle(visual);
     let poe2 = page(&app, visual);
-    assert_eq!(poe2, (Some(TabId::Notes), ToolId::Builds, true, false));
+    assert_eq!(
+        poe2,
+        (Some(TabId::Notes), Some(ToolId::Builds), true, false)
+    );
 
     switch_game(&app, Game::Poe1, visual);
     assert_eq!(page(&app, visual), poe1);
@@ -145,7 +151,7 @@ fn an_atlas_tree_of_the_other_game_opens_on_the_page_of_its_game(cx: &mut TestAp
     assert_eq!(active_game(&session, visual), Game::Poe2);
     assert_eq!(snapshot(&app, visual).points.used, 1);
     let (_, tool, _, is_atlas_home_open) = page(&app, visual);
-    assert_eq!((tool, is_atlas_home_open), (ToolId::Atlas, false));
+    assert_eq!((tool, is_atlas_home_open), (Some(ToolId::Atlas), false));
 }
 
 #[gpui::test]

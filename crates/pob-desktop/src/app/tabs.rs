@@ -77,7 +77,7 @@ impl DesktopApp {
     /// either game, and no open modal). The Builds home page can be open, as after Close Build.
     fn is_empty_window(&mut self, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
-        self.active_tool == ToolId::Builds
+        self.active_tool == Some(ToolId::Builds)
             && self.atlas.controller.read(cx).is_untouched()
             && !self.has_open_modal(cx)
             && self.session.read(cx).is_empty_build()
@@ -106,7 +106,7 @@ impl DesktopApp {
     /// transient state, and the new tab gets the focus.
     pub fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let was_shown = self.active_page() == Some(Page::Tab(tab));
-        self.active_tool = ToolId::Builds;
+        self.active_tool = Some(ToolId::Builds);
         self.builds_home = None;
         self.open_tab(tab, was_shown, cx);
     }

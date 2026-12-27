@@ -50,6 +50,8 @@ use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::keywords::{self, KeywordOverlay};
 use crate::windows::crash::{CrashReport, PendingCrashes};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use crate::windows::overlay::page::OverlayPage;
 use crate::windows::window_tabs::WindowTabBar;
 
 /// The width of the toasts at the bottom left, as upstream `ToastNotification`.
@@ -70,9 +72,13 @@ pub struct DesktopApp {
     party: Entity<PartyTab>,
     compare: Entity<CompareTab>,
     opened_link: Entity<OpenedLinkImport>,
-    active_tool: ToolId,
+    /// The open tool. `None` while the page of the overlay shows.
+    active_tool: Option<ToolId>,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     atlas: AtlasTool,
+    /// The page of the overlay, after the user opened it the first time.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    overlay_page: Option<Entity<OverlayPage>>,
     /// The game whose page the window shows. It follows the active game of `session`.
     page_game: Game,
     /// The page of the other game.
@@ -160,9 +166,11 @@ impl DesktopApp {
             party,
             compare,
             opened_link,
-            active_tool: ToolId::Builds,
+            active_tool: Some(ToolId::Builds),
             builds_home: None,
             atlas,
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            overlay_page: None,
             page_game,
             other_page: GamePage::new(),
             active_tab: None,
@@ -313,15 +321,16 @@ impl DesktopApp {
             return self.focus_handle.clone();
         }
         let home = match self.active_tool {
-            ToolId::Builds => self
+            Some(ToolId::Builds) => self
                 .builds_home
                 .as_ref()
                 .map(|(home, _)| home.focus_handle(cx)),
-            ToolId::Atlas => self
+            Some(ToolId::Atlas) => self
                 .atlas
                 .home
                 .as_ref()
                 .map(|(home, _)| home.focus_handle(cx)),
+            None => None,
         };
         home.unwrap_or_else(|| self.focus_handle.clone())
     }
@@ -519,7 +528,7 @@ impl Render for DesktopApp {
                     ),
             )
             .when(
-                self.active_tool == ToolId::Builds
+                self.active_tool == Some(ToolId::Builds)
                     && !self.has_open_modal(cx)
                     && !self.is_builds_home_open(),
                 |root| root.child(self.calcs.read(cx).overlays().clone()),

@@ -49,7 +49,7 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
     click(visual, "rail-item-atlas");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     // The fixture data has no Atlas tree, so the tool shows the load status.
     let _ = visual.refresh();
@@ -68,7 +68,7 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
     click(visual, "rail-item-build");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
+        Some(ToolId::Builds)
     );
     visual.dispatch_action(Undo);
     visual.run_until_parked();
@@ -84,12 +84,12 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
     click(visual, "rail-item-atlas");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     click(visual, "rail-item-build");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
+        Some(ToolId::Builds)
     );
     assert!(app.read_with(visual, |app, _| app.is_builds_home_open()));
 }
@@ -287,7 +287,7 @@ fn the_agent_popover_opens_and_closes_on_the_page_that_shows(cx: &mut TestAppCon
     click(visual, "rail-item-atlas");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
 
     notify_agent_change(&session, "Agent edit", Vec::new());
@@ -387,7 +387,7 @@ fn right_click_open_in_new_window_on_atlas_opens_window_on_atlas(cx: &mut TestAp
         let mut v2 = VisualTestContext::from_window(second.into(), cx);
         v2.run_until_parked();
         let active_tool = second.read_with(&v2, |app, _| app.active_tool()).ok();
-        assert_eq!(active_tool, Some(ToolId::Atlas));
+        assert_eq!(active_tool, Some(Some(ToolId::Atlas)));
         assert_eq!(
             v2.window_title().as_deref(),
             Some("Unnamed atlas tree · w2")

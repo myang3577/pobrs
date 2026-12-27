@@ -4,6 +4,8 @@ pub(super) mod atlas;
 mod atlas_import;
 mod build_open;
 pub(super) mod game_page;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod overlay;
 mod pages;
 
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
@@ -18,9 +20,9 @@ use crate::tabs::items::ItemsTab;
 use crate::windows::quit::QuitRevision;
 
 impl DesktopApp {
-    /// Active top-level workspace tool in this window.
+    /// Active top-level workspace tool in this window. `None` while the page of the overlay shows.
     #[must_use]
-    pub const fn active_tool(&self) -> ToolId {
+    pub const fn active_tool(&self) -> Option<ToolId> {
         self.active_tool
     }
 
@@ -93,31 +95,36 @@ impl DesktopApp {
         Some(DirtyDocument { game, tool, name })
     }
 
-    /// Makes `tool` the active tool. The Gear page stops its background work while another tool
-    /// hides it.
-    pub(super) fn set_tool(&mut self, tool: ToolId, cx: &mut Context<Self>) {
+    /// Makes `tool` the active tool, or shows the page of the overlay for `None`. The Gear page
+    /// stops its background work while another page hides it.
+    pub(super) fn set_tool(&mut self, tool: Option<ToolId>, cx: &mut Context<Self>) {
         self.close_node_popups(cx);
         self.active_tool = tool;
-        if tool != ToolId::Builds && self.active_tab == Some(TabId::Items) {
+        if tool != Some(ToolId::Builds) && self.active_tab == Some(TabId::Items) {
             self.items.update(cx, ItemsTab::leave);
         }
     }
 
     /// Switches to `tool`, preserving every tool's open document, undo history, and home state.
     pub fn select_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active_tool != tool {
-            self.set_tool(tool, cx);
+        if self.active_tool != Some(tool) {
+            self.set_tool(Some(tool), cx);
             if tool == ToolId::Atlas {
                 self.reload_atlas_home(cx);
             }
-            if !self.has_open_modal(cx) {
-                let target = self.default_focus_handle(cx);
-                self.tab_focus = Some(target.clone());
-                window.focus(&target, cx);
-            }
-            self.sync_window_title(window, cx);
-            cx.notify();
+            self.focus_shown_page(window, cx);
         }
+    }
+
+    /// Gives the focus to the page that shows now, and names the window after it.
+    fn focus_shown_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.has_open_modal(cx) {
+            let target = self.default_focus_handle(cx);
+            self.tab_focus = Some(target.clone());
+            window.focus(&target, cx);
+        }
+        self.sync_window_title(window, cx);
+        cx.notify();
     }
 
     /// Switches to `tool` and opens its home page.
@@ -128,9 +135,10 @@ impl DesktopApp {
         }
     }
 
-    /// Opens the home page of the currently active tool (`Mod+O` / `File > Open…`).
+    /// Opens the home page of the currently active tool (`Mod+O` / `File > Open…`), or the library
+    /// of the builds from the page of the overlay.
     pub(super) fn open_active_tool_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_tool_home(self.active_tool, window, cx);
+        self.open_tool_home(self.active_tool.unwrap_or_default(), window, cx);
     }
 
     /// Starts a new document for `tool` (`Mod+N` semantics of that tool).
@@ -186,7 +194,7 @@ impl DesktopApp {
     /// Renders the active tool area beside the rail.
     pub(super) fn render_active_tool(&self, cx: &Context<Self>) -> AnyElement {
         match self.active_tool {
-            ToolId::Builds => div()
+            Some(ToolId::Builds) => div()
                 .flex()
                 .flex_1()
                 .flex_col()
@@ -222,7 +230,13 @@ impl DesktopApp {
                         .into_any_element()
                 })
                 .into_any_element(),
-            ToolId::Atlas => self.render_atlas_tool(cx),
+            Some(ToolId::Atlas) => self.render_atlas_tool(cx),
+            None => {
+                let page = div().flex().flex_1().min_w_0().min_h_0();
+                #[cfg(any(target_os = "macos", target_os = "windows"))]
+                let page = page.children(self.overlay_page.clone());
+                page.into_any_element()
+            }
         }
     }
 }

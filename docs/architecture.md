@@ -237,21 +237,23 @@ flowchart TD
     of the rail (see below).
   - Each window has a navigation rail on its far left (`app/rail`, 172 px). At its top is the
     switch between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are
-    the two tools, Build and Atlas. The open Build tool shows its pages (`Page`): All builds, then
-    Tree, Gear, Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the
-    update button, Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
+    the two tools, Build and Atlas, and the Overlay page, which Linux does not have
+    (`Page::OVERLAY`). The open Build tool shows its pages (`Page`): All builds, then Tree, Gear,
+    Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the update button,
+    Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
     icons, 54 px wide, with the names in tooltips. The settings of the user folder keep this state,
     and all windows share it (`app/rail/expanded.rs`). `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open
-    the pages of the build in rail order, then Atlas.
+    the pages of the build in rail order, then Atlas. The Overlay page has no key.
   - Build and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
-    switch shows them as they were and asks nothing. The Builds page is the library of builds; the
-    other pages show the open build. A click on the open Atlas tool goes to the Atlas home page
-    and back. The rail does nothing while a modal is open. A dot on Build, Atlas, or the game means
-    unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
-    click on Build or Atlas opens its context menu: new document, home page, the three most
-    recently saved documents, and Open in new window.
+    switch shows them as they were and asks nothing. The Overlay page belongs to no tool
+    (`DesktopApp::active_tool` is `None`), so the commands of a document do nothing there. The
+    Builds page is the library of builds; the other pages show the open build. A click on the open
+    Atlas tool goes to the Atlas home page and back. The rail does nothing while a modal is open. A
+    dot on Build, Atlas, or the game means unsaved changes (`DesktopApp::has_unsaved_work_in`, as
+    the close and quit prompts). A right click on Build or Atlas opens its context menu: new
+    document, home page, the three most recently saved documents, and Open in new window.
   - An opened build shows the Tree page. An import without game data shows the Builds page. A build
     that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, level, and
@@ -294,6 +296,18 @@ flowchart TD
     keyboard, the overlay sends no key, although macOS still names the game as the active app.
     On macOS, the first key press in the game shows a card that asks for the Accessibility
     permission.
+  - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
+    and a window over the game (`page_window/`) show. A change applies at once: each view and the
+    overlay read the settings five times a second. A click on a key button records the next key
+    (`record.rs`). The recording takes the key before the bindings of the app do, and it registers
+    the key for a moment to see if the system refuses it. A row that is not complete or not valid
+    stays on the page and is not saved. The league lists come from `TradeSite`, and only after a
+    page opens. The settings have no league while the user keeps the current one, so the choice
+    follows the next league.
+  - `Shift+Space` in the game opens the window of the page, which covers the game and takes the
+    keyboard. The same key, `Esc`, the close button, or a click beside the page closes it, and the
+    game gets the keyboard back. The keys of the overlay are not registered while the page has the
+    keyboard, so the page handles its own key.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
