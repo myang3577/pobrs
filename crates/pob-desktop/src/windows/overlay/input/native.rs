@@ -18,7 +18,7 @@ use winsafe::prelude::Handle;
 use super::key_code::key_code;
 use super::mouse::{ClickWatch, MouseWatch};
 use super::screen::{self, Screen};
-use super::{GameInput, InputEvent, InputEvents, Stroke};
+use super::{GameInput, InputEvent, InputEvents, KeyRepeat, Stroke};
 
 /// The bundle ID of each game.
 #[cfg(target_os = "macos")]
@@ -60,11 +60,11 @@ const KEY_C: Key = Key::C;
 #[cfg(target_os = "windows")]
 const KEY_V: Key = Key::V;
 
-/// The slowest first repeat of a key in the settings of Windows, for a system that gives no value.
-const SLOWEST_REPEAT: Duration = Duration::from_secs(1);
-
-/// The time by which the system can be late with the next press of a key that the user holds.
-const REPEAT_MARGIN: Duration = Duration::from_millis(100);
+/// The slowest repeat in the settings of Windows, for a system that gives no value.
+const SLOWEST_REPEAT: KeyRepeat = KeyRepeat {
+    delay: Duration::from_secs(1),
+    interval: Duration::from_millis(500),
+};
 
 /// Why the overlay has no global keys.
 #[derive(Debug, thiserror::Error)]
@@ -220,27 +220,33 @@ impl GameInput for NativeInput {
     }
 
     #[cfg(target_os = "macos")]
-    fn repeat_time(&self) -> Duration {
+    fn key_repeat(&self) -> KeyRepeat {
         use objc2_app_kit::NSEvent;
-        let seconds = NSEvent::keyRepeatDelay().max(NSEvent::keyRepeatInterval());
-        Duration::try_from_secs_f64(seconds).unwrap_or(SLOWEST_REPEAT) + REPEAT_MARGIN
+        // The delay is very long when the user turned the repeat off.
+        let time = |seconds: f64| Duration::try_from_secs_f64(seconds.min(60.0));
+        KeyRepeat {
+            delay: time(NSEvent::keyRepeatDelay()).unwrap_or(SLOWEST_REPEAT.delay),
+            interval: time(NSEvent::keyRepeatInterval()).unwrap_or(SLOWEST_REPEAT.interval),
+        }
     }
 
     #[cfg(target_os = "windows")]
-    fn repeat_time(&self) -> Duration {
+    fn key_repeat(&self) -> KeyRepeat {
         use winreg::RegKey;
         use winreg::enums::HKEY_CURRENT_USER;
-        // The setting is 0 to 3, in steps of a quarter of a second. The time between two later
-        // presses is at most half a second.
-        let delay = RegKey::predef(HKEY_CURRENT_USER)
+        // The setting is 0 to 3, in steps of a quarter of a second.
+        let steps = RegKey::predef(HKEY_CURRENT_USER)
             .open_subkey(r"Control Panel\Keyboard")
             .and_then(|keyboard| keyboard.get_value::<String, _>("KeyboardDelay"))
             .ok()
-            .and_then(|delay| delay.parse::<u32>().ok());
-        let time = delay.map_or(SLOWEST_REPEAT, |delay| {
-            Duration::from_millis(250) * delay.saturating_add(1).clamp(2, 4)
-        });
-        time + REPEAT_MARGIN
+            .and_then(|steps| steps.parse::<u32>().ok())
+            .filter(|steps| *steps <= 3);
+        KeyRepeat {
+            delay: steps.map_or(SLOWEST_REPEAT.delay, |steps| {
+                Duration::from_millis(250) * (steps + 1)
+            }),
+            ..SLOWEST_REPEAT
+        }
     }
 
     fn may_send_keys(&self) -> bool {
@@ -272,6 +278,10 @@ impl GameInput for NativeInput {
 
     fn screen_at(&self, at: Point<f64>, cx: &App) -> Option<Screen> {
         screen::screen_at(at, cx)
+    }
+
+    fn pass_mouse(&self, title: &str) {
+        screen::pass_mouse(title);
     }
 
     fn move_window(&self, title: &str, to: Bounds<f64>) {

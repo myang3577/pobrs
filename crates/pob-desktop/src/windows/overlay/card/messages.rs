@@ -4,7 +4,7 @@ use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Sty
 use rubigo::{Button, Icon, IconName, Theme};
 
 use super::view::CardView;
-use crate::windows::overlay::live::LiveKeys;
+use crate::windows::overlay::live::LiveNotice;
 
 /// The page of System Settings where the user lets pobrs send keys.
 pub(super) const PERMISSION_PAGE: &str =
@@ -25,12 +25,15 @@ pub(super) fn notice(text: &'static str, cx: &App) -> AnyElement {
 }
 
 /// Tells that the overlay is on, with its two main keys.
-pub(super) fn live(keys: &LiveKeys, cx: &App) -> AnyElement {
+pub(super) fn live(notice: &LiveNotice, cx: &App) -> AnyElement {
     let theme = Theme::get(cx);
-    let help = format!(
-        "{} checks a price. {} opens the settings.",
-        keys.check_price, keys.open_settings
-    );
+    let price = notice
+        .check_price
+        .map(|key| format!("{key} checks a price."));
+    let settings = notice
+        .open_settings
+        .map(|key| format!("{key} opens the settings."));
+    let help: Vec<String> = price.into_iter().chain(settings).collect();
     div()
         .flex()
         .flex_col()
@@ -44,7 +47,11 @@ pub(super) fn live(keys: &LiveKeys, cx: &App) -> AnyElement {
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("The pobrs overlay is on"),
         )
-        .child(div().text_color(theme.colors.text_muted).child(help))
+        .child(
+            div()
+                .text_color(theme.colors.text_muted)
+                .child(help.join(" ")),
+        )
         .into_any_element()
 }
 

@@ -25,7 +25,7 @@ use pob_trade::SystemClock;
 
 use super::chat::PASTE_TIME;
 use super::clipboard::RESTORE_INTERVAL;
-use super::input::{GameInput, InputEvent, Screen, Stroke, WheelTurn};
+use super::input::{GameInput, InputEvent, KeyRepeat, Screen, Stroke, WheelTurn};
 use super::item::{COPY_INTERVAL, COPY_LOOKS};
 use super::{FOCUS_INTERVAL, start_with};
 
@@ -42,8 +42,8 @@ pub(in crate::windows::overlay) struct RecordingInput {
     process: Cell<Option<u32>>,
     /// The keys that the overlay released since the last look.
     released: RefCell<Vec<OverlayKey>>,
-    /// The time in which the system repeats a key that the user holds.
-    repeat_time: Cell<Duration>,
+    /// The titles of the windows that let the mouse through.
+    mouse_passes: RefCell<Vec<String>>,
     pub(in crate::windows::overlay) permitted: Cell<bool>,
     pub(in crate::windows::overlay) asked: Cell<u32>,
     cursor: Cell<Point<f64>>,
@@ -77,8 +77,16 @@ impl GameInput for RecordingInput {
         self.released.borrow_mut().push(key);
     }
 
-    fn repeat_time(&self) -> Duration {
-        self.repeat_time.get()
+    fn key_repeat(&self) -> KeyRepeat {
+        // No other test waits so long between two presses of a key.
+        KeyRepeat {
+            delay: held::DELAY,
+            interval: held::INTERVAL,
+        }
+    }
+
+    fn pass_mouse(&self, title: &str) {
+        self.mouse_passes.borrow_mut().push(title.to_owned());
     }
 
     fn register(&self, key: OverlayKey) -> bool {
@@ -226,7 +234,7 @@ impl TestOverlay {
             game: Cell::new(None),
             process: Cell::default(),
             released: RefCell::default(),
-            repeat_time: Cell::default(),
+            mouse_passes: RefCell::default(),
             permitted: Cell::new(true),
             asked: Cell::default(),
             cursor: Cell::new(point(GAME_LEFT + 300.0, 450.0)),

@@ -55,6 +55,15 @@ pub enum Stroke {
     NextTab,
 }
 
+/// The times in which the system repeats a key that the user holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyRepeat {
+    /// The time from the press to the first repeat.
+    pub delay: Duration,
+    /// The longest time between two later repeats.
+    pub interval: Duration,
+}
+
 /// The system calls of the overlay.
 pub trait GameInput {
     /// The game whose window has the keyboard.
@@ -74,9 +83,8 @@ pub trait GameInput {
     /// the game, but not the state of the key: the character would walk until the user releases it.
     fn release(&self, key: OverlayKey);
 
-    /// The time after a press in which the next press of the same key can come from a key that the
-    /// user holds.
-    fn repeat_time(&self) -> Duration;
+    /// How the system repeats a key that the user holds.
+    fn key_repeat(&self) -> KeyRepeat;
 
     /// Whether the system lets the app send keys.
     fn may_send_keys(&self) -> bool;
@@ -107,6 +115,10 @@ pub trait GameInput {
 
     /// The display that shows `at`.
     fn screen_at(&self, at: Point<f64>, cx: &App) -> Option<Screen>;
+
+    /// Lets the mouse through the window of the overlay with the title `title`, so that it takes no
+    /// click from the game. Do not call this during an update of the app.
+    fn pass_mouse(&self, title: &str);
 
     /// Moves the window of the overlay with the title `title` to `to`, in units of the [`Screen`].
     /// The window can report its new size at once, so do not call this during an update of the app.

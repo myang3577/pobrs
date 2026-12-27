@@ -54,4 +54,18 @@ fn the_live_notice_takes_no_key_and_no_keyboard(cx: &mut TestAppContext) {
     assert!(!notice.update(|window, _| window.is_window_active()));
     overlay.press("F5", cx);
     assert_eq!(overlay.sent(), [super::CHAT_COMMAND]);
+    assert_eq!(overlay.input.mouse_passes.borrow().len(), 1);
+    assert!(!overlay.input.watches_clicks.get());
+}
+
+#[gpui::test]
+fn a_game_that_loses_the_keyboard_shows_the_notice_again(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_live_left", cx);
+    overlay.input.process.set(Some(1));
+    overlay.focus(Some(Game::Poe2), cx);
+    overlay.focus(None, cx);
+    wait(FOCUS_INTERVAL, cx);
+    assert!(!is_shown(cx));
+    assert!(start_game(&overlay, 1, cx));
+    assert!(!start_game(&overlay, 1, cx));
 }

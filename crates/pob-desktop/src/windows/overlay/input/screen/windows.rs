@@ -37,6 +37,14 @@ pub(in crate::windows::overlay::input) fn move_window(title: &str, to: Bounds<f6
     }
 }
 
+/// Lets the mouse through the window of the app with the title `title`. Windows does this only for
+/// a layered window.
+pub(in crate::windows::overlay::input) fn pass_mouse(title: &str) {
+    if let Ok(Some(window)) = HWND::FindWindow(None, Some(title)) {
+        window.set_style_ex(window.style_ex() | co::WS_EX::LAYERED | co::WS_EX::TRANSPARENT);
+    }
+}
+
 /// The place on the screen of the content of the window that has the keyboard, in pixels. The mouse
 /// events have the same unit.
 pub(in crate::windows::overlay::input) fn frontmost_window() -> Option<Bounds<f64>> {

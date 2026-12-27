@@ -45,7 +45,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "zoom_percent": 100,
             "planner_folder": null,
             "overlay": {
-                "enabled": true,
+                "enabled": false,
                 "poe1_league": null,
                 "poe2_league": null,
                 "check_price_key": null,

@@ -87,9 +87,14 @@ impl PageView {
         let overlay = self.overlay.clone();
         cx.defer(move |cx| {
             let _ = overlay.update(cx, |overlay, cx| {
-                if is_escape || !overlay.is_held(key, cx) {
-                    overlay.close_page(cx);
+                if !is_escape {
+                    if overlay.is_held(key, cx) {
+                        return;
+                    }
+                    // The game gets the keyboard while the user still has the key down.
+                    overlay.input.release(key);
                 }
+                overlay.close_page(cx);
             });
         });
     }

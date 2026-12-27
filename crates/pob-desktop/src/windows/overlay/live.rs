@@ -6,10 +6,12 @@ use pob_session::settings::overlay::{OverlayAction, OverlayKey, OverlaySettings}
 use super::Overlay;
 use super::card::CardContent;
 
-/// The keys that the notice tells.
-pub(super) struct LiveKeys {
-    pub(super) check_price: OverlayKey,
-    pub(super) open_settings: OverlayKey,
+/// What the notice tells. It has only the keys that the overlay got from the system.
+pub(super) struct LiveNotice {
+    /// The process of the game.
+    pub(super) process: u32,
+    pub(super) check_price: Option<OverlayKey>,
+    pub(super) open_settings: Option<OverlayKey>,
 }
 
 impl Overlay {
@@ -25,11 +27,16 @@ impl Overlay {
         if self.announced.contains(&process) {
             return;
         }
-        let keys = LiveKeys {
-            check_price: settings.key(OverlayAction::CheckPrice),
-            open_settings: settings.key(OverlayAction::OpenSettings),
+        let key = |action| {
+            let key = settings.key(action);
+            (!self.refused_keys.contains(&key)).then_some(key)
         };
-        self.open_card(CardContent::Live(keys), cx);
+        let notice = LiveNotice {
+            process,
+            check_price: key(OverlayAction::CheckPrice),
+            open_settings: key(OverlayAction::OpenSettings),
+        };
+        self.open_card(CardContent::Live(notice), cx);
         // The game can have no window yet.
         if self.card.is_some() {
             self.announced.insert(process);

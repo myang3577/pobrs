@@ -22,7 +22,7 @@ pub(super) mod tray;
 
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task, Window};
 use pob_core::Game;
@@ -33,7 +33,7 @@ use rustc_hash::FxHashSet;
 
 use card::{Card, CardContent};
 use input::{GameInput, InputEvent, InputEvents, NativeInput, NativeInputError};
-use keys::{CLOSE_KEY, GameKey, KeyPress, game_keys};
+use keys::{CLOSE_KEY, GameKey, HeldKey, KeyPress, game_keys};
 use page_window::PageWindow;
 
 /// The time between two looks at the window that has the keyboard.
@@ -59,8 +59,7 @@ struct Overlay {
     refused_keys: FxHashSet<OverlayKey>,
     /// Whether the overlay listens to the mouse.
     watches_mouse: bool,
-    /// The last key that the system reported, and the time.
-    last_press: Option<(OverlayKey, Instant)>,
+    held_key: HeldKey,
     /// The processes of the games in which the overlay told that it is on.
     announced: FxHashSet<u32>,
     /// The work of the last key press. A key press does nothing while it runs.
@@ -185,7 +184,7 @@ impl Overlay {
             keys: Vec::new(),
             refused_keys: FxHashSet::default(),
             watches_mouse: false,
-            last_press: None,
+            held_key: HeldKey::default(),
             announced: FxHashSet::default(),
             work: None,
             card: None,
@@ -295,14 +294,10 @@ impl Overlay {
             .filter(|game| self.work.is_none() && self.focused_game() == Some(*game))
     }
 
-    /// Whether a press of `key` comes from a key that the user still holds. The system reports such
-    /// a press as a new one after the overlay released the key.
+    /// Whether a press of `key` comes from a key that the user still holds.
     fn is_held(&mut self, key: OverlayKey, cx: &Context<Self>) -> bool {
         let now = cx.background_executor().now();
-        let last = self.last_press.replace((key, now));
-        last.is_some_and(|(last, at)| {
-            last == key && now.duration_since(at) < self.input.repeat_time()
-        })
+        self.held_key.is_repeat(key, now, self.input.key_repeat())
     }
 
     /// Does the work of `key`.
