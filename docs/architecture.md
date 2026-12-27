@@ -326,6 +326,16 @@ flowchart TD
     keyboard, the overlay sends no key, although macOS still names the game as the active app.
     On macOS, the first key press in the game shows a card that asks for the Accessibility
     permission.
+  - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It stands
+    beside the stash or the inventory, so that it does not cover the item. It searches the trade
+    site at once, in the league of the settings or else in the current league, for instant buyouts
+    only. An edit of a filter sends nothing until the user searches again. The search gets one page
+    of ten listings, of which the card shows five. The same search uses its listings again for
+    three minutes. When the trade site asks the app to wait, the card shows the time, and the
+    search continues after it. A closed card cancels its search. For currency and other items that
+    stack, the card shows the average price of the exchange in the game and sends no search. An item
+    without a price there gets a search. A price of poe.ninja shows above the filters when it comes,
+    and opens its page. The card shows nothing in its place after an error.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
