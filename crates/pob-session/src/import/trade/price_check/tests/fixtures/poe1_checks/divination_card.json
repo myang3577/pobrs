@@ -1,0 +1,18 @@
+{
+  "filters": [],
+  "item": "The Doctor (The Doctor), Named, Other",
+  "query": {
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "The Doctor"
+  },
+  "unidentified": false,
+  "unknown": []
+}

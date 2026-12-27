@@ -1,0 +1,42 @@
+{
+  "filters": [
+    "[ ] Used when you are affected by a Slow",
+    "[x] Recover 106 Life when Used | min 95",
+    "[ ] Item level | min 80",
+    "[ ] Not corrupted"
+  ],
+  "item": "Silver Charm (Silver Charm), Gear, Magic",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "flask.charm"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_2365392475",
+            "value": {
+              "min": 95.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Silver Charm"
+  },
+  "unidentified": false,
+  "unknown": ["51% increased Charges"]
+}

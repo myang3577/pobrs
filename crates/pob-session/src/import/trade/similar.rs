@@ -2,13 +2,14 @@
 //! level, its defences, and its mods, each with a lowest and a highest value (the Buy Similar
 //! popup of `CompareBuySimilar.lua`).
 
-use pob_build::trade::{TradeData, TradeItemCategory, TradeStatus};
+use pob_build::trade::{TradeItemCategory, TradeStatus};
 use pob_core::Game;
 use pob_core::item::card::{CardLineKind, CardSection, ItemCard};
 use serde_json::{Map, Value, json};
 
-use super::matching::StatIndex;
+use super::matching::{StatIndex, stat_types};
 use crate::views::items::card::{ItemDisplay, ItemRarity};
+use crate::views::items::clipboard::game_item::GameItemModKind;
 
 /// The kind of a mod for the trade site.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,18 +20,6 @@ pub enum SimilarKind {
     Implicit,
     /// Explicit, crafted, and fractured mods.
     Explicit,
-}
-
-impl SimilarKind {
-    /// The prefix of the trade stats of the kind.
-    #[must_use]
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::Enchant => "enchant",
-            Self::Implicit => "implicit",
-            Self::Explicit => "explicit",
-        }
-    }
 }
 
 /// A mod of the item, or the sum of its mods of one trade stat.
@@ -47,7 +36,8 @@ pub struct SimilarMod {
     pub value: Option<f64>,
     /// The trade stat has the opposite word, such as `increased` for `reduced`.
     pub invert: bool,
-    /// The exact value of a trade stat with options. Such a mod has no range.
+    /// The exact value of the trade stat, such as the seed of a timeless jewel. Such a mod has no
+    /// range.
     pub option: Option<Value>,
 }
 
@@ -154,27 +144,36 @@ fn unique_name(title: &str, uniques: &[String]) -> Option<String> {
         .cloned()
 }
 
-/// The kind of a card line for the trade site, or `None` for a line that the search leaves out,
-/// such as a rune.
-const fn kind_of(section: CardSection, kind: CardLineKind) -> Option<SimilarKind> {
-    match (section, kind) {
-        (_, CardLineKind::Rune) => None,
-        (CardSection::Enchant, _) => Some(SimilarKind::Enchant),
-        (CardSection::Implicit, _) => Some(SimilarKind::Implicit),
-        (CardSection::Explicit, _) => Some(SimilarKind::Explicit),
-    }
+/// The kind of a card line, for the user and for the trade site. `None` for a line that the search
+/// leaves out, such as a rune.
+const fn kind_of(
+    section: CardSection,
+    kind: CardLineKind,
+) -> Option<(SimilarKind, GameItemModKind)> {
+    Some(match (section, kind) {
+        (_, CardLineKind::Rune) => return None,
+        (CardSection::Enchant, _) => (SimilarKind::Enchant, GameItemModKind::Enchant),
+        (CardSection::Implicit, _) => (SimilarKind::Implicit, GameItemModKind::Implicit),
+        (CardSection::Explicit, CardLineKind::Crafted) => {
+            (SimilarKind::Explicit, GameItemModKind::Crafted)
+        }
+        (CardSection::Explicit, CardLineKind::Fractured) => {
+            (SimilarKind::Explicit, GameItemModKind::Fractured)
+        }
+        (CardSection::Explicit, _) => (SimilarKind::Explicit, GameItemModKind::Explicit),
+    })
 }
 
 /// The mods of `card`. Mods of one kind and one trade stat sum up, as the trade site sums them,
-/// but not stats with options (`addModEntries`).
-fn similar_mods(card: &ItemCard, index: &StatIndex) -> Vec<SimilarMod> {
+/// but not stats with an exact value (`addModEntries`).
+fn similar_mods(game: Game, card: &ItemCard, index: &StatIndex) -> Vec<SimilarMod> {
     let mut mods: Vec<SimilarMod> = Vec::new();
     for line in card.lines.iter().filter(|line| !line.disabled) {
-        let Some(kind) = kind_of(line.section, line.kind) else {
+        let Some((kind, mod_kind)) = kind_of(line.section, line.kind) else {
             continue;
         };
         let text = line.text.replace('\n', " ");
-        let found = index.find(kind.id(), &text);
+        let found = index.find(stat_types(game, mod_kind), &text);
         let entry = SimilarMod {
             kind,
             lines: vec![text],
@@ -211,11 +210,11 @@ fn similar_mods(card: &ItemCard, index: &StatIndex) -> Vec<SimilarMod> {
 }
 
 /// `{ min, max }` of a range, with the sign of the trade stat. `None` without a value.
-fn range_value(range: &SimilarRange, invert: bool) -> Option<Value> {
+pub(super) fn range_value(min: Option<f64>, max: Option<f64>, invert: bool) -> Option<Value> {
     let (min, max) = if invert {
-        (range.max.map(|max| -max), range.min.map(|min| -min))
+        (max.map(|max| -max), min.map(|min| -min))
     } else {
-        (range.min, range.max)
+        (min, max)
     };
     let mut value = Map::new();
     if let Some(min) = min {
@@ -227,17 +226,34 @@ fn range_value(range: &SimilarRange, invert: bool) -> Option<Value> {
     (!value.is_empty()).then_some(Value::Object(value))
 }
 
+/// The stat groups of a query for `mods`, which has the filters of the trade stats of each mod.
+pub(super) fn stat_groups(mods: impl IntoIterator<Item = Vec<Value>>) -> Vec<Value> {
+    let mut and = Vec::new();
+    let mut groups = Vec::new();
+    for filters in mods {
+        if filters.len() == 1 {
+            and.extend(filters);
+        } else {
+            // An ambiguous text matches any of its stats.
+            groups.push(json!({ "type": "count", "value": { "min": 1 }, "filters": filters }));
+        }
+    }
+    let mut stats = vec![json!({ "type": "and", "filters": and })];
+    stats.extend(groups);
+    stats
+}
+
 impl SimilarItem {
     /// The search of items like the item `raw` with the computed `card`. `uniques` has the
     /// names of the unique items of the game.
     #[must_use]
-    pub fn new(
+    pub(super) fn new(
         game: Game,
         raw: &str,
         card: &ItemCard,
         category: Option<TradeItemCategory>,
         uniques: &[String],
-        trade: &TradeData,
+        index: &StatIndex,
     ) -> Self {
         let display = ItemDisplay::parse(raw, None);
         let is_unique = display.rarity == ItemRarity::Unique;
@@ -270,7 +286,7 @@ impl SimilarItem {
             base_type,
             category: category.filter(|_| !is_unique),
             defences,
-            mods: similar_mods(card, &StatIndex::new(trade)),
+            mods: similar_mods(game, card, index),
         }
     }
 
@@ -304,10 +320,9 @@ impl SimilarItem {
     /// The filter of the trade stat `id` of `entry`.
     fn stat_filter(entry: &SimilarMod, range: &SimilarRange, id: &str) -> Value {
         let mut filter = json!({ "id": id });
-        let value = entry
-            .option
-            .clone()
-            .or_else(|| range_value(range, entry.invert).filter(|_| entry.has_range()));
+        let value = entry.option.clone().or_else(|| {
+            range_value(range.min, range.max, entry.invert).filter(|_| entry.has_range())
+        });
         if let Some(value) = value {
             filter["value"] = value;
         }
@@ -317,26 +332,14 @@ impl SimilarItem {
     /// The query of the trade site for `choices`.
     #[must_use]
     pub fn query(&self, choices: &SimilarChoices) -> Value {
-        let mut and = Vec::new();
-        let mut groups = Vec::new();
-        for (entry, range) in self.mods.iter().zip(&choices.mods) {
-            if !range.on || !entry.searchable() {
-                continue;
-            }
-            let filters: Vec<Value> = entry
-                .ids
-                .iter()
-                .map(|id| Self::stat_filter(entry, range, id))
-                .collect();
-            if filters.len() == 1 {
-                and.extend(filters);
-            } else {
-                // An ambiguous text matches any of its stats.
-                groups.push(json!({ "type": "count", "value": { "min": 1 }, "filters": filters }));
-            }
-        }
-        let mut stats = vec![json!({ "type": "and", "filters": and })];
-        stats.extend(groups);
+        let on = self.mods.iter().zip(&choices.mods);
+        let stats = stat_groups(
+            on.filter(|(entry, range)| range.on && entry.searchable())
+                .map(|(entry, range)| {
+                    let ids = entry.ids.iter();
+                    ids.map(|id| Self::stat_filter(entry, range, id)).collect()
+                }),
+        );
         let mut query = json!({ "status": { "option": choices.status.id() }, "stats": stats });
         let mut filters = Map::new();
         if let Some(name) = &self.unique {
@@ -366,21 +369,30 @@ impl SimilarItem {
         query: &mut Value,
         filters: &mut Map<String, Value>,
     ) {
+        let mut type_filters = Map::new();
         if let Some(category) = &self.category {
-            filters.insert(
-                "type_filters".to_owned(),
-                json!({ "filters": { "category": { "option": category.query } } }),
-            );
+            type_filters.insert("category".to_owned(), json!({ "option": category.query }));
         }
         if choices.base_type
             && let Some(base) = &self.base_type
         {
             query["type"] = json!(base);
         }
-        if let Some(level) = range_value(&choices.item_level, false) {
+        if let Some(level) = range_value(choices.item_level.min, choices.item_level.max, false) {
+            match self.game {
+                Game::Poe1 => {
+                    let level = json!({ "filters": { "ilvl": level } });
+                    filters.insert("misc_filters".to_owned(), level);
+                }
+                Game::Poe2 => {
+                    type_filters.insert("ilvl".to_owned(), level);
+                }
+            }
+        }
+        if !type_filters.is_empty() {
             filters.insert(
-                "misc_filters".to_owned(),
-                json!({ "filters": { "ilvl": level } }),
+                "type_filters".to_owned(),
+                json!({ "filters": type_filters }),
             );
         }
         let defences: Map<String, Value> = self
@@ -389,7 +401,10 @@ impl SimilarItem {
             .zip(&choices.defences)
             .filter(|(_, range)| range.on)
             .filter_map(|(defence, range)| {
-                Some((defence.trade_key.to_owned(), range_value(range, false)?))
+                Some((
+                    defence.trade_key.to_owned(),
+                    range_value(range.min, range.max, false)?,
+                ))
             })
             .collect();
         if !defences.is_empty() {

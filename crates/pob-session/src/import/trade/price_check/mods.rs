@@ -1,0 +1,190 @@
+//! The trade stats of the mods of an item.
+
+use std::collections::HashSet;
+
+use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+
+use super::super::matching::{StatIndex, StatMatch, pattern, stat_types};
+use super::filter::{FilterTarget, PriceFilter};
+use super::lower_is_better::lower_is_better;
+use crate::views::items::clipboard::game_item::{GameItem, GameItemModKind, GameItemModLine};
+
+/// The number of passives that a cluster jewel adds. The buyer chooses this number: neither a
+/// higher one nor a lower one is better.
+const CLUSTER_SIZE: &str = "adds # passive skills";
+
+/// A mod of the item with its trade stat, or the sum of its mods of one stat.
+#[derive(Debug)]
+pub(super) struct FoundMod {
+    pub(super) kind: GameItemModKind,
+    text: String,
+    pub(super) stat: StatMatch,
+    /// Whether the value differs between items with the mod.
+    pub(super) rolls: bool,
+}
+
+/// The mods of an item.
+#[derive(Debug, Default)]
+pub(super) struct ItemMods {
+    pub(super) known: Vec<FoundMod>,
+    /// The lines without a trade stat.
+    pub(super) unknown: Vec<String>,
+}
+
+/// The types of the trade stats of a mod of `item`, the best one first.
+fn types_of(game: Game, item: &GameItem, kind: GameItemModKind) -> &'static [&'static str] {
+    // The explicit mods of a relic of the Trial of the Sekhemas or the Sanctum have a type of
+    // their own.
+    if item.class.ends_with("Relics") && kind.is_explicit() {
+        return &["sanctum"];
+    }
+    stat_types(game, kind)
+}
+
+impl ItemMods {
+    /// The mods of `item`. A mod can have more than one line, and so can a trade stat: the
+    /// longest run of lines that a stat has wins.
+    pub(super) fn find(
+        game: Game,
+        item: &GameItem,
+        index: &StatIndex,
+        data: Option<&GameDataBundle>,
+    ) -> Self {
+        let has_ranges = item
+            .mods
+            .iter()
+            .flat_map(|found| &found.lines)
+            .any(|line| line.rolls);
+        let rolls = if has_ranges {
+            HashSet::new()
+        } else {
+            rolls_of_unique(item, data)
+        };
+        let mut mods = Self::default();
+        for found in &item.mods {
+            let mut lines = found.lines.as_slice();
+            while let Some(first) = lines.first() {
+                let run = (1..=lines.len()).rev().find_map(|count| {
+                    let text = join(&lines[..count]);
+                    let stat = index.find(types_of(game, item, found.kind), &text)?;
+                    Some((count, text, stat))
+                });
+                let Some((count, text, stat)) = run else {
+                    mods.unknown.push(first.text.clone());
+                    lines = &lines[1..];
+                    continue;
+                };
+                let can_roll = lines[..count]
+                    .iter()
+                    .any(|line| line.rolls || rolls.contains(&pattern(&line.text).0));
+                mods.add(FoundMod {
+                    kind: found.kind,
+                    text,
+                    stat,
+                    rolls: can_roll,
+                });
+                lines = &lines[count..];
+            }
+        }
+        mods
+    }
+
+    /// Removes the mods with one of `patterns`, also those without a trade stat.
+    pub(super) fn remove(&mut self, patterns: &[&str]) {
+        self.known
+            .retain(|found| !patterns.contains(&found.stat.pattern.as_str()));
+        self.unknown
+            .retain(|line| !patterns.contains(&pattern(line).0.as_str()));
+    }
+
+    /// Adds a mod. The trade site adds up the mods of one stat.
+    fn add(&mut self, new: FoundMod) {
+        let same = self.known.iter_mut().find(|known| {
+            known.stat.ids == new.stat.ids
+                && known.stat.option.is_none()
+                && known.stat.value.is_some()
+        });
+        let Some(same) = same else {
+            self.known.push(new);
+            return;
+        };
+        let value = new.stat.value.unwrap_or(0.0);
+        let sign = if same.stat.invert == new.stat.invert {
+            1.0
+        } else {
+            -1.0
+        };
+        same.stat.value = same.stat.value.map(|sum| sum + sign * value);
+        same.rolls |= new.rolls;
+        same.text = format!("{} + {}", same.text, new.text);
+    }
+}
+
+impl FoundMod {
+    /// The filter for the mod.
+    pub(super) fn into_filter(self, on: bool) -> PriceFilter {
+        let is_lower_better = lower_is_better(&self.stat);
+        let StatMatch {
+            mut ids,
+            pattern,
+            value,
+            invert,
+            option,
+        } = self.stat;
+        if let Some(value) = option {
+            let id = ids.swap_remove(0);
+            return PriceFilter::fixed(self.text, on, FilterTarget::StatValue { id, value });
+        }
+        let target = FilterTarget::Stats { ids, invert };
+        match value {
+            Some(value) if pattern == CLUSTER_SIZE => {
+                PriceFilter::exactly(self.text, on, value, target)
+            }
+            Some(value) => PriceFilter::near(self.text, on, value, is_lower_better, target),
+            None => PriceFilter::fixed(self.text, on, target),
+        }
+    }
+}
+
+fn join(lines: &[GameItemModLine]) -> String {
+    let lines: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+    lines.join(" ")
+}
+
+/// The patterns of the lines of a unique item that have a range in the game data. The simple
+/// format of the game has no ranges.
+fn rolls_of_unique(item: &GameItem, data: Option<&GameDataBundle>) -> HashSet<String> {
+    let title = item.title.as_deref().unwrap_or_default();
+    let name = title.strip_prefix("Foulborn ").unwrap_or(title);
+    let uniques = data.map_or(&[][..], |data| data.uniques.as_slice());
+    uniques
+        .iter()
+        .filter(|unique| unique.name == name)
+        .flat_map(|unique| unique.raw.lines())
+        .filter_map(range_pattern)
+        .collect()
+}
+
+/// The pattern of a line of the game data such as `{tags:life}+(50-60) to maximum Life`. `None`
+/// without a range.
+fn range_pattern(line: &str) -> Option<String> {
+    let (_, mut rest) = line.rsplit_once('}').unwrap_or(("", line));
+    let mut text = String::new();
+    let mut has_range = false;
+    while let Some((before, after)) = rest.split_once('(') {
+        let range = after
+            .split_once(')')
+            .filter(|(range, _)| range.contains('-') && !range.contains(char::is_alphabetic));
+        text.push_str(before);
+        if let Some((_, after)) = range {
+            has_range = true;
+            text.push('1');
+            rest = after;
+        } else {
+            text.push('(');
+            rest = after;
+        }
+    }
+    has_range.then(|| pattern(&(text + rest)).0)
+}

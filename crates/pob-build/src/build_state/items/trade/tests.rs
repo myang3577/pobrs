@@ -80,6 +80,8 @@ fn trade_data() -> Result<Arc<TradeData>, serde_json::Error> {
             },
         },
         "pseudo_stats": [],
+        "stats": [],
+        "wordings": [],
         "currency_names": {},
     });
     Ok(Arc::new(serde_json::from_value(data)?))
@@ -429,6 +431,8 @@ fn poe2_weapon_jewel_build() -> Result<(BuildState, Arc<TradeData>), Box<dyn std
             },
         },
         "pseudo_stats": [],
+        "stats": [],
+        "wordings": [],
         "currency_names": {},
     }))?);
     Ok((state, trade))

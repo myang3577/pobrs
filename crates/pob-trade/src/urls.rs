@@ -281,6 +281,7 @@ mod tests {
             id: "a".to_owned(),
             item_text: String::new(),
             price: None,
+            listed_at: None,
             whisper: None,
             seller: "seller#1234".to_owned(),
             weight: 172.36,

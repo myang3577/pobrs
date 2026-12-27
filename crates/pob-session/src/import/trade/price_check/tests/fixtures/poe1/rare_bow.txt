@@ -1,0 +1,34 @@
+Item Class: Bows
+Rarity: Rare
+Gale Thirst
+Thicket Bow
+--------
+Bow
+Quality: +20% (augmented)
+Physical Damage: 110-240 (augmented)
+Elemental Damage: 60-100 (augmented), 9-150 (augmented)
+Critical Strike Chance: 7.30% (augmented)
+Attacks per Second: 1.80 (augmented)
+--------
+Requirements:
+Level: 68
+Dex: 179
+--------
+Sockets: G-G-G-G-R-B 
+--------
+Item Level: 85
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+160(155-169)% increased Physical Damage
+{ Prefix Modifier "Cremating" (Tier: 1) — Damage, Elemental, Fire, Attack }
+Adds 60(56-75) to 100(93-119) Fire Damage
+{ Prefix Modifier "Electrocuting" (Tier: 1) — Damage, Elemental, Lightning, Attack }
+Adds 9(5-14) to 150(142-170) Lightning Damage
+{ Suffix Modifier "of Celebration" (Tier: 1) — Attack, Speed }
+20(14-16)% increased Attack Speed
+{ Suffix Modifier "of Penetrating" (Tier: 4) — Attack, Critical }
+22(20-24)% increased Critical Strike Chance
+{ Suffix Modifier "of the Sniper" (Tier: 1) — Speed }
+46(40-46)% increased Projectile Speed
+--------
+Corrupted

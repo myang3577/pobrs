@@ -1,0 +1,56 @@
+{
+  "filters": [
+    "[x] Total life | min 70",
+    "[x] Total elemental resistance | min 52",
+    "[x] Total chaos resistance | min 17",
+    "[ ] Total mana | min 65",
+    "[ ] Adds 3 to 5 Physical Damage to Attacks | min 4",
+    "[ ] Item level | min 85",
+    "[ ] Not corrupted"
+  ],
+  "item": "Victory Whorl (Amethyst Ring), Gear, Rare",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.ring"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_total_life",
+            "value": {
+              "min": 70.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_elemental_resistance",
+            "value": {
+              "min": 52.0
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_chaos_resistance",
+            "value": {
+              "min": 17.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unidentified": false,
+  "unknown": []
+}

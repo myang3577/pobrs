@@ -1,0 +1,229 @@
+//! The filters for the levels, the sockets, and the states of an item.
+
+use pob_core::Game;
+
+use super::PriceItemKind;
+use super::filter::{FilterKey, FilterTarget, PriceFilter};
+use crate::views::items::clipboard::game_item::{GameItem, GameItemState};
+
+/// The group of the filters that `PoE` 1 has for the item level and the quality.
+const MISC: &str = "misc_filters";
+/// The group of the filters for the type of the item. `PoE` 2 has the item level and the quality
+/// in it.
+const TYPE: &str = "type_filters";
+
+/// The quality that each player can give to an item.
+const NORMAL_QUALITY: u32 = 20;
+/// The number of linked sockets that changes the price of an item, and the highest number.
+const FIVE_LINKS: usize = 5;
+const SIX_LINKS: usize = 6;
+
+/// The influences and their pseudo stats.
+pub(super) const INFLUENCES: [(GameItemState, &str, &str); 6] = [
+    (
+        GameItemState::Shaper,
+        "Shaper influence",
+        "pseudo.pseudo_has_shaper_influence",
+    ),
+    (
+        GameItemState::Elder,
+        "Elder influence",
+        "pseudo.pseudo_has_elder_influence",
+    ),
+    (
+        GameItemState::Crusader,
+        "Crusader influence",
+        "pseudo.pseudo_has_crusader_influence",
+    ),
+    (
+        GameItemState::Hunter,
+        "Hunter influence",
+        "pseudo.pseudo_has_hunter_influence",
+    ),
+    (
+        GameItemState::Redeemer,
+        "Redeemer influence",
+        "pseudo.pseudo_has_redeemer_influence",
+    ),
+    (
+        GameItemState::Warlord,
+        "Warlord influence",
+        "pseudo.pseudo_has_warlord_influence",
+    ),
+];
+
+/// The states that the trade site has a filter for.
+const STATES: [(GameItemState, &str, &str); 6] = [
+    (
+        GameItemState::TwiceCorrupted,
+        "Corrupted twice",
+        "twice_corrupted",
+    ),
+    (GameItemState::Mirrored, "Mirrored", "mirrored"),
+    (GameItemState::Split, "Split", "split"),
+    (
+        GameItemState::Synthesised,
+        "Synthesised",
+        "synthesised_item",
+    ),
+    (GameItemState::Fractured, "Fractured", "fractured_item"),
+    (GameItemState::Sanctified, "Sanctified", "sanctified"),
+];
+
+const fn type_group(game: Game) -> &'static str {
+    match game {
+        Game::Poe1 => MISC,
+        Game::Poe2 => TYPE,
+    }
+}
+
+/// The highest item level that a mod of `game` needs. A higher level does not change the price.
+const fn highest_mod_level(game: Game) -> u32 {
+    match game {
+        Game::Poe1 => 86,
+        Game::Poe2 => 82,
+    }
+}
+
+fn state(text: &str, on: bool, key: &'static str, option: &'static str) -> PriceFilter {
+    PriceFilter::fixed(text, on, FilterTarget::Choice(FilterKey(MISC, key), option))
+}
+
+fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
+    let level = item.facts.item_level?.min(highest_mod_level(game));
+    let key = FilterKey(type_group(game), "ilvl");
+    Some(PriceFilter::at_least(
+        "Item level",
+        on,
+        f64::from(level),
+        key,
+    ))
+}
+
+fn quality(game: Game, item: &GameItem, on: bool) -> PriceFilter {
+    let quality = f64::from(item.facts.quality.unwrap_or(0));
+    let key = FilterKey(type_group(game), "quality");
+    PriceFilter::at_least("Quality", on, quality, key)
+}
+
+fn corrupted(on: bool) -> PriceFilter {
+    state("Corrupted", on, "corrupted", "true")
+}
+
+fn not_corrupted(on: bool) -> PriceFilter {
+    state("Not corrupted", on, "corrupted", "false")
+}
+
+/// The filter for an item with a price that depends on its corruption.
+fn corruption(item: &GameItem) -> PriceFilter {
+    if item.facts.has(GameItemState::Corrupted) {
+        corrupted(true)
+    } else {
+        not_corrupted(true)
+    }
+}
+
+/// The facts that are the value of the item.
+pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> Vec<PriceFilter> {
+    let level = item.facts.gem_level.map(|level| {
+        let key = FilterKey(MISC, "gem_level");
+        PriceFilter::at_least("Gem level", true, f64::from(level), key)
+    });
+    match kind {
+        PriceItemKind::Gem => {
+            let has_quality = item.facts.quality.is_some();
+            let mut filters: Vec<PriceFilter> = level.into_iter().collect();
+            filters.push(quality(game, item, has_quality));
+            filters.push(corruption(item));
+            if game == Game::Poe2 && item.facts.sockets > 0 {
+                let key = FilterKey(MISC, "gem_sockets");
+                filters.push(PriceFilter::at_least(
+                    "Sockets",
+                    false,
+                    count(item.facts.sockets),
+                    key,
+                ));
+            }
+            filters
+        }
+        PriceItemKind::Named => level.into_iter().collect(),
+        PriceItemKind::Base => {
+            let mut filters: Vec<PriceFilter> = item_level(game, item, true).into_iter().collect();
+            filters.extend(influences(item, true));
+            filters
+        }
+        PriceItemKind::Unique | PriceItemKind::Gear | PriceItemKind::Map => Vec::new(),
+    }
+}
+
+/// The other facts, after the mods.
+pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> Vec<PriceFilter> {
+    let mut filters = Vec::new();
+    match kind {
+        PriceItemKind::Gem | PriceItemKind::Named => return filters,
+        PriceItemKind::Gear => {
+            filters.extend(item_level(game, item, false));
+            filters.extend(influences(item, false));
+        }
+        PriceItemKind::Unique | PriceItemKind::Base | PriceItemKind::Map => {}
+    }
+    filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
+        (PriceItemKind::Unique, _) => Some(corruption(item)),
+        (_, true) => Some(corrupted(false)),
+        // A corrupted item has no use as a crafting base.
+        (PriceItemKind::Base, false) => Some(not_corrupted(true)),
+        (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
+        _ => None,
+    });
+    if item
+        .facts
+        .quality
+        .is_some_and(|quality| quality > NORMAL_QUALITY)
+    {
+        filters.push(quality(game, item, false));
+    }
+    filters.extend(sockets(game, item));
+    if item.facts.has(GameItemState::Foil) {
+        let target = FilterTarget::Choice(FilterKey(TYPE, "rarity"), "uniquefoil");
+        filters.push(PriceFilter::fixed("Foil", true, target));
+    }
+    filters.extend(
+        STATES
+            .iter()
+            .filter(|(known, ..)| item.facts.has(*known))
+            .map(|(_, text, key)| state(text, false, key, "true")),
+    );
+    filters
+}
+
+fn influences(item: &GameItem, on: bool) -> impl Iterator<Item = PriceFilter> {
+    let known = INFLUENCES
+        .iter()
+        .filter(|(state, ..)| item.facts.has(*state));
+    known.map(move |(_, text, id)| {
+        let target = FilterTarget::Stats {
+            ids: vec![(*id).to_owned()],
+            invert: false,
+        };
+        PriceFilter::fixed(*text, on, target)
+    })
+}
+
+/// The links of a `PoE` 1 item, or the sockets of a `PoE` 2 item.
+fn sockets(game: Game, item: &GameItem) -> Option<PriceFilter> {
+    let (sockets, links) = (item.facts.sockets, item.facts.links);
+    match game {
+        Game::Poe1 => (links >= FIVE_LINKS).then(|| {
+            let key = FilterKey("socket_filters", "links");
+            PriceFilter::at_least("Linked sockets", links >= SIX_LINKS, count(links), key)
+        }),
+        Game::Poe2 => (sockets > 0).then(|| {
+            let key = FilterKey("equipment_filters", "rune_sockets");
+            PriceFilter::at_least("Rune sockets", false, count(sockets), key)
+        }),
+    }
+}
+
+fn count(sockets: usize) -> f64 {
+    u32::try_from(sockets).map_or(0.0, f64::from)
+}

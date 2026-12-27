@@ -1,0 +1,35 @@
+{
+  "filters": [
+    "[x] Gem level | min 14",
+    "[ ] Quality | min 0",
+    "[x] Not corrupted",
+    "[ ] Sockets | min 4"
+  ],
+  "item": "Mirage Archer (Mirage Archer), Gem, Gem",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "gem_level": {
+            "min": 14.0
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Mirage Archer"
+  },
+  "unidentified": false,
+  "unknown": []
+}

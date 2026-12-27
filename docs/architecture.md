@@ -740,7 +740,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has the query mods (the trade stat and the value
   range per item category of each mod, in the shape of upstream `Data/QueryMods.lua`), the pseudo
-  stats, and the currency names (`currency_names`). `pob-data-gen export-trade`
+  stats, the trade stats of all item mods (`stats` and `wordings`), and the names of the currency
+  and of each other item on the currency exchange by base type ID (`currency_names`).
+  `pob-data-gen export-trade`
   (`tools/data-gen/export_trade.sh`) writes it in Rust with no upstream checkout, Docker, or Lua.
   Its inputs are the local game install (the modifier pools, bases, essences, `PoE` 1
   `master_mods` and stat descriptions, and `PoE` 2 runes), `data-src/poe1/drop_only.toml`, and
@@ -754,7 +756,14 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   API stat category is missing or empty, or a modifier, pool, or base that the generator needs is
   missing. The `PoE` 1 file also has the group `PearlOfTsoatha`: the support gems of that ring,
   which upstream makes in code and pobrs makes with `StatDescriptions::describe`. The trade search
-  loads it on first use. `task data:parity` runs the export offline with upstream's
+  loads it on first use. `stats` groups the stats of the site by their types (`explicit`,
+  `crafted`, ...) and leaves out the categories that are not mods of an item (`site_stats.rs`).
+  `wordings` has the other texts of the game for these stats, such as `an additional Arrow` for
+  `# additional Arrows`, from the stat descriptions of the install (`wordings.rs`). The price check
+  and Buy Similar find the stat of a mod line in these two lists. Find Upgrades uses the query mods.
+  `StatIndex` (`crates/pob-session/src/import/trade/matching/mod.rs`) makes the index of the texts on
+  first use, not at the start of the app, and `stat_types` has the types that the site uses for each
+  kind of mod in each game. `task data:parity` runs the export offline with upstream's
   `Data/TradeSiteStats.lua` as the API input and compares the query mods with upstream's
   `Data/QueryMods.lua` by mod group and trade stat id, not by the `statOrder` numbers that client
   patches change. `crates/pob-data-gen/ledger/<game>/trade.txt` records each verified client or

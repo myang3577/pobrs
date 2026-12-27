@@ -1,0 +1,213 @@
+//! The query of a price check for the trade site.
+
+use std::collections::BTreeMap;
+
+use pob_build::trade::TradeStatus;
+use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_trade::{Realm, cheapest_search_body, query_page_url};
+use serde_json::{Map, Value, json};
+
+use super::super::similar::{range_value, stat_groups};
+use super::filter::{FilterKey, FilterTarget};
+use super::{PriceCheck, PriceFilter, PriceItemKind, category, is_searched_by_base};
+use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
+
+/// The ends of the ID of a transfigured gem, and what the trade site calls each one.
+const TRANSFIGURED: [(&str, &str); 3] = [("AltX", "alt_x"), ("AltY", "alt_y"), ("AltZ", "alt_z")];
+
+/// What the search looks for with each choice of filters.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct ItemSearch {
+    name: Option<Value>,
+    base_type: Option<Value>,
+    /// The filters that the user does not see.
+    fixed: Vec<(FilterKey, &'static str)>,
+}
+
+impl ItemSearch {
+    /// The search of items of the kind of `item`.
+    pub(super) fn new(
+        game: Game,
+        kind: PriceItemKind,
+        item: &GameItem,
+        data: Option<&GameDataBundle>,
+    ) -> Self {
+        let mut search = Self {
+            base_type: Some(base_type(game, kind, item, data)),
+            ..Self::default()
+        };
+        let category = category(game, item);
+        if item.rarity == GameItemRarity::Unique {
+            search.set_unique(game, kind, item);
+        } else if matches!(
+            kind,
+            PriceItemKind::Gear | PriceItemKind::Base | PriceItemKind::Map
+        ) {
+            // A player cannot make a normal item from another item in `PoE` 2.
+            let rarity = match (game, kind) {
+                (Game::Poe2, PriceItemKind::Base) => "normal",
+                _ => "nonunique",
+            };
+            search.fix("type_filters", "rarity", rarity);
+            if let Some(category) = category {
+                search.fix("type_filters", "category", category);
+                if kind != PriceItemKind::Base && !is_searched_by_base(category) {
+                    search.base_type = None;
+                }
+            }
+        }
+        if game == Game::Poe1 && kind == PriceItemKind::Map {
+            let is = |name: &str| yes_or_no(item.base_type.contains(name));
+            search.fix("map_filters", "map_blighted", is("Blighted Map"));
+            search.fix("map_filters", "map_uberblighted", is("Blight-ravaged Map"));
+        }
+        search
+    }
+
+    fn set_unique(&mut self, game: Game, kind: PriceItemKind, item: &GameItem) {
+        let title = item.title.as_deref().unwrap_or(&item.base_type);
+        let name = title.strip_prefix("Foulborn ");
+        if game == Game::Poe1 {
+            self.fix("misc_filters", "foulborn_item", yes_or_no(name.is_some()));
+        }
+        let name = name.unwrap_or(title);
+        self.name = Some(if game == Game::Poe1 && kind == PriceItemKind::Map {
+            variant(name, "map")
+        } else {
+            json!(name)
+        });
+    }
+
+    fn fix(&mut self, group: &'static str, key: &'static str, option: &'static str) {
+        self.fixed.push((FilterKey(group, key), option));
+    }
+}
+
+/// The option of a filter of the trade site.
+const fn yes_or_no(is_yes: bool) -> &'static str {
+    if is_yes { "true" } else { "false" }
+}
+
+/// A name that the trade site has for more than one item.
+fn variant(name: &str, discriminator: &str) -> Value {
+    json!({ "option": name, "discriminator": discriminator })
+}
+
+/// Whether the trade site has the map `name` as a tier of its item `Map`. Each other map, such as
+/// `Vaal Temple Map`, has a type of its own.
+fn is_map_with_tier(name: &str) -> bool {
+    let map = name.split(" (Tier ").next().unwrap_or(name);
+    matches!(map, "Map" | "Blighted Map" | "Blight-ravaged Map")
+}
+
+/// The type of `item` for the trade site.
+fn base_type(
+    game: Game,
+    kind: PriceItemKind,
+    item: &GameItem,
+    data: Option<&GameDataBundle>,
+) -> Value {
+    match (game, kind) {
+        (Game::Poe1, PriceItemKind::Map) if is_map_with_tier(&item.base_type) => {
+            variant("Map", "map")
+        }
+        (Game::Poe1, PriceItemKind::Gem) => data
+            .and_then(|data| transfigured_gem(&item.base_type, data))
+            .unwrap_or_else(|| json!(item.base_type)),
+        // The level of an uncut gem has a filter of its own.
+        (_, PriceItemKind::Named) => {
+            let name = item.base_type.split(" (Level ").next();
+            json!(name.unwrap_or(&item.base_type))
+        }
+        _ => json!(item.base_type),
+    }
+}
+
+/// The type of a transfigured gem: the trade site has it as a variant of the normal gem.
+fn transfigured_gem(name: &str, data: &GameDataBundle) -> Option<Value> {
+    let gem = data.gem_by_name(name)?;
+    let (_, discriminator) = TRANSFIGURED.iter().find(|(end, _)| gem.id.ends_with(end))?;
+    let normal = data.gem_by_id(&gem.game_id)?;
+    Some(variant(&normal.name, discriminator))
+}
+
+impl PriceFilter {
+    /// The filters of the trade stats of the filter. `None` for a filter of a property.
+    fn stat_filters(&self) -> Option<Vec<Value>> {
+        match &self.target {
+            FilterTarget::Stats { ids, invert } => {
+                let value = range_value(self.min, self.max, *invert);
+                let filters = ids.iter().map(|id| match &value {
+                    Some(value) => json!({ "id": id, "value": value }),
+                    None => json!({ "id": id }),
+                });
+                Some(filters.collect())
+            }
+            FilterTarget::StatValue { id, value } => {
+                Some(vec![json!({ "id": id, "value": value })])
+            }
+            FilterTarget::Property(_) | FilterTarget::Choice(..) => None,
+        }
+    }
+
+    /// The key and the value of a filter of a property. `None` without a value.
+    fn property_filter(&self) -> Option<(FilterKey, Value)> {
+        match &self.target {
+            FilterTarget::Property(key) => Some((*key, range_value(self.min, self.max, false)?)),
+            FilterTarget::Choice(key, option) => Some((*key, json!({ "option": option }))),
+            FilterTarget::Stats { .. } | FilterTarget::StatValue { .. } => None,
+        }
+    }
+}
+
+impl PriceCheck {
+    /// The query of the trade site for the filters that are on: instant buyout listings only.
+    #[must_use]
+    pub fn query(&self) -> Value {
+        let on = || self.filters.iter().filter(|filter| filter.on);
+        let mut query = json!({
+            "status": { "option": TradeStatus::Securable.id() },
+            "stats": stat_groups(on().filter_map(PriceFilter::stat_filters)),
+        });
+        for (key, value) in [
+            ("name", &self.search.name),
+            ("type", &self.search.base_type),
+        ] {
+            if let Some(value) = value {
+                query[key] = value.clone();
+            }
+        }
+        let fixed = self.search.fixed.iter();
+        let fixed = fixed.map(|(key, option)| (*key, json!({ "option": option })));
+        let mut groups: BTreeMap<&str, Map<String, Value>> = BTreeMap::new();
+        for (FilterKey(group, key), value) in
+            fixed.chain(on().filter_map(PriceFilter::property_filter))
+        {
+            groups
+                .entry(group)
+                .or_default()
+                .insert(key.to_owned(), value);
+        }
+        if !groups.is_empty() {
+            let groups = groups.into_iter();
+            query["filters"] = groups
+                .map(|(group, filters)| (group.to_owned(), json!({ "filters": filters })))
+                .collect();
+        }
+        query
+    }
+
+    /// The API body of the search, for `pob_trade::TradeClient::search`. The cheapest listing is
+    /// first.
+    #[must_use]
+    pub fn body(&self) -> Value {
+        cheapest_search_body(self.game, &self.query())
+    }
+
+    /// The page of the trade site that opens the same search in `league`.
+    #[must_use]
+    pub fn page_url(&self, league: &str) -> String {
+        query_page_url(Realm::of_game(self.game)[0], league, &self.query())
+    }
+}

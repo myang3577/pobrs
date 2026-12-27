@@ -4,7 +4,8 @@
 //! The calculations run outside the session lock. The requests to the trade site are in
 //! `pob_trade`; [`TradeHttps`] sends them.
 
-mod matching;
+pub(crate) mod matching;
+pub mod price_check;
 mod similar;
 #[cfg(test)]
 mod tests;
@@ -112,9 +113,11 @@ impl BuildSession {
             });
             (game, card, category, uniques)
         };
-        let trade = self.trade_data(game)?;
+        let index = self
+            .game_data
+            .trade_stats(game, self.assets.data_dir(game).as_deref())?;
         Ok(SimilarItem::new(
-            game, raw_text, &card, category, &uniques, &trade,
+            game, raw_text, &card, category, &uniques, &index,
         ))
     }
 }

@@ -1,0 +1,51 @@
+{
+  "filters": [
+    "[x] Armour | min 2767",
+    "[x] Total strength | min 28",
+    "[ ] 48% reduced Duration of Bleeding on You | min 43",
+    "[ ] Hits against you have 44% reduced Critical Damage Bonus | min 39",
+    "[ ] Item level | min 80",
+    "[ ] Not corrupted",
+    "[ ] Rune sockets | min 3"
+  ],
+  "item": "Hate Pelt (Soldier Cuirass), Gear, Rare",
+  "query": {
+    "filters": {
+      "equipment_filters": {
+        "filters": {
+          "ar": {
+            "min": 2767.0
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "armour.chest"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_total_strength",
+            "value": {
+              "min": 28.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unidentified": false,
+  "unknown": []
+}

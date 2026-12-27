@@ -1,0 +1,33 @@
+{
+  "filters": ["[x] Gem level | min 20", "[ ] Quality | min 0", "[x] Not corrupted"],
+  "item": "Arc of Surging (Arc of Surging), Gem, Gem",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "gem_level": {
+            "min": 20.0
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": {
+      "discriminator": "alt_x",
+      "option": "Arc"
+    }
+  },
+  "unidentified": false,
+  "unknown": []
+}

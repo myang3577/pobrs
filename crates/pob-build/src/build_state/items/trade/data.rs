@@ -54,6 +54,34 @@ pub struct TradeStat {
     pub text: String,
 }
 
+/// The trade stats that have the same types.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TradeStatGroup {
+    /// The types, which are the first part of the trade stat ID, such as `explicit`.
+    pub types: Vec<String>,
+    /// The other part of the ID, such as `stat_3299347043`, and the text of each stat. A stat can
+    /// have more than one text.
+    pub stats: Vec<(String, String)>,
+}
+
+/// Another text that the game has for a trade stat, such as `an additional Arrow` for
+/// `# additional Arrows`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TradeStatWording {
+    /// The ID of the trade stat without its type, such as `stat_3885405204`.
+    pub stat: String,
+    /// The text, with `#` for each value.
+    pub text: String,
+    /// The value of the trade stat when the text does not have it.
+    #[serde(default)]
+    pub value: Option<i32>,
+    /// The text shows the opposite value, such as `reduced` for `increased`.
+    #[serde(default)]
+    pub negated: bool,
+}
+
 /// The trade search data of a game.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,7 +94,11 @@ pub struct TradeData {
     pub query_mods: BTreeMap<String, BTreeMap<String, QueryMod>>,
     /// The pseudo stats of the trade site.
     pub pseudo_stats: Vec<TradeStat>,
-    /// The name of each currency base type, by base type ID.
+    /// Every trade stat that a mod line of an item can have.
+    pub stats: Vec<TradeStatGroup>,
+    /// The texts of these stats that the trade site does not have.
+    pub wordings: Vec<TradeStatWording>,
+    /// The name of each currency and each other item on the currency exchange, by base type ID.
     pub currency_names: BTreeMap<String, String>,
 }
 

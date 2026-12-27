@@ -1,0 +1,14 @@
+Item Class: Skill Gems
+Rarity: Gem
+Arc of Surging
+--------
+Spell, Chaining, Lightning
+Level: 20 (Max)
+--------
+Requirements:
+Level: 70
+Int: 155
+--------
+An arc of lightning reaches from the caster to a targeted enemy.
+--------
+Transfigured

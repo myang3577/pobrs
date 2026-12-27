@@ -117,6 +117,8 @@ mod tests {
                 id: "pseudo.pseudo_total_life".to_owned(),
                 text: pseudo_text.to_owned(),
             }],
+            stats: Vec::new(),
+            wordings: Vec::new(),
             currency_names: BTreeMap::new(),
         }
     }
