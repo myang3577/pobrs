@@ -336,6 +336,8 @@ flowchart TD
     stack, the card shows the average price of the exchange in the game and sends no search. An item
     without a price there gets a search. A price of poe.ninja shows above the filters when it comes,
     and opens its page. The card shows nothing in its place after an error.
+    Below the listings, In your build shows the stat changes of the item in the build of the last
+    used window, and follows each change of that build.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
