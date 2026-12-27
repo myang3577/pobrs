@@ -1,6 +1,7 @@
 //! The price check of the item under the cursor: a card with the price of the exchange in the game,
 //! or with the filters of the item and the cheapest listings of the trade site.
 
+mod build;
 mod search;
 mod text;
 mod view;
@@ -11,7 +12,7 @@ use std::time::Duration;
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window,
 };
-use pob_build::CancelToken;
+use pob_build::{CancelToken, ItemComparison};
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceItemKind};
@@ -83,8 +84,11 @@ pub(super) struct PricePopup {
     changed: bool,
     /// Whether the search waits for the list of the leagues.
     waits_for_league: bool,
+    /// What the item changes in the open build.
+    build_effect: Option<ItemComparison>,
     task: Option<CancelableTask>,
     ninja_task: Option<Task<()>>,
+    build_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -177,10 +181,13 @@ impl PricePopup {
             listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
             changed: false,
             waits_for_league: false,
+            build_effect: None,
             task: None,
             ninja_task: None,
+            build_task: None,
             _subscriptions: subscriptions,
         };
+        popup.build_task = Some(popup.follow_build(cx));
         if item_is_searched {
             TradeSite::retry_leagues(popup.realm(), cx);
             popup.search(cx);
