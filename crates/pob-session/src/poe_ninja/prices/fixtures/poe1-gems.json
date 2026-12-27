@@ -1,0 +1,136 @@
+{
+  "lines": [
+    {
+      "id": 142121,
+      "name": "Awakened Enlighten Support",
+      "levelRequired": 80,
+      "variant": "5c",
+      "itemClass": 4,
+      "sparkLine": {
+        "totalChange": -25.66,
+        "data": [0, -18.47, -13.89, -13.77, -12.46, -14.8, -25.66]
+      },
+      "corrupted": true,
+      "gemLevel": 5,
+      "chaosValue": 135272,
+      "exaltedValue": 131332,
+      "divineValue": 669.0,
+      "count": 27,
+      "detailsId": "awakened-enlighten-support-5c",
+      "listingCount": 41,
+      "metadata": {
+        "gemKind": "exceptional"
+      }
+    },
+    {
+      "id": 142148,
+      "name": "Awakened Enlighten Support",
+      "levelRequired": 78,
+      "variant": "4",
+      "itemClass": 4,
+      "sparkLine": {
+        "totalChange": -17.31,
+        "data": [0, -6.09, -9.95, -5.94, -6.0, -13.17, -17.31]
+      },
+      "gemLevel": 4,
+      "chaosValue": 36133,
+      "exaltedValue": 35081,
+      "divineValue": 178.7,
+      "count": 25,
+      "detailsId": "awakened-enlighten-support-4",
+      "listingCount": 29,
+      "metadata": {
+        "gemKind": "exceptional"
+      }
+    },
+    {
+      "id": 95714,
+      "name": "Awakened Enlighten Support",
+      "levelRequired": 72,
+      "variant": "1",
+      "itemClass": 4,
+      "sparkLine": {
+        "totalChange": -23.9,
+        "data": [0, -15.91, -12.9, -15.82, -12.62, -21.23, -23.9]
+      },
+      "gemLevel": 1,
+      "chaosValue": 32756,
+      "exaltedValue": 31802,
+      "divineValue": 162.0,
+      "count": 13,
+      "detailsId": "awakened-enlighten-support-1",
+      "listingCount": 15,
+      "metadata": {
+        "gemKind": "exceptional"
+      }
+    },
+    {
+      "id": 142122,
+      "name": "Awakened Enlighten Support",
+      "levelRequired": 78,
+      "variant": "4c",
+      "itemClass": 4,
+      "sparkLine": {
+        "totalChange": 29.64,
+        "data": [0, 1.27, -24.62, -42.89, -38.19, -7.28, 29.64]
+      },
+      "corrupted": true,
+      "gemLevel": 4,
+      "chaosValue": 7077,
+      "exaltedValue": 6871,
+      "divineValue": 35.0,
+      "count": 17,
+      "detailsId": "awakened-enlighten-support-4c",
+      "listingCount": 48,
+      "metadata": {
+        "gemKind": "exceptional"
+      }
+    },
+    {
+      "id": 169358,
+      "name": "Awakened Enlighten Support",
+      "levelRequired": 76,
+      "variant": "3/20c",
+      "itemClass": 4,
+      "sparkLine": {
+        "totalChange": 9.81,
+        "data": [0, -1.11, -7.45, -5.69, 0.22, -0.09, 9.81]
+      },
+      "corrupted": true,
+      "gemLevel": 3,
+      "gemQuality": 20,
+      "chaosValue": 3801,
+      "exaltedValue": 3691,
+      "divineValue": 18.8,
+      "count": 8,
+      "detailsId": "awakened-enlighten-support-3-20c",
+      "listingCount": 9,
+      "metadata": {
+        "gemKind": "exceptional"
+      }
+    },
+    {
+      "id": 127196,
+      "name": "Awakened Enlighten Support",
+      "levelRequired": 76,
+      "variant": "1/23c",
+      "itemClass": 4,
+      "sparkLine": {
+        "totalChange": 0,
+        "data": []
+      },
+      "corrupted": true,
+      "gemLevel": 1,
+      "gemQuality": 23,
+      "chaosValue": 3640,
+      "exaltedValue": 3534,
+      "divineValue": 18.0,
+      "count": 1,
+      "detailsId": "awakened-enlighten-support-1-23c",
+      "listingCount": 1,
+      "metadata": {
+        "gemKind": "exceptional"
+      }
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "core": {
+    "rates": {
+      "exalted": 376.8,
+      "chaos": 25.02
+    },
+    "primary": "divine",
+    "secondary": "chaos"
+  },
+  "lines": [
+    {
+      "id": 527,
+      "itemId": "Mageblood Utility Belt",
+      "detailsId": "mageblood-utility-belt",
+      "name": "Mageblood",
+      "baseType": "Utility Belt",
+      "levelRequired": 55,
+      "category": "Belt",
+      "primaryValue": 465.0,
+      "listingCount": 3663,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": 10.71,
+        "data": [0, -5.95, -6.19, -2.38, 4.76, 8.1, 10.71]
+      },
+      "requirementModifiers": [
+        {
+          "text": "Level: 55",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": 311,
+      "itemId": "Headhunter Heavy Belt",
+      "detailsId": "headhunter-heavy-belt",
+      "name": "Headhunter",
+      "baseType": "Heavy Belt",
+      "levelRequired": 50,
+      "category": "Belt",
+      "primaryValue": 296.9,
+      "listingCount": 241,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": -14.68,
+        "data": [0, -7.18, -14.08, -16.95, -19.83, -17.24, -14.68]
+      },
+      "requirementModifiers": [
+        {
+          "text": "Level: 50",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": 349,
+      "itemId": "Astramentis Stellar Amulet",
+      "detailsId": "astramentis-stellar-amulet",
+      "name": "Astramentis",
+      "baseType": "Stellar Amulet",
+      "levelRequired": 24,
+      "category": "Amulet",
+      "primaryValue": 0.999,
+      "listingCount": 3558,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": 22.0,
+        "data": [0, -16.03, -12.66, 58.63, 93.51, 27.87, 22.0]
+      },
+      "requirementModifiers": [
+        {
+          "text": "Level: 24",
+          "optional": false
+        }
+      ]
+    }
+  ]
+}

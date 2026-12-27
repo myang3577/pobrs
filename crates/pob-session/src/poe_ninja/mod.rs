@@ -1,10 +1,11 @@
 //! Links to the poe.ninja builds search: the search URL, the filters that match a build, and the
-//! public build leagues of poe.ninja.
+//! public build leagues of poe.ninja. Also the prices of items on poe.ninja.
 
 mod builds_url;
 mod filter_groups;
 mod leagues;
 mod names;
+pub mod prices;
 mod similar_filters;
 
 pub use builds_url::{PoeNinjaSearch, PoeNinjaUrlError};
