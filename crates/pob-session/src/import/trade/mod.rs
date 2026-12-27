@@ -8,7 +8,7 @@
 mod exchange;
 #[cfg(test)]
 mod exchange_tests;
-mod matching;
+pub(crate) mod matching;
 pub mod price_check;
 mod similar;
 #[cfg(test)]
@@ -118,9 +118,11 @@ impl BuildSession {
             });
             (game, card, category, uniques)
         };
-        let trade = self.trade_data(game)?;
+        let index = self
+            .game_data
+            .trade_stats(game, self.assets.data_dir(game).as_deref())?;
         Ok(SimilarItem::new(
-            game, raw_text, &card, category, &uniques, &trade,
+            game, raw_text, &card, category, &uniques, &index,
         ))
     }
 }

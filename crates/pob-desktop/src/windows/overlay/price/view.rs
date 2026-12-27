@@ -5,7 +5,6 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px, relative,
 };
 use jiff::Timestamp;
-use pob_session::import::trade::price_check::NoSearch;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
 use rubigo::{Button, Checkbox, Icon, IconName, NumberField, Theme};
 
@@ -359,7 +358,7 @@ impl Render for PricePopup {
             .w_full()
             .line_height(relative(1.3))
             .child(self.header(window, cx));
-        if self.item.check.no_search == Some(NoSearch::Unidentified) {
+        if self.item.check.unidentified {
             let text = "Its price depends on the mods.";
             return popup.child(message("Identify this item first", text, cx));
         }

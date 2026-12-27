@@ -239,8 +239,9 @@ flowchart TD
 - **Toasts**: Update ready (with Restart) and the manual-install notice show once for each version
   in a launch. A check by the user always shows its result: Update available (with Download), Up
   to date, or the error. A failed automatic check shows nothing; the About dialog shows its error.
-  When no window is open, a check by the user and a failed install open one for their toast. Update
-  ready waits for the check of Open pobrs.
+  When no window is open, a check or a download by the user, a failed install, and a failed save of
+  Automatic Updates open one for their toast, also when the user closes the last window while the
+  check or the download runs. Update ready of an automatic check waits for the check of Open pobrs.
 
 ## Files
 

@@ -24,7 +24,7 @@ use crate::tabs::tree::TreeTab;
 
 impl DesktopApp {
     fn tree_visible(&self) -> bool {
-        self.active_tool == ToolId::Builds
+        self.active_tool == Some(ToolId::Builds)
             && !self.is_builds_home_open()
             && self.active_tab == Some(TabId::Tree)
     }
@@ -41,7 +41,7 @@ impl DesktopApp {
 
     /// The passive trees of the Compare tab, while it shows them.
     fn compare_trees(&self, cx: &App) -> Vec<Entity<TreeTab>> {
-        if self.active_tool != ToolId::Builds
+        if self.active_tool != Some(ToolId::Builds)
             || self.is_builds_home_open()
             || self.active_tab != Some(TabId::Compare)
         {
@@ -62,7 +62,7 @@ impl DesktopApp {
 
     /// The open Tree dialogs, for the shell modal layer.
     pub(in crate::app) fn tree_dialogs(&self, cx: &mut App) -> Vec<AnyElement> {
-        if self.active_tool != ToolId::Builds || self.is_builds_home_open() {
+        if self.active_tool != Some(ToolId::Builds) || self.is_builds_home_open() {
             return Vec::new();
         }
         if self.active_tab == Some(TabId::Compare) {
@@ -77,7 +77,7 @@ impl DesktopApp {
     /// Adds the actions of the tree tools to the shell root while a tree shows, so that they work
     /// before the tree has the focus.
     fn route_tree_tools(&self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        let shows_atlas = self.active_tool == ToolId::Atlas && !self.atlas.is_home_open();
+        let shows_atlas = self.active_tool == Some(ToolId::Atlas) && !self.atlas.is_home_open();
         if shows_atlas {
             return root.on_action(cx.listener(Self::toggle_atlas_panel));
         }

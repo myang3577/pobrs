@@ -330,7 +330,11 @@ fn read_poe2_node_type(game: Game, row: DatRow<'_>) -> Result<Option<i32>, Strin
     Ok((value != 3).then_some(value))
 }
 
-fn poe2_radius_jewel_extra(node_type: Option<i32>) -> Option<(&'static str, &'static str)> {
+/// The additional stat in the trade hash of a `PoE` 2 mod of a time-lost jewel, and the start of
+/// its text, for the passive skills of `node_type`.
+pub(in crate::extract) fn poe2_radius_jewel_extra(
+    node_type: Option<i32>,
+) -> Option<(&'static str, &'static str)> {
     match node_type {
         Some(2) => Some((
             "local_jewel_mod_stats_added_to_notable_passives",

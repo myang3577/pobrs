@@ -3,8 +3,8 @@
 use gpui::TestAppContext;
 
 use super::super::text;
-use super::{AppWindow, TestResult, UpdateApp, is_quitting, is_ready};
-use crate::install::updater::UpdateError;
+use super::{AppWindow, TestResult, UpdateApp, is_quitting, is_ready, update_status};
+use crate::install::updater::{UpdateError, UpdateStatus};
 use crate::windows::overlay::tray::tests::{TestTray, close};
 use crate::windows::updates;
 
@@ -115,6 +115,59 @@ fn check_failed_restart(cx: &mut TestAppContext) -> TestResult {
         toasts
             .iter()
             .any(|toast| toast.starts_with(&text::failure_toast(""))),
+        "{toasts:?}"
+    );
+    Ok(())
+}
+
+#[gpui::test]
+fn a_check_and_a_download_of_the_user_show_their_result_without_a_window(cx: &mut TestAppContext) {
+    let result = check_user_results(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_user_results(cx: &mut TestAppContext) -> TestResult {
+    let version = semver::Version::new(0, 3, 0);
+    let (_app, tray) = start_in_tray("tray_user_results", false, false, cx)?;
+    tray.open(cx);
+    let window = only_window(cx)?;
+    // The user closes the window while the check runs.
+    cx.update(updates::check_now);
+    close(window.cx);
+    let mut window = only_window(cx)?;
+    assert_eq!(window.toasts(), [text::available_toast(&version)]);
+    assert!(matches!(
+        update_status(cx),
+        Some(UpdateStatus::Available { .. })
+    ));
+
+    close(window.cx);
+    cx.update(updates::download);
+    cx.run_until_parked();
+    assert!(is_ready(cx));
+    assert_eq!(only_window(cx)?.toasts(), [text::ready_toast(&version)]);
+    Ok(())
+}
+
+#[gpui::test]
+fn a_failed_save_of_the_setting_without_a_window_opens_one_with_the_error(cx: &mut TestAppContext) {
+    let result = check_failed_setting(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_failed_setting(cx: &mut TestAppContext) -> TestResult {
+    let (app, _tray) = start_in_tray("tray_setting_fails", true, false, cx)?;
+    let file = app.fixture.root().join("settings.json");
+    // The settings file exists only after a change of a setting.
+    let _ = std::fs::remove_file(&file);
+    std::fs::create_dir(&file)?;
+    cx.update(|cx| updates::set_automatic(false, cx));
+    cx.run_until_parked();
+    let toasts = only_window(cx)?.toasts();
+    assert!(
+        toasts
+            .iter()
+            .any(|toast| toast.starts_with(&text::setting_failure_toast(""))),
         "{toasts:?}"
     );
     Ok(())

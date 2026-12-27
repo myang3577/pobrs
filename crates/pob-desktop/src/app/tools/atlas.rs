@@ -117,7 +117,7 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.set_tool(ToolId::Atlas, cx);
+        self.set_tool(Some(ToolId::Atlas), cx);
         let home = if let Some((home, _)) = &self.atlas.home {
             home.update(cx, |home, cx| {
                 home.set_banner(banner, cx);
@@ -299,7 +299,7 @@ impl DesktopApp {
 
     /// The dialog of the atlas tree window, while the window shows.
     pub(in crate::app) fn atlas_dialog(&self, cx: &mut App) -> Option<AnyElement> {
-        if self.active_tool != ToolId::Atlas || self.atlas.is_home_open() {
+        if self.active_tool != Some(ToolId::Atlas) || self.atlas.is_home_open() {
             return None;
         }
         self.atlas

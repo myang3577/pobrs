@@ -71,7 +71,7 @@ pub(super) struct PricePopup {
     league: Option<String>,
     /// `None` for an item that the exchange does not have.
     exchange: Option<Exchange>,
-    /// `None` for an item that needs no search.
+    /// `None` for an item that is not identified.
     listings: Option<Listings>,
     /// Whether the user changed a filter after the last search started.
     changed: bool,
@@ -97,7 +97,7 @@ impl Overlay {
         };
         let sessions = self.sessions.clone();
         let check = cx.background_spawn(async move {
-            let check = sessions.price_check(game, &item, false).ok()?;
+            let check = sessions.price_check(game, &item).ok()?;
             Some(Box::new(PricedItem {
                 sessions,
                 item,
@@ -156,7 +156,7 @@ impl PricePopup {
                 max: has_max.then(|| field("Maximum", filter.max, cx)),
             });
         }
-        let item_is_searched = item.check.no_search.is_none();
+        let item_is_searched = !item.check.unidentified;
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let mut popup = Self {
             icon: icon.map(|path| asset_path(game, &path).into()),

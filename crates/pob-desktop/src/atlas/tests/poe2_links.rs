@@ -140,7 +140,7 @@ fn paste_anywhere_imports_poe2_code_and_switches_window_game(cx: &mut TestAppCon
     paste_clipboard_key(&format!("Check out my atlas: {poe2_code}"), visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     assert_eq!(active_game(&session, visual), Game::Poe2);
     let imported = snapshot(&app, visual);
