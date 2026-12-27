@@ -125,3 +125,19 @@ pub(in crate::windows::overlay::input) fn frontmost_window() -> Option<Bounds<f6
         size: size((right - left).into(), (bottom - top).into()),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::point;
+
+    use super::wheel_data;
+
+    #[test]
+    fn the_wheel_data_comes_from_the_struct_of_the_hook() {
+        // The high half of the third number is the turn. The low half has no meaning.
+        let event: [i32; 3] = [-1500, 700, (-120 << 16) | 0x1234];
+        let address = event.as_ptr().expose_provenance().cast_signed();
+        assert_eq!(wheel_data(address), Some((point(-1500.0, 700.0), -120.0)));
+        assert_eq!(wheel_data(0), None);
+    }
+}

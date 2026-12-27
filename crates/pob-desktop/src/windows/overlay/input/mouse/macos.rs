@@ -12,8 +12,8 @@ use core_foundation::number::CFNumber;
 use core_foundation::runloop::CFRunLoop;
 use core_foundation::string::CFString;
 use core_graphics::event::{
-    CGEvent, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
-    CGEventType, CallbackResult, EventField,
+    CGEvent, CGEventField, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions,
+    CGEventTapPlacement, CGEventType, CallbackResult, EventField,
 };
 use core_graphics::geometry::CGRect;
 use core_graphics::window::{
@@ -29,6 +29,10 @@ use crate::windows::overlay::input::InputEvent;
 /// The points of a trackpad or a smooth wheel that are one step.
 const POINTS_PER_STEP: f64 = 40.0;
 
+/// The field of a wheel event that is not 0 while a trackpad still moves after the fingers left it
+/// (`kCGScrollWheelEventMomentumPhase`).
+const MOMENTUM_PHASE: CGEventField = 123;
+
 /// Listens to the mouse wheel until it drops.
 pub(in crate::windows::overlay::input) struct MouseWatch {
     run_loop: CFRunLoop,
@@ -40,25 +44,31 @@ impl MouseWatch {
     pub(in crate::windows::overlay::input) fn start(events: Sender<InputEvent>) -> Option<Self> {
         let (stopped, run_loop) = start_listener(move |stopped, ready| {
             let steps = RefCell::new(WheelSteps::default());
-            let _ = CGEventTap::with_enabled(
-                CGEventTapLocation::Session,
-                CGEventTapPlacement::HeadInsertEventTap,
-                CGEventTapOptions::ListenOnly,
-                vec![CGEventType::ScrollWheel],
-                |_, _, event| {
-                    if stopped.load(Ordering::Relaxed) {
-                        // The watch stopped before the run loop started.
-                        CFRunLoop::get_current().stop();
-                    } else if let Some(turn) = wheel_turn(event, &mut steps.borrow_mut()) {
-                        let _ = events.try_send(turn);
-                    }
-                    CallbackResult::Keep
-                },
-                move || {
-                    let _ = ready.send(CFRunLoop::get_current());
-                    CFRunLoop::run_current();
-                },
-            );
+            // macOS can turn a tap off. The run loop then ends, and a new tap takes its place.
+            while !stopped.load(Ordering::Relaxed) {
+                let listened = CGEventTap::with_enabled(
+                    CGEventTapLocation::Session,
+                    CGEventTapPlacement::HeadInsertEventTap,
+                    CGEventTapOptions::ListenOnly,
+                    vec![CGEventType::ScrollWheel],
+                    |_, kind, event| {
+                        let is_off = !matches!(kind, CGEventType::ScrollWheel);
+                        if is_off || stopped.load(Ordering::Relaxed) {
+                            CFRunLoop::get_current().stop();
+                        } else if let Some(turn) = wheel_turn(event, &mut steps.borrow_mut()) {
+                            let _ = events.try_send(turn);
+                        }
+                        CallbackResult::Keep
+                    },
+                    || {
+                        let _ = ready.send(CFRunLoop::get_current());
+                        CFRunLoop::run_current();
+                    },
+                );
+                if listened.is_err() {
+                    return;
+                }
+            }
         })?;
         Some(Self { run_loop, stopped })
     }
@@ -72,7 +82,8 @@ impl Drop for MouseWatch {
 }
 
 fn wheel_turn(event: &CGEvent, steps: &mut WheelSteps) -> Option<InputEvent> {
-    if !event.get_flags().contains(CGEventFlags::CGEventFlagControl) {
+    let coasts = event.get_integer_value_field(MOMENTUM_PHASE) != 0;
+    if coasts || !event.get_flags().contains(CGEventFlags::CGEventFlagControl) {
         return None;
     }
     let smooth = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_IS_CONTINUOUS) != 0;
@@ -93,7 +104,8 @@ fn wheel_turn(event: &CGEvent, steps: &mut WheelSteps) -> Option<InputEvent> {
 }
 
 /// The place on the screen of the largest window of the app that has the keyboard, in points from
-/// the top left of the main display. The mouse events have the same unit.
+/// the top left of the main display. The mouse events have the same unit. It includes the title bar
+/// of a window that is not full screen.
 pub(in crate::windows::overlay::input) fn frontmost_window() -> Option<Bounds<f64>> {
     let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
     let app = i64::from(app.processIdentifier());
