@@ -4,16 +4,18 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use async_channel::Sender;
 use enigo::{Direction, Enigo, InputResult, Key, Keyboard, Settings};
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
-use gpui::{App, ClipboardItem};
+use gpui::{App, Bounds, ClipboardItem};
 use pob_core::Game;
 use pob_session::settings::overlay::OverlayKey;
-
-use super::{GameInput, KeyPresses, Stroke};
 #[cfg(target_os = "windows")]
 use winsafe::prelude::Handle;
+
+use super::mouse::{MouseWatch, frontmost_window};
+use super::{GameInput, InputEvent, InputEvents, Stroke};
 
 /// The bundle ID of each game.
 #[cfg(target_os = "macos")]
@@ -69,6 +71,9 @@ pub struct NativeInput {
     registered: KeyNumbers,
     /// The sender of the keys, from the first time that the system lets the app send keys.
     sender: RefCell<Option<Enigo>>,
+    /// Where the presses and the turns of the wheel go.
+    events: Sender<InputEvent>,
+    mouse: RefCell<Option<MouseWatch>>,
 }
 
 impl NativeInput {
@@ -77,10 +82,11 @@ impl NativeInput {
     /// # Errors
     ///
     /// Returns an error if the system refuses the connection.
-    pub fn new() -> Result<(Self, KeyPresses), NativeInputError> {
+    pub fn new() -> Result<(Self, InputEvents), NativeInputError> {
         let manager = GlobalHotKeyManager::new()?;
         let registered = KeyNumbers::default();
-        let (sender, presses) = async_channel::unbounded();
+        let (events, received) = async_channel::unbounded();
+        let sender = events.clone();
         let known = registered.clone();
         GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
             if event.state != HotKeyState::Pressed {
@@ -88,15 +94,17 @@ impl NativeInput {
             }
             let known = known.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(key) = known.get(&event.id) {
-                let _ = sender.try_send(*key);
+                let _ = sender.try_send(InputEvent::Key(*key));
             }
         }));
         let input = Self {
             manager,
             registered,
             sender: RefCell::default(),
+            events,
+            mouse: RefCell::default(),
         };
-        Ok((input, presses))
+        Ok((input, received))
     }
 }
 
@@ -166,6 +174,17 @@ impl GameInput for NativeInput {
         let _ = connect(true);
     }
 
+    fn watch_wheel(&self, on: bool) -> bool {
+        let watch = on.then(|| MouseWatch::start(self.events.clone())).flatten();
+        let listens = watch.is_some();
+        self.mouse.replace(watch);
+        listens
+    }
+
+    fn game_window(&self) -> Option<Bounds<f64>> {
+        frontmost_window()
+    }
+
     fn send(&self, strokes: &[Stroke]) {
         let mut sender = self.sender.borrow_mut();
         if sender.is_none() {
@@ -203,12 +222,16 @@ fn game_of(name: &str) -> Option<Game> {
 }
 
 /// Releases the modifiers that the user holds, because Windows adds them to each key that an app
-/// sends. The left and the right key of a modifier are different keys. `Ctrl` and `Alt` stay
-/// down for a copy of an item, which works with them too. The user can then hold them and press the
-/// key of the overlay on one item after the other.
+/// sends. The left and the right key of a modifier are different keys. `Ctrl` and `Alt` stay down
+/// for a copy of an item, which works with them too. The user can then hold them and press the key
+/// of the overlay on one item after the other. For a stash tab, all modifiers stay: the user holds
+/// `Ctrl` for the next step of the wheel.
 #[cfg(target_os = "windows")]
 fn release_modifiers(sender: &mut Enigo, strokes: &[Stroke]) {
     use winsafe::{GetAsyncKeyState, co::VK};
+    if matches!(strokes, [Stroke::PreviousTab | Stroke::NextTab]) {
+        return;
+    }
     for (code, key) in [
         (VK::LCONTROL, Key::LControl),
         (VK::RCONTROL, Key::RControl),
@@ -240,6 +263,8 @@ fn send_stroke(sender: &mut Enigo, stroke: Stroke) -> InputResult<()> {
         }
         // The game has the same keys on both systems.
         Stroke::CopyItem => send_with(sender, Key::Control, KEY_C),
+        Stroke::PreviousTab => sender.key(Key::LeftArrow, Direction::Click),
+        Stroke::NextTab => sender.key(Key::RightArrow, Direction::Click),
     }
 }
 

@@ -10,6 +10,7 @@ mod clipboard;
 pub mod input;
 mod item;
 mod keys;
+mod stash;
 #[cfg(test)]
 mod tests;
 
@@ -21,7 +22,7 @@ use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayKey;
 
-use input::{GameInput, KeyPresses, NativeInput, NativeInputError};
+use input::{GameInput, InputEvent, InputEvents, NativeInput, NativeInputError};
 use item::open_wiki;
 use keys::{GameKey, KeyPress, game_keys};
 
@@ -43,12 +44,14 @@ struct Overlay {
     game: Option<Game>,
     /// The keys of `game`. They are registered, except those that the system refused.
     keys: Vec<GameKey>,
+    /// Whether the overlay listens to the mouse wheel.
+    watches_wheel: bool,
     /// The work of the last key press. A key press does nothing while it runs.
     work: Option<Task<()>>,
     /// Keeps macOS from slowing down the timers while a game covers the windows of the app.
     awake: Option<ActivityGuard>,
     _focus: Task<()>,
-    _presses: Task<()>,
+    _events: Task<()>,
 }
 
 /// Starts the overlay with the settings of `sessions`.
@@ -57,13 +60,13 @@ struct Overlay {
 ///
 /// Returns an error if the system has no global keys for the app.
 pub fn start(sessions: Sessions, cx: &mut App) -> Result<(), NativeInputError> {
-    let (input, presses) = NativeInput::new()?;
-    start_with(sessions, Rc::new(input), presses, cx);
+    let (input, events) = NativeInput::new()?;
+    start_with(sessions, Rc::new(input), events, cx);
     Ok(())
 }
 
-fn start_with(sessions: Sessions, input: Rc<dyn GameInput>, presses: KeyPresses, cx: &mut App) {
-    let overlay = cx.new(|cx| Overlay::new(sessions, input, presses, cx));
+fn start_with(sessions: Sessions, input: Rc<dyn GameInput>, events: InputEvents, cx: &mut App) {
+    let overlay = cx.new(|cx| Overlay::new(sessions, input, events, cx));
     cx.set_global(ActiveOverlay { _overlay: overlay });
 }
 
@@ -71,7 +74,7 @@ impl Overlay {
     fn new(
         sessions: Sessions,
         input: Rc<dyn GameInput>,
-        presses: KeyPresses,
+        events: InputEvents,
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = cx.spawn(async move |overlay, cx| {
@@ -83,11 +86,12 @@ impl Overlay {
             }
         });
         let receiver = cx.spawn(async move |overlay, cx| {
-            while let Ok(key) = presses.recv().await {
-                if overlay
-                    .update(cx, |overlay, cx| overlay.press(key, cx))
-                    .is_err()
-                {
+            while let Ok(event) = events.recv().await {
+                let done = overlay.update(cx, |overlay, cx| match event {
+                    InputEvent::Key(key) => overlay.press(key, cx),
+                    InputEvent::Wheel { turn, at } => overlay.turn_wheel(turn, at),
+                });
+                if done.is_err() {
                     break;
                 }
             }
@@ -97,10 +101,11 @@ impl Overlay {
             input,
             game: None,
             keys: Vec::new(),
+            watches_wheel: false,
             work: None,
             awake: None,
             _focus: focus,
-            _presses: receiver,
+            _events: receiver,
         }
     }
 
@@ -118,6 +123,7 @@ impl Overlay {
             .enabled()
             .then(|| self.input.focused_game())
             .flatten();
+        self.follow_wheel();
         let keys = self.game.map_or_default(|game| game_keys(&settings, game));
         if keys == self.keys {
             return;
@@ -136,15 +142,28 @@ impl Overlay {
         self.keys = keys;
     }
 
-    /// Does the work of `key`. The game can lose the keyboard between two looks at the focus, so
-    /// it looks again: the overlay sends nothing to another window.
+    /// Listens to the mouse wheel while a game has the keyboard. The overlay cannot use it without
+    /// the permission to send keys, and macOS then asks for one more permission.
+    fn follow_wheel(&mut self) {
+        let watch = self.game.is_some();
+        if watch != self.watches_wheel && (!watch || self.input.may_send_keys()) {
+            self.watches_wheel = self.input.watch_wheel(watch);
+        }
+    }
+
+    /// The game that can get a key now: it has the keyboard, and no work runs. The game can lose
+    /// the keyboard between two looks at the focus, so this looks again: the overlay sends nothing
+    /// to another window.
+    fn ready_game(&self) -> Option<Game> {
+        self.game
+            .filter(|game| self.work.is_none() && self.input.focused_game() == Some(*game))
+    }
+
+    /// Does the work of `key`.
     fn press(&mut self, key: OverlayKey, cx: &mut Context<Self>) {
-        let Some(game) = self.game else {
+        let Some(game) = self.ready_game() else {
             return;
         };
-        if self.work.is_some() || self.input.focused_game() != Some(game) {
-            return;
-        }
         let Some(pressed) = self.keys.iter().find(|entry| entry.key == key) else {
             return;
         };
