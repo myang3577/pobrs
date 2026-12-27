@@ -45,13 +45,10 @@ pub trait GameInput {
     /// of the key that they pressed, and the strokes must not get them.
     fn send(&self, strokes: &[Stroke]);
 
-    /// What the clipboard has. `None` when it is empty, or when the system refuses to open it.
-    fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem> {
-        cx.read_from_clipboard()
-    }
+    /// What the clipboard has. An empty clipboard gives an empty text, and `None` means that the
+    /// system refuses to open the clipboard, because another app has it.
+    fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem>;
 
     /// Writes `item` to the clipboard. The system can refuse it.
-    fn write_clipboard(&self, item: ClipboardItem, cx: &App) {
-        cx.write_to_clipboard(item);
-    }
+    fn write_clipboard(&self, item: ClipboardItem, cx: &App);
 }

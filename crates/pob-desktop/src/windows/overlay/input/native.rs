@@ -7,10 +7,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use enigo::{Direction, Enigo, InputResult, Key, Keyboard, Settings};
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use gpui::{App, ClipboardItem};
 use pob_core::Game;
 use pob_session::settings::overlay::OverlayKey;
 
 use super::{GameInput, KeyPresses, Stroke};
+#[cfg(target_os = "windows")]
+use winsafe::prelude::Handle;
 
 /// The bundle ID of each game.
 #[cfg(target_os = "macos")]
@@ -117,7 +120,6 @@ impl GameInput for NativeInput {
 
     #[cfg(target_os = "windows")]
     fn focused_game(&self) -> Option<Game> {
-        use winsafe::prelude::*;
         let window = winsafe::HWND::GetForegroundWindow()?;
         let game = game_of(&window.GetWindowText().ok()?)?;
         let class = window.GetClassName().ok()?;
@@ -175,6 +177,18 @@ impl GameInput for NativeInput {
                 return;
             }
         }
+    }
+
+    fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem> {
+        // GPUI reads an empty clipboard and a clipboard that it cannot open in the same way.
+        #[cfg(target_os = "windows")]
+        drop(winsafe::HWND::NULL.OpenClipboard().ok()?);
+        let item = cx.read_from_clipboard();
+        Some(item.unwrap_or_else(|| ClipboardItem::new_string(String::new())))
+    }
+
+    fn write_clipboard(&self, item: ClipboardItem, cx: &App) {
+        cx.write_to_clipboard(item);
     }
 }
 
