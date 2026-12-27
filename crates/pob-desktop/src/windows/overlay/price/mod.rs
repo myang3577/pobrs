@@ -1,0 +1,370 @@
+//! The price check of the item under the cursor: a card with the price of the exchange in the game,
+//! or with the filters of the item and the cheapest listings of the trade site.
+
+mod search;
+mod text;
+mod view;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui::{
+    App, AppContext, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window,
+};
+use pob_build::CancelToken;
+use pob_core::Game;
+use pob_session::Sessions;
+use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceItemKind};
+use pob_session::import::trade::{ExchangeItem, ExchangePrice};
+use pob_session::poe_ninja::prices::{NinjaItem, NinjaPrice, PoeNinjaPrices};
+use pob_session::views::items::clipboard::game_item::GameItem;
+use pob_trade::{Realm, TradeClient};
+use rubigo::{NumberField, TextInputEvent};
+
+use self::search::{Found, Search, SearchFailure};
+use super::Overlay;
+use super::card::CardContent;
+use crate::assets::asset_path;
+use crate::dialogs::trade::site::TradeSite;
+use crate::session::CancelableTask;
+
+/// The time in which the same search gets the listings that it found before.
+const RESULT_AGE: Duration = Duration::from_mins(3);
+
+/// An item with its price check, before the search.
+#[derive(Clone)]
+pub(super) struct PricedItem {
+    sessions: Sessions,
+    ninja: Arc<PoeNinjaPrices>,
+    item: GameItem,
+    check: PriceCheck,
+}
+
+/// The user closed the price check.
+pub(super) struct PriceClosed;
+
+/// The price of the exchange in the game.
+enum Exchange {
+    Loading,
+    Found(ExchangePrice),
+}
+
+/// What the popup shows below the filters.
+enum Listings {
+    /// The search runs.
+    Searching,
+    /// The trade site lets the app search again in this number of seconds.
+    Waiting(i64),
+    Found(Found),
+    Failed(SearchFailure),
+}
+
+/// The fields of a filter.
+struct FilterFields {
+    min: Option<Entity<NumberField>>,
+    max: Option<Entity<NumberField>>,
+}
+
+/// The price check of one item.
+pub(super) struct PricePopup {
+    item: PricedItem,
+    icon: Option<SharedString>,
+    /// The fields of each filter of the price check.
+    fields: Vec<FilterFields>,
+    /// The league of the search, when it is known.
+    league: Option<String>,
+    /// The price of poe.ninja, after it came.
+    ninja: Option<NinjaPrice>,
+    /// `None` for an item that the exchange does not have.
+    exchange: Option<Exchange>,
+    /// `None` for an item that needs no search.
+    listings: Option<Listings>,
+    /// Whether the user changed a filter after the last search started.
+    changed: bool,
+    /// Whether the search waits for the list of the leagues.
+    waits_for_league: bool,
+    task: Option<CancelableTask>,
+    ninja_task: Option<Task<()>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl EventEmitter<PriceClosed> for PricePopup {}
+
+impl Overlay {
+    /// Opens the price check of `item` over `game`.
+    pub(super) fn check_price(
+        &mut self,
+        game: Game,
+        item: Option<GameItem>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(item) = item else {
+            self.open_card(CardContent::Notice("No item under the cursor"), cx);
+            return;
+        };
+        let sessions = self.sessions.clone();
+        let ninja = Arc::clone(&self.ninja);
+        let check = cx.background_spawn(async move {
+            let check = sessions.price_check(game, &item, false).ok()?;
+            Some(Box::new(PricedItem {
+                sessions,
+                ninja,
+                item,
+                check,
+            }))
+        });
+        self.work = Some(cx.spawn(async move |overlay, cx| {
+            let priced = check.await;
+            let _ = overlay.update(cx, |overlay, cx| {
+                overlay.work = None;
+                let content = priced.map_or(
+                    CardContent::Notice("pobrs is still loading. Try again in a moment."),
+                    CardContent::Price,
+                );
+                overlay.open_card(content, cx);
+            });
+        }));
+    }
+}
+
+impl PricePopup {
+    /// The price check of `item`, which searches at once.
+    pub(super) fn new(item: PricedItem, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let game = item.check.game;
+        let icon = item.sessions.game_item_art(game, &item.item);
+        let mut subscriptions = vec![cx.observe_global::<TradeSite>(|popup, cx| {
+            if popup.waits_for_league {
+                popup.search(cx);
+            }
+        })];
+        let mut fields = Vec::new();
+        for (index, filter) in item.check.filters.iter().enumerate() {
+            let mut field = |label: &str, value, cx: &mut Context<Self>| {
+                let label = format!("{label} {}", filter.text);
+                let field = cx.new(|cx| {
+                    NumberField::new(value, window, cx)
+                        .clearable()
+                        .aria_label(label, cx)
+                });
+                let input = field.read(cx).input().clone();
+                subscriptions.push(cx.subscribe(&input, move |popup, _, event, cx| {
+                    if matches!(event, TextInputEvent::Change) {
+                        popup.set_filter(index, true, cx);
+                    }
+                }));
+                field
+            };
+            let (has_min, has_max) = match filter.bound {
+                PriceBound::Fixed => (false, false),
+                PriceBound::Min => (true, false),
+                PriceBound::Max => (false, true),
+                PriceBound::Both => (true, true),
+            };
+            fields.push(FilterFields {
+                min: has_min.then(|| field("Minimum", filter.min, cx)),
+                max: has_max.then(|| field("Maximum", filter.max, cx)),
+            });
+        }
+        let item_is_searched = item.check.no_search.is_none();
+        let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
+        let mut popup = Self {
+            icon: icon.map(|path| asset_path(game, &path).into()),
+            item,
+            fields,
+            league: None,
+            ninja: None,
+            exchange: on_exchange.then_some(Exchange::Loading),
+            listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
+            changed: false,
+            waits_for_league: false,
+            task: None,
+            ninja_task: None,
+            _subscriptions: subscriptions,
+        };
+        if item_is_searched {
+            TradeSite::retry_leagues(popup.realm(), cx);
+            popup.search(cx);
+        }
+        popup
+    }
+
+    const fn realm(&self) -> Realm {
+        Realm::of_game(self.item.check.game)[0]
+    }
+
+    /// Turns the filter `index` on or off. A new value also turns it on.
+    fn set_filter(&mut self, index: usize, on: bool, cx: &mut Context<Self>) {
+        self.item.check.filters[index].on = on;
+        self.changed = true;
+        cx.notify();
+    }
+
+    /// Whether **Search again** can start a search.
+    const fn can_search(&self) -> bool {
+        match self.listings {
+            Some(Listings::Found(_)) => self.changed,
+            Some(Listings::Failed(_)) => true,
+            Some(Listings::Searching | Listings::Waiting(_)) | None => false,
+        }
+    }
+
+    /// Reads the fields, also one that the user still edits.
+    fn read_fields(&mut self, cx: &mut Context<Self>) {
+        let read = |field: &Option<Entity<NumberField>>, value: &mut Option<f64>, cx: &mut App| {
+            if let Some(field) = field {
+                *value = field.update(cx, |field, cx| {
+                    field.commit(cx);
+                    field.value()
+                });
+            }
+        };
+        for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
+            read(&fields.min, &mut filter.min, cx);
+            read(&fields.max, &mut filter.max, cx);
+        }
+    }
+
+    /// The league of the settings, else the current league. `None` while the list of the leagues
+    /// loads.
+    fn find_league(&self, cx: &mut App) -> Option<Result<String, SearchFailure>> {
+        let settings = self.item.sessions.overlay();
+        if let Some(league) = settings.league(self.item.check.game) {
+            return Some(Ok(league.to_owned()));
+        }
+        let choices = TradeSite::leagues(self.realm(), cx);
+        if choices.loading {
+            return None;
+        }
+        // The list has the current league first, but not when the app could not load it.
+        let current = choices.leagues.into_iter().next();
+        let current = current.filter(|_| choices.error.is_none());
+        Some(current.ok_or(SearchFailure::NoLeague))
+    }
+
+    /// Gets the price of the exchange, or else searches the trade site with the filters.
+    fn search(&mut self, cx: &mut Context<Self>) {
+        self.waits_for_league = false;
+        cx.notify();
+        let league = match self.find_league(cx) {
+            None => {
+                self.waits_for_league = true;
+                return;
+            }
+            Some(Ok(league)) => league,
+            Some(Err(failure)) => {
+                self.fail(failure);
+                return;
+            }
+        };
+        self.league = Some(league.clone());
+        let Some(client) = TradeSite::client(self.item.check.game, cx) else {
+            self.fail(SearchFailure::Offline);
+            return;
+        };
+        if self.exchange.is_some() {
+            self.ask_exchange(client, league, cx);
+        } else {
+            self.ask_ninja(league.clone(), cx);
+            self.search_trade_site(client, league, cx);
+        }
+    }
+
+    fn fail(&mut self, failure: SearchFailure) {
+        self.exchange = None;
+        self.listings = Some(Listings::Failed(failure));
+    }
+
+    /// Gets the price of the exchange. An item without one gets a search of the trade site.
+    fn ask_exchange(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
+        let PricedItem { sessions, item, .. } = self.item.clone();
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
+        let price = cx.background_spawn(async move {
+            let item = ExchangeItem {
+                name: &item.base_type,
+                count: item.facts.stack_size.unwrap_or(1),
+            };
+            sessions.exchange_price(&client, &league, item, &token)
+        });
+        let task = cx.spawn(async move |popup, cx| {
+            let price = price.await.ok().flatten();
+            let _ = popup.update(cx, |popup, cx| {
+                popup.exchange = price.map(Exchange::Found);
+                if popup.exchange.is_none() {
+                    popup.search(cx);
+                }
+                cx.notify();
+            });
+        });
+        self.task = Some(CancelableTask::new(cancel, task));
+    }
+
+    /// Gets the price of poe.ninja one time. An error shows no price: the listings are the main
+    /// price.
+    fn ask_ninja(&mut self, league: String, cx: &mut Context<Self>) {
+        if self.ninja_task.is_some() {
+            return;
+        }
+        let game = self.item.check.game;
+        let PricedItem { ninja, item, .. } = self.item.clone();
+        let price = cx.background_spawn(async move {
+            let item = NinjaItem::of(game, &item)?;
+            ninja.price(game, &league, &item).ok().flatten()
+        });
+        self.ninja_task = Some(cx.spawn(async move |popup, cx| {
+            let price = price.await;
+            let _ = popup.update(cx, |popup, cx| {
+                popup.ninja = price;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn search_trade_site(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
+        self.read_fields(cx);
+        self.changed = false;
+        self.listings = Some(Listings::Searching);
+        let search = Search {
+            client,
+            realm: self.realm(),
+            league,
+            body: self.item.check.body(),
+        };
+        if let Some(found) = search.recent(cx) {
+            self.listings = Some(Listings::Found(found));
+            return;
+        }
+        let cancel = CancelToken::new();
+        let (waits, waited) = async_channel::unbounded();
+        let result = search.start(waits, cancel.clone(), cx);
+        let task = cx.spawn(async move |popup, cx| {
+            // The channel closes at the end of the search.
+            while let Ok(seconds) = waited.recv().await {
+                let _ = popup.update(cx, |popup, cx| {
+                    popup.listings = Some(Listings::Waiting(seconds));
+                    cx.notify();
+                });
+            }
+            let result = result.await;
+            let _ = popup.update(cx, |popup, cx| {
+                popup.listings = Some(match result {
+                    Ok(found) => {
+                        search.keep(&found, cx);
+                        Listings::Found(found)
+                    }
+                    Err(failure) => Listings::Failed(failure),
+                });
+                cx.notify();
+            });
+        });
+        self.task = Some(CancelableTask::new(cancel, task));
+    }
+
+    /// Opens the search with the present filters on the trade site.
+    fn open_trade_site(&mut self, cx: &mut Context<Self>) {
+        self.read_fields(cx);
+        if let Some(league) = &self.league {
+            cx.open_url(&self.item.check.page_url(league));
+        }
+    }
+}

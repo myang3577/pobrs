@@ -1,10 +1,15 @@
 //! The trade search of the active build: weighted searches, listing ratings, items from
-//! listings, and the searches of similar items (`TradeQuery.lua`, `CompareBuySimilar.lua`).
+//! listings, the searches of similar items (`TradeQuery.lua`, `CompareBuySimilar.lua`), and the
+//! prices of the currency exchange.
 //!
 //! The calculations run outside the session lock. The requests to the trade site are in
 //! `pob_trade`; [`TradeHttps`] sends them.
 
+mod exchange;
+#[cfg(test)]
+mod exchange_tests;
 mod matching;
+pub mod price_check;
 mod similar;
 #[cfg(test)]
 mod tests;
@@ -19,6 +24,7 @@ use pob_build::trade::{
 };
 use pob_core::Game;
 
+pub use self::exchange::{ExchangeError, ExchangeItem, ExchangePrice};
 pub use self::similar::{
     SimilarChoices, SimilarDefence, SimilarItem, SimilarKind, SimilarMod, SimilarRange,
 };

@@ -1,0 +1,59 @@
+{
+  "filters": [
+    "[ ] +35 to maximum Life | min 31",
+    "[x] +49 to Strength | min 44",
+    "[x] +52 to Dexterity | min 46",
+    "[x] +58 to maximum Life | min 52",
+    "[x] Not corrupted"
+  ],
+  "item": "Headhunter (Leather Belt), Unique, Unique",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "foulborn_item": {
+            "option": "false"
+          }
+        }
+      }
+    },
+    "name": "Headhunter",
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_4080418644",
+            "value": {
+              "min": 44.0
+            }
+          },
+          {
+            "id": "explicit.stat_3261801346",
+            "value": {
+              "min": 46.0
+            }
+          },
+          {
+            "id": "explicit.stat_3299347043",
+            "value": {
+              "min": 52.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Leather Belt"
+  },
+  "unknown": [
+    "25% increased Damage with Hits against Rare monsters",
+    "When you Kill a Rare monster, you gain its Modifiers for 60 seconds"
+  ]
+}

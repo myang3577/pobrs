@@ -1,0 +1,19 @@
+Item Class: Rings
+Rarity: Rare
+Victory Whorl
+Amethyst Ring
+--------
+Requirements:
+Level: 64
+--------
+Item Level: 85
+--------
++19% to Chaos Resistance (implicit)
+--------
+Adds 3 to 5 Physical Damage to Attacks
++78 to maximum Life
++73 to maximum Mana
++38% to Fire Resistance
++20% to Cold Resistance
+--------
+Note: ~b/o 1 chaos

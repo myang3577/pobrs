@@ -99,12 +99,14 @@ impl RenderOnce for Checkbox {
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
             .text_color(theme.colors.text);
+        // A long label breaks into lines in a narrow parent.
+        let label = div().min_w_0().child(self.label.clone());
         checkbox = if self.label.is_empty() {
             checkbox.child(indicator)
         } else if self.label_before {
-            checkbox.child(self.label).child(indicator)
+            checkbox.child(label).child(indicator)
         } else {
-            checkbox.child(indicator).child(self.label)
+            checkbox.child(indicator).child(label)
         };
 
         if self.disabled {

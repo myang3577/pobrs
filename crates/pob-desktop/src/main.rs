@@ -26,6 +26,8 @@ use pob_session::import::{OpenedLinks, TradeHttps};
 use pob_session::poe_ninja::PoeNinjaHttps;
 use pob_session::settings::{LocationFile, UserFolderProblem};
 use pob_session::{BuildSession, Sessions};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use {pob_session::poe_ninja::prices::PoeNinjaPrices, pob_trade::SystemClock};
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
@@ -106,12 +108,17 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             let app = cx.clone();
             cx.foreground_executor()
                 .spawn(async move {
-                    app.update(OpenedLinkQueue::notify);
+                    app.update(windows::open_links);
                 })
                 .detach();
         }
     });
+    // A click on the Dock icon while no window shows.
+    app.on_reopen(windows::ensure_window);
     app.run(move |cx: &mut App| {
+        // GPUI would quit when the last window closes, and pobrs has its own rule.
+        #[cfg(target_os = "windows")]
+        cx.set_quit_mode(gpui::QuitMode::Explicit);
         init_app(cx);
         windows::zoom::init(zoom, cx);
         cx.set_global(OpenedLinkQueue {
@@ -142,7 +149,13 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             windows::serve_agents(endpoint, first_window, cx);
             windows::serve_launches(launches, cx);
             #[cfg(any(target_os = "macos", target_os = "windows"))]
-            if let Err(err) = windows::overlay::start(overlay_sessions, cx) {
+            let ninja = PoeNinjaPrices::new(
+                Arc::new(PoeNinjaHttps),
+                Arc::new(SystemClock),
+                &app_data_dir,
+            );
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Err(err) = windows::overlay::start(overlay_sessions, ninja, cx) {
                 let _ = writeln!(io::stderr(), "{err}");
             }
             cx.activate(true);

@@ -1,0 +1,33 @@
+Item Class: Body Armours
+Rarity: Unique
+Foulborn Belly of the Beast
+Full Wyrmscale
+--------
+Quality: +20% (augmented)
+Armour: 1400 (augmented)
+Evasion Rating: 1400 (augmented)
+--------
+Requirements:
+Level: 46
+Str: 68
+Dex: 68
+--------
+Sockets: R-R-G-G-G-B 
+--------
+Item Level: 84
+--------
+{ Unique Modifier — Defences, Armour, Evasion }
+170(150-200)% increased Armour and Evasion
+{ Unique Modifier — Life }
+35(30-40)% increased maximum Life
+{ Foulborn Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }
++15% to all Elemental Resistances
+{ Unique Modifier }
+50% increased Flask Life Recovery rate
+{ Unique Modifier }
+Extra Gore
+--------
+There is no safer place
+than the Belly of the Beast
+--------
+Corrupted

@@ -9,8 +9,8 @@ use ureq::http::Uri;
 use winhttp::{DecompressionFlags, DisableFlags, RedirectPolicy, Request, Session, SessionConfig};
 
 use super::{
-    Answer, FORM_CONTENT_TYPE, JSON_CONTENT_TYPE, MAX_BYTES, TransferError, USER_AGENT,
-    system_error,
+    Answer, ETAG_CONDITION, FORM_CONTENT_TYPE, JSON_CONTENT_TYPE, MAX_BYTES, TransferError,
+    USER_AGENT, system_error,
 };
 
 pub(super) fn https_request(
@@ -18,8 +18,12 @@ pub(super) fn https_request(
     deadline: Instant,
 ) -> Result<Answer, TransferError> {
     let url = request.url().parse::<Uri>().map_err(system_error)?;
+    let etag = match request {
+        super::Request::GetIfChanged { etag, .. } => Some(etag.to_owned()),
+        _ => None,
+    };
     let body = match request {
-        super::Request::Get(_) => None,
+        super::Request::Get(_) | super::Request::GetIfChanged { .. } => None,
         super::Request::Post { body, .. } => Some((FORM_CONTENT_TYPE, body.to_owned())),
         super::Request::PostJson { body, .. } => Some((JSON_CONTENT_TYPE, body.to_owned())),
     };
@@ -27,7 +31,7 @@ pub(super) fn https_request(
     thread::Builder::new()
         .spawn(move || {
             let body = body.as_ref().map(|(kind, body)| (*kind, body.as_str()));
-            let _ = sender.send(send(&url, body, || {
+            let _ = sender.send(send(&url, etag.as_deref(), body, || {
                 deadline.saturating_duration_since(Instant::now())
             }));
         })
@@ -39,9 +43,10 @@ pub(super) fn https_request(
     }
 }
 
-/// Sends a GET, or a POST of `body` with its content type.
+/// Sends a GET, with `etag` only for another version, or a POST of `body` with its content type.
 fn send(
     url: &Uri,
+    etag: Option<&str>,
     body: Option<(&str, &str)>,
     time_left: impl Fn() -> Duration,
 ) -> Result<Answer, TransferError> {
@@ -64,7 +69,13 @@ fn send(
         .connect(host, url.port_u16().unwrap_or(443))
         .map_err(system_error)?;
     let request = match body {
-        None => conn.request("GET", path),
+        None => {
+            let get = conn.request("GET", path);
+            match etag {
+                Some(etag) => get.header(ETAG_CONDITION, etag),
+                None => get,
+            }
+        }
         Some((content_type, _)) => conn
             .request("POST", path)
             .header("Content-Type", content_type),

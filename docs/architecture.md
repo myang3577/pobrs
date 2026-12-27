@@ -82,6 +82,16 @@ flowchart TD
   search without one finds the items with 2 of the 15 best weighted mods, and the app rates them.
   The crate also writes the trade site addresses of Buy Similar, of one listing, and of the seeds
   of the Timeless Jewel finder.
+- **Exchange prices** (`TradeClient::exchange_hour`, `Sessions::exchange_price`): the average price
+  of an item on the currency exchange in the game, for one item and for a stack, from the public
+  data of GGG: `https://web.poecdn.com/api/currency-exchange[/poe2]/<hour>`. It is the volume of all
+  trades of the last full hour for Chaos, Exalted, or Divine Orbs, divided by the number of items.
+  One file has all leagues, and the client keeps it in memory for the hour. A price is in Divine
+  Orbs from one Divine Orb up, else in Chaos Orbs (`PoE` 1) or Exalted Orbs (`PoE` 2). The exchange
+  names items by base type ID. The names come from `currency_names` of the trade data, and from the
+  gems and runes of the game data. The ID of a divination card or an uncut gem has its name. These
+  names have no known ID, so they have no price: `PoE` 1 map fragments, Threads, and resonators, and
+  `PoE` 2 omens, keys, fragments, and logbooks.
 - **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
   these items" and "Find on trade" of the Gear page, Buy Similar (the display item, the item
   menus, and the Compare tab), and the trade controls of the Timeless Jewel finder. One app state
@@ -97,10 +107,24 @@ flowchart TD
   user or the build. One app state fetches the list of each game once and shares it; after a
   failure, the next dialog fetches again, and the drop-down has only Standard. The app
   passes the source to `windows::init` in `Sites`; the tests pass one without the network.
+- **Item prices of poe.ninja** (`pob_session::poe_ninja::prices`): the price of an item, its change
+  in 7 days, and the address of its page. `PoeNinjaPrices` uses only the documented endpoints of
+  `https://poe.ninja/<poe1|poe2>/api/economy`: `leagues`, and
+  `stash/current/item/overview?league=<league>&type=<type>` for unique items in both games, for
+  gems, bases, and maps in `PoE` 1, and for precursor tablets in `PoE` 2. A price is only for an
+  item that matches exactly one line: the name, the base type, 5 or 6 links, the gem level and
+  quality, the item level, the influences, and the corruption where poe.ninja states it. A line with
+  a variant that the item does not tell, such as the number of flasks of a Mageblood, gives no
+  price. A request holds the User-Agent of the app and nothing about the user. One request runs at
+  a time. The answers are in `poe-ninja/<game>/` of the app data directory: `leagues.json`, and
+  `<league>/<type>.json` with the parsed prices, the `ETag`, and the time of the check. A file is
+  used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE` 2), and then requested with
+  its `ETag`. After a failed request, there is no request for 30 minutes. The folder can be deleted
+  at any time.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
-  `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
-  open builds:
+  items and sets, settings, import, poe.ninja builds search links and prices, and visual assets. It
+  runs on `pob-build` and lets the desktop shell choose how to schedule work. One process can hold
+  many open builds:
   - `BuildSession` is the open build of each game (a `BuildState`) with the views, edits, import,
     save, and load of the active one. `save_kept_build` saves the other one.
   - `AtlasSession` is the open atlas passive tree of each game (an `AtlasTree` on the game data of
@@ -218,7 +242,8 @@ flowchart TD
   `pob-session`, and `pob-tree-model`: window shell, rail, header, stats list, pages, modals, keyboard
   actions, and visual assets. One process shows many windows:
   - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
-    session, and closing the last window quits the app.
+    session. Closing the last window quits the app, except while its icon is in the tray (see
+    below).
   - Each window keeps one open build and one atlas tree per game. A game switch asks nothing: it
     keeps the documents of the game that it leaves and shows the documents of the other game as
     they were. The first switch to a game starts a new build and a new atlas tree. Each game also
@@ -229,7 +254,8 @@ flowchart TD
     switches to that game. The unsaved-changes prompt then covers only the build that it replaces.
     An atlas tree does the same. When the open fails, nothing changes.
   - New Window (Cmd+N on macOS, Ctrl+N on Windows) opens a new build of the game of the active
-    window. Only the first window opens the last saved build again.
+    window. Only a window that opens while no other is open, such as the first window of a
+    launch, opens the last saved build again.
   - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
     launches follow the macOS preference "Prefer tabs when opening documents". GPUI hides the
     native tab bar, so each window draws a tab bar above its header from GPUI's
@@ -290,8 +316,31 @@ flowchart TD
     pastes its text in the chat line and then restores the clipboard, of which GPUI keeps the text
     and the images but not copied files. It cannot see an open chat line: when the user has typed a
     text there, the first `Enter` sends that text. A key for an item sends `Ctrl+C`,
-    reads the text that the game copies (`GameItem`), and restores the clipboard.
-    macOS asks for the Accessibility permission at the first key press in the game.
+    reads the text that the game copies (`GameItem`), and restores the clipboard. `Ctrl` and the
+    mouse wheel change the stash tab: each step sends one arrow key while the cursor is in the game
+    window and not on the stash, where the game does this itself (`stash.rs`). The overlay listens
+    to the mouse on a thread of its own (`input/mouse/`), and only while a game or a card has the
+    keyboard. A card (`card/`) is a window over the game with the size of its content, beside the
+    cursor. The game keeps the keyboard until the mouse moves into the card or clicks it. `Esc` or
+    a click outside closes the card, and the game gets the keyboard back. While the card has the
+    keyboard, the overlay sends no key, although macOS still names the game as the active app.
+    On macOS, the first key press in the game shows a card that asks for the Accessibility
+    permission.
+  - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
+    (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
+    the sessions of agents without a window continue. The icon follows the overlay setting, and the
+    quit rule follows the icon: without the icon, for example because the system refuses it, the
+    last window quits the app. When the overlay goes off and no window is open, a window opens, so
+    the user can always reach the app. `TrayIcon` has the system calls, and the `tray-icon` crate
+    is only in the macOS and Windows builds. GPUI would quit on Windows with the last window, so
+    `main` sets `QuitMode::Explicit` there.
+    - Open pobrs shows the window that the user used last, or opens one. With automatic updates on,
+      it also checks for an update. Overlay turns the overlay off, which removes the icon. Quit
+      pobrs asks the windows as each quit does.
+    - A later launch, a build link, and a click on the Dock icon also open a window when none is
+      open. A crash and an automatic update check do not. Their result shows in the next window,
+      for an update after a check by Open pobrs. Check for Updates and a failed Restart to Update
+      open a window for their result (`windows::with_window`).
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
@@ -420,7 +469,7 @@ flowchart TD
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
     owner can read that file. A later launch sends its links and the token to that port and exits.
-    Without links, the first process opens a new window.
+    Without links, the first process opens a window.
   - The first process reads each request on its own thread, at most four at a time, and each
     request must arrive in 2 seconds. It answers `ok` when the app took the links, and an error
     after the quit started.
@@ -1007,9 +1056,10 @@ the `pob` and `pob2` URL schemes.
   build the packages for the current platform into `target/release/bundle`.
 - **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
   continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
-  canvas, and a light macOS variant that the packages do not use. On macOS, `task icons` renders
-  `icon.png`, `icon.icns`, and `icon.ico` from them with `resvg` and `iconutil`. At 16 and 24 px the
-  ring gets a thicker stroke so that it stays visible.
+  canvas, a menu bar layout without the plate and the colors, and a light macOS variant that the
+  packages do not use. On macOS, `task icons` renders `icon.png`, `icon.icns`, `icon.ico`, and
+  `tray-macos.png` from them with `resvg` and `iconutil`. At 16 and 24 px the ring gets a thicker
+  stroke so that it stays visible. The Windows tray shows `icon.ico` from the executable.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory
   (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Builds page

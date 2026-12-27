@@ -1,0 +1,87 @@
+{
+  "lines": [
+    {
+      "id": 139821,
+      "name": "Baran Vaal Temple Map",
+      "baseType": "Vaal Temple Map",
+      "variant": "Atlas",
+      "itemClass": 2,
+      "sparkLine": {
+        "totalChange": 0,
+        "data": [0, 1.06, 1.06, 0, 0, 0, 0]
+      },
+      "chaosValue": 94.0,
+      "exaltedValue": 91.26,
+      "divineValue": 0.46,
+      "count": 5,
+      "detailsId": "baran-vaal-temple-map-t0-atlas",
+      "listingCount": 12
+    },
+    {
+      "id": 135875,
+      "name": "Vaal Temple Map",
+      "variant": "Atlas",
+      "itemClass": 2,
+      "sparkLine": {
+        "totalChange": -16.67,
+        "data": [0, -8.33, 0, -8.33, 0, -33.33, -16.67]
+      },
+      "chaosValue": 50.0,
+      "exaltedValue": 48.54,
+      "divineValue": 0.25,
+      "count": 399,
+      "detailsId": "vaal-temple-map-t0-atlas",
+      "listingCount": 1054
+    },
+    {
+      "id": 169847,
+      "name": "Baran Map (Tier 16)",
+      "baseType": "Map (Tier 16)",
+      "variant": "Gen-24",
+      "itemClass": 2,
+      "sparkLine": {
+        "totalChange": -15.56,
+        "data": [0, -11.11, -24.44, -33.33, -33.33, -15.56, -15.56]
+      },
+      "chaosValue": 38.0,
+      "exaltedValue": 36.89,
+      "divineValue": 0.19,
+      "count": 399,
+      "detailsId": "baran-map-tier-16-t0-gen-24",
+      "listingCount": 854
+    },
+    {
+      "id": 169843,
+      "name": "The Purifier Map (Tier 16)",
+      "baseType": "Map (Tier 16)",
+      "variant": "Gen-24",
+      "itemClass": 2,
+      "sparkLine": {
+        "totalChange": -43,
+        "data": [0, -40, -40, -26.5, -30, -50, -43]
+      },
+      "chaosValue": 5.7,
+      "exaltedValue": 5.53,
+      "divineValue": 0.03,
+      "count": 399,
+      "detailsId": "the-purifier-map-tier-16-t0-gen-24",
+      "listingCount": 2745
+    },
+    {
+      "id": 135350,
+      "name": "Map (Tier 16)",
+      "variant": "Gen-24",
+      "itemClass": 1,
+      "sparkLine": {
+        "totalChange": 105,
+        "data": [0, 5, 40, 50, 75, 55, 105]
+      },
+      "chaosValue": 4.1,
+      "exaltedValue": 3.98,
+      "divineValue": 0.02,
+      "count": 399,
+      "detailsId": "map-tier-16-t0-gen-24",
+      "listingCount": 210464
+    }
+  ]
+}

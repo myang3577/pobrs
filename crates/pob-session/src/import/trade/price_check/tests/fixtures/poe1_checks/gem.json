@@ -1,0 +1,33 @@
+{
+  "filters": ["[x] Gem level | min 4", "[x] Quality | min 12", "[x] Not corrupted"],
+  "item": "Awakened Enlighten Support (Awakened Enlighten Support), Gem, Gem",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "gem_level": {
+            "min": 4.0
+          },
+          "quality": {
+            "min": 12.0
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Awakened Enlighten Support"
+  },
+  "unknown": []
+}

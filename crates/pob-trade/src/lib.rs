@@ -15,8 +15,10 @@ mod transport;
 mod urls;
 mod weighted_search;
 
-pub use client::{FALLBACK_LEAGUES, SearchResult, TradeClient, TradeWatch, league_choices};
-pub use currency::CurrencyRates;
+pub use client::{
+    FALLBACK_LEAGUES, SearchResult, TradeClient, TradeWatch, cheapest_search_body, league_choices,
+};
+pub use currency::{CurrencyPrice, CurrencyRates, ExchangeHour, PriceCurrency};
 pub use listing::{TradeListing, TradePrice, TradeSortMode, sort_listings};
 pub use timeless::{TimelessTradeSearch, timeless_query, timeless_seeds_per_search};
 pub use transport::{SystemClock, TradeAnswer, TradeClock, TradeRequest, TradeTransport};
@@ -32,6 +34,9 @@ pub enum TradeError {
     /// The site answered with an HTTP status that is not a success.
     #[error("the trade site returned HTTP {0}")]
     Status(u16),
+    /// The site refused the request (HTTP 403), or a page that is not the API answered it.
+    #[error("the trade site blocked this request")]
+    Blocked,
     /// The answer is not the JSON that the request expects.
     #[error("couldn't parse the response from the trade site")]
     BadAnswer,

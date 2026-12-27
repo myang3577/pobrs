@@ -1,0 +1,29 @@
+{
+  "filters": [],
+  "item": "Amethyst Ring (Amethyst Ring), Gear, Rare",
+  "no_search": "Unidentified",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.ring"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

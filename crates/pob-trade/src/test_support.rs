@@ -48,6 +48,13 @@ pub(super) struct FakeSite {
 }
 
 impl FakeSite {
+    /// Moves the clock of the client by `seconds`.
+    pub(super) fn wait(&self, seconds: i64) {
+        self.clock
+            .millis
+            .fetch_add(seconds * 1000, Ordering::SeqCst);
+    }
+
     /// The requests, with the second of each.
     pub(super) fn requests(&self) -> Vec<(i64, TradeRequest)> {
         self.requests

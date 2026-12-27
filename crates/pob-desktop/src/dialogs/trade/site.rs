@@ -64,7 +64,8 @@ impl TradeSite {
         cx.set_global(Self::new(transport, Arc::new(SystemClock)));
     }
 
-    fn new(transport: Arc<dyn TradeTransport>, clock: Arc<dyn TradeClock>) -> Self {
+    /// The trade site through `transport`, which waits with `clock`.
+    pub(crate) fn new(transport: Arc<dyn TradeTransport>, clock: Arc<dyn TradeClock>) -> Self {
         Self {
             transport,
             clock,

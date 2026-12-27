@@ -1,11 +1,11 @@
 //! Tests of the updates in the windows. The updater has the in-memory transport and the recording
 //! launcher of the updater tests, so no test uses the network or installs anything.
 
-#[path = "../../../../tests/desktop/support/windows.rs"]
-mod app_window;
 mod flow;
 mod menu;
 mod restart;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod tray;
 
 use gpui::{SharedString, TestAppContext};
 use pob_core::Game;
@@ -18,9 +18,9 @@ use crate::install::updater::tests::TestApp;
 use crate::install::updater::{Platform, UpdateError, UpdateStatus, Updater};
 use crate::session::StartupBuild;
 use crate::tabs::test_support::{init_app, new_fixture, offline, write_both_games};
+use crate::windows::test_window::AppWindow;
 use crate::windows::{self, open_window};
 use crate::{DesktopApp, windows::updates};
-use app_window::AppWindow;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -91,7 +91,7 @@ fn open_app_window(cx: &mut TestAppContext) -> Result<AppWindow, Box<dyn std::er
 }
 
 impl AppWindow {
-    fn toasts(&mut self) -> Vec<SharedString> {
+    pub(in crate::windows) fn toasts(&mut self) -> Vec<SharedString> {
         let id = self.handle().window_id();
         self.cx.update(|_, cx| Toasts::messages(id, cx))
     }

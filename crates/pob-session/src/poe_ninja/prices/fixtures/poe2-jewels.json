@@ -1,0 +1,97 @@
+{
+  "core": {
+    "rates": {
+      "exalted": 359.4,
+      "chaos": 24.79
+    },
+    "primary": "divine",
+    "secondary": "chaos"
+  },
+  "lines": [
+    {
+      "id": 699,
+      "itemId": "Voices Sapphire",
+      "detailsId": "voices-sapphire",
+      "name": "Voices",
+      "baseType": "Sapphire",
+      "levelRequired": 0,
+      "category": "[Jewel]",
+      "limitedTo": 1,
+      "primaryValue": 438.6,
+      "listingCount": 37,
+      "corrupted": true,
+      "sparkLine": {
+        "totalChange": 31.47,
+        "data": [0, 16.52, 31.47, 28.9, 18.17, 28.9, 31.47]
+      }
+    },
+    {
+      "id": 380,
+      "itemId": "Grand Spectrum Ruby",
+      "detailsId": "grand-spectrum-ruby",
+      "name": "Grand Spectrum",
+      "baseType": "Ruby",
+      "levelRequired": 0,
+      "category": "[Jewel]",
+      "limitedTo": 3,
+      "primaryValue": 38.0,
+      "listingCount": 28,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": 111.1,
+        "data": [0, -5.56, 0, 55.56, 77.78, 77.78, 111.1]
+      }
+    },
+    {
+      "id": 381,
+      "itemId": "Grand Spectrum Sapphire",
+      "detailsId": "grand-spectrum-sapphire",
+      "name": "Grand Spectrum",
+      "baseType": "Sapphire",
+      "levelRequired": 0,
+      "category": "[Jewel]",
+      "limitedTo": 3,
+      "primaryValue": 13.0,
+      "listingCount": 105,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": 44.44,
+        "data": [0, 11.11, 122.2, 44.44, 66.67, 55.56, 44.44]
+      }
+    },
+    {
+      "id": 379,
+      "itemId": "Grand Spectrum Emerald",
+      "detailsId": "grand-spectrum-emerald",
+      "name": "Grand Spectrum",
+      "baseType": "Emerald",
+      "levelRequired": 0,
+      "category": "[Jewel]",
+      "limitedTo": 3,
+      "primaryValue": 4.59,
+      "listingCount": 83,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": 265.4,
+        "data": [0, -0.83, 15.96, 3.45, 139.0, 378.0, 265.4]
+      }
+    },
+    {
+      "id": 378,
+      "itemId": "Heart of the Well Diamond",
+      "detailsId": "heart-of-the-well-diamond",
+      "name": "Heart of the Well",
+      "baseType": "Diamond",
+      "levelRequired": 0,
+      "category": "[Jewel]",
+      "limitedTo": 1,
+      "primaryValue": 0.7987,
+      "listingCount": 10000,
+      "corrupted": false,
+      "sparkLine": {
+        "totalChange": 18.78,
+        "data": [0, -18.09, -0.07, -24.43, 25.36, 48.71, 18.78]
+      }
+    }
+  ]
+}
