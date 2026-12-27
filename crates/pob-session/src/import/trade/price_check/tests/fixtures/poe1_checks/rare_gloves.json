@@ -16,7 +16,7 @@
       "armour_filters": {
         "filters": {
           "ev": {
-            "min": 432.0
+            "min": 432
           }
         }
       },
@@ -37,25 +37,25 @@
           {
             "id": "pseudo.pseudo_total_life",
             "value": {
-              "min": 56.0
+              "min": 56
             }
           },
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 14.0
+              "min": 14
             }
           },
           {
             "id": "pseudo.pseudo_total_chaos_resistance",
             "value": {
-              "min": 14.0
+              "min": 14
             }
           },
           {
             "id": "pseudo.pseudo_total_dexterity",
             "value": {
-              "min": 27.0
+              "min": 27
             }
           }
         ],

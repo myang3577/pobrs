@@ -6,6 +6,7 @@
 mod category;
 mod facts;
 mod filter;
+mod known;
 mod lower_is_better;
 mod mods;
 mod properties;

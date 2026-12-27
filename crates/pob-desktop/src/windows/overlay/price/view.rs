@@ -6,7 +6,7 @@ use gpui::{
 };
 use jiff::Timestamp;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
-use rubigo::{Button, Checkbox, Icon, IconName, NumberField, Theme};
+use rubigo::{Button, Checkbox, Icon, IconName, NumberField, Scrollbar, Theme, scroll_y};
 
 use super::search::Found;
 use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, text};
@@ -14,12 +14,16 @@ use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::widgets::colors;
 
-/// The number of listings that the popup shows.
-const SHOWN: usize = 5;
-/// The height of a listing.
-const ROW_HEIGHT: f32 = 34.;
+/// The space on the left and the right side of each part. The scrollbar is in the right one.
+const SIDE: f32 = 16.;
+/// The height of a price.
+const ROW_HEIGHT: f32 = 24.;
+/// The smallest height of a filter.
+const FILTER_HEIGHT: f32 = 28.;
 /// The width of the field of a value.
-const FIELD_WIDTH: f32 = 64.;
+const FIELD_WIDTH: f32 = 56.;
+/// The number of rows that show while the listings load.
+const LOADING_ROWS: usize = 5;
 /// The title of the prices of the exchange.
 const EXCHANGE: &str = "In-game exchange";
 
@@ -41,9 +45,10 @@ pub(super) fn section(cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
         .flex()
+        .flex_none()
         .flex_col()
-        .px(px(14.))
-        .py(px(12.))
+        .px(px(SIDE))
+        .py(px(8.))
         .border_t(theme.border.width)
         .border_color(theme.colors.hairline)
 }
@@ -58,7 +63,7 @@ pub(super) fn heading(title: &'static str, right: Option<String>, cx: &App) -> D
         .child(
             div()
                 .font_family(theme.text.heading_family.clone())
-                .text_size(theme.text.section)
+                .text_size(theme.text.compact)
                 .font_weight(theme.text.section_weight)
                 .child(title),
         )
@@ -68,7 +73,7 @@ pub(super) fn heading(title: &'static str, right: Option<String>, cx: &App) -> D
 pub(super) fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
-        .text_size(theme.text.compact)
+        .text_size(theme.text.small)
         .text_color(theme.colors.text_muted)
         .child(text.into())
 }
@@ -77,10 +82,30 @@ pub(super) fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
 fn message(title: &'static str, text: impl Into<SharedString>, cx: &App) -> Div {
     let color = Theme::get(cx).colors.text_muted;
     section(cx)
-        .py(px(20.))
-        .gap(px(4.))
+        .py(px(12.))
+        .gap(px(2.))
         .child(heading(title, None, cx))
         .child(div().text_color(color).child(text.into()))
+}
+
+/// A warning in a box.
+fn warning(title: &'static str, text: impl Into<SharedString>, cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    let icon = Icon::new(IconName::TriangleAlert).size(px(16.));
+    div()
+        .flex()
+        .gap(px(8.))
+        .p(px(8.))
+        .rounded(theme.border.radius)
+        .bg(theme.colors.background)
+        .child(icon.color(colors::warn()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().text_color(colors::warn()).child(title))
+                .child(muted(text, cx)),
+        )
 }
 
 /// The bars of `count` prices that did not come yet.
@@ -104,7 +129,7 @@ impl PricePopup {
     fn header(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let popup = &self.item;
         let art = self.icon.as_ref();
-        let art = art.and_then(|path| render_item_art_thumb(path, 42., window, cx));
+        let art = art.and_then(|path| render_item_art_thumb(path, 32., window, cx));
         let color = name_color(popup.item.rarity, cx);
         let subtitle = text::subtitle(&popup.item, &popup.check);
         let theme = Theme::get(cx);
@@ -113,22 +138,24 @@ impl PricePopup {
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(48.))
+            .size(px(36.))
             .border(theme.border.width)
             .border_color(theme.colors.border_strong)
             .rounded(theme.border.radius)
             .bg(theme.colors.background)
             .children(art);
         let name = div()
-            .text_size(px(17.))
+            .text_size(theme.text.size)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(color)
             .child(popup.check.name.clone());
         div()
             .flex()
             .items_center()
-            .gap(px(12.))
-            .p(px(12.))
+            .flex_none()
+            .gap(px(10.))
+            .px(px(SIDE))
+            .py(px(8.))
             .child(icon)
             .child(
                 div()
@@ -136,13 +163,13 @@ impl PricePopup {
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .gap(px(2.))
                     .child(name)
                     .child(muted(subtitle, cx)),
             )
             .child(
                 Button::new("price-close", "Close")
                     .icon_only(IconName::X)
+                    .compact()
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(PriceClosed))),
             )
     }
@@ -161,17 +188,18 @@ impl PricePopup {
                 .flex()
                 .flex_none()
                 .items_center()
-                .gap(px(8.))
+                .gap(px(6.))
                 .child(div().w(px(FIELD_WIDTH)).child(field.clone()))
         };
         let check = Checkbox::new(("price-filter", index), filter.text.clone(), filter.on)
+            .text_size(Theme::get(cx).text.small)
             .text_color(color)
             .on_change(cx.listener(move |popup, on, _, cx| popup.switch_filter(index, *on, cx)));
         div()
             .flex()
             .items_center()
-            .gap(px(10.))
-            .min_h(px(40.))
+            .gap(px(8.))
+            .min_h(px(FILTER_HEIGHT))
             .child(
                 div()
                     .debug_selector(move || format!("price-filter-{index}"))
@@ -184,36 +212,24 @@ impl PricePopup {
                     field("min", min).debug_selector(move || format!("price-min-{index}"))
                 }),
             )
-            .children(fields.max.as_ref().map(|max| field("max", max)))
+            .children(
+                fields.max.as_ref().map(|max| {
+                    field("max", max).debug_selector(move || format!("price-max-{index}"))
+                }),
+            )
     }
 
     /// The mod lines that the search leaves out.
     fn unknown(&self, cx: &App) -> Option<Div> {
         let (title, text) = text::unknown_mods(&self.item.check.unknown)?;
-        let theme = Theme::get(cx);
-        let icon = Icon::new(IconName::TriangleAlert).size(px(18.));
-        Some(
-            div()
-                .debug_selector(|| "price-unknown".to_owned())
-                .flex()
-                .gap(px(10.))
-                .mt(px(6.))
-                .p(px(10.))
-                .rounded(theme.border.radius)
-                .bg(theme.colors.background)
-                .child(icon.color(colors::warn()))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(div().text_color(colors::warn()).child(title))
-                        .child(muted(text, cx)),
-                ),
-        )
+        let warning = warning(title, text, cx).mt(px(4.));
+        Some(warning.debug_selector(|| "price-unknown".to_owned()))
     }
 
     fn filters(&self, cx: &Context<Self>) -> Div {
-        let button = Button::new("price-search", "Search again").icon(IconName::Search);
+        let button = Button::new("price-search", "Search again")
+            .icon(IconName::Search)
+            .compact();
         let button = if self.can_search() {
             button.primary()
         } else {
@@ -223,10 +239,9 @@ impl PricePopup {
             .w_full()
             .on_click(cx.listener(|popup, _, _, cx| popup.search_again(cx)));
         section(cx)
-            .py(px(8.))
             .children((0..self.fields.len()).map(|index| self.filter_row(index, cx)))
             .children(self.unknown(cx))
-            .child(div().pt(px(8.)).pb(px(4.)).child(button))
+            .child(div().pt(px(6.)).child(button))
     }
 
     /// A price of `amount` items of `currency`, a short trade ID.
@@ -234,7 +249,7 @@ impl PricePopup {
         let game = self.item.check.game;
         let art = self.item.sessions.currency_art(game, currency);
         let art = art.map(|path| SharedString::from(asset_path(game, &path)));
-        let art = art.and_then(|path| render_item_art_thumb(&path, 26., window, cx));
+        let art = art.and_then(|path| render_item_art_thumb(&path, 20., window, cx));
         div()
             .flex()
             .items_center()
@@ -243,7 +258,7 @@ impl PricePopup {
                 div()
                     .min_w(px(38.))
                     .text_right()
-                    .text_size(px(16.))
+                    .text_size(Theme::get(cx).text.compact)
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text::amount(amount)),
             )
@@ -261,7 +276,6 @@ impl PricePopup {
             ))
         });
         let rows: Vec<Div> = priced
-            .take(SHOWN)
             .enumerate()
             .map(|(index, (price, age))| {
                 div()
@@ -327,7 +341,7 @@ impl PricePopup {
             .flex_row()
             .items_center()
             .gap(px(6.))
-            .h(px(44.))
+            .h(px(32.))
             .py(px(0.))
             .child(muted("poe.ninja", cx).min_w(px(72.)));
         let found = match self.ninja.as_ref()? {
@@ -343,7 +357,7 @@ impl PricePopup {
         let change = found.change.and_then(text::change);
         let page = found.page.clone();
         let theme = Theme::get(cx);
-        let icon = Icon::new(IconName::ExternalLink).size(px(15.));
+        let icon = Icon::new(IconName::ExternalLink).size(px(14.));
         Some(
             row.role(Role::Link)
                 .aria_label("Open poe.ninja")
@@ -361,7 +375,7 @@ impl PricePopup {
 
     fn listings(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         Some(match self.listings.as_ref()? {
-            Listings::Searching => searching("Searching…", SHOWN, cx),
+            Listings::Searching => searching("Searching…", LOADING_ROWS, cx),
             Listings::Waiting(seconds) => {
                 let (title, text) = text::wait(*seconds);
                 message(title, text, cx)
@@ -387,46 +401,69 @@ impl PricePopup {
     }
 
     fn footer(&self, cx: &Context<Self>) -> Div {
+        let league = muted(self.league.clone().unwrap_or_default(), cx);
         section(cx)
+            .debug_selector(|| "price-footer".to_owned())
             .flex_row()
             .items_center()
             .justify_between()
             .gap(px(12.))
-            .py(px(10.))
-            .child(muted(self.league.clone().unwrap_or_default(), cx))
+            .child(league.min_w_0())
             .children(self.exchange.is_none().then(|| {
                 Button::new("price-trade-site", "Open on trade site")
                     .icon(IconName::ExternalLink)
+                    .compact()
                     .disabled(self.league.is_none())
                     .on_click(cx.listener(|popup, _, _, cx| popup.open_trade_site(cx)))
             }))
     }
 }
 
-impl Render for PricePopup {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let popup = div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .line_height(relative(1.3))
-            .child(self.header(window, cx));
+impl PricePopup {
+    /// The parts between the header and the footer.
+    fn body(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if self.item.check.unidentified {
             let text = "Its price depends on the mods.";
-            return popup.child(message("Identify this item first", text, cx));
+            return vec![message("Identify this item first", text, cx).into_any_element()];
         }
         if let Some(exchange) = &self.exchange {
-            return popup
-                .child(self.exchange(exchange, window, cx))
-                .child(self.footer(cx));
+            return vec![self.exchange(exchange, window, cx).into_any_element()];
         }
+        let ninja = self.ninja(window, cx).map(IntoElement::into_any_element);
+        let filters = self.filters(cx).into_any_element();
         let listings = self.listings(window, cx).map(IntoElement::into_any_element);
-        let filters: AnyElement = self.filters(cx).into_any_element();
-        popup
-            .children(self.ninja(window, cx))
-            .child(filters)
-            .children(listings)
-            .children(self.build_effect(cx))
-            .child(self.footer(cx))
+        let build = self.build_effect(cx).map(IntoElement::into_any_element);
+        ninja
+            .into_iter()
+            .chain([filters])
+            .chain(listings)
+            .chain(build)
+            .collect()
+    }
+}
+
+impl Render for PricePopup {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let is_new = self.item.is_new.then(|| {
+            let (title, text) = text::NEW_ITEM;
+            let warning = warning(title, text, cx);
+            section(cx).child(warning.debug_selector(|| "price-new-item".to_owned()))
+        });
+        let body = self.body(window, cx);
+        let parts = scroll_y("price-parts", &self.scroll, cx)
+            .size_full()
+            .border_0()
+            .children(is_new)
+            .children(body);
+        let bar = Scrollbar::vertical("price-scrollbar", &self.scroll).overlay();
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .text_size(Theme::get(cx).text.small)
+            .line_height(relative(1.3))
+            .child(self.header(window, cx))
+            .child(div().relative().flex_1().min_h_0().child(parts).child(bar))
+            .children((!self.item.check.unidentified).then(|| self.footer(cx)))
     }
 }

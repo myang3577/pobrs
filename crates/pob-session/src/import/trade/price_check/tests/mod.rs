@@ -2,6 +2,7 @@
 //! `fixtures/<game>` has its price check in `fixtures/<game>_checks`.
 
 mod directions;
+mod known;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -181,12 +182,12 @@ fn a_changed_filter_changes_the_next_query() -> TestResult {
     assert_eq!(
         query["stats"],
         json!([{ "type": "and", "filters": [
-            { "id": "pseudo.pseudo_total_life", "value": { "min": 80.0 } },
+            { "id": "pseudo.pseudo_total_life", "value": { "min": 80 } },
         ] }])
     );
     assert_eq!(
         query["filters"]["misc_filters"]["filters"]["ilvl"],
-        json!({ "min": 85.0 })
+        json!({ "min": 85 })
     );
     assert!(ring.filters[1].selected);
     ring.filters[0].min = None;

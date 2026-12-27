@@ -18,8 +18,8 @@
       "map_filters": {
         "filters": {
           "map_tier": {
-            "max": 14.0,
-            "min": 14.0
+            "max": 14,
+            "min": 14
           }
         }
       },

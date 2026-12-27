@@ -4,6 +4,7 @@ mod card;
 mod held;
 mod live;
 mod price;
+mod price_view;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -38,6 +39,7 @@ pub(in crate::windows::overlay) const GAME_LEFT: f64 = 2000.0;
 /// An input that records what the overlay does.
 pub(in crate::windows::overlay) struct RecordingInput {
     game: Cell<Option<Game>>,
+    game_height: Cell<f64>,
     /// The process of the game. Without one, the overlay does not tell that it is on.
     process: Cell<Option<u32>>,
     /// The keys that the overlay released since the last look.
@@ -117,7 +119,7 @@ impl GameInput for RecordingInput {
     fn game_window(&self) -> Option<Bounds<f64>> {
         Some(Bounds {
             origin: point(GAME_LEFT, 0.0),
-            size: size(1600.0, 900.0),
+            size: size(1600.0, self.game_height.get()),
         })
     }
 
@@ -232,6 +234,7 @@ impl TestOverlay {
         turn_on(&sessions);
         let input = Rc::new(RecordingInput {
             game: Cell::new(None),
+            game_height: Cell::new(900.0),
             process: Cell::default(),
             released: RefCell::default(),
             mouse_passes: RefCell::default(),

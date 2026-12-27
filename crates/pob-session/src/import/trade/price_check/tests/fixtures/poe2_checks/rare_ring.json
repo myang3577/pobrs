@@ -28,13 +28,13 @@
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 35.0
+              "min": 35
             }
           },
           {
             "id": "pseudo.pseudo_total_strength",
             "value": {
-              "min": 10.0
+              "min": 10
             }
           }
         ],

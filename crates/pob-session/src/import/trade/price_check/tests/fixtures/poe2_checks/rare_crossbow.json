@@ -20,7 +20,7 @@
       "equipment_filters": {
         "filters": {
           "dps": {
-            "min": 1357.0
+            "min": 1357
           }
         }
       },

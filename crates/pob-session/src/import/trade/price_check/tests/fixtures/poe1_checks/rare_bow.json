@@ -16,7 +16,7 @@
       "socket_filters": {
         "filters": {
           "links": {
-            "min": 6.0
+            "min": 6
           }
         }
       },
@@ -33,7 +33,7 @@
       "weapon_filters": {
         "filters": {
           "dps": {
-            "min": 541.0
+            "min": 541
           }
         }
       }

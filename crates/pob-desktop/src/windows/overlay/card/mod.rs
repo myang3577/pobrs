@@ -81,7 +81,7 @@ impl Card {
 }
 
 impl Overlay {
-    /// Shows `content` in a card beside the cursor. It replaces the open card.
+    /// Shows `content` in a card over the game. It replaces the open card.
     pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
         self.close_card(cx);
         let kind = match content {

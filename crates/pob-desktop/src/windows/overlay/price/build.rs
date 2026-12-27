@@ -1,9 +1,10 @@
 //! What the item changes in the build that is open in pobrs.
 
 use async_channel::Receiver;
-use gpui::{AppContext, Context, InteractiveElement, IntoElement, ParentElement, Styled, px};
+use gpui::{AppContext, Context, IntoElement, Role, div, prelude::*, px};
 use pob_build::{CancelToken, ItemComparison};
 use pob_session::{SessionChange, SessionKind};
+use rubigo::{FocusableRow, Icon, IconName, Theme};
 
 use super::view::{heading, muted, section};
 use super::{PricePopup, PricedItem};
@@ -67,17 +68,47 @@ impl PricePopup {
         CancelableTask::new(cancel, task)
     }
 
-    /// The stat changes of the item in the build.
+    /// The stat changes of the item in the build, below a row that shows or hides them.
     pub(super) fn build_effect(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let effect: &ItemComparison = self.build_effect.as_ref()?;
         let changes = ItemDiffSection::from_comparisons(std::slice::from_ref(effect));
         let changes = changes.into_iter().next()?;
-        Some(
-            section(cx)
-                .debug_selector(|| format!("price-build: {}", changes.heading))
-                .child(heading("In your build", None, cx))
-                .child(muted(format!("{}:", changes.heading), cx).pb(px(8.)))
-                .child(diff_badges(&changes.deltas)),
-        )
+        let theme = Theme::get(cx);
+        let shows = self.shows_build;
+        let icon = if shows {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        };
+        let icon = Icon::new(icon).size(px(14.)).color(theme.colors.text_muted);
+        let title = div()
+            .id("price-build-title")
+            .debug_selector(|| "price-build-title".to_owned())
+            .role(Role::Button)
+            .aria_label("In your build")
+            .aria_expanded(shows)
+            .focusable_row(theme)
+            .flex()
+            .items_center()
+            .justify_between()
+            .cursor_pointer()
+            .on_click(cx.listener(|popup, _, _, cx| {
+                popup.shows_build = !popup.shows_build;
+                cx.notify();
+            }))
+            .child(heading("In your build", None, cx))
+            .child(icon);
+        let part = section(cx).child(title);
+        Some(if shows {
+            let text = format!("{}:", changes.heading);
+            part.child(
+                div()
+                    .debug_selector(|| format!("price-build: {}", changes.heading))
+                    .child(muted(text, cx).py(px(4.)))
+                    .child(diff_badges(&changes.deltas)),
+            )
+        } else {
+            part
+        })
     }
 }

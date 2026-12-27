@@ -114,7 +114,7 @@ fn unique_arts<'a>(manifest: &'a ItemArtManifest, name: &str) -> Option<&'a [Str
             manifest
                 .uniques
                 .iter()
-                .find(|(key, _)| fold_unique_name(key).eq(fold_unique_name(name)))
+                .find(|(key, _)| is_same_name(key, name))
                 .map(|(_, arts)| arts)
         })
     };
@@ -143,8 +143,14 @@ const UNIQUE_ART_ALIASES: &[(&str, &str)] = &[
     ("The Road Warrior", "The Immortan"),
 ];
 
+/// Whether two spellings of the name of an item are the same name. The game data has the names in
+/// ASCII, and the game writes some with accents.
+pub(crate) fn is_same_name(one: &str, other: &str) -> bool {
+    fold_name(one).eq(fold_name(other))
+}
+
 /// Folds typographic quotes to `'`, Latin letters with diacritics to ASCII, and ASCII case.
-fn fold_unique_name(name: &str) -> impl Iterator<Item = char> + '_ {
+fn fold_name(name: &str) -> impl Iterator<Item = char> + '_ {
     name.chars().map(|ch| match ch {
         '\u{2018}' | '\u{2019}' => '\'',
         '\u{c0}'..='\u{c5}' | '\u{e0}'..='\u{e5}' => 'a',

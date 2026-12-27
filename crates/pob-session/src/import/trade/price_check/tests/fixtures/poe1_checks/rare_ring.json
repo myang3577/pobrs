@@ -28,19 +28,19 @@
           {
             "id": "pseudo.pseudo_total_life",
             "value": {
-              "min": 70.0
+              "min": 70
             }
           },
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 52.0
+              "min": 52
             }
           },
           {
             "id": "pseudo.pseudo_total_chaos_resistance",
             "value": {
-              "min": 17.0
+              "min": 17
             }
           }
         ],
