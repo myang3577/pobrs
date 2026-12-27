@@ -94,6 +94,13 @@ fn variant(name: &str, discriminator: &str) -> Value {
     json!({ "option": name, "discriminator": discriminator })
 }
 
+/// Whether the trade site has the map `name` as a tier of its item `Map`. Each other map, such as
+/// `Vaal Temple Map`, has a type of its own.
+fn is_map_with_tier(name: &str) -> bool {
+    let map = name.split(" (Tier ").next().unwrap_or(name);
+    matches!(map, "Map" | "Blighted Map" | "Blight-ravaged Map")
+}
+
 /// The type of `item` for the trade site.
 fn base_type(
     game: Game,
@@ -102,7 +109,9 @@ fn base_type(
     data: Option<&GameDataBundle>,
 ) -> Value {
     match (game, kind) {
-        (Game::Poe1, PriceItemKind::Map) => variant("Map", "map"),
+        (Game::Poe1, PriceItemKind::Map) if is_map_with_tier(&item.base_type) => {
+            variant("Map", "map")
+        }
         (Game::Poe1, PriceItemKind::Gem) => data
             .and_then(|data| transfigured_gem(&item.base_type, data))
             .unwrap_or_else(|| json!(item.base_type)),

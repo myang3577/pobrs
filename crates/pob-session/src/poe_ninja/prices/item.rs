@@ -68,10 +68,8 @@ pub enum NinjaItem<'a> {
     },
     /// A gem of `PoE` 1.
     Gem {
-        /// The name, such as `Awakened Enlighten Support` or `Vaal Arc`.
+        /// The name, such as `Awakened Enlighten Support` or `Vaal Arc of Surging`.
         name: &'a str,
-        /// The other skill of a Vaal gem when it is a transfigured one, such as `Arc of Surging`.
-        transfigured: Option<&'a str>,
         /// The level without bonuses.
         level: u32,
         /// The quality in percent.
@@ -100,7 +98,7 @@ pub enum NinjaItem<'a> {
     },
     /// A precursor tablet of `PoE` 2 that is not unique.
     Tablet {
-        /// The base type, such as `Delirium Precursor Tablet`.
+        /// The base type, such as `Delirium Tablet`.
         base_type: &'a str,
         /// The rarity.
         rarity: GameItemRarity,
@@ -147,7 +145,6 @@ impl<'a> NinjaItem<'a> {
             }),
             (GameItemRarity::Gem, _, Game::Poe1) => Some(Self::Gem {
                 name: base_type,
-                transfigured: transfigured_skill(item),
                 level: facts.gem_level?,
                 quality: facts.quality.unwrap_or(0),
                 corrupted,
@@ -227,16 +224,11 @@ impl NinjaItem<'_> {
             }
             Self::Gem {
                 name,
-                transfigured,
                 level,
                 quality,
                 corrupted,
             } => {
-                let is_gem = transfigured.map_or_else(
-                    || line.name == name,
-                    |skill| line.name == format!("{name} ({skill})"),
-                );
-                is_gem
+                is_gem(&line.name, name)
                     && line.gem_level == Some(level)
                     && line.gem_quality.unwrap_or(0) == quality
                     && line.corrupted.unwrap_or(false) == corrupted
@@ -274,16 +266,14 @@ impl NinjaItem<'_> {
     }
 }
 
-/// The first skill of a Vaal gem, when it is not the normal one of the Vaal skill.
-fn transfigured_skill(gem: &GameItem) -> Option<&str> {
-    let normal = gem.base_type.strip_prefix("Vaal ")?;
-    let name = gem
-        .text
-        .lines()
-        .map(str::trim)
-        .skip_while(|line| *line != "Rarity: Gem")
-        .nth(1)?;
-    (name != normal && name != gem.base_type).then_some(name)
+/// Whether `line` is the name that poe.ninja has for the gem `name`. It names `Vaal Arc of Surging`
+/// as `Vaal Arc (Arc of Surging)`.
+fn is_gem(line: &str, name: &str) -> bool {
+    let transfigured = || {
+        let skill = line.strip_suffix(')')?.split_once(" (")?.1;
+        Some(name.strip_prefix("Vaal ")? == skill)
+    };
+    line == name || transfigured().unwrap_or(false)
 }
 
 /// The variant of a tablet with `rarity`.

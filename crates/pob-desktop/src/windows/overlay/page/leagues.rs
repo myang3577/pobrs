@@ -55,9 +55,9 @@ impl LeagueChoice {
         Realm::of_game(self.game)[0]
     }
 
-    /// Loads the list again if it failed.
+    /// Loads the list again if it failed or is old.
     pub(super) fn retry(&self, cx: &mut App) {
-        TradeSite::retry_leagues(self.realm(), cx);
+        TradeSite::refresh_leagues(self.realm(), cx);
     }
 
     /// Shows `chosen`, the league of the settings, in the list of the trade site.

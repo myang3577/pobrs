@@ -163,7 +163,6 @@ fn a_gem_needs_the_same_level_quality_and_corruption() -> TestResult {
     let gem = |level, quality, corrupted| {
         let item = NinjaItem::Gem {
             name: "Awakened Enlighten Support",
-            transfigured: None,
             level,
             quality,
             corrupted,
@@ -281,15 +280,15 @@ fn a_tablet_needs_the_same_rarity() -> TestResult {
     let body = r#"{
         "core": {"primary": "divine", "rates": {"exalted": 400.0}},
         "lines": [
-            {"name": "Breach Precursor Tablet", "variant": "Normal", "primaryValue": 0.01,
+            {"name": "Breach Tablet", "variant": "Normal", "primaryValue": 0.01,
              "detailsId": "breach-normal"},
-            {"name": "Breach Precursor Tablet", "variant": "Rare", "primaryValue": 0.02,
+            {"name": "Breach Tablet", "variant": "Rare", "primaryValue": 0.02,
              "detailsId": "breach-rare"}
         ]
     }"#;
     let tablet = |rarity| {
         let item = NinjaItem::Tablet {
-            base_type: "Breach Precursor Tablet",
+            base_type: "Breach Tablet",
             rarity,
             corrupted: false,
         };
@@ -324,7 +323,6 @@ fn a_type_that_poe_ninja_does_not_have_makes_no_request() -> TestResult {
     let folder = Folder::new();
     let gem = NinjaItem::Gem {
         name: "Fireball",
-        transfigured: None,
         level: 20,
         quality: 20,
         corrupted: false,

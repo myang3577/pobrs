@@ -1,0 +1,344 @@
+poe1: # Cold Damage taken per second per Frenzy Charge while moving
+poe1: # Fire Damage taken per second per Endurance Charge if you've been Hit Recently
+poe1: # Physical Damage taken on Minion Death
+poe1: #% chance for Spell Hits against you to inflict Poison
+poe1: #% chance to be inflicted with Bleeding when Hit by an Attack
+poe1: #% chance to lose a Frenzy Charge when you use a Travel Skill
+poe1: #% chance to lose a Power Charge when you gain Elusive
+poe1: #% chance to lose an Endurance Charge when you gain Fortification
+poe1: #% increased Attribute Requirements
+poe1: #% increased Charges per use
+poe1: #% increased Cold Damage taken
+poe1: #% increased Cost of Skills
+poe1: #% increased Cost of Skills for each # total Mana Spent Recently
+poe1: #% increased Damage taken
+poe1: #% increased Damage taken from Ghosts
+poe1: #% increased Damage taken from Skeletons
+poe1: #% increased Damage taken per Frenzy Charge
+poe1: #% increased Damage taken while Phasing
+poe1: #% increased Damage taken while on Full Energy Shield
+poe1: #% increased Duration of Curses on you
+poe1: #% increased Effect of Chill on you
+poe1: #% increased Effect of Curses on you
+poe1: #% increased Elemental Ailment Duration on you
+poe1: #% increased Elemental Damage taken
+poe1: #% increased Fire Damage taken
+poe1: #% increased Fishing Pool Consumption
+poe1: #% increased Flask Charges used
+poe1: #% increased Ignite Duration on you
+poe1: #% increased Intelligence Requirement
+poe1: #% increased Mana Burn rate
+poe1: #% increased Mana Cost of Skills
+poe1: #% increased Mana Cost of Skills during Effect
+poe1: #% increased Physical Damage taken
+poe1: #% increased Shock Duration on you
+poe1: #% increased Spell Damage taken when on Low Mana
+poe1: #% increased Strength Requirement
+poe1: #% increased Stun Duration on you
+poe1: #% less Animate Weapon Duration
+poe1: #% less Attack Speed
+poe1: #% less Burning Damage
+poe1: #% less Critical Strike Chance
+poe1: #% less Damage
+poe1: #% less Duration
+poe1: #% less Duration of Ignites you inflict
+poe1: #% less Effect of your Curses
+poe1: #% less Energy Shield Recharge Rate
+poe1: #% less Flask Charges gained from Kills
+poe1: #% less Ignite Duration
+poe1: #% less Impale Duration
+poe1: #% less Mine Damage
+poe1: #% less Minimum Physical Attack Damage
+poe1: #% less Poison Duration
+poe1: #% less Power Charge Duration
+poe1: #% less Ward during Effect
+poe1: #% more Physical and Chaos Damage Taken while Sane
+poe1: #% of Damage taken bypasses Ward
+poe1: #% of Non-Chaos Damage taken bypasses Energy Shield
+poe1: #% of Suppressed Spell Damage taken bypasses Energy Shield
+poe1: #% reduced Amount Recovered
+poe1: #% reduced Area of Effect of Hex Skills
+poe1: #% reduced Armour per # Strength
+poe1: #% reduced Attack Speed
+poe1: #% reduced Attack Speed while Phasing
+poe1: #% reduced Attack and Cast Speed per Frenzy Charge
+poe1: #% reduced Bleeding Duration
+poe1: #% reduced Cast Speed
+poe1: #% reduced Chance to Block Attack and Spell Damage
+poe1: #% reduced Character Size
+poe1: #% reduced Cold Resistance
+poe1: #% reduced Critical Strike Chance per Power Charge
+poe1: #% reduced Damage
+poe1: #% reduced Damage when on Low Life
+poe1: #% reduced Duration
+poe1: #% reduced Duration of Ailments on Enemies
+poe1: #% reduced Duration of Elemental Ailments on Enemies
+poe1: #% reduced Effect of your Curses
+poe1: #% reduced Elemental Resistances
+poe1: #% reduced Endurance Charge Duration
+poe1: #% reduced Endurance, Frenzy and Power Charge Duration
+poe1: #% reduced Energy Shield Recharge Rate
+poe1: #% reduced Experience gain
+poe1: #% reduced Fire Resistance
+poe1: #% reduced Flask Charges gained
+poe1: #% reduced Flask Charges gained during any Flask Effect
+poe1: #% reduced Flask Effect Duration
+poe1: #% reduced Flask Effect Duration per Level
+poe1: #% reduced Frenzy Charge Duration
+poe1: #% reduced Frenzy Charge Duration per Frenzy Charge
+poe1: #% reduced Global Accuracy Rating
+poe1: #% reduced Global Physical Damage
+poe1: #% reduced Golem Size
+poe1: #% reduced Ignite Duration on Enemies
+poe1: #% reduced Impale Duration
+poe1: #% reduced Intelligence
+poe1: #% reduced Life Recovery Rate per # Strength on Unallocated Passives in Radius
+poe1: #% reduced Light Radius
+poe1: #% reduced Lightning Resistance
+poe1: #% reduced Mana Recovery Rate per # Intelligence on Unallocated Passives in Radius
+poe1: #% reduced Mana Regeneration Rate
+poe1: #% reduced Maximum Recovery per Energy Shield Leech
+poe1: #% reduced Maximum Recovery per Life Leech
+poe1: #% reduced Maximum number of Summoned Raging Spirits
+poe1: #% reduced Mine Throwing Speed
+poe1: #% reduced Movement Speed
+poe1: #% reduced Movement Speed per # Dexterity on Unallocated Passives in Radius
+poe1: #% reduced Movement Speed when on Low Life
+poe1: #% reduced Power Charge Duration
+poe1: #% reduced Projectile Speed
+poe1: #% reduced Quantity of Fish Caught
+poe1: #% reduced Quantity of Items found
+poe1: #% reduced Recovery rate
+poe1: #% reduced Recovery rate of Life and Energy Shield
+poe1: #% reduced Reservation Efficiency of Skills
+poe1: #% reduced Skeleton Duration
+poe1: #% reduced Skill Effect Duration
+poe1: #% reduced Spark Duration
+poe1: #% reduced Spell Damage
+poe1: #% reduced Strength
+poe1: #% reduced Stun and Block Recovery
+poe1: #% reduced Totem Damage
+poe1: #% reduced Trap Duration
+poe1: #% reduced Trap Throwing Speed
+poe1: #% reduced maximum Energy Shield
+poe1: #% reduced maximum Life
+poe1: #% reduced maximum Mana
+poe1: #% reduced maximum number of Raised Zombies
+poe1: #% reduced total Recovery per second from Life Leech
+poe1: #% slower Restoration of Ward
+poe1: #% slower start of Energy Shield Recharge during any Flask Effect
+poe1: +# Dexterity Requirement
+poe1: +# Intelligence Requirement
+poe1: +# Physical Damage taken from Attack Hits
+poe1: +# Strength Requirement
+poe1: +# Strength and Intelligence Requirement
+poe1: +# to Total Mana Cost of Skills
+poe1: +#% chance to be Frozen, Shocked and Ignited
+poe1: +#% chance to be Ignited
+poe1: +#% chance to be Poisoned
+poe1: +#% chance to be Shocked
+poe1: -# Chaos Damage taken
+poe1: -# Fire Damage taken from Hits
+poe1: -# Fire Damage taken from Hits per Mana Burn
+poe1: -# Physical Damage taken from Attack Hits
+poe1: -# Physical Damage taken from Hits by Animals
+poe1: -# Physical Damage taken from Projectile Attacks
+poe1: -# to Total Mana Cost of Skills
+poe1: -# to Total Mana Cost of Skills for each Corrupted Item Equipped
+poe1: -# to Total Mana Cost of Skills while affected by Clarity
+poe1: -#% reduced Area of Effect for Attacks
+poe1: -#% reduced Attack Speed
+poe1: -#% reduced Duration
+poe1: -#% reduced Mana Reservation Efficiency of Skills
+poe1: -#% reduced Quantity of Items found
+poe1: -#% reduced Skill Effect Duration
+poe1: -#% reduced maximum Life
+poe1: Animated and Manifested Minions' Melee Strikes deal #% less Splash Damage
+poe1: Bleeding on you expires #% slower while Moving
+poe1: Can have # fewer Traps placed at a time
+poe1: Enemies affected by your Spider's Webs have -#% to All Resistances
+poe1: Enemies within # metres have #% increased Fire and Cold Resistances
+poe1: Enemies within # metres have -#% to all Resistances
+poe1: Flasks applied to you have #% reduced Effect
+poe1: Gain Sacrificial Zeal when you use a Skill, dealing you #% of the Skill's Mana Cost as Physical Damage per Second
+poe1: Golems Deal #% less Damage
+poe1: Golems have #% less Life
+poe1: Herald of Agony has #% reduced Mana Reservation Efficiency
+poe1: Herald of Ash has #% reduced Mana Reservation Efficiency
+poe1: Herald of Ice has #% reduced Mana Reservation Efficiency
+poe1: Herald of Purity has #% reduced Mana Reservation Efficiency
+poe1: Herald of Thunder has #% reduced Mana Reservation Efficiency
+poe1: Hits have #% increased Critical Strike Chance against you
+poe1: Ignited Enemies Burn #% slower
+poe1: Items and Gems have #% increased Attribute Requirements
+poe1: Lose # Fragile Regrowth each second
+poe1: Lose # Life per Enemy Hit with Attacks
+poe1: Lose # Life per Enemy Hit with Spells
+poe1: Lose # Life per Enemy Killed
+poe1: Lose # Life per second
+poe1: Lose # Mana per Second
+poe1: Lose # Mana when you use a Skill
+poe1: Lose # Rage per second
+poe1: Lose #% of Energy Shield on Kill
+poe1: Lose #% of Energy Shield when you deal a Critical Strike
+poe1: Lose #% of Life on Kill
+poe1: Lose #% of Life per second if you have been Hit Recently
+poe1: Lose #% of Life when you deal a Critical Strike
+poe1: Lose #% of Mana per Second
+poe1: Lose #% of Mana when you use an Attack Skill
+poe1: Minions have #% reduced Movement Speed
+poe1: Minions have #% reduced maximum Life
+poe1: Non-Channelling Skills have -# to Total Mana Cost
+poe1: Non-Channelling Skills have -# to Total Mana Cost while affected by Clarity
+poe1: Non-critical strikes deal #% less Damage
+poe1: Nova Spells have #% less Area of Effect
+poe1: Offering Skills have #% reduced Duration
+poe1: Poisons on you expire #% slower
+poe1: Poisons you inflict deal Damage #% Slower
+poe1: Raised Zombies take #% of their Maximum Life per second as Fire Damage
+poe1: Reserves #% of Life
+poe1: Skills gain a Base Energy Shield Cost equal to #% of Base Mana Cost
+poe1: Skills gain a Base Life Cost equal to #% of Base Mana Cost
+poe1: Skills used by Spectral Totems deal #% less Damage
+poe1: Socketed Gems have #% reduced Reservation Efficiency
+poe1: Socketed Projectile Spells have #% less Skill Effect Duration
+poe1: Socketed Skill Gems get a #% Cost & Reservation Multiplier
+poe1: Spells have #% reduced Critical Strike Chance per Intensity
+poe1: Spells which have gained Intensity Recently lose # Intensity every # Seconds
+poe1: Summoned Holy Relics have #% reduced Cooldown Recovery Rate
+poe1: Summoned Raging Spirits take #% of their Maximum Life per second as Chaos Damage
+poe1: Summoned Skeletons take #% of their Maximum Life per second as Fire Damage
+poe1: Take # Chaos Damage per Second during Effect
+poe1: Take # Cold Damage on reaching Maximum Power Charges
+poe1: Take # Fire Damage per Second while Flame-Touched
+poe1: Take # Fire Damage when you Ignite an Enemy
+poe1: Take # Fire Damage when you Use a Skill
+poe1: Take # Lightning Damage when Herald of Thunder Hits an Enemy
+poe1: Take # Physical Damage per Second per Siphoning Charge if you've used a Skill Recently
+poe1: Take # Physical Damage when you use a Movement Skill
+poe1: Warcries Cost +#% of Life
+poe1: While in Her Embrace, take #% of your total Maximum Life and Energy Shield as Fire Damage per second per Level
+poe1: With at least # Intelligence in Radius, Discharge deals #% less Damage
+poe1: With at least # Intelligence in Radius, Discharge has #% less Area of Effect
+poe1: With at least # Intelligence in Radius, Rolling Magma deals #% less Damage
+poe1: With at least # Strength in Radius, Molten Strike fires #% less Projectiles
+poe1: You only lose # Crab Barriers when you take Physical Damage from a Hit
+poe1: You take # Chaos Damage per second for # seconds on Kill
+poe1: You take #% of Damage from Blocked Hits
+poe1: You take #% of Elemental Damage from Blocked Hits
+poe1: You take #% of your maximum Life as Chaos Damage on use
+poe1: Your Skills deal you #% of Mana Spent on Upfront Skill Mana Costs as Physical Damage
+poe2: # Physical Damage taken on Minion Death
+poe2: #% chance to be inflicted with Bleeding when Hit
+poe2: #% increased Attribute Requirements
+poe2: #% increased Chance to be afflicted by Ailments when Hit
+poe2: #% increased Charges per use
+poe2: #% increased Charm Charges used
+poe2: #% increased Cost of Skills for each # total Mana Spent Recently
+poe2: #% increased Flask Charges used
+poe2: #% increased Mana Cost of Skills
+poe2: #% increased Strength Requirement
+poe2: #% less Armour, Evasion and Energy Shield
+poe2: #% less Attack Damage
+poe2: #% less Damage
+poe2: #% less Freeze Duration on Enemies
+poe2: #% less Life Flask Recovery
+poe2: #% less Life Recovered
+poe2: #% less Life Regeneration Rate
+poe2: #% less Movement Speed
+poe2: #% less Movement and Skill Speed per Dodge Roll in the past # seconds
+poe2: #% less Spirit
+poe2: #% less maximum Life
+poe2: #% less maximum Mana
+poe2: #% less minimum Physical Attack Damage
+poe2: #% of Damage taken bypasses Energy Shield
+poe2: #% of Damage taken from Hits bypasses Energy Shield if Energy Shield is below half
+poe2: #% reduced Amount Recovered
+poe2: #% reduced Attack Speed
+poe2: #% reduced Attack and Cast Speed
+poe2: #% reduced Cast Speed
+poe2: #% reduced Charm Effect Duration
+poe2: #% reduced Cold Damage
+poe2: #% reduced Cooldown Recovery Rate
+poe2: #% reduced Critical Spell Damage Bonus per Critical Hit you've dealt with Spells Recently
+poe2: #% reduced Damage
+poe2: #% reduced Dexterity
+poe2: #% reduced Duration of Ignite, Shock and Chill on Enemies
+poe2: #% reduced Endurance Charge Duration
+poe2: #% reduced Energy Shield Recharge Rate
+poe2: #% reduced Evasion Rating
+poe2: #% reduced Experience gained per # Player levels
+poe2: #% reduced Flask Effect Duration
+poe2: #% reduced Flask Life Recovery rate
+poe2: #% reduced Flask Mana Recovery rate
+poe2: #% reduced Global Armour, Evasion and Energy Shield
+poe2: #% reduced Ignite Duration on Enemies
+poe2: #% reduced Intelligence
+poe2: #% reduced Life Recovery rate
+poe2: #% reduced Light Radius
+poe2: #% reduced Movement Speed
+poe2: #% reduced Presence Area of Effect
+poe2: #% reduced Projectile Range
+poe2: #% reduced Recovery rate
+poe2: #% reduced Reload speed
+poe2: #% reduced Reservation Efficiency of Skills which create Undead Minions
+poe2: #% reduced Skill Speed
+poe2: #% reduced Spirit
+poe2: #% reduced Stun Threshold
+poe2: #% reduced Totem Life
+poe2: #% reduced maximum Charges
+poe2: #% reduced maximum Divinity per Corrupted Item Equipped
+poe2: #% reduced maximum Life
+poe2: #% reduced maximum Mana
+poe2: #% slower start of Energy Shield Recharge
+poe2: +# Dexterity Requirement
+poe2: +# Intelligence Requirement
+poe2: +# Strength Requirement
+poe2: +#% chance to be Poisoned
+poe2: -# Physical Damage taken from Attack Hits
+poe2: -# Physical Damage taken from Hits
+poe2: -# Physical damage taken from Projectile Attacks
+poe2: -# Strength Requirement
+poe2: -#% reduced Cast Speed
+poe2: -#% reduced Charm Charges gained
+poe2: -#% reduced Flask Life Recovery rate
+poe2: -#% reduced Flask Mana Recovery rate
+poe2: -#% reduced Life Regeneration rate
+poe2: -#% reduced Mana Regeneration Rate
+poe2: -#% reduced Quantity of Gold Dropped by Slain Enemies
+poe2: -#% reduced Rarity of Items found
+poe2: -#% reduced Skill Effect Duration
+poe2: Attacks cost an additional #% of your maximum Mana
+poe2: Enemies Immobilised by you take #% less Damage
+poe2: Enemies in your Presence Gain #% of Damage as Extra Chaos Damage
+poe2: Enemies in your Presence Gain #% of their Physical Damage as Extra Fire Damage
+poe2: Enemies in your Presence have +#% to Fire Resistance
+poe2: Enemies in your Presence have -#% to Fire Resistance
+poe2: Enemies you Curse have -#% to Chaos Resistance
+poe2: Equipment and Skill Gems have #% increased Attribute Requirements
+poe2: Every Rage also grants #% increased physical Damage Taken
+poe2: Hits against you Break Armour equal to #% of Physical Damage
+poe2: Ice Crystals have -#% reduced maximum Life per #% Cold Resistance you have
+poe2: Lose # Daresso's Dance when you take damage from a Hit
+poe2: Lose # Endurance Charge when you take Damage from a Deflected Hit
+poe2: Lose # Life per enemy killed
+poe2: Lose # Life when you use a Skill
+poe2: Lose #% Life per second while you have no Runic Ward during Effect
+poe2: Lose #% of maximum Life on Kill
+poe2: Lose #% of maximum Life per second
+poe2: Lose #% of maximum Life per second while you have a Soul
+poe2: Lose #% of maximum Mana on Kill
+poe2: Lose #% of your maximum Mana when you Block
+poe2: Minions Revive #% slower
+poe2: Minions Revive -#% slower
+poe2: Minions have #% reduced maximum Life
+poe2: Non-Channelling Spells cost an additional #% of your maximum Life
+poe2: Skills Gain #% of Mana Cost as Extra Life Cost
+poe2: Take # Chaos Damage per second per Entropic Wasting while not on Low Life
+poe2: Take # Chaos damage per second per Endurance Charge
+poe2: Take # Fire Damage when you Ignite an Enemy
+poe2: Take #% of Mana Costs you pay for Skills as Physical Damage
+poe2: Undead Minions deal #% less damage per #% of maximum Life they have missing
+poe2: You lose #% of maximum Energy Shield per second
+poe2: You take #% of damage from Blocked Hits
+poe2: Your base Energy Shield Recharge Delay is # seconds

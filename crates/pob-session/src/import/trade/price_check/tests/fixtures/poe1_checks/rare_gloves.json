@@ -7,7 +7,8 @@
     "[x] Total dexterity | min 27",
     "[ ] Damage Penetrates 1% Cold Resistance | min 1",
     "[ ] 16% increased Attack Speed | min 14",
-    "[ ] Item level | min 85"
+    "[ ] Item level | min 85",
+    "[ ] Not corrupted"
   ],
   "item": "Dread Clutches (Slink Gloves), Gear, Rare",
   "query": {

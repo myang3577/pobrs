@@ -7,8 +7,8 @@ use gpui::{
 use rubigo::Theme;
 
 use super::{CARD_WIDTH, CardContent, messages};
-use crate::windows::overlay::Overlay;
 use crate::windows::overlay::price::{PriceClosed, PricePopup};
+use crate::windows::overlay::{Overlay, on_system_close};
 
 /// What the window shows.
 enum Body {
@@ -47,6 +47,7 @@ impl CardView {
             });
         })
         .detach();
+        on_system_close(window, |view, cx| view.close(cx), cx);
         let body = match content {
             CardContent::Notice(text) => Body::Notice(text),
             CardContent::Permission => Body::Permission,
@@ -92,11 +93,13 @@ impl Render for CardView {
             Body::Permission => messages::permission(cx),
             Body::Price(popup) => popup.clone().into_any_element(),
         };
+        let is_price = matches!(self.body, Body::Price(_));
         let theme = Theme::get(cx);
         let view = cx.weak_entity();
         let card = div()
             .id("overlay-card")
             .max_w(CARD_WIDTH)
+            .when(is_price, |card| card.w(CARD_WIDTH))
             .max_h(self.max_height)
             .overflow_y_scroll()
             .bg(theme.colors.surface)

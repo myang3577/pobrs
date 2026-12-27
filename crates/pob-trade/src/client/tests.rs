@@ -145,6 +145,8 @@ fn retries_a_rate_limited_request_with_a_growing_wait() -> TestResult {
         .collect();
     assert_eq!(times, [0, 2, 6, 36]);
     assert_eq!(waits.recorded().first(), Some(&2));
+    let ends = waits.recorded().into_iter().filter(|&seconds| seconds == 0);
+    assert_eq!(ends.count(), 3, "each wait ends");
     Ok(())
 }
 

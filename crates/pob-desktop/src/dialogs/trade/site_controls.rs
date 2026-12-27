@@ -49,7 +49,7 @@ fn select(
 impl SiteControls {
     /// The controls of a dialog for `game`. A failed fetch of the leagues starts again.
     pub(crate) fn new(game: Game, cx: &mut Context<Self>) -> Self {
-        TradeSite::retry_leagues(TradeSite::realm(game, cx), cx);
+        TradeSite::refresh_leagues(TradeSite::realm(game, cx), cx);
         let realms = Realm::of_game(game);
         let realm_index = realms
             .iter()

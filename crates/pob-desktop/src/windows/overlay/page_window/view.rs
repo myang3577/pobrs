@@ -9,8 +9,9 @@ use pob_session::settings::overlay::OverlayAction;
 use rubigo::{Button, FocusNext, FocusPrevious, Icon, IconName, Theme};
 
 use crate::rail::Page;
-use crate::windows::overlay::Overlay;
+use crate::widgets::input::lost_focus::restore_lost_focus;
 use crate::windows::overlay::page::{OverlayPage, overlay_key};
+use crate::windows::overlay::{Overlay, on_system_close};
 
 /// The largest width of the frame.
 const FRAME_WIDTH: f32 = 1000.;
@@ -46,6 +47,12 @@ impl PageView {
                     }
                 });
             });
+        })
+        .detach();
+        on_system_close(window, |view, cx| view.close(cx), cx);
+        // The user can remove the row that has the focus.
+        cx.on_focus_lost(window, |view, window, cx| {
+            restore_lost_focus(|cx| view.page.focus_handle(cx), window, cx);
         })
         .detach();
         Self {

@@ -166,9 +166,9 @@ impl TradeSearchDialog {
         let notices = cx.spawn(async move |cx| {
             while let Ok(seconds) = waited.recv().await {
                 let _ = shown.update(cx, |this, cx| {
-                    this.rows[index].notice = Some(format!(
-                        "Rate-limited by the trade site; retrying in {seconds}s."
-                    ));
+                    this.rows[index].notice = (seconds > 0).then(|| {
+                        format!("Rate-limited by the trade site; retrying in {seconds}s.")
+                    });
                     cx.notify();
                 });
             }

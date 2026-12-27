@@ -42,6 +42,8 @@ struct TestSite {
     requests: Mutex<Vec<TradeRequest>>,
     /// The next request to the exchange fails.
     no_exchange: AtomicBool,
+    /// Whether the site refuses the list of the leagues.
+    has_no_leagues: AtomicBool,
 }
 
 fn answer(status: u16, body: &Value) -> TradeAnswer {
@@ -68,6 +70,9 @@ impl TradeTransport for TestSite {
         let mut requests = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
         requests.push(request.clone());
         if request.url.contains("data/leagues") {
+            if self.has_no_leagues.load(Ordering::SeqCst) {
+                return Ok(answer(503, &json!({})));
+            }
             let leagues = json!([{ "id": "Standard", "realm": "pc" },
                 { "id": "Covens", "realm": "pc" }]);
             return Ok(answer(200, &json!({ "result": leagues })));
@@ -115,18 +120,28 @@ fn check_price_of(
     answers: Vec<TradeAnswer>,
     cx: &mut TestAppContext,
 ) -> (TestOverlay, Arc<TestSite>, VisualTestContext) {
-    let overlay = TestOverlay::start(label, cx);
-    overlay.sessions.load_game_data(&Ok(workspace_data_dir()));
-    let site = Arc::new(TestSite {
+    let site = TestSite {
         answers: Mutex::new(answers),
         ..TestSite::default()
-    });
+    };
+    let overlay = TestOverlay::start(label, cx);
+    let (site, popup) = check_price_on(site, item, &overlay, cx);
+    (overlay, site, popup)
+}
+
+fn check_price_on(
+    site: TestSite,
+    item: &str,
+    overlay: &TestOverlay,
+    cx: &mut TestAppContext,
+) -> (Arc<TestSite>, VisualTestContext) {
+    overlay.sessions.load_game_data(&Ok(workspace_data_dir()));
+    let site = Arc::new(site);
     let transport: Arc<dyn TradeTransport> = site.clone();
     cx.update(|cx| cx.set_global(TradeSite::new(transport, Arc::new(WaitClock::default()))));
     overlay.focus(Some(Game::Poe1), cx);
-    press(item, &overlay, cx);
-    let popup = open_popup(cx);
-    (overlay, site, popup)
+    press(item, overlay, cx);
+    (site, open_popup(cx))
 }
 
 fn open_popup(cx: &TestAppContext) -> VisualTestContext {
@@ -354,4 +369,52 @@ fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
     popup.simulate_resize(size(px(400.), px(200.)));
     popup.run_until_parked();
     assert_eq!(height(), before);
+}
+
+#[gpui::test]
+fn an_arrow_key_in_a_field_changes_the_search(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_arrow", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("up");
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 2);
+    assert_ne!(stats(&searches[0]), stats(&searches[1]));
+}
+
+#[gpui::test]
+fn a_field_without_a_number_stops_the_search(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_invalid", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    popup.simulate_input("o");
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 1);
+}
+
+#[gpui::test]
+fn search_again_loads_the_leagues_again(cx: &mut TestAppContext) {
+    let site = TestSite::default();
+    site.has_no_leagues.store(true, Ordering::SeqCst);
+    let overlay = TestOverlay::start("price_leagues", cx);
+    let (site, mut popup) = check_price_on(site, RING, &overlay, cx);
+    assert_eq!(site.searches().len(), 0);
+    site.has_no_leagues.store(false, Ordering::SeqCst);
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 1);
+    assert!(popup.debug_bounds("price-listing-0").is_some());
+}
+
+#[gpui::test]
+fn a_league_that_ended_is_not_searched(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("price_ended_league", cx);
+    let mut settings = overlay.sessions.overlay();
+    settings.set_league(Game::Poe1, Some("Keepers".to_owned()));
+    assert!(overlay.sessions.set_overlay(settings).is_ok());
+    let (site, _popup) = check_price_on(TestSite::default(), RING, &overlay, cx);
+    let requests = site.requests.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(
+        requests
+            .iter()
+            .any(|request| request.url.contains("search/Covens"))
+    );
 }

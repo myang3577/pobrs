@@ -8,7 +8,7 @@ use gpui::TestAppContext;
 use pob_trade::{Realm, TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
 use serde_json::json;
 
-use super::{LEAGUES_RETRY, TradeSite};
+use super::{LEAGUES_AGE, LEAGUES_RETRY, TradeSite};
 
 /// A clock that moves only when the test moves it.
 #[derive(Debug, Default)]
@@ -59,7 +59,7 @@ fn a_failed_league_fetch_starts_again_after_the_back_off(cx: &mut TestAppContext
     cx.update(|cx| cx.set_global(TradeSite::new(transport, time)));
     let leagues = |cx: &mut TestAppContext| cx.update(|cx| TradeSite::leagues(Realm::Pc, cx));
     let retry = |cx: &mut TestAppContext| {
-        cx.update(|cx| TradeSite::retry_leagues(Realm::Pc, cx));
+        cx.update(|cx| TradeSite::refresh_leagues(Realm::Pc, cx));
         cx.run_until_parked();
     };
 
@@ -79,4 +79,18 @@ fn a_failed_league_fetch_starts_again_after_the_back_off(cx: &mut TestAppContext
     let choices = leagues(cx);
     assert_eq!(choices.error, None);
     assert!(choices.leagues.iter().any(|league| league == "Keepers"));
+
+    // An old list loads again. It stays when the site is down, and the next dialog tries again.
+    let loaded = site.requests.load(Ordering::SeqCst);
+    retry(cx);
+    assert_eq!(site.requests.load(Ordering::SeqCst), loaded);
+    site.up.store(false, Ordering::SeqCst);
+    clock.0.fetch_add(LEAGUES_AGE, Ordering::SeqCst);
+    retry(cx);
+    assert_eq!(leagues(cx), choices);
+    let refused = site.requests.load(Ordering::SeqCst);
+    assert!(refused > loaded);
+    clock.0.fetch_add(LEAGUES_RETRY, Ordering::SeqCst);
+    retry(cx);
+    assert!(site.requests.load(Ordering::SeqCst) > refused);
 }
