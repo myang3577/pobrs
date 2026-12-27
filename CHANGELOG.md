@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.21.0](https://github.com/myang3577/pobrs/compare/v0.20.0...v0.21.0) (2026-12-27)
+
+
+### Features
+
+* **desktop:** give the price check the full height and a compact layout ([#812](https://github.com/myang3577/pobrs/issues/812)) ([66f3978](https://github.com/myang3577/pobrs/commit/66f3978c27af0dce2e9ec4059ee98b6b03d33184))
+* **desktop:** show support gems per skill in the similar builds dialog ([#807](https://github.com/myang3577/pobrs/issues/807)) ([0ba6444](https://github.com/myang3577/pobrs/commit/0ba644459ba0f7ab0ba99f7b9c65603b5cdbe5eb))
+* **desktop:** show the progress of an update download ([#810](https://github.com/myang3577/pobrs/issues/810)) ([a9da198](https://github.com/myang3577/pobrs/commit/a9da1986654cff9a6674583561f9831082c2f320))
+
+
+### Bug Fixes
+
+* **deps:** update zbus to 6.9.0 for RUSTSEC-2026-0724 ([#809](https://github.com/myang3577/pobrs/issues/809)) ([74c61d6](https://github.com/myang3577/pobrs/commit/74c61d68235fa630e26a4170dc9e296acc72a199))
+* **desktop:** keep overlay keys out of the game, show that the overlay is on, and start with it off ([#811](https://github.com/myang3577/pobrs/issues/811)) ([e6557fb](https://github.com/myang3577/pobrs/commit/e6557fba333c13ef2277297ff3aadbee272513c5))
+
 ## [0.20.0](https://github.com/myang3577/pobrs/compare/v0.19.0...v0.20.0) (2026-12-27)
 
 
