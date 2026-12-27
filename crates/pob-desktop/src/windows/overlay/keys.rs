@@ -10,6 +10,8 @@ pub(super) enum KeyPress {
     OpenWiki,
     /// Sends the text to the chat.
     Chat(ChatText),
+    /// Closes the card of the overlay.
+    CloseCard,
 }
 
 /// A key and what it does.
@@ -18,6 +20,12 @@ pub(super) struct GameKey {
     pub(super) key: OverlayKey,
     pub(super) press: KeyPress,
 }
+
+/// The key that closes a card while the game has the keyboard.
+pub(super) const CLOSE_KEY: GameKey = GameKey {
+    key: OverlayKey::ESC,
+    press: KeyPress::CloseCard,
+};
 
 /// The keys of `settings` that work in `game`.
 pub(super) fn game_keys(settings: &OverlaySettings, game: Game) -> Vec<GameKey> {

@@ -5,6 +5,7 @@
 //! press does one thing in the game. [`input::GameInput`] has the system calls, so that the tests
 //! need no game and no keyboard.
 
+mod card;
 mod chat;
 mod clipboard;
 pub mod input;
@@ -22,9 +23,9 @@ use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayKey;
 
+use card::{Card, CardContent};
 use input::{GameInput, InputEvent, InputEvents, NativeInput, NativeInputError};
-use item::open_wiki;
-use keys::{GameKey, KeyPress, game_keys};
+use keys::{CLOSE_KEY, GameKey, KeyPress, game_keys};
 
 /// The time between two looks at the window that has the keyboard.
 const FOCUS_INTERVAL: Duration = Duration::from_millis(200);
@@ -44,10 +45,14 @@ struct Overlay {
     game: Option<Game>,
     /// The keys of `game`. They are registered, except those that the system refused.
     keys: Vec<GameKey>,
-    /// Whether the overlay listens to the mouse wheel.
-    watches_wheel: bool,
+    /// Whether the overlay listens to the mouse.
+    watches_mouse: bool,
     /// The work of the last key press. A key press does nothing while it runs.
     work: Option<Task<()>>,
+    /// The card over the game.
+    card: Option<Card>,
+    /// The number of cards that the overlay opened.
+    cards_opened: u64,
     /// Keeps macOS from slowing down the timers while a game covers the windows of the app.
     awake: Option<ActivityGuard>,
     _focus: Task<()>,
@@ -78,10 +83,7 @@ impl Overlay {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = cx.spawn(async move |overlay, cx| {
-            while overlay
-                .update(cx, |overlay, cx| overlay.follow_focus(cx))
-                .is_ok()
-            {
+            while overlay.update(cx, Self::follow_focus).is_ok() {
                 cx.background_executor().timer(FOCUS_INTERVAL).await;
             }
         });
@@ -90,6 +92,7 @@ impl Overlay {
                 let done = overlay.update(cx, |overlay, cx| match event {
                     InputEvent::Key(key) => overlay.press(key, cx),
                     InputEvent::Wheel { turn, at } => overlay.turn_wheel(turn, at),
+                    InputEvent::Click { at } => overlay.click(at, cx),
                 });
                 if done.is_err() {
                     break;
@@ -101,8 +104,10 @@ impl Overlay {
             input,
             game: None,
             keys: Vec::new(),
-            watches_wheel: false,
+            watches_mouse: false,
             work: None,
+            card: None,
+            cards_opened: 0,
             awake: None,
             _focus: focus,
             _events: receiver,
@@ -111,7 +116,7 @@ impl Overlay {
 
     /// Registers the keys of the game that has the keyboard, and gives back the others. It also
     /// applies a change of the settings.
-    fn follow_focus(&mut self, cx: &Context<Self>) {
+    fn follow_focus(&mut self, cx: &mut Context<Self>) {
         let settings = self.sessions.overlay();
         if !settings.enabled() {
             self.awake = None;
@@ -119,12 +124,13 @@ impl Overlay {
             let guard = cx.background_executor().prevent_app_nap("in-game overlay");
             self.awake = Some(guard);
         }
-        self.game = settings
-            .enabled()
-            .then(|| self.input.focused_game())
-            .flatten();
-        self.follow_wheel();
-        let keys = self.game.map_or_default(|game| game_keys(&settings, game));
+        self.game = settings.enabled().then(|| self.focused_game()).flatten();
+        self.follow_card(self.game.is_some(), cx);
+        self.follow_mouse();
+        let mut keys = self.game.map_or_default(|game| game_keys(&settings, game));
+        if self.game.is_some() && self.card.as_ref().is_some_and(Card::takes_escape) {
+            keys.push(CLOSE_KEY);
+        }
         if keys == self.keys {
             return;
         }
@@ -142,12 +148,18 @@ impl Overlay {
         self.keys = keys;
     }
 
-    /// Listens to the mouse wheel while a game has the keyboard. The overlay cannot use it without
-    /// the permission to send keys, and macOS then asks for one more permission.
-    fn follow_wheel(&mut self) {
-        let watch = self.game.is_some();
-        if watch != self.watches_wheel && (!watch || self.input.may_send_keys()) {
-            self.watches_wheel = self.input.watch_wheel(watch);
+    /// The game that has the keyboard. macOS also names the game while the card has the keyboard.
+    fn focused_game(&self) -> Option<Game> {
+        let card_has_keyboard = self.card.as_ref().is_some_and(|card| card.has_keyboard);
+        self.input.focused_game().filter(|_| !card_has_keyboard)
+    }
+
+    /// Listens to the mouse while a game or the card has the keyboard. The overlay cannot use the
+    /// wheel without the permission to send keys, and macOS then asks for one more permission.
+    fn follow_mouse(&mut self) {
+        let watch = self.game.is_some() || self.card.is_some();
+        if watch != self.watches_mouse && (!watch || self.input.may_send_keys()) {
+            self.watches_mouse = self.input.watch_mouse(watch);
         }
     }
 
@@ -156,28 +168,30 @@ impl Overlay {
     /// to another window.
     fn ready_game(&self) -> Option<Game> {
         self.game
-            .filter(|game| self.work.is_none() && self.input.focused_game() == Some(*game))
+            .filter(|game| self.work.is_none() && self.focused_game() == Some(*game))
     }
 
     /// Does the work of `key`.
     fn press(&mut self, key: OverlayKey, cx: &mut Context<Self>) {
-        let Some(game) = self.ready_game() else {
-            return;
-        };
         let Some(pressed) = self.keys.iter().find(|entry| entry.key == key) else {
             return;
         };
-        if !self.input.may_send_keys() {
-            self.input.ask_to_send_keys();
+        let press = pressed.press.clone();
+        if press == KeyPress::CloseCard {
+            self.close_card(cx);
             return;
         }
-        match pressed.press.clone() {
-            KeyPress::OpenWiki => self.read_item(
-                game,
-                |_, game, item, cx| open_wiki(game, item.as_ref(), cx),
-                cx,
-            ),
+        let Some(game) = self.ready_game() else {
+            return;
+        };
+        if !self.input.may_send_keys() {
+            self.open_card(CardContent::Permission, cx);
+            return;
+        }
+        match press {
+            KeyPress::OpenWiki => self.read_item(game, Self::open_wiki, cx),
             KeyPress::Chat(text) => self.send_chat(text, cx),
+            KeyPress::CloseCard => {}
         }
     }
 }
