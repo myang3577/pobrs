@@ -191,6 +191,7 @@ impl TradeSite {
 
     /// Fetches the leagues of `realm` again at once if the last fetch failed, because the user
     /// asks for it.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) fn retry_leagues(realm: Realm, cx: &mut App) {
         let failed = cx
             .try_global::<Self>()
