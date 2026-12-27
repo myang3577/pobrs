@@ -15,7 +15,7 @@ use rubigo::zoom;
 
 use super::Overlay;
 use super::price::PricedItem;
-use place::CardPlace;
+use place::{CardPlace, CardSpot};
 use view::CardView;
 
 /// The largest width of a card.
@@ -76,15 +76,18 @@ impl Card {
 }
 
 impl Overlay {
-    /// Shows `content` in a card beside the cursor. It replaces the open card.
+    /// Shows `content` in a card over the game. It replaces the open card.
     pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
         self.close_card(cx);
         let kind = match content {
             CardContent::Notice(_) => CardKind::Notice,
             CardContent::Price(_) | CardContent::Permission => CardKind::Dialog,
         };
-        let beside_panel = matches!(content, CardContent::Price(_));
-        let Some(place) = self.card_place(beside_panel, cx) else {
+        let spot = match content {
+            CardContent::Price(_) => CardSpot::Panel,
+            CardContent::Notice(_) | CardContent::Permission => CardSpot::Cursor,
+        };
+        let Some(place) = self.card_place(spot, cx) else {
             return;
         };
         self.cards_opened += 1;
@@ -155,7 +158,7 @@ impl Overlay {
 
     /// The place of a card. `None` when the game lost the keyboard, for example during the read of
     /// an item.
-    fn card_place(&self, beside_panel: bool, cx: &Context<Self>) -> Option<CardPlace> {
+    fn card_place(&self, spot: CardSpot, cx: &Context<Self>) -> Option<CardPlace> {
         self.focused_game()?;
         let cursor = self.input.cursor()?;
         Some(CardPlace {
@@ -163,7 +166,7 @@ impl Overlay {
             cursor,
             screen: self.input.screen_at(cursor, cx)?,
             zoom: zoom::factor(cx).into(),
-            beside_panel,
+            spot,
         })
     }
 

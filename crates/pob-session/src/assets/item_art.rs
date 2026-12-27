@@ -114,7 +114,7 @@ fn unique_arts<'a>(manifest: &'a ItemArtManifest, name: &str) -> Option<&'a [Str
             manifest
                 .uniques
                 .iter()
-                .find(|(key, _)| fold_unique_name(key).eq(fold_unique_name(name)))
+                .find(|(key, _)| is_same_unique(key, name))
                 .map(|(_, arts)| arts)
         })
     };
@@ -142,6 +142,11 @@ const UNIQUE_ART_ALIASES: &[(&str, &str)] = &[
     ("Splinter of Lorrata", "Splinter of Loratta"),
     ("The Road Warrior", "The Immortan"),
 ];
+
+/// Whether two spellings of the name of a unique item are the same name.
+pub(crate) fn is_same_unique(one: &str, other: &str) -> bool {
+    fold_unique_name(one).eq(fold_unique_name(other))
+}
 
 /// Folds typographic quotes to `'`, Latin letters with diacritics to ASCII, and ASCII case.
 fn fold_unique_name(name: &str) -> impl Iterator<Item = char> + '_ {

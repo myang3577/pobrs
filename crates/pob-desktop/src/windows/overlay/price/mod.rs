@@ -10,7 +10,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window,
+    App, AppContext, Context, Entity, EventEmitter, ScrollHandle, SharedString, Subscription, Task,
+    Window,
 };
 use pob_build::{CancelToken, ItemComparison};
 use pob_core::Game;
@@ -39,6 +40,8 @@ pub(super) struct PricedItem {
     ninja: Arc<PoeNinjaPrices>,
     item: GameItem,
     check: PriceCheck,
+    /// The data of pobrs does not have the item.
+    is_new: bool,
 }
 
 /// The user closed the price check.
@@ -95,6 +98,9 @@ pub(super) struct PricePopup {
     waits_for_league: bool,
     /// What the item changes in the open build.
     build_effect: Option<ItemComparison>,
+    /// Whether the user opened **In your build**.
+    shows_build: bool,
+    scroll: ScrollHandle,
     task: Option<CancelableTask>,
     ninja_task: Option<Task<()>>,
     build_task: Option<CancelableTask>,
@@ -119,11 +125,13 @@ impl Overlay {
         let ninja = Arc::clone(&self.ninja);
         let check = cx.background_spawn(async move {
             let check = sessions.price_check(game, &item).ok()?;
+            let is_new = sessions.lacks_game_item(game, &item);
             Some(Box::new(PricedItem {
                 sessions,
                 ninja,
                 item,
                 check,
+                is_new,
             }))
         });
         self.work = Some(cx.spawn(async move |overlay, cx| {
@@ -182,6 +190,8 @@ impl PricePopup {
             changed: false,
             waits_for_league: false,
             build_effect: None,
+            shows_build: false,
+            scroll: ScrollHandle::new(),
             task: None,
             ninja_task: None,
             build_task: None,
@@ -212,6 +222,7 @@ impl PricePopup {
         let field = cx.new(|cx| {
             NumberField::new(value, window, cx)
                 .clearable()
+                .compact(cx)
                 .aria_label(label, cx)
         });
         let input = field.read(cx).input().clone();

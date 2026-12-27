@@ -98,14 +98,19 @@ impl Render for CardView {
         let view = cx.weak_entity();
         let card = div()
             .id("overlay-card")
-            .max_w(CARD_WIDTH)
-            .when(is_price, |card| card.w(CARD_WIDTH))
-            .max_h(self.max_height)
-            .overflow_y_scroll()
             .bg(theme.colors.surface)
             .border(theme.border.width)
             .border_color(theme.colors.border_strong)
-            .rounded(theme.border.panel_radius)
+            .map(|card| {
+                if is_price {
+                    card.flex_none().w(CARD_WIDTH).h(self.max_height)
+                } else {
+                    card.max_w(CARD_WIDTH)
+                        .max_h(self.max_height)
+                        .overflow_y_scroll()
+                        .rounded(theme.border.panel_radius)
+                }
+            })
             .on_mouse_move(cx.listener(|view, _, window, cx| {
                 if !window.is_window_active() {
                     view.tell(cx, |overlay, number, cx| overlay.enter_card(number, cx));

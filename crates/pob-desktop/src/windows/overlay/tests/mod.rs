@@ -2,6 +2,7 @@
 
 mod card;
 mod price;
+mod price_view;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

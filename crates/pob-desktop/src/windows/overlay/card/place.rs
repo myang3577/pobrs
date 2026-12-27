@@ -8,11 +8,18 @@ use crate::windows::overlay::stash::STASH_WIDTH;
 /// The distance of a card from the cursor, in pixels with no zoom.
 const CURSOR_DISTANCE: f64 = 24.0;
 
-/// The distance of a card from the panel that the cursor is in, in pixels with no zoom.
-const PANEL_DISTANCE: f64 = 12.0;
-
 /// The smallest distance of a card from the edges of the game window, in pixels with no zoom.
 const EDGE_DISTANCE: f64 = 12.0;
+
+/// What a card is beside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CardSpot {
+    /// The cursor.
+    Cursor,
+    /// The stash or the inventory when the cursor is in it, else the cursor. The card has the full
+    /// height of the game and does not cover the item under the cursor.
+    Panel,
+}
 
 /// Where the game shows a card.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,15 +31,22 @@ pub(super) struct CardPlace {
     pub(super) screen: Screen,
     /// The zoom of the app.
     pub(super) zoom: f64,
-    /// Whether the card must not cover the stash or the inventory when the cursor is in it.
-    pub(super) beside_panel: bool,
+    pub(super) spot: CardSpot,
 }
 
 impl CardPlace {
     /// The largest height of a card. A higher card scrolls.
     pub(super) fn max_height(&self) -> Pixels {
-        let units = 2.0f64.mul_add(-EDGE_DISTANCE * self.screen.scale, self.game.size.height);
+        let units = 2.0f64.mul_add(-self.edge(), self.game.size.height);
         Pixels::from(units / self.pixel())
+    }
+
+    /// The smallest distance from the edges of the game window, in units.
+    fn edge(&self) -> f64 {
+        match self.spot {
+            CardSpot::Cursor => EDGE_DISTANCE * self.screen.scale,
+            CardSpot::Panel => 0.0,
+        }
     }
 
     /// The units in one pixel of a card.
@@ -40,31 +54,34 @@ impl CardPlace {
         self.screen.scale * self.zoom
     }
 
-    /// The left and the right edge of what the card stays beside, with the distance from it: the
-    /// panel on the side of the cursor, or the cursor.
+    /// The left and the right edge of what the card stays beside, with the distance from it, in
+    /// units: the panel on the side of the cursor, or the cursor.
     fn beside(&self) -> (f64, f64, f64) {
         let Bounds { origin, size } = self.game;
         let panel = size.height * STASH_WIDTH;
         let x = self.cursor.x;
-        if self.beside_panel && x <= origin.x + panel {
-            (origin.x, origin.x + panel, PANEL_DISTANCE)
-        } else if self.beside_panel && x >= origin.x + size.width - panel {
-            let right = origin.x + size.width;
-            (right - panel, right, PANEL_DISTANCE)
-        } else {
-            (x, x, CURSOR_DISTANCE)
+        let right = origin.x + size.width;
+        match self.spot {
+            CardSpot::Panel if x <= origin.x + panel => (origin.x, origin.x + panel, 0.0),
+            CardSpot::Panel if x >= right - panel => (right - panel, right, 0.0),
+            CardSpot::Panel | CardSpot::Cursor => {
+                let distance = CURSOR_DISTANCE * self.screen.scale;
+                (x, x, distance)
+            }
         }
     }
 
     /// The bounds of a card of the size `card`: on the right side of the cursor or of its panel, or
     /// on the left side when it has no room there. It is around the cursor, or it has the top edge
-    /// `top`. It is always in the window of the game.
+    /// `top`. It is always in the window of the game. Beside a panel, it has the full height.
     pub(super) fn bounds(&self, card: Size<Pixels>, top: Option<f64>) -> Bounds<f64> {
         // A length that is a little too long by rounding does not need one more unit.
-        let card = card.map(|length| (f64::from(length) * self.pixel() - 0.01).ceil());
+        let mut card = card.map(|length| (f64::from(length) * self.pixel() - 0.01).ceil());
+        if self.spot == CardSpot::Panel {
+            card.height = self.game.size.height;
+        }
         let (left, right, distance) = self.beside();
-        let distance = distance * self.screen.scale;
-        let edge = EDGE_DISTANCE * self.screen.scale;
+        let edge = self.edge();
         let inside = |start: f64, first: f64, length: f64, card: f64| {
             // The first edge wins in a window that is too small.
             start.min(first + length - edge - card).max(first + edge)
@@ -92,7 +109,7 @@ impl CardPlace {
 mod tests {
     use gpui::{Bounds, DisplayId, point, px, size};
 
-    use super::CardPlace;
+    use super::{CardPlace, CardSpot};
     use crate::windows::overlay::input::Screen;
 
     fn place(x: f64, y: f64, scale: f64) -> CardPlace {
@@ -105,7 +122,7 @@ mod tests {
                 scale,
             },
             zoom: 1.0,
-            beside_panel: false,
+            spot: CardSpot::Cursor,
         }
     }
 
@@ -123,17 +140,32 @@ mod tests {
     }
 
     #[test]
-    fn a_price_is_beside_the_panel_of_the_cursor() {
-        let card = size(px(400.0), px(200.0));
-        let left = |x: f64| {
-            let mut place = place(x, 450.0, 1.0);
-            place.beside_panel = true;
-            place.bounds(card, None).left()
+    fn a_price_has_the_full_height_beside_the_panel_of_the_cursor() {
+        let card = size(px(400.0), px(900.0));
+        let bounds = |x: f64, scale: f64| {
+            let mut place = place(x, 450.0, scale);
+            place.spot = CardSpot::Panel;
+            assert!((f64::from(place.max_height()) * scale - 900.0).abs() < 0.1);
+            let bounds = place.bounds(card, None);
+            assert!((bounds.top() - 0.0).abs() < 0.1);
+            assert!((bounds.size.height - 900.0).abs() < 0.1);
+            bounds
         };
         // Each panel of this window is 555 units wide.
-        assert!((left(300.0) - 667.0).abs() < 0.1);
-        assert!((left(1400.0) - 573.0).abs() < 0.1);
-        assert!((left(800.0) - 824.0).abs() < 0.1);
+        assert!((bounds(300.0, 1.0).left() - 655.0).abs() < 0.1);
+        assert!((bounds(1400.0, 1.0).right() - 985.0).abs() < 0.1);
+        assert!((bounds(1400.0, 1.5).right() - 985.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_price_does_not_cover_a_cursor_that_is_in_no_panel() {
+        let mut place = place(800.0, 450.0, 1.0);
+        place.spot = CardSpot::Panel;
+        let card = size(px(400.0), px(900.0));
+        assert!((place.bounds(card, None).left() - 824.0).abs() < 0.1);
+        place.game.size.width = 1100.0;
+        place.game.size.height = 400.0;
+        assert!((place.bounds(card, None).right() - 776.0).abs() < 0.1);
     }
 
     #[test]

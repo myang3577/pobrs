@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use gpui::{
     Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
-    VisualTestContext, point, px, size,
+    VisualTestContext, point, px,
 };
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
-use pob_session::{BuildSession, ChangeSource, SessionKind};
+use pob_session::{BuildSession, ChangeSource, SessionId, SessionKind};
 use pob_trade::{TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
 use serde_json::{Value, json};
 
@@ -23,7 +23,7 @@ const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\
     Item Level: 84\r\n--------\r\n+30% to Fire Resistance (implicit)\r\n--------\r\n\
     +70 to maximum Life\r\n+40% to Cold Resistance\r\nTurns the wearer into a chicken\r\n";
 
-const BELT: &str = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nLeather Belt\r\n--------\r\n\
+pub(super) const BELT: &str = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nLeather Belt\r\n--------\r\n\
     Item Level: 84\r\n--------\r\n+58 to maximum Life\r\n";
 
 /// A clock that moves only when a request waits.
@@ -44,7 +44,7 @@ impl TradeClock for WaitClock {
 /// A trade site with one league. It answers each search with the next of `answers`, and then with
 /// two listings.
 #[derive(Default)]
-struct TestSite {
+pub(super) struct TestSite {
     answers: Mutex<Vec<TradeAnswer>>,
     requests: Mutex<Vec<TradeRequest>>,
     /// The next request to the exchange fails.
@@ -63,7 +63,7 @@ fn answer(status: u16, body: &Value) -> TradeAnswer {
 
 impl TestSite {
     /// The queries of the searches.
-    fn searches(&self) -> Vec<Value> {
+    pub(super) fn searches(&self) -> Vec<Value> {
         let requests = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
         let bodies = requests.iter().filter_map(|request| request.body.as_ref());
         bodies
@@ -121,7 +121,7 @@ impl TradeTransport for TestSite {
 }
 
 /// Opens the price check of `item` in `PoE` 1. The site gives `answers` first.
-fn check_price_of(
+pub(super) fn check_price_of(
     item: &str,
     label: &str,
     answers: Vec<TradeAnswer>,
@@ -158,7 +158,7 @@ fn open_popup(cx: &TestAppContext) -> VisualTestContext {
 }
 
 /// Opens the price check of [`RING`].
-fn check_price(
+pub(super) fn check_price(
     label: &str,
     answers: Vec<TradeAnswer>,
     cx: &mut TestAppContext,
@@ -174,7 +174,7 @@ fn press(item: &str, overlay: &TestOverlay, cx: &mut TestAppContext) {
     cx.run_until_parked();
 }
 
-fn click(id: &'static str, popup: &mut VisualTestContext) {
+pub(super) fn click(id: &'static str, popup: &mut VisualTestContext) {
     let bounds = popup.debug_bounds(id);
     let bounds = bounds.unwrap_or_else(|| unreachable!("{id}"));
     popup.simulate_click(bounds.center(), Modifiers::default());
@@ -264,7 +264,7 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
 }
 
 /// Currency named `name` in a stack of 3.
-fn currency(name: &str) -> String {
+pub(super) fn currency(name: &str) -> String {
     format!(
         "Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\n\
          Stack Size: 3/20\r\n--------\r\n"
@@ -344,48 +344,41 @@ fn import(session: &BuildSession, build: &str) {
     session.notify_change(ChangeSource::User);
 }
 
-#[gpui::test]
-fn a_price_check_shows_the_effect_on_the_open_build(cx: &mut TestAppContext) {
-    let (overlay, _site, mut popup) = check_price("price_build", Vec::new(), cx);
-    let effect = "price-build: Equip in Ring 1 (replacing Old Loop)";
-    assert!(popup.debug_bounds(effect).is_none(), "no build is open");
+/// The change that [`RING`] makes in the build of [`open_build`].
+pub(super) const EFFECT: &str = "price-build: Equip in Ring 1 (replacing Old Loop)";
 
+/// Opens a `PoE` 1 build with a ring in each ring slot in a window.
+pub(super) fn open_build(overlay: &TestOverlay, cx: &TestAppContext) -> SessionId {
     let (id, session) = overlay.sessions.open(SessionKind::Window, Game::Poe1);
     overlay.sessions.set_window_focused(id);
     let loop_text = "Rarity: RARE\nOld Loop\nIron Ring\n+10 to maximum Life";
     import(&session, &build_with_rings(loop_text));
     cx.run_until_parked();
-    assert!(popup.debug_bounds(effect).is_some(), "the build changed");
+    id
+}
+
+#[gpui::test]
+fn a_price_check_shows_the_effect_on_the_open_build(cx: &mut TestAppContext) {
+    let (overlay, _site, mut popup) = check_price("price_build", Vec::new(), cx);
+    assert!(popup.debug_bounds(EFFECT).is_none(), "no build is open");
+
+    let id = open_build(&overlay, cx);
+    assert!(popup.debug_bounds(EFFECT).is_none(), "the part is closed");
+    click("price-build-title", &mut popup);
+    assert!(popup.debug_bounds(EFFECT).is_some(), "the build changed");
 
     let (other, session) = overlay.sessions.open(SessionKind::Window, Game::Poe2);
     overlay.sessions.set_window_focused(other);
     session.notify_change(ChangeSource::User);
     cx.run_until_parked();
     assert!(
-        popup.debug_bounds(effect).is_some(),
+        popup.debug_bounds(EFFECT).is_some(),
         "the last window has no build of the game"
     );
 
     assert!(overlay.sessions.close(&id));
     cx.run_until_parked();
-    assert!(popup.debug_bounds(effect).is_none(), "the build closed");
-}
-
-#[gpui::test]
-fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
-    let (overlay, _site, popup) = check_price("price_grows", Vec::new(), cx);
-    let height = || {
-        overlay
-            .input
-            .window_place
-            .get()
-            .map(|place| place.size.height)
-    };
-    let before = height();
-    assert!(before.is_some_and(|height| height > 300.0), "{before:?}");
-    popup.simulate_resize(size(px(400.), px(200.)));
-    popup.run_until_parked();
-    assert_eq!(height(), before);
+    assert!(popup.debug_bounds(EFFECT).is_none(), "the build closed");
 }
 
 #[gpui::test]

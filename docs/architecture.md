@@ -330,20 +330,24 @@ flowchart TD
     keyboard, the overlay sends no key, although macOS still names the game as the active app.
     On macOS, the first key press in the game shows a card that asks for the Accessibility
     permission.
-  - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It stands
-    beside the stash or the inventory, so that it does not cover the item. It searches the trade
-    site at once, in the league of the settings or else in the current league, for instant buyouts
-    only. The league list is at most an hour old, and a league that ended is not searched. An edit
-    of a filter sends nothing until the user searches again. The search gets one page of ten
-    listings, of which the card shows five. The same search uses its listings again for three
+  - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It has the
+    full height of the game and stands directly beside the stash or the inventory, so that it does
+    not cover the item. Its footer stays at the bottom, and the parts above it scroll. It searches
+    the trade site at once, in the league of the settings or else in the current league, for instant
+    buyouts only. The league list is at most an hour old, and a league that ended is not searched.
+    An edit of a filter sends nothing until the user searches again. The search gets one page of ten
+    listings, and the card shows them all. The same search uses its listings again for three
     minutes. When the trade site asks the app to wait, the card shows the time, and the search
     continues after it. A closed card cancels its search. For currency and other items that stack,
     the card shows the average price of the exchange in the game and sends no search. An item
     without a price there gets a search. The price of poe.ninja is above the filters, and opens its
     page. Its line also shows while it loads and after an error, so that the filters do not move.
     Below the listings, In your build shows the stat changes of the item in the open build of the
-    game: the one of the last used window, else of another window. It follows each change of a
-    build.
+    game: the one of the last used window, else of another window. It opens after a click on its
+    title, and it follows each change of a build. The game data and the trade data come with the
+    app, so they do not have an item of a later game update. The card tells this
+    (`Sessions::lacks_game_item`) only for a kind of item that the data has completely, and it still
+    searches: the trade site gets the name from the text of the item.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
     and a window over the game (`page_window/`) show. Each view and the overlay read the settings
     five times a second. A click on a key button records the next key (`record.rs`). The recording

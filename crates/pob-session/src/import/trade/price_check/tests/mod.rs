@@ -2,6 +2,7 @@
 //! `fixtures/<game>` has its price check in `fixtures/<game>_checks`.
 
 mod directions;
+mod known;
 
 use std::fmt::Write as _;
 use std::fs;
