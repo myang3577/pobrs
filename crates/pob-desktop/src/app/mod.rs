@@ -48,6 +48,7 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::TreeTab;
+use crate::widgets::input::lost_focus::restore_lost_focus;
 use crate::widgets::keywords::{self, KeywordOverlay};
 use crate::windows::crash::{CrashReport, PendingCrashes};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -310,7 +311,9 @@ impl DesktopApp {
                 keywords::track_activation(window, cx);
                 this.take_crash(window, cx);
             }),
-            cx.on_focus_lost(window, Self::restore_lost_focus),
+            cx.on_focus_lost(window, |this, window, cx| {
+                restore_lost_focus(|cx| this.default_focus_handle(cx), window, cx);
+            }),
         ]
     }
 
@@ -333,21 +336,6 @@ impl DesktopApp {
             None => None,
         };
         home.unwrap_or_else(|| self.focus_handle.clone())
-    }
-
-    /// Without focus, no key context matches and the keys do nothing. Focus the nearest drawn
-    /// ancestor of the lost focus, which keeps an open dialog focused, else the shell or active
-    /// home page. A popup that a later frame draws keeps its focus.
-    fn restore_lost_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if window.focused(cx).is_some() {
-            return;
-        }
-        let target = window
-            .focus_lost_restore_target(cx)
-            .unwrap_or_else(|| self.default_focus_handle(cx));
-        // GPUI does not redraw for a focus change in this listener; without a redraw, the drawn
-        // frame keeps no focus and misses the next loss.
-        window.defer(cx, move |window, cx| window.focus(&target, cx));
     }
 
     /// The shell root with the listeners of the tabs, the window, the Ctrl key state, and the
