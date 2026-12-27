@@ -165,13 +165,19 @@ impl PricePopup {
         };
         let check = Checkbox::new(("price-filter", index), filter.text.clone(), filter.on)
             .text_color(color)
-            .on_change(cx.listener(move |popup, on, _, cx| popup.set_filter(index, *on, cx)));
+            .on_change(cx.listener(move |popup, on, _, cx| popup.switch_filter(index, *on, cx)));
         div()
             .flex()
             .items_center()
             .gap(px(10.))
             .min_h(px(40.))
-            .child(div().flex_1().min_w_0().child(check))
+            .child(
+                div()
+                    .debug_selector(move || format!("price-filter-{index}"))
+                    .flex_1()
+                    .min_w_0()
+                    .child(check),
+            )
             .children(
                 fields.min.as_ref().map(|min| {
                     field("min", min).debug_selector(move || format!("price-min-{index}"))

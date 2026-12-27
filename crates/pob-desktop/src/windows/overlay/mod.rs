@@ -185,6 +185,9 @@ impl Overlay {
             self.awake = Some(guard);
         }
         self.game = settings.enabled().then(|| self.focused_game()).flatten();
+        if !settings.enabled() {
+            self.close_card(cx);
+        }
         self.follow_card(self.game.is_some(), cx);
         self.follow_page(self.game.is_some(), cx);
         self.follow_mouse();
