@@ -34,6 +34,7 @@ use pob_session::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, Re
 use rubigo::Theme;
 
 pub use self::diffs::ItemDiffSection;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use self::diffs::diff_badges;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
