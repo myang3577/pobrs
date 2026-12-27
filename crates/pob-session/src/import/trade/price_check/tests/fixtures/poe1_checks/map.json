@@ -16,8 +16,8 @@
             "option": "false"
           },
           "map_tier": {
-            "max": 16.0,
-            "min": 16.0
+            "max": 16,
+            "min": 16
           },
           "map_uberblighted": {
             "option": "false"

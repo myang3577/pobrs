@@ -9,10 +9,10 @@
             "option": "true"
           },
           "gem_level": {
-            "min": 21.0
+            "min": 21
           },
           "quality": {
-            "min": 20.0
+            "min": 20
           }
         }
       }

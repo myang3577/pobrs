@@ -9,7 +9,7 @@
             "option": "false"
           },
           "gem_level": {
-            "min": 20.0
+            "min": 20
           }
         }
       }

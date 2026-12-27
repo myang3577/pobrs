@@ -218,12 +218,26 @@ pub(super) fn range_value(min: Option<f64>, max: Option<f64>, invert: bool) -> O
     };
     let mut value = Map::new();
     if let Some(min) = min {
-        value.insert("min".to_owned(), json!(min));
+        value.insert("min".to_owned(), number(min));
     }
     if let Some(max) = max {
-        value.insert("max".to_owned(), json!(max));
+        value.insert("max".to_owned(), number(max));
     }
     (!value.is_empty()).then_some(Value::Object(value))
+}
+
+/// `value` as the trade site takes it. The site refuses `6.0` for a filter that counts, such as the
+/// linked sockets.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a filter value is much smaller than the largest whole number"
+)]
+fn number(value: f64) -> Value {
+    if value.fract() == 0.0 {
+        json!(value as i64)
+    } else {
+        json!(value)
+    }
 }
 
 /// The stat groups of a query for `mods`, which has the filters of the trade stats of each mod.

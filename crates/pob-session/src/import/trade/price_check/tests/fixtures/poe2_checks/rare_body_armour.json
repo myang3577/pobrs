@@ -14,7 +14,7 @@
       "equipment_filters": {
         "filters": {
           "ar": {
-            "min": 2767.0
+            "min": 2767
           }
         }
       },
@@ -35,7 +35,7 @@
           {
             "id": "pseudo.pseudo_total_strength",
             "value": {
-              "min": 28.0
+              "min": 28
             }
           }
         ],

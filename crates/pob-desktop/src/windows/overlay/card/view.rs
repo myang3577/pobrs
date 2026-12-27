@@ -7,12 +7,14 @@ use gpui::{
 use rubigo::Theme;
 
 use super::{CARD_WIDTH, CardContent, messages};
+use crate::windows::overlay::live::LiveNotice;
 use crate::windows::overlay::price::{PriceClosed, PricePopup};
 use crate::windows::overlay::{Overlay, on_system_close};
 
 /// What the window shows.
 enum Body {
     Notice(&'static str),
+    Live(LiveNotice),
     Price(Entity<PricePopup>),
     Permission,
 }
@@ -50,6 +52,7 @@ impl CardView {
         on_system_close(window, |view, cx| view.close(cx), cx);
         let body = match content {
             CardContent::Notice(text) => Body::Notice(text),
+            CardContent::Live(notice) => Body::Live(notice),
             CardContent::Permission => Body::Permission,
             CardContent::Price(item) => {
                 let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
@@ -90,6 +93,7 @@ impl Render for CardView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = match &self.body {
             Body::Notice(text) => messages::notice(text, cx),
+            Body::Live(notice) => messages::live(notice, cx),
             Body::Permission => messages::permission(cx),
             Body::Price(popup) => popup.clone().into_any_element(),
         };

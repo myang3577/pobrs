@@ -316,7 +316,11 @@ flowchart TD
     game has the keyboard. `GameInput` has its system calls: the focused game (by bundle ID on
     macOS, and by window title on Windows), the global keys, and the keys that it sends. The keys
     are global only while their game has the keyboard, so other apps keep them. A key press looks
-    at the focus again, does one game action, and does nothing while the last one runs. A chat key
+    at the focus again, does one game action, and does nothing while the last one runs. The system
+    hides the press of a global key from the game but not the state of the key, so the overlay
+    releases the key at once. The game would else move the character on `Ctrl+D`. The system then
+    reports each repeat of a key that the user holds as a new press, and the overlay ignores a press
+    that comes at the repeat times of the system (`HeldKey`). A chat key
     pastes its text in the chat line and then restores the clipboard, of which GPUI keeps the text
     and the images but not copied files. It cannot see an open chat line: when the user has typed a
     text there, the first `Enter` sends that text. A key for an item sends `Ctrl+C`,
@@ -330,6 +334,10 @@ flowchart TD
     keyboard, the overlay sends no key, although macOS still names the game as the active app.
     On macOS, the first key press in the game shows a card that asks for the Accessibility
     permission.
+    The overlay is off until the user turns it on. When a game gets the keyboard for the first time
+    after it started, a notice near the bottom of its window tells that the overlay is on
+    (`live.rs`). The process of the game shows if it started again. The mouse goes through a
+    notice to the game.
   - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It has the
     full height of the game and stands directly beside the stash or the inventory, so that it does
     not cover the item. Its footer stays at the bottom, and the parts above it scroll. It searches

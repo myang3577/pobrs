@@ -173,15 +173,15 @@ fn the_query_has_the_chosen_filters() -> TestResult {
     );
     assert_eq!(
         query["filters"]["misc_filters"]["filters"]["ilvl"],
-        json!({ "min": 84.0 })
+        json!({ "min": 84 })
     );
     let and = &query["stats"][0]["filters"];
     assert_eq!(and[0], json!({ "id": "enchant.stat_9|123" }));
-    assert_eq!(and[1], json!({ "id": LIFE, "value": { "min": 70.0 } }));
+    assert_eq!(and[1], json!({ "id": LIFE, "value": { "min": 70 } }));
     // 10% reduced is at most -10% increased.
     assert_eq!(
         and[2],
-        json!({ "id": "explicit.stat_1", "value": { "max": -10.0 } })
+        json!({ "id": "explicit.stat_1", "value": { "max": -10 } })
     );
     let count = &query["stats"][1];
     assert_eq!(count["type"], "count");
@@ -216,7 +216,7 @@ fn both_searches_of_a_game_send_the_item_level_in_one_place() -> TestResult {
         choices.item_level.min = Some(84.0);
         for query in [check.query(), item.query(&choices)] {
             let filters = &query["filters"];
-            assert_eq!(filters[group]["filters"]["ilvl"], json!({ "min": 84.0 }));
+            assert_eq!(filters[group]["filters"]["ilvl"], json!({ "min": 84 }));
             assert_eq!(filters[other]["filters"].get("ilvl"), None, "{game}");
         }
     }

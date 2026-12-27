@@ -140,6 +140,7 @@ fn the_page_has_the_height_of_its_content_when_the_game_is_tall(cx: &mut TestApp
 #[gpui::test]
 fn a_click_in_the_page_and_the_keys_of_a_recording_do_not_close_it(cx: &mut TestAppContext) {
     let overlay = in_game("overlay_window_stays", cx);
+    let settings = overlay.sessions.overlay();
     let mut page = open(&overlay, cx);
     click("overlay-page-frame", &mut page);
     for key in ["escape", "shift-space"] {
@@ -154,11 +155,7 @@ fn a_click_in_the_page_and_the_keys_of_a_recording_do_not_close_it(cx: &mut Test
     click("overlay-key-wiki", &mut page);
     page.simulate_keystrokes("tab alt-q escape");
     assert_eq!(cx.windows().len(), 0, "Tab ended the recording");
-    let wiki = overlay.sessions.overlay();
-    assert_eq!(
-        wiki,
-        pob_session::settings::overlay::OverlaySettings::default()
-    );
+    assert_eq!(overlay.sessions.overlay(), settings);
 }
 
 #[gpui::test]

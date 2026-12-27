@@ -6,7 +6,7 @@
       "misc_filters": {
         "filters": {
           "gem_level": {
-            "min": 19.0
+            "min": 19
           }
         }
       }

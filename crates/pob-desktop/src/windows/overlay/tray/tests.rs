@@ -18,6 +18,7 @@ use crate::tabs::test_support::{
     init_app, new_fixture, offline, open_app_window, write_both_games,
 };
 use crate::windows::crash::{self, CrashKind, CrashReport};
+use crate::windows::overlay::tests::turn_on;
 use crate::windows::test_window::AppWindow;
 use crate::windows::{self, ensure_window, is_quitting};
 
@@ -52,6 +53,7 @@ pub(in crate::windows) struct TestTray {
 
 impl TestTray {
     pub(in crate::windows) fn start(sessions: &Sessions, cx: &mut TestAppContext) -> Self {
+        turn_on(sessions);
         let icon = Rc::new(IconState::default());
         let (menu, commands) = async_channel::unbounded();
         let recording = Box::new(RecordingIcon(icon.clone()));

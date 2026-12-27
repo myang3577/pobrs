@@ -24,7 +24,7 @@ fn chat(key: &str, text: &str, games: ChatGames) -> Result<ChatKey, Box<dyn std:
 #[test]
 fn everyone_starts_with_the_same_keys() -> TestResult {
     let settings = OverlaySettings::default();
-    assert!(settings.enabled());
+    assert!(!settings.enabled());
     assert_eq!(settings.league(Game::Poe1), None);
     let keys = OverlayAction::ALL.map(|action| settings.key(action).to_string());
     assert_eq!(keys, ["Shift+Space", "Ctrl+D", "Alt+W"]);
@@ -195,7 +195,7 @@ fn the_overlay_settings_stay_for_the_next_launch() -> TestResult {
     assert_eq!(sessions.overlay(), OverlaySettings::default());
 
     let mut changed = sessions.overlay();
-    changed.set_enabled(false);
+    changed.set_enabled(true);
     changed.set_league(Game::Poe2, Some("Standard".to_owned()));
     changed.set_key(OverlayAction::OpenWiki, "Ctrl+Shift+W".parse()?)?;
     changed.set_chat_keys(vec![chat("F6", "gg", ChatGames::Poe2)?])?;
@@ -205,7 +205,7 @@ fn the_overlay_settings_stay_for_the_next_launch() -> TestResult {
     assert_eq!(
         contents["overlay"],
         json!({
-            "enabled": false,
+            "enabled": true,
             "poe1_league": null,
             "poe2_league": "Standard",
             "check_price_key": null,
@@ -234,6 +234,7 @@ fn a_settings_file_with_unusable_keys_keeps_its_other_settings() -> TestResult {
     let saved = json!({
         "zoom_percent": 125,
         "overlay": {
+            "enabled": true,
             "poe1_league": "Standard",
             "check_price_key": "Enter",
             "open_wiki_key": "F6",

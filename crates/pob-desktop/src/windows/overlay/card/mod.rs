@@ -9,11 +9,12 @@ use std::time::Duration;
 
 use gpui::{
     AppContext, Context, Pixels, Point, Size, WindowBackgroundAppearance, WindowBounds,
-    WindowHandle, WindowKind, WindowOptions, px, size,
+    WindowHandle, WindowKind, WindowOptions, point, px, size,
 };
 use rubigo::zoom;
 
 use super::Overlay;
+use super::live::LiveNotice;
 use super::price::PricedItem;
 use place::{CardPlace, CardSpot};
 use view::CardView;
@@ -28,6 +29,8 @@ pub(super) const NOTICE_TIME: Duration = Duration::from_secs(3);
 pub(super) enum CardContent {
     /// A short text. It goes away, and it takes no key of the game.
     Notice(&'static str),
+    /// The overlay is on in a game that just started. It goes away as a notice does.
+    Live(LiveNotice),
     /// The price of an item.
     Price(Box<PricedItem>),
     /// The system does not let the app send keys.
@@ -48,6 +51,8 @@ pub(super) struct Card {
     /// The number of the card in this process.
     number: u64,
     kind: CardKind,
+    /// The process of the game that the live notice is for.
+    live_in: Option<u32>,
     place: CardPlace,
     /// The top edge from the first size of the card, so that a new size does not move the card.
     top: Option<f64>,
@@ -80,12 +85,13 @@ impl Overlay {
     pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
         self.close_card(cx);
         let kind = match content {
-            CardContent::Notice(_) => CardKind::Notice,
+            CardContent::Notice(_) | CardContent::Live(_) => CardKind::Notice,
             CardContent::Price(_) | CardContent::Permission => CardKind::Dialog,
         };
-        let spot = match content {
-            CardContent::Price(_) => CardSpot::Panel,
-            CardContent::Notice(_) | CardContent::Permission => CardSpot::Cursor,
+        let (spot, live_in) = match &content {
+            CardContent::Live(live) => (CardSpot::Bottom, Some(live.process)),
+            CardContent::Price(_) => (CardSpot::Panel, None),
+            CardContent::Notice(_) | CardContent::Permission => (CardSpot::Cursor, None),
         };
         let Some(place) = self.card_place(spot, cx) else {
             return;
@@ -95,6 +101,7 @@ impl Overlay {
         let card = Card {
             number,
             kind,
+            live_in,
             place,
             top: None,
             size: None,
@@ -120,9 +127,11 @@ impl Overlay {
             ..WindowOptions::default()
         };
         let title = card.title();
+        let notice_title = title.clone();
+        let input = self.input.clone();
         let overlay = cx.weak_entity();
         self.card = Some(card);
-        self.input.watch_clicks(true);
+        self.input.watch_clicks(kind == CardKind::Dialog);
         self.follow_keys();
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
@@ -145,6 +154,7 @@ impl Overlay {
                 // The card closed before its window opened.
                 let _ = window.update(cx, |_, window, _| window.remove_window());
             } else if kind == CardKind::Notice {
+                input.pass_mouse(&notice_title);
                 cx.background_executor().timer(NOTICE_TIME).await;
                 let _ = overlay.update(cx, |overlay, cx| {
                     if overlay.open_card_mut(number).is_some() {
@@ -160,11 +170,20 @@ impl Overlay {
     /// an item.
     fn card_place(&self, spot: CardSpot, cx: &Context<Self>) -> Option<CardPlace> {
         self.focused_game()?;
+        let game = self.input.game_window()?;
         let cursor = self.input.cursor()?;
+        // The cursor can be on another display than the game while the game starts.
+        let shown_at = match spot {
+            CardSpot::Bottom => point(
+                game.origin.x + game.size.width / 2.0,
+                game.origin.y + game.size.height / 2.0,
+            ),
+            CardSpot::Cursor | CardSpot::Panel => cursor,
+        };
         Some(CardPlace {
-            game: self.input.game_window()?,
+            game,
             cursor,
-            screen: self.input.screen_at(cursor, cx)?,
+            screen: self.input.screen_at(shown_at, cx)?,
             zoom: zoom::factor(cx).into(),
             spot,
         })
@@ -216,6 +235,10 @@ impl Overlay {
         };
         let left = !game_has_keyboard && !card.has_keyboard;
         if left && card.left {
+            // The user did not see all of the live notice, so the game shows it again.
+            if let Some(process) = card.live_in {
+                self.announced.remove(&process);
+            }
             self.remove_card(cx);
         } else {
             card.left = left;

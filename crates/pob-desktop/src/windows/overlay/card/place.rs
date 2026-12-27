@@ -11,14 +11,19 @@ const CURSOR_DISTANCE: f64 = 24.0;
 /// The smallest distance of a card from the edges of the game window, in pixels with no zoom.
 const EDGE_DISTANCE: f64 = 12.0;
 
-/// What a card is beside.
+/// The part of a game window that is above the live notice.
+const BOTTOM: f64 = 0.8;
+
+/// What a card is at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CardSpot {
-    /// The cursor.
+    /// Beside the cursor.
     Cursor,
-    /// The stash or the inventory when the cursor is in it, else the cursor. The card has the full
-    /// height of the game and does not cover the item under the cursor.
+    /// Beside the stash or the inventory when the cursor is in it, else beside the cursor. The card
+    /// has the full height of the game and does not cover the item under the cursor.
     Panel,
+    /// In the middle, near the bottom of the game window.
+    Bottom,
 }
 
 /// Where the game shows a card.
@@ -44,7 +49,7 @@ impl CardPlace {
     /// The smallest distance from the edges of the game window, in units.
     fn edge(&self) -> f64 {
         match self.spot {
-            CardSpot::Cursor => EDGE_DISTANCE * self.screen.scale,
+            CardSpot::Cursor | CardSpot::Bottom => EDGE_DISTANCE * self.screen.scale,
             CardSpot::Panel => 0.0,
         }
     }
@@ -64,7 +69,7 @@ impl CardPlace {
         match self.spot {
             CardSpot::Panel if x <= origin.x + panel => (origin.x, origin.x + panel, 0.0),
             CardSpot::Panel if x >= right - panel => (right - panel, right, 0.0),
-            CardSpot::Panel | CardSpot::Cursor => {
+            CardSpot::Panel | CardSpot::Cursor | CardSpot::Bottom => {
                 let distance = CURSOR_DISTANCE * self.screen.scale;
                 (x, x, distance)
             }
@@ -89,12 +94,18 @@ impl CardPlace {
         let Bounds { origin, size } = self.game;
         let right = right + distance;
         let has_room = right + card.width <= origin.x + size.width - edge;
-        let x = if has_room {
+        let x = if self.spot == CardSpot::Bottom {
+            origin.x + (size.width - card.width) / 2.0
+        } else if has_room {
             right
         } else {
             left - distance - card.width
         };
-        let y = top.unwrap_or(self.cursor.y - card.height / 2.0);
+        let y = top.unwrap_or(if self.spot == CardSpot::Bottom {
+            size.height.mul_add(BOTTOM, origin.y) - card.height
+        } else {
+            self.cursor.y - card.height / 2.0
+        });
         Bounds {
             origin: point(
                 inside(x, origin.x, size.width, card.width),
@@ -166,6 +177,16 @@ mod tests {
         place.game.size.width = 1100.0;
         place.game.size.height = 400.0;
         assert!((place.bounds(card, None).right() - 776.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn the_live_notice_is_in_the_middle_near_the_bottom() {
+        let mut place = place(300.0, 450.0, 1.0);
+        place.spot = CardSpot::Bottom;
+        assert_eq!(
+            place.bounds(size(px(400.0), px(60.0)), None),
+            Bounds::new(point(620.0, 660.0), size(400.0, 60.0))
+        );
     }
 
     #[test]
