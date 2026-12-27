@@ -310,7 +310,9 @@ flowchart TD
     only. An edit of a filter sends nothing until the user searches again. The search gets one page
     of ten listings, of which the card shows five. The same search uses its listings again for
     three minutes. When the trade site asks the app to wait, the card shows the time, and the
-    search continues after it. A closed card cancels its search.
+    search continues after it. A closed card cancels its search. For currency and other items that
+    stack, the card shows the average price of the exchange in the game and sends no search. An item
+    without a price there gets a search.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
