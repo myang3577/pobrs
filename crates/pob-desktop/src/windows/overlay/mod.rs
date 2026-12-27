@@ -11,6 +11,7 @@ mod clipboard;
 pub mod input;
 mod item;
 mod keys;
+mod price;
 mod stash;
 #[cfg(test)]
 mod tests;
@@ -196,6 +197,7 @@ impl Overlay {
             return;
         }
         match press {
+            KeyPress::CheckPrice => self.read_item(game, Self::check_price, cx),
             KeyPress::OpenWiki => self.read_item(game, Self::open_wiki, cx),
             KeyPress::Chat(text) => self.send_chat(text, cx),
             KeyPress::CloseCard => {}

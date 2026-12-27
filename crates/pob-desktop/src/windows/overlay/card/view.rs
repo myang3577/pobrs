@@ -1,18 +1,26 @@
 //! The window of a card.
 
 use gpui::{
-    App, Context, FocusHandle, IntoElement, KeyDownEvent, ParentElement, Render, Styled,
-    WeakEntity, Window, div, prelude::*,
+    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, ParentElement,
+    Render, Styled, WeakEntity, Window, div, prelude::*,
 };
 use rubigo::Theme;
 
 use super::{CARD_WIDTH, CardContent, messages};
 use crate::windows::overlay::Overlay;
+use crate::windows::overlay::price::{PriceClosed, PricePopup};
+
+/// What the window shows.
+enum Body {
+    Notice(&'static str),
+    Price(Entity<PricePopup>),
+    Permission,
+}
 
 /// The view of a card. It has the size of the card in the window, and nothing around it.
 pub(super) struct CardView {
     number: u64,
-    content: CardContent,
+    body: Body,
     overlay: WeakEntity<Overlay>,
     focus: FocusHandle,
 }
@@ -36,9 +44,19 @@ impl CardView {
             });
         })
         .detach();
+        let body = match content {
+            CardContent::Notice(text) => Body::Notice(text),
+            CardContent::Permission => Body::Permission,
+            CardContent::Price(item) => {
+                let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
+                cx.subscribe(&popup, |view, _, _: &PriceClosed, cx| view.close(cx))
+                    .detach();
+                Body::Price(popup)
+            }
+        };
         Self {
             number,
-            content,
+            body,
             overlay,
             focus,
         }
@@ -65,9 +83,10 @@ impl CardView {
 
 impl Render for CardView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = match self.content {
-            CardContent::NoItem => messages::no_item(cx),
-            CardContent::Permission => messages::permission(cx),
+        let content = match &self.body {
+            Body::Notice(text) => messages::notice(text, cx),
+            Body::Permission => messages::permission(cx),
+            Body::Price(popup) => popup.clone().into_any_element(),
         };
         let theme = Theme::get(cx);
         let view = cx.weak_entity();

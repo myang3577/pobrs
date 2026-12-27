@@ -14,6 +14,7 @@ use gpui::{
 use rubigo::zoom;
 
 use super::Overlay;
+use super::price::PricedItem;
 use place::CardPlace;
 use view::CardView;
 
@@ -24,26 +25,32 @@ const CARD_WIDTH: Pixels = px(400.);
 pub(super) const NOTICE_TIME: Duration = Duration::from_secs(3);
 
 /// What a card shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CardContent {
-    /// The game copied no item. This is a notice: it goes away, and it takes no key of the game.
-    NoItem,
+    /// A short text. It goes away, and it takes no key of the game.
+    Notice(&'static str),
+    /// The price of an item.
+    Price(Box<PricedItem>),
     /// The system does not let the app send keys.
     Permission,
 }
 
-impl CardContent {
-    const fn is_notice(self) -> bool {
-        matches!(self, Self::NoItem)
-    }
+/// How a card behaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardKind {
+    /// It goes away, and it takes no key and no keyboard of the game.
+    Notice,
+    /// The user can use it.
+    Dialog,
 }
 
 /// The open card.
 pub(super) struct Card {
     /// The number of the card in this process.
     number: u64,
-    pub(super) content: CardContent,
+    kind: CardKind,
     place: CardPlace,
+    /// The top edge from the first size of the card, so that a new size does not move the card.
+    top: Option<f64>,
     /// The size of the card in its window, from the first time that the window showed it.
     size: Option<Size<Pixels>>,
     /// The window, after it opened.
@@ -64,7 +71,7 @@ impl Card {
 
     /// Whether `Esc` closes the card while the game has the keyboard.
     pub(super) const fn takes_escape(&self) -> bool {
-        !self.content.is_notice()
+        matches!(self.kind, CardKind::Dialog)
     }
 }
 
@@ -72,15 +79,21 @@ impl Overlay {
     /// Shows `content` in a card beside the cursor. It replaces the open card.
     pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
         self.close_card(cx);
-        let Some(place) = self.card_place(cx) else {
+        let kind = match content {
+            CardContent::Notice(_) => CardKind::Notice,
+            CardContent::Price(_) | CardContent::Permission => CardKind::Dialog,
+        };
+        let beside_panel = matches!(content, CardContent::Price(_));
+        let Some(place) = self.card_place(beside_panel, cx) else {
             return;
         };
         self.cards_opened += 1;
         let number = self.cards_opened;
         let card = Card {
             number,
-            content,
+            kind,
             place,
+            top: None,
             size: None,
             window: None,
             has_keyboard: false,
@@ -89,7 +102,7 @@ impl Overlay {
         };
         // The window has the largest size and shows nothing around the card, until the card has its
         // size.
-        let largest = place.bounds(size(CARD_WIDTH, place.max_height()));
+        let largest = place.bounds(size(CARD_WIDTH, place.max_height()), None);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
             titlebar: None,
@@ -127,7 +140,7 @@ impl Overlay {
             if !kept.unwrap_or(false) {
                 // The card closed before its window opened.
                 let _ = window.update(cx, |_, window, _| window.remove_window());
-            } else if content.is_notice() {
+            } else if kind == CardKind::Notice {
                 cx.background_executor().timer(NOTICE_TIME).await;
                 let _ = overlay.update(cx, |overlay, cx| {
                     if overlay.open_card_mut(number).is_some() {
@@ -141,7 +154,7 @@ impl Overlay {
 
     /// The place of a card. `None` when the game lost the keyboard, for example during the read of
     /// an item.
-    fn card_place(&self, cx: &Context<Self>) -> Option<CardPlace> {
+    fn card_place(&self, beside_panel: bool, cx: &Context<Self>) -> Option<CardPlace> {
         self.focused_game()?;
         let cursor = self.input.cursor()?;
         Some(CardPlace {
@@ -149,6 +162,7 @@ impl Overlay {
             cursor,
             screen: self.input.screen_at(cursor, cx)?,
             zoom: zoom::factor(cx).into(),
+            beside_panel,
         })
     }
 
@@ -183,7 +197,7 @@ impl Overlay {
     pub(super) fn click(&mut self, at: Point<f64>, cx: &mut Context<Self>) {
         let outside = self.card.as_ref().is_some_and(|card| {
             card.size
-                .is_some_and(|size| !card.place.bounds(size).contains(&at))
+                .is_some_and(|size| !card.place.bounds(size, card.top).contains(&at))
         });
         if outside {
             self.remove_card(cx);
@@ -215,7 +229,8 @@ impl Overlay {
         }
         card.size = Some(size);
         let title = card.title();
-        let bounds = card.place.bounds(size);
+        let bounds = card.place.bounds(size, card.top);
+        card.top.get_or_insert(bounds.origin.y);
         // The window reports its new size to the app at once, so the app cannot be busy.
         cx.spawn(async move |_, _| input.move_window(&title, bounds))
             .detach();
@@ -229,7 +244,8 @@ impl Overlay {
         let Some(card) = self.open_card_mut(number) else {
             return;
         };
-        let waits = card.entered || card.content.is_notice() || cursor == Some(card.place.cursor);
+        let waits =
+            card.entered || card.kind == CardKind::Notice || cursor == Some(card.place.cursor);
         if let Some(window) = card.window.filter(|_| !waits) {
             card.entered = true;
             let title = card.title();

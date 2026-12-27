@@ -54,7 +54,7 @@ impl Overlay {
     pub(super) fn open_wiki(&mut self, game: Game, item: Option<GameItem>, cx: &mut Context<Self>) {
         match item {
             Some(item) => cx.open_url(&wiki_url(game, item.wiki_page())),
-            None => self.open_card(CardContent::NoItem, cx),
+            None => self.open_card(CardContent::Notice("No item under the cursor"), cx),
         }
     }
 }

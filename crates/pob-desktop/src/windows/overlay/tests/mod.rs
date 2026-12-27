@@ -1,6 +1,7 @@
 //! Tests for the keys of the overlay with a recording input, so no test sends a key.
 
 mod card;
+mod price;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -252,10 +253,12 @@ fn the_keys_are_global_only_while_their_game_has_the_keyboard(cx: &mut TestAppCo
     overlay.focus(Some(Game::Poe1), cx);
     assert_eq!(
         overlay.keys(),
-        ["Alt+W", "F4", "F5", "F7", "F8", "F9", "F10", "F11"]
+        [
+            "Ctrl+D", "Alt+W", "F4", "F5", "F7", "F8", "F9", "F10", "F11"
+        ]
     );
     overlay.focus(Some(Game::Poe2), cx);
-    assert_eq!(overlay.keys(), ["Alt+W", "F5", "F7", "F8", "F9"]);
+    assert_eq!(overlay.keys(), ["Ctrl+D", "Alt+W", "F5", "F7", "F8", "F9"]);
     overlay.focus(None, cx);
     assert_eq!(overlay.keys(), [""; 0]);
 }
@@ -340,7 +343,7 @@ fn a_change_of_the_settings_applies_at_once(cx: &mut TestAppContext) {
     assert!(settings.set_chat_keys(thanks.into_iter().collect()).is_ok());
     assert!(overlay.sessions.set_overlay(settings.clone()).is_ok());
     wait(FOCUS_INTERVAL, cx);
-    assert_eq!(overlay.keys(), ["Alt+W", "Ctrl+1"]);
+    assert_eq!(overlay.keys(), ["Ctrl+D", "Alt+W", "Ctrl+1"]);
     overlay.press("Ctrl+1", cx);
     let strokes = vec![
         Stroke::Enter,
