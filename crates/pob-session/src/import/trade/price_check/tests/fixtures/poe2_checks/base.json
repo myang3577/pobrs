@@ -1,7 +1,6 @@
 {
   "filters": ["[x] Item level | min 81"],
   "item": "Divine Crown (Divine Crown), Base, Normal",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -29,5 +28,6 @@
     },
     "type": "Divine Crown"
   },
+  "unidentified": false,
   "unknown": []
 }

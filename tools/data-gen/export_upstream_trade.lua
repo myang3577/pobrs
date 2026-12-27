@@ -141,6 +141,8 @@ local json = obj({
 	{ "upstream_commit", str("upstream") },
 	{ "query_mods", query_mods() },
 	{ "pseudo_stats", pseudo_stats() },
+	{ "stats", "[]" },
+	{ "wordings", "[]" },
 	{ "currency_names", "{}" },
 })
 local file = assert(io.open(out_path, "w"))

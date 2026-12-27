@@ -183,7 +183,7 @@ impl Overlay {
         }
     }
 
-    fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
+    pub(super) fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
         let card = self.card.take()?;
         self.input.watch_clicks(false);
         self.follow_keys();
@@ -256,8 +256,9 @@ impl Overlay {
     }
 
     /// Makes the system ask the user to let the app send keys, and opens the page for it.
-    fn ask_for_permission(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn ask_for_permission(&mut self, cx: &mut Context<Self>) {
         self.remove_card(cx);
+        self.remove_page(cx);
         self.input.ask_to_send_keys();
         cx.open_url(messages::PERMISSION_PAGE);
     }

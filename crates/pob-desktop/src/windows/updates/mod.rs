@@ -135,7 +135,8 @@ pub fn set_automatic(enabled: bool, cx: &mut App) {
         return;
     };
     if let Err(err) = state.sessions.set_auto_update(enabled) {
-        notices::show_setting_failure(&err.to_string(), cx);
+        let message = err.to_string();
+        with_window(move |cx| notices::show_setting_failure(&message, cx), cx);
     }
     // The windows and the menus show the setting.
     if cx.has_global::<AppUpdates>() {
@@ -172,12 +173,16 @@ pub(super) fn check_automatically(cx: &mut App) {
     }
 }
 
-/// Downloads the newer release that a check found. Ignored unless a release is `Available`.
+/// Downloads the newer release that a check found. Ignored unless a release is `Available`. A
+/// window shows the result.
 pub fn download(cx: &mut App) {
     if !matches!(status(cx), Some(UpdateStatus::Available { .. })) {
         return;
     }
-    run_step(true, |updater| Some(updater.download()), cx);
+    with_window(
+        |cx| run_step(true, |updater| Some(updater.download()), cx),
+        cx,
+    );
 }
 
 /// Quits through the unsaved-changes prompts of every window, then installs the downloaded
@@ -253,22 +258,29 @@ fn run_step(
             cleanup.await;
         }
         let status = cx.background_spawn(async move { step(&runner) }).await;
-        cx.update(|cx| finish_step(status.as_ref(), user_initiated, cx));
+        cx.update(|cx| finish_step(status, user_initiated, cx));
     })
     .detach();
 }
 
-fn finish_step(status: Option<&UpdateStatus>, user_initiated: bool, cx: &mut App) {
+fn finish_step(status: Option<UpdateStatus>, user_initiated: bool, cx: &mut App) {
     cx.update_global(|updates: &mut AppUpdates, _| {
         updates.progress = None;
-        if let Some(status) = status {
+        if let Some(status) = &status {
             updates.checked |= matches!(status, UpdateStatus::Idle);
         }
         updates.status = updates.updater.status();
     });
     super::menus::refresh(cx);
-    if let Some(status) = status {
-        notices::show_result(status, user_initiated, cx);
+    let Some(status) = status else {
+        return;
+    };
+    let show = move |cx: &mut App| notices::show_result(&status, user_initiated, cx);
+    if user_initiated {
+        // The user can close the last window while the step runs.
+        with_window(show, cx);
+    } else {
+        show(cx);
     }
 }
 
