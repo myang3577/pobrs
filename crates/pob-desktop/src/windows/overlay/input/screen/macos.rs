@@ -13,7 +13,8 @@ use core_graphics::window::{
     kCGWindowListExcludeDesktopElements, kCGWindowListOptionOnScreenOnly,
 };
 use gpui::{App, Bounds, DisplayId, Point, point, size};
-use objc2_app_kit::{NSApplication, NSWorkspace};
+use objc2::rc::Retained;
+use objc2_app_kit::{NSApplication, NSWindow, NSWorkspace};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 
 use super::Screen;
@@ -40,19 +41,26 @@ pub(in crate::windows::overlay::input) fn screen_at(at: Point<f64>, _: &App) -> 
 
 /// Moves the window of the app with the title `title` to `to`.
 pub(in crate::windows::overlay::input) fn move_window(title: &str, to: Bounds<f64>) {
-    let Some(thread) = MainThreadMarker::new() else {
-        return;
-    };
-    let windows = NSApplication::sharedApplication(thread).windows();
-    let window = windows
-        .into_iter()
-        .find(|window| window.title().to_string() == title);
-    if let Some(window) = window {
+    if let Some(window) = own_window(title) {
         // AppKit counts from the bottom left of the main display to the bottom left of a window.
         let bottom = CGDisplay::main().bounds().size.height - to.bottom();
         let size = NSSize::new(to.size.width, to.size.height);
         window.setFrame_display(NSRect::new(NSPoint::new(to.left(), bottom), size), true);
     }
+}
+
+/// Lets the mouse through the window of the app with the title `title`.
+pub(in crate::windows::overlay::input) fn pass_mouse(title: &str) {
+    if let Some(window) = own_window(title) {
+        window.setIgnoresMouseEvents(true);
+    }
+}
+
+fn own_window(title: &str) -> Option<Retained<NSWindow>> {
+    let windows = NSApplication::sharedApplication(MainThreadMarker::new()?).windows();
+    windows
+        .into_iter()
+        .find(|window| window.title().to_string() == title)
 }
 
 /// The place on the screen of the largest window of the app that has the keyboard, in points from

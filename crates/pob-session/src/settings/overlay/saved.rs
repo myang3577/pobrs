@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use super::{ChatGames, ChatKey, ChatText, OverlayKey, OverlaySettings};
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct SavedOverlay {
     enabled: bool,
@@ -23,20 +23,6 @@ struct SavedChatKey {
     key: String,
     text: String,
     game: ChatGames,
-}
-
-impl Default for SavedOverlay {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            poe1_league: None,
-            poe2_league: None,
-            check_price_key: None,
-            open_wiki_key: None,
-            open_settings_key: None,
-            chat_keys: None,
-        }
-    }
 }
 
 impl SavedChatKey {

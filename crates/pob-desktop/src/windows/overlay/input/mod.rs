@@ -1,9 +1,12 @@
 //! The system calls of the overlay: which game has the keyboard, the global keys, the mouse, the
 //! places on the screen, and the keys that the overlay sends to the game.
 
+mod key_code;
 mod mouse;
 mod native;
 mod screen;
+
+use std::time::Duration;
 
 use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point};
 use pob_core::Game;
@@ -52,10 +55,22 @@ pub enum Stroke {
     NextTab,
 }
 
+/// The times in which the system repeats a key that the user holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyRepeat {
+    /// The time from the press to the first repeat.
+    pub delay: Duration,
+    /// The longest time between two later repeats.
+    pub interval: Duration,
+}
+
 /// The system calls of the overlay.
 pub trait GameInput {
     /// The game whose window has the keyboard.
     fn focused_game(&self) -> Option<Game>;
+
+    /// The process of the app that has the keyboard. A game that starts again has a new process.
+    fn focused_process(&self) -> Option<u32>;
 
     /// Makes `key` a global key. Returns `false` if the system refuses it, for example because
     /// another app has it.
@@ -63,6 +78,13 @@ pub trait GameInput {
 
     /// Gives `key` back to the other apps.
     fn unregister(&self, key: OverlayKey);
+
+    /// Releases `key`, but not its modifiers. The system can hide the press of a global key from
+    /// the game, but not the state of the key: the character would walk until the user releases it.
+    fn release(&self, key: OverlayKey);
+
+    /// How the system repeats a key that the user holds.
+    fn key_repeat(&self) -> KeyRepeat;
 
     /// Whether the system lets the app send keys.
     fn may_send_keys(&self) -> bool;
@@ -93,6 +115,10 @@ pub trait GameInput {
 
     /// The display that shows `at`.
     fn screen_at(&self, at: Point<f64>, cx: &App) -> Option<Screen>;
+
+    /// Lets the mouse through the window of the overlay with the title `title`, so that it takes no
+    /// click from the game. Do not call this during an update of the app.
+    fn pass_mouse(&self, title: &str);
 
     /// Moves the window of the overlay with the title `title` to `to`, in units of the [`Screen`].
     /// The window can report its new size at once, so do not call this during an update of the app.

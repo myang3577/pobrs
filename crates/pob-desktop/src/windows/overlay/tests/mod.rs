@@ -1,6 +1,8 @@
 //! Tests for the keys of the overlay with a recording input, so no test sends a key.
 
 mod card;
+mod held;
+mod live;
 mod price;
 
 use std::cell::{Cell, RefCell};
@@ -23,7 +25,7 @@ use pob_trade::SystemClock;
 
 use super::chat::PASTE_TIME;
 use super::clipboard::RESTORE_INTERVAL;
-use super::input::{GameInput, InputEvent, Screen, Stroke, WheelTurn};
+use super::input::{GameInput, InputEvent, KeyRepeat, Screen, Stroke, WheelTurn};
 use super::item::{COPY_INTERVAL, COPY_LOOKS};
 use super::{FOCUS_INTERVAL, start_with};
 
@@ -36,6 +38,12 @@ pub(in crate::windows::overlay) const GAME_LEFT: f64 = 2000.0;
 /// An input that records what the overlay does.
 pub(in crate::windows::overlay) struct RecordingInput {
     game: Cell<Option<Game>>,
+    /// The process of the game. Without one, the overlay does not tell that it is on.
+    process: Cell<Option<u32>>,
+    /// The keys that the overlay released since the last look.
+    released: RefCell<Vec<OverlayKey>>,
+    /// The titles of the windows that let the mouse through.
+    mouse_passes: RefCell<Vec<String>>,
     pub(in crate::windows::overlay) permitted: Cell<bool>,
     pub(in crate::windows::overlay) asked: Cell<u32>,
     cursor: Cell<Point<f64>>,
@@ -59,6 +67,26 @@ pub(in crate::windows::overlay) struct RecordingInput {
 impl GameInput for RecordingInput {
     fn focused_game(&self) -> Option<Game> {
         self.game.get()
+    }
+
+    fn focused_process(&self) -> Option<u32> {
+        self.process.get()
+    }
+
+    fn release(&self, key: OverlayKey) {
+        self.released.borrow_mut().push(key);
+    }
+
+    fn key_repeat(&self) -> KeyRepeat {
+        // No other test waits so long between two presses of a key.
+        KeyRepeat {
+            delay: held::DELAY,
+            interval: held::INTERVAL,
+        }
+    }
+
+    fn pass_mouse(&self, title: &str) {
+        self.mouse_passes.borrow_mut().push(title.to_owned());
     }
 
     fn register(&self, key: OverlayKey) -> bool {
@@ -181,7 +209,14 @@ impl PoeNinjaSource for TestNinja {
     }
 }
 
-/// A running overlay with the default settings in a new user folder.
+/// Turns the overlay of `sessions` on, as the user does.
+pub(in crate::windows::overlay) fn turn_on(sessions: &Sessions) {
+    let mut settings = sessions.overlay();
+    settings.set_enabled(true);
+    assert!(sessions.set_overlay(settings).is_ok());
+}
+
+/// A running overlay with the default keys in a new user folder.
 pub(in crate::windows::overlay) struct TestOverlay {
     pub(in crate::windows::overlay) dir: DesktopFixture,
     pub(in crate::windows::overlay) sessions: Sessions,
@@ -194,8 +229,12 @@ impl TestOverlay {
         assert!(cx.update(rubigo::init).is_ok());
         let dir = DesktopFixture::new(label).unwrap_or_else(|_| unreachable!("the user folder"));
         let sessions = Sessions::new(dir.root(), AssetStore::default());
+        turn_on(&sessions);
         let input = Rc::new(RecordingInput {
             game: Cell::new(None),
+            process: Cell::default(),
+            released: RefCell::default(),
+            mouse_passes: RefCell::default(),
             permitted: Cell::new(true),
             asked: Cell::default(),
             cursor: Cell::new(point(GAME_LEFT + 300.0, 450.0)),
