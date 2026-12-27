@@ -104,7 +104,7 @@ fn shown_build(
 fn assert_build_shows(app: &Entity<DesktopApp>, visual: &VisualTestContext) {
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
+        Some(ToolId::Builds)
     );
     assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
 }

@@ -44,7 +44,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.close_node_popups(cx);
-        self.active_tool = ToolId::Builds;
+        self.active_tool = Some(ToolId::Builds);
         // An open home keeps its folder, search, form, and clipboard.
         if let Some((home, _)) = &self.builds_home {
             let focus = home.focus_handle(cx);

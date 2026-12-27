@@ -101,7 +101,8 @@ Each PR title is `feat(<scope>): [<Tool> k/N] <lowercase description>`. Link the
 3. Rail: add a `Page` variant and its place in `Page::BUILD_GROUPS`
    (`crates/pob-desktop/src/app/rail/page.rs`); the page keys, the View menu, and the quick
    switcher follow it. A page of the open build is a `TabId` (`tabs/mod.rs`) and needs no more. A
-   tool with its own document also needs a `ToolId` variant (`app/rail/mod.rs`) and its state and
+   page without a document, such as Overlay, has a row of its own in `app/rail/pages.rs`. A tool
+   with its own document also needs a `ToolId` variant (`app/rail/mod.rs`) and its state and
    switch code in `crates/pob-desktop/src/app/tools/`.
 4. Home: implement `DocumentHome` (`crates/pob-desktop/src/home/document_home/`) on the shared
    `widgets::document_list`, as `crates/pob-desktop/src/home/atlas/` does.

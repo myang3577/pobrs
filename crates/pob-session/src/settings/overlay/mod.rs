@@ -160,6 +160,26 @@ impl OverlaySettings {
         self.chat_keys.clone().unwrap_or_else(chat::default_keys)
     }
 
+    /// Fails if an action or a chat key uses `key` in one of `games`. The chat key at the position
+    /// `except`, which gets the key, does not count.
+    ///
+    /// # Errors
+    ///
+    /// Returns what has the key.
+    pub fn check_chat_key(
+        &self,
+        key: OverlayKey,
+        games: ChatGames,
+        except: Option<usize>,
+    ) -> Result<(), KeyInUse> {
+        self.check_actions(key, None)?;
+        let mut others = self.chat_keys();
+        if let Some(position) = except.filter(|position| *position < others.len()) {
+            others.remove(position);
+        }
+        check_chat_keys(&others, key, games)
+    }
+
     /// Changes the chat keys.
     ///
     /// # Errors

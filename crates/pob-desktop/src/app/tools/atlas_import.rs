@@ -33,7 +33,7 @@ impl DesktopApp {
         let game = match prepared {
             Ok(tree) => tree.game,
             Err(err) => {
-                if self.active_tool != ToolId::Atlas || !self.atlas.is_home_open() {
+                if self.active_tool != Some(ToolId::Atlas) || !self.atlas.is_home_open() {
                     self.open_atlas_home(None, window, cx);
                 }
                 if let Some(home) = self.atlas_home() {

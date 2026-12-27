@@ -13,6 +13,10 @@ pub(crate) mod native_tabs;
 pub mod overlay;
 pub(crate) mod prompts;
 pub(crate) mod quit;
+/// One open window of the app, for the tests of the windows.
+#[cfg(test)]
+#[path = "../../tests/desktop/support/windows.rs"]
+mod test_window;
 mod tree_art;
 pub mod updates;
 pub mod welcome;
@@ -24,6 +28,7 @@ pub(crate) use quit::QuitAnswer;
 pub use quit::is_quitting;
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
@@ -48,6 +53,9 @@ use crate::session::{GameDataLoad, ImportRequest, SessionController, StartupBuil
 const WINDOW_WIDTH: f32 = 1440.0;
 const WINDOW_HEIGHT: f32 = 900.0;
 
+/// Work that shows its result in a window of the app.
+type WindowWork = Box<dyn FnOnce(&mut App)>;
+
 /// The sessions of the process, the load of their game data, the session of each window, and the
 /// location file of the user folder.
 struct WindowSessions {
@@ -55,6 +63,17 @@ struct WindowSessions {
     game_data: GameDataLoad,
     windows: FxHashMap<WindowId, SessionId>,
     location: LocationFile,
+    /// Each window that is about to open has a clone, because GPUI opens it later.
+    opening: Rc<()>,
+    /// The work that waits for a window.
+    waiting: Vec<WindowWork>,
+}
+
+impl WindowSessions {
+    /// Whether a window of a session is open or about to open.
+    fn has_window(&self) -> bool {
+        !self.windows.is_empty() || Rc::strong_count(&self.opening) > 1
+    }
 }
 
 impl Global for WindowSessions {}
@@ -71,8 +90,8 @@ pub struct Sites {
 /// Sets up the windows of `sessions`, whose game data loads from `data_dir` when the first window
 /// opens. `location` records a change of the user folder, and `sites` gets the data of the trade
 /// site and poe.ninja. It registers the [`NewWindow`] and [`crate::actions::Quit`] actions, quits
-/// the app when the last window of a session closes, and shows the changes of agents in the
-/// windows.
+/// the app when the last window of a session closes, except while the app has its icon in the tray,
+/// and shows the changes of agents in the windows.
 pub fn init(
     sessions: Sessions,
     data_dir: Result<PathBuf, SessionError>,
@@ -94,6 +113,8 @@ pub fn init(
         game_data,
         windows: FxHashMap::default(),
         location,
+        opening: Rc::default(),
+        waiting: Vec::new(),
     });
     zoom::start(cx);
     // The active window is busy until the dispatch of the action ends.
@@ -106,11 +127,29 @@ pub fn init(
             return;
         };
         let _ = state.sessions.close(&id);
-        if state.windows.is_empty() {
+        if state.windows.is_empty() && !runs_without_window(cx) {
             quit::commit(cx);
         }
     })
     .detach();
+}
+
+/// The sessions of the process.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) fn sessions(cx: &App) -> Sessions {
+    cx.global::<WindowSessions>().sessions.clone()
+}
+
+/// Whether the app runs on when no window is open.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn runs_without_window(cx: &mut App) -> bool {
+    overlay::tray::has_icon(cx)
+}
+
+/// Whether the app runs on when no window is open.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const fn runs_without_window(_: &App) -> bool {
+    false
 }
 
 /// Opens a window with a new session, whose build is a clean build of `game` or the `startup`
@@ -131,10 +170,17 @@ fn open_window_with(
     initial_import: Option<ImportRequest>,
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
+    let opening = Rc::clone(&cx.global::<WindowSessions>().opening);
     cx.open_window(window_options(cx), move |window, cx| {
         let state = cx.global_mut::<WindowSessions>();
         let (id, session) = state.sessions.open(SessionKind::Window, game);
         state.windows.insert(window.window_handle().window_id(), id);
+        drop(opening);
+        for work in std::mem::take(&mut state.waiting) {
+            // The window can show the result when it is open.
+            cx.defer(work);
+        }
+        let state = cx.global::<WindowSessions>();
         let sessions = state.sessions.clone();
         let game_data = state.game_data.clone();
         let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
@@ -158,6 +204,61 @@ fn open_window_with(
             app
         })
     })
+}
+
+/// Opens a window when none is open, with the last saved build as the first window of a launch. It
+/// does nothing before [`init`], while the welcome window asks for the user folder.
+pub fn ensure_window(cx: &mut App) {
+    if cx
+        .try_global::<WindowSessions>()
+        .is_some_and(|state| !state.has_window())
+        && !is_quitting(cx)
+    {
+        open_window(Game::Poe1, StartupBuild::LastBuild, cx).detach_and_log_err(cx);
+    }
+}
+
+/// Brings the app and the window that the user used last to the front. It opens a window when none
+/// is open. Windows can open that window behind other apps, so it also comes to the front.
+fn show_window(cx: &mut App) {
+    cx.activate(true);
+    with_window(
+        |cx| {
+            if let Some(window) = last_used_window(cx) {
+                let _ = window.update(cx, |_, window, _| window.activate_window());
+            }
+        },
+        cx,
+    );
+}
+
+/// The window that the user used last, or another one when that window is closed.
+fn last_used_window(cx: &App) -> Option<WindowHandle<DesktopApp>> {
+    let state = cx.try_global::<WindowSessions>()?;
+    let focused = state.sessions.focused_window();
+    let windows = || {
+        cx.windows()
+            .into_iter()
+            .filter_map(|window| window.downcast::<DesktopApp>())
+    };
+    windows()
+        .find(|window| state.windows.get(&window.window_id()) == focused.as_ref())
+        .or_else(|| windows().next())
+}
+
+/// Runs `work` when a window is open to show its result. It opens a window when none is open. It
+/// does nothing before [`init`].
+fn with_window(work: impl FnOnce(&mut App) + 'static, cx: &mut App) {
+    if !cx.has_global::<WindowSessions>() {
+        return;
+    }
+    let state = cx.global_mut::<WindowSessions>();
+    if state.windows.is_empty() {
+        state.waiting.push(Box::new(work));
+        ensure_window(cx);
+    } else {
+        work(cx);
+    }
 }
 
 /// The window that shows a toast of the app: the active window, or else the first window.
@@ -241,12 +342,17 @@ pub(crate) fn open_imported_build(request: ImportRequest, cx: &mut App) {
         Some(request),
         cx,
     );
+    activate_when_open(opening, cx);
+}
+
+/// Brings the window of `opening` to the front when it is open.
+fn activate_when_open(opening: Task<gpui::Result<WindowHandle<DesktopApp>>>, cx: &App) {
     cx.spawn(async move |cx| {
-        if let Ok(window) = opening.await {
-            let _ = window.update(cx, |_, window, _| window.activate_window());
-        }
+        opening
+            .await?
+            .update(cx, |_, window, _| window.activate_window())
     })
-    .detach();
+    .detach_and_log_err(cx);
 }
 
 /// Opens a new window (or native tab on macOS) on the saved build `path`, and activates it.
@@ -293,20 +399,31 @@ fn stop_launches(cx: &App) {
     }
 }
 
-/// Serves a later launch of pobrs. Without `links`, it opens a new window. Otherwise the active
-/// window opens the build of the newest link, as for a link that the operating system opens.
+/// Serves a later launch of pobrs. Without `links`, it opens a window in front. Otherwise a window
+/// opens the build of the newest link, as for a link that the operating system opens.
 fn open_launch(links: Vec<String>, cx: &mut App) {
     if links.is_empty() {
-        open_new_window(cx);
+        if cx.global::<WindowSessions>().has_window() {
+            let game = active_window_game(cx);
+            activate_when_open(open_window(game, StartupBuild::New, cx), cx);
+        } else {
+            show_window(cx);
+        }
         return;
     }
     cx.global::<OpenedLinkQueue>().links.push(links);
-    OpenedLinkQueue::notify(cx);
     cx.activate(true);
-    // A window takes the links when it is active.
-    if cx.active_window().is_none()
-        && let Some(window) = cx.windows().into_iter().next()
-    {
-        let _ = window.update(cx, |_, window, _| window.activate_window());
+    open_links(cx);
+}
+
+/// Opens the build of the newest link of the [`OpenedLinkQueue`] in the active window. When no
+/// window is active, it shows one, because a window takes the links when it is active.
+pub fn open_links(cx: &mut App) {
+    OpenedLinkQueue::notify(cx);
+    let has_active_window = cx
+        .active_window()
+        .is_some_and(|window| window.downcast::<DesktopApp>().is_some());
+    if !has_active_window {
+        show_window(cx);
     }
 }

@@ -295,8 +295,10 @@ impl Render for HeaderView {
                         .min_w(px(120.)),
                 )
                 .child(Self::render_history(atlas.commands, cx)),
-            (HeaderSubject::Build, None) => bar.child(render_heading(ToolId::Builds, theme)),
-            (HeaderSubject::Library(tool), _) => bar.child(render_heading(*tool, theme)),
+            (HeaderSubject::Build, None) => {
+                bar.child(render_heading(ToolId::Builds.home_label(), theme))
+            }
+            (HeaderSubject::Heading(name), _) => bar.child(render_heading(name, theme)),
         };
         bar.child(div().flex_1())
             .when(missing_data, |bar| bar.child(Self::render_missing_data(cx)))
@@ -307,18 +309,18 @@ impl Render for HeaderView {
                     bar.child(self.render_build_side(build, window, cx))
                 }
                 (HeaderSubject::Atlas(atlas), _) => bar.child(Self::render_atlas_side(atlas, cx)),
-                (HeaderSubject::Library(_) | HeaderSubject::Build, _) => bar,
+                (HeaderSubject::Heading(_) | HeaderSubject::Build, _) => bar,
             })
     }
 }
 
-/// The name of the library of `tool`.
-fn render_heading(tool: ToolId, theme: &Theme) -> Div {
+/// The name of a page without a document.
+fn render_heading(name: &'static str, theme: &Theme) -> Div {
     div()
         .font_family(theme.text.heading_family.clone())
         .font_weight(FontWeight::SEMIBOLD)
         .text_size(theme.text.heading)
-        .child(tool.home_label())
+        .child(name)
 }
 
 /// The name of a document over a line of details. A gold dot marks unsaved changes.

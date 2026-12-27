@@ -210,7 +210,8 @@ flowchart TD
   `pob-session`, and `pob-tree-model`: window shell, rail, header, stats list, pages, modals, keyboard
   actions, and visual assets. One process shows many windows:
   - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
-    session, and closing the last window quits the app.
+    session. Closing the last window quits the app, except while its icon is in the tray (see
+    below).
   - Each window keeps one open build and one atlas tree per game. A game switch asks nothing: it
     keeps the documents of the game that it leaves and shows the documents of the other game as
     they were. The first switch to a game starts a new build and a new atlas tree. Each game also
@@ -221,7 +222,8 @@ flowchart TD
     switches to that game. The unsaved-changes prompt then covers only the build that it replaces.
     An atlas tree does the same. When the open fails, nothing changes.
   - New Window (Cmd+N on macOS, Ctrl+N on Windows) opens a new build of the game of the active
-    window. Only the first window opens the last saved build again.
+    window. Only a window that opens while no other is open, such as the first window of a
+    launch, opens the last saved build again.
   - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
     launches follow the macOS preference "Prefer tabs when opening documents". GPUI hides the
     native tab bar, so each window draws a tab bar above its header from GPUI's
@@ -235,21 +237,23 @@ flowchart TD
     of the rail (see below).
   - Each window has a navigation rail on its far left (`app/rail`, 172 px). At its top is the
     switch between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are
-    the two tools, Build and Atlas. The open Build tool shows its pages (`Page`): All builds, then
-    Tree, Gear, Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the
-    update button, Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
+    the two tools, Build and Atlas, and the Overlay page, which Linux does not have
+    (`Page::OVERLAY`). The open Build tool shows its pages (`Page`): All builds, then Tree, Gear,
+    Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the update button,
+    Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
     icons, 54 px wide, with the names in tooltips. The settings of the user folder keep this state,
     and all windows share it (`app/rail/expanded.rs`). `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open
-    the pages of the build in rail order, then Atlas.
+    the pages of the build in rail order, then Atlas. The Overlay page has no key.
   - Build and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
-    switch shows them as they were and asks nothing. The Builds page is the library of builds; the
-    other pages show the open build. A click on the open Atlas tool goes to the Atlas home page
-    and back. The rail does nothing while a modal is open. A dot on Build, Atlas, or the game means
-    unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
-    click on Build or Atlas opens its context menu: new document, home page, the three most
-    recently saved documents, and Open in new window.
+    switch shows them as they were and asks nothing. The Overlay page belongs to no tool
+    (`DesktopApp::active_tool` is `None`), so the commands of a document do nothing there. The
+    Builds page is the library of builds; the other pages show the open build. A click on the open
+    Atlas tool goes to the Atlas home page and back. The rail does nothing while a modal is open. A
+    dot on Build, Atlas, or the game means unsaved changes (`DesktopApp::has_unsaved_work_in`, as
+    the close and quit prompts). A right click on Build or Atlas opens its context menu: new
+    document, home page, the three most recently saved documents, and Open in new window.
   - An opened build shows the Tree page. An import without game data shows the Builds page. A build
     that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, level, and
@@ -282,8 +286,44 @@ flowchart TD
     pastes its text in the chat line and then restores the clipboard, of which GPUI keeps the text
     and the images but not copied files. It cannot see an open chat line: when the user has typed a
     text there, the first `Enter` sends that text. A key for an item sends `Ctrl+C`,
-    reads the text that the game copies (`GameItem`), and restores the clipboard.
-    macOS asks for the Accessibility permission at the first key press in the game.
+    reads the text that the game copies (`GameItem`), and restores the clipboard. `Ctrl` and the
+    mouse wheel change the stash tab: each step sends one arrow key while the cursor is in the game
+    window and not on the stash, where the game does this itself (`stash.rs`). The overlay listens
+    to the mouse on a thread of its own (`input/mouse/`), and only while a game or a card has the
+    keyboard. A card (`card/`) is a window over the game with the size of its content, beside the
+    cursor. The game keeps the keyboard until the mouse moves into the card or clicks it. `Esc` or
+    a click outside closes the card, and the game gets the keyboard back. While the card has the
+    keyboard, the overlay sends no key, although macOS still names the game as the active app.
+    On macOS, the first key press in the game shows a card that asks for the Accessibility
+    permission.
+  - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
+    and a window over the game (`page_window/`) show. A change applies at once: each view and the
+    overlay read the settings five times a second. A click on a key button records the next key
+    (`record.rs`). The recording takes the key before the bindings of the app do, and it registers
+    the key for a moment to see if the system refuses it. A row that is not complete or not valid
+    stays on the page and is not saved. The league lists come from `TradeSite`, and only after a
+    page opens. The settings have no league while the user keeps the current one, so the choice
+    follows the next league.
+  - `Shift+Space` in the game opens the window of the page, which covers the game and takes the
+    keyboard. The same key, `Esc`, the close button, or a click beside the page closes it, and the
+    game gets the keyboard back. The keys of the overlay are not registered while the page has the
+    keyboard, so the page handles its own key.
+  - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
+    (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
+    the sessions of agents without a window continue. The icon follows the overlay setting, and the
+    quit rule follows the icon: without the icon, for example because the system refuses it, the
+    last window quits the app. When the overlay goes off and no window is open, a window opens, so
+    the user can always reach the app. pobrs tries to show a refused icon again while the overlay
+    is on. When Explorer restarts, the `tray-icon` crate adds the icon again. `TrayIcon` has the
+    system calls, and the crate is only in the macOS and Windows builds. GPUI would quit on Windows
+    with the last window, so `main` sets `QuitMode::Explicit` there.
+    - Open pobrs shows the window that the user used last, or opens one. With automatic updates on,
+      it also checks for an update. Overlay turns the overlay off, which removes the icon. Quit
+      pobrs asks the windows as each quit does.
+    - A later launch, a build link, and a click on the Dock icon also open a window when none is
+      open. A crash and an automatic update check do not. Their result shows in the next window,
+      for an update after a check by Open pobrs. The update actions of the user open a window for
+      their result (`windows::with_window`).
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
@@ -412,7 +452,7 @@ flowchart TD
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
     owner can read that file. A later launch sends its links and the token to that port and exits.
-    Without links, the first process opens a new window.
+    Without links, the first process opens a window.
   - The first process reads each request on its own thread, at most four at a time, and each
     request must arrive in 2 seconds. It answers `ok` when the app took the links, and an error
     after the quit started.
@@ -1008,9 +1048,10 @@ the `pob` and `pob2` URL schemes.
   build the packages for the current platform into `target/release/bundle`.
 - **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
   continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
-  canvas, and a light macOS variant that the packages do not use. On macOS, `task icons` renders
-  `icon.png`, `icon.icns`, and `icon.ico` from them with `resvg` and `iconutil`. At 16 and 24 px the
-  ring gets a thicker stroke so that it stays visible.
+  canvas, a menu bar layout without the plate and the colors, and a light macOS variant that the
+  packages do not use. On macOS, `task icons` renders `icon.png`, `icon.icns`, `icon.ico`, and
+  `tray-macos.png` from them with `resvg` and `iconutil`. At 16 and 24 px the ring gets a thicker
+  stroke so that it stays visible. The Windows tray shows `icon.ico` from the executable.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory
   (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Builds page

@@ -324,7 +324,7 @@ fn active_click_on_atlas_opens_its_home_and_returns_to_the_tree(cx: &mut TestApp
     click(visual, "rail-item-atlas");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     assert!(!app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
     save_atlas_as(&app, visual, "Boss Rush");
@@ -408,7 +408,7 @@ fn atlas_rail_menu_starts_new_trees_and_opens_recent_ones(cx: &mut TestAppContex
     settle(visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     assert_eq!(snapshot(&app, visual).saved_name, None);
     save_atlas_as(&app, visual, "Ritual");
