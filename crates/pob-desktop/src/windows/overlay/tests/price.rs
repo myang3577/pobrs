@@ -136,7 +136,7 @@ pub(super) fn check_price_of(
     (overlay, site, popup)
 }
 
-fn check_price_on(
+pub(super) fn check_price_on(
     site: TestSite,
     item: &str,
     overlay: &TestOverlay,
