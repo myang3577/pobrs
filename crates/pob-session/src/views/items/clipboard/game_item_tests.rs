@@ -1,0 +1,146 @@
+//! Tests with item texts of both games.
+
+use pob_core::Game;
+
+use super::game_item::{GameItem, GameItemRarity, is_game_item_text};
+use crate::tests::{test_data_internal, test_data_with_bases};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn read(text: &str) -> Result<GameItem, &'static str> {
+    GameItem::read(text, None).ok_or("not an item of the game")
+}
+
+fn page(text: &str) -> Result<String, &'static str> {
+    Ok(read(text)?.wiki_page().to_owned())
+}
+
+const MAGIC_MAUL: &str = "Item Class: Two Hand Maces\r
+Rarity: Magic\r
+Crackling Temple Maul of the Brute\r
+--------\r
+Physical Damage: 35-72\r
+Lightning Damage: 1-50 (lightning)\r
+--------\r
+Item Level: 32\r
+--------\r
+{ Prefix Modifier \"Crackling\" (Tier: 7) — Damage, Elemental, Lightning, Attack }\r
+Adds 1(1-4) to 50(46-66) Lightning Damage\r
+{ Suffix Modifier \"of the Brute\" (Tier: 8) — Attribute }\r
++8(5-8) to Strength\r
+";
+
+#[test]
+fn reads_a_rare_item() -> TestResult {
+    let item = read(
+        "Item Class: Bows\nRarity: Rare\nOblivion Strike\nRider Bow\n--------\nItem Level: 80\n",
+    )?;
+    assert_eq!(item.class, "Bows");
+    assert_eq!(item.rarity, GameItemRarity::Rare);
+    assert_eq!(item.title.as_deref(), Some("Oblivion Strike"));
+    assert_eq!(item.base_type, "Rider Bow");
+    assert_eq!(item.wiki_page(), "Rider Bow");
+    Ok(())
+}
+
+#[test]
+fn a_unique_item_has_the_page_of_its_name() -> TestResult {
+    for (name, expected) in [
+        ("Subsume the Source", "Subsume the Source"),
+        ("Foulborn Headhunter", "Headhunter"),
+    ] {
+        let text = format!("Item Class: Belts\nRarity: Unique\n{name}\nLeather Belt\n--------\n");
+        assert_eq!(page(&text)?, expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn an_unidentified_item_has_the_page_of_its_base() -> TestResult {
+    let text = "Item Class: Belts\nRarity: Unique\nSuperior Leather Belt\n--------\nUnidentified\n";
+    assert_eq!(page(text)?, "Leather Belt");
+    assert_eq!(read(text)?.title, None);
+    Ok(())
+}
+
+#[test]
+fn the_words_before_a_base_are_not_a_part_of_it() -> TestResult {
+    for (rarity, name) in [
+        ("Normal", "Superior Divine Crown"),
+        ("Normal", "Synthesised Divine Crown"),
+        ("Rare", "Grim Peak\nSynthesised Divine Crown"),
+        ("Unique", "Kaom's Heart\nVestigial Divine Crown"),
+    ] {
+        let item = read(&format!(
+            "Item Class: Helmets\nRarity: {rarity}\n{name}\n--------\n"
+        ))?;
+        assert_eq!(item.base_type, "Divine Crown");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_affix_names_give_the_base_of_a_magic_item() -> TestResult {
+    assert_eq!(page(MAGIC_MAUL)?, "Temple Maul");
+    Ok(())
+}
+
+#[test]
+fn the_game_data_gives_the_base_of_a_magic_item_without_affix_lines() -> TestResult {
+    let data = test_data_with_bases(
+        Game::Poe1,
+        &[("Iron Ring", "Ring"), ("Two-Stone Ring", "Ring")],
+    )?;
+    let text = "Item Class: Rings\nRarity: Magic\nBurning Two-Stone Ring of Skill\n--------\n";
+    let item = GameItem::read(text, Some(&data.data)).ok_or("not an item of the game")?;
+    assert_eq!(item.base_type, "Two-Stone Ring");
+    assert_eq!(read(text)?.base_type, "Burning Two-Stone Ring of Skill");
+    Ok(())
+}
+
+#[test]
+fn an_item_that_the_character_cannot_use_has_a_name_too() -> TestResult {
+    let text = "Item Class: Rings\nRarity: Rare\nYou cannot use this item. Its stats will be \
+                ignored\n--------\nGale Loop\nRuby Ring\n--------\n";
+    let item = read(text)?;
+    assert_eq!(item.title.as_deref(), Some("Gale Loop"));
+    assert_eq!(item.base_type, "Ruby Ring");
+    Ok(())
+}
+
+#[test]
+fn a_vaal_gem_has_its_own_name() -> TestResult {
+    let vaal = "Item Class: Skill Gems\nRarity: Gem\nArc\n--------\nVaal, Spell\nLevel: 20 (Max)\n\
+                --------\nAn arc of lightning.\n--------\nVaal Arc\n--------\nSouls Per Use: 25\n";
+    assert_eq!(page(vaal)?, "Vaal Arc");
+    let normal = "Item Class: Skill Gems\nRarity: Gem\nArc of Surging\n--------\nSpell\n";
+    assert_eq!(page(normal)?, "Arc of Surging");
+    Ok(())
+}
+
+#[test]
+fn currency_has_the_page_of_its_name() -> TestResult {
+    let text = "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack \
+                Size: 3/20\n";
+    assert_eq!(page(text)?, "Divine Orb");
+    assert_eq!(read(text)?.rarity, GameItemRarity::Other);
+    Ok(())
+}
+
+#[test]
+fn other_texts_are_not_items_of_the_game() -> TestResult {
+    let data = test_data_internal(Game::Poe2)?;
+    for text in [
+        "",
+        "hello",
+        "Item Class: Rings",
+        "Item Class: Rings\nRarity: Rare",
+        "Item Class: Rings\nRarity: Rare\n--------\n",
+        "Rarity: Rare\nGale Loop\nRuby Ring",
+    ] {
+        assert_eq!(GameItem::read(text, Some(&data.data)), None, "{text}");
+    }
+    assert!(is_game_item_text(MAGIC_MAUL));
+    assert!(!is_game_item_text("Rarity: Rare\nGale Loop\nRuby Ring"));
+    Ok(())
+}

@@ -37,14 +37,18 @@ const PASTE_MODIFIER: Key = Key::Meta;
 #[cfg(target_os = "windows")]
 const PASTE_MODIFIER: Key = Key::Control;
 
-/// The keys `A` and `V` by their place on the keyboard. A search by character reads the keyboard
-/// layout, which macOS permits only on the main thread and which some layouts do not have.
+/// The keys `A`, `C`, and `V` by their place on the keyboard. A search by character reads the
+/// keyboard layout, which macOS permits only on the main thread and which some layouts do not have.
 #[cfg(target_os = "macos")]
 const KEY_A: Key = Key::Other(0);
+#[cfg(target_os = "macos")]
+const KEY_C: Key = Key::Other(8);
 #[cfg(target_os = "macos")]
 const KEY_V: Key = Key::Other(9);
 #[cfg(target_os = "windows")]
 const KEY_A: Key = Key::A;
+#[cfg(target_os = "windows")]
+const KEY_C: Key = Key::C;
 #[cfg(target_os = "windows")]
 const KEY_V: Key = Key::V;
 
@@ -168,7 +172,7 @@ impl GameInput for NativeInput {
         let Some(sender) = sender.as_mut() else {
             return;
         };
-        release_modifiers(sender);
+        release_modifiers(sender, strokes);
         for stroke in strokes {
             // The next keys would act on another text when one fails.
             if send_stroke(sender, *stroke).is_err() {
@@ -185,9 +189,11 @@ fn game_of(name: &str) -> Option<Game> {
 }
 
 /// Releases the modifiers that the user holds, because Windows adds them to each key that an app
-/// sends. The left and the right key of a modifier are different keys.
+/// sends. The left and the right key of a modifier are different keys. `Ctrl` stays down for a copy
+/// of an item, so that the user can hold it and press the key of the overlay on one item after the
+/// other.
 #[cfg(target_os = "windows")]
-fn release_modifiers(sender: &mut Enigo) {
+fn release_modifiers(sender: &mut Enigo, strokes: &[Stroke]) {
     use winsafe::{GetAsyncKeyState, co::VK};
     for (code, key) in [
         (VK::LCONTROL, Key::LControl),
@@ -197,7 +203,8 @@ fn release_modifiers(sender: &mut Enigo) {
         (VK::LSHIFT, Key::LShift),
         (VK::RSHIFT, Key::RShift),
     ] {
-        if GetAsyncKeyState(code) {
+        let stays = matches!(key, Key::LControl | Key::RControl) && strokes == [Stroke::CopyItem];
+        if GetAsyncKeyState(code) && !stays {
             let _ = sender.key(key, Direction::Release);
         }
     }
@@ -205,13 +212,19 @@ fn release_modifiers(sender: &mut Enigo) {
 
 /// Does nothing: on macOS, each key that the overlay sends has its own modifiers.
 #[cfg(target_os = "macos")]
-const fn release_modifiers(_: &mut Enigo) {}
+const fn release_modifiers(_: &mut Enigo, _: &[Stroke]) {}
 
 fn send_stroke(sender: &mut Enigo, stroke: Stroke) -> InputResult<()> {
     match stroke {
         Stroke::Enter => sender.key(Key::Return, Direction::Click),
         Stroke::SelectAll => send_with(sender, PASTE_MODIFIER, KEY_A),
         Stroke::Paste => send_with(sender, PASTE_MODIFIER, KEY_V),
+        #[cfg(target_os = "windows")]
+        Stroke::CopyItem if winsafe::GetAsyncKeyState(winsafe::co::VK::CONTROL) => {
+            sender.key(KEY_C, Direction::Click)
+        }
+        // The game has the same keys on both systems.
+        Stroke::CopyItem => send_with(sender, Key::Control, KEY_C),
     }
 }
 

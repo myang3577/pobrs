@@ -1,0 +1,166 @@
+//! An item as the game copies it: the text that the game writes to the clipboard when the user
+//! presses `Ctrl+C` with the cursor on an item.
+
+use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+
+use super::normalize_item_text;
+use crate::Sessions;
+
+/// The line that the game puts between two sections of an item.
+const SEPARATOR: &str = "--------";
+
+/// The game puts this line after the rarity of an item that the character cannot use.
+const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored";
+
+/// The first words of the base type in the text that are not a part of its name.
+const BASE_WORDS: [&str; 3] = ["Superior ", "Synthesised ", "Vestigial "];
+
+/// The rarity line of an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameItemRarity {
+    /// A normal item.
+    Normal,
+    /// A magic item.
+    Magic,
+    /// A rare item.
+    Rare,
+    /// A unique item.
+    Unique,
+    /// A skill gem or a support gem.
+    Gem,
+    /// Each other item: currency, a divination card, and a quest item.
+    Other,
+}
+
+impl GameItemRarity {
+    fn of(name: &str) -> Self {
+        match name {
+            "Normal" => Self::Normal,
+            "Magic" => Self::Magic,
+            "Rare" => Self::Rare,
+            "Unique" => Self::Unique,
+            "Gem" => Self::Gem,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// An item that the game copied to the clipboard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameItem {
+    /// The class of the item, such as `Rings`.
+    pub class: String,
+    /// The rarity.
+    pub rarity: GameItemRarity,
+    /// The name of an identified rare or unique item.
+    pub title: Option<String>,
+    /// The base type without the affix names, or the name of a gem or another item.
+    pub base_type: String,
+    /// The text of the item.
+    pub text: String,
+}
+
+/// Whether the game copied `text`: it starts with the class of an item.
+#[must_use]
+pub fn is_game_item_text(text: &str) -> bool {
+    text.starts_with("Item Class: ")
+}
+
+impl GameItem {
+    /// Reads the text of an item. `data` has the names of the bases and the gems of the game.
+    /// `None` if the game did not copy the text.
+    #[must_use]
+    pub fn read(text: &str, data: Option<&GameDataBundle>) -> Option<Self> {
+        let text = normalize_item_text(text);
+        let mut lines = text.lines().map(str::trim);
+        let class = lines.next()?.strip_prefix("Item Class: ")?.to_owned();
+        let rarity = GameItemRarity::of(lines.next()?.strip_prefix("Rarity: ")?);
+        let mut names = lines
+            .skip_while(|line| *line == CANNOT_USE || *line == SEPARATOR)
+            .take_while(|line| *line != SEPARATOR);
+        let first = names.next().filter(|name| !name.is_empty())?;
+        let (title, base) = match names.next() {
+            Some(base) => (Some(first.to_owned()), base),
+            None => (None, first),
+        };
+        let base = BASE_WORDS
+            .iter()
+            .fold(base, |base, word| base.strip_prefix(word).unwrap_or(base));
+        let base_type = match rarity {
+            GameItemRarity::Magic => magic_base(base, &text, data),
+            GameItemRarity::Gem => gem_name(base, &text, data),
+            _ => base,
+        };
+        Some(Self {
+            class,
+            rarity,
+            title,
+            base_type: base_type.to_owned(),
+            text: text.clone(),
+        })
+    }
+
+    /// The name of the wiki page of the item: the name of a unique item, and the base type of each
+    /// other item.
+    #[must_use]
+    pub fn wiki_page(&self) -> &str {
+        match (&self.title, self.rarity) {
+            (Some(title), GameItemRarity::Unique) => {
+                title.strip_prefix("Foulborn ").unwrap_or(title)
+            }
+            _ => &self.base_type,
+        }
+    }
+}
+
+/// The base type in the name of a magic item, which can also have the names of its affixes. The
+/// lines above the mods give these names. The game data gives the base when the text has no such
+/// lines.
+fn magic_base<'a>(name: &'a str, text: &str, data: Option<&GameDataBundle>) -> &'a str {
+    let mut base = name;
+    for header in text.lines().filter(|line| line.starts_with("{ ")) {
+        let mut parts = header.split('"');
+        let (Some(kind), Some(affix)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        if kind.contains("Prefix Modifier") {
+            base = base.strip_prefix(affix).unwrap_or(base);
+        } else if kind.contains("Suffix Modifier") {
+            base = base.strip_suffix(affix).unwrap_or(base);
+        }
+    }
+    let base = base.trim();
+    let known = data.filter(|data| data.base_by_name(base).is_none());
+    known
+        .and_then(|data| data.longest_base_name_in(base))
+        .and_then(|found| {
+            base.find(found)
+                .and_then(|at| base.get(at..at + found.len()))
+        })
+        .unwrap_or(base)
+}
+
+/// The name of a gem. The text of a Vaal gem starts with the name of the normal gem, and has its
+/// own name in a line above the Vaal skill.
+fn gem_name<'a>(name: &'a str, text: &'a str, data: Option<&GameDataBundle>) -> &'a str {
+    let is_gem = |line: &&str| {
+        line.starts_with("Vaal ")
+            && (line.strip_prefix("Vaal ") == Some(name)
+                || data.is_some_and(|data| data.gem_by_name(line).is_some()))
+    };
+    text.lines().map(str::trim).find(is_gem).unwrap_or(name)
+}
+
+impl Sessions {
+    /// Reads an item that `game` copied to the clipboard. `None` if the text is not from the game.
+    #[must_use]
+    pub fn read_game_item(&self, game: Game, text: &str) -> Option<GameItem> {
+        let data = self
+            .game_data()
+            .games()
+            .iter()
+            .find(|data| data.game == game);
+        GameItem::read(text, data.map(|data| &data.data))
+    }
+}
