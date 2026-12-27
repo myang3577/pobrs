@@ -30,6 +30,8 @@ and Windows, with instant in-place game switching.
 - PoE 2 runes, Spirit reservation, and weapon sets.
 - Timeless jewel lookup table (LUT) loaders for PoE 1 Legion and Abyss jewels, and PoE 2
   `Heroic Tragedy` and `Undying Hate` conquests.
+- An in-game overlay on macOS and Windows: price check, chat keys, wiki key, and stash tab scrolling.
+  See [In-game overlay](#in-game-overlay).
 - Calculation engines for PoE 1 and PoE 2, verified against upstream PoB output. See
   [Parity Verification](docs/parity.md) for current numbers and known gaps.
 
@@ -79,6 +81,35 @@ task i             # alias of task install
 
 `task dev:desktop` loads the committed game data from the workspace `data/` directory. The
 packaged app loads the same data from the platform resource directory.
+
+## In-game overlay
+
+The overlay works on macOS and Windows while Path of Exile 1 or 2 has the keyboard. It is on by
+default. You can change its keys on the **Overlay** page, in the app or in the game, except `Ctrl`
+with the mouse wheel.
+
+| Key                         | What it does                                     |
+| --------------------------- | ------------------------------------------------ |
+| `Shift+Space`               | Opens the Overlay page over the game             |
+| `Ctrl+D`                    | Checks the price of the item under the cursor    |
+| `Alt+W`                     | Opens the wiki page of the item under the cursor |
+| `Ctrl` and the mouse wheel  | Goes to the next or the previous stash tab       |
+| `F5`                        | `/hideout`                                       |
+| `F7`, `F8`                  | `/global 1`, `/global 820`                       |
+| `F9`                        | `/exit`                                          |
+| `F4`, `F10`, `F11` in PoE 1 | `/monastery`, `/sanctum`, `/kingsmarch`          |
+
+- **Prices** come from the trade site (instant buyouts), the in-game currency exchange, and
+  [poe.ninja](https://poe.ninja). The price check also shows what a rare or a unique item changes in
+  your open build.
+- **What it sends:** one key press does one game action, and only in the window of the game. It does
+  not read the memory, the files, or the screen of the game.
+- **Item language:** it reads items of the English client only.
+- **macOS:** pobrs asks for the Accessibility permission on the first key press in the game.
+- **Tray:** while the overlay is on, pobrs has an icon in the menu bar or the tray, and it keeps
+  running after you close its last window.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 ## Agent access (MCP)
 
