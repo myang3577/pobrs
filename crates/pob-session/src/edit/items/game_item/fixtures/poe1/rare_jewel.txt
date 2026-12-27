@@ -1,0 +1,13 @@
+Item Class: Jewels
+Rarity: Rare
+Ghoul Splinter
+Crimson Jewel
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Vivid" — Life }
+7(5-7)% increased maximum Life
+{ Suffix Modifier "of Resistance" — Elemental, Resistance }
++9(8-10)% to all Elemental Resistances
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

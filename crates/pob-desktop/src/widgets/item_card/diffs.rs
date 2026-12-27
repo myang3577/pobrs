@@ -1,8 +1,8 @@
 //! The stat changes of an item on its card: one section for each change, as compact badges.
 
 use gpui::{
-    AnyElement, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div,
-    px, rgb,
+    AnyElement, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled,
+    div, px, rgb,
 };
 use pob_build::{ItemComparison, PreviewStatDelta};
 use pob_session::views::items::pool::comparison_heading;
@@ -74,17 +74,19 @@ pub(super) fn render(
                             .text_color(theme.colors.text_muted)
                             .child(format!("{}:", section.heading)),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .justify_center()
-                            .gap(px(5.6))
-                            .children(section.deltas.iter().map(badge)),
-                    )
+                    .child(diff_badges(&section.deltas).justify_center())
             }))
             .into_any_element(),
     )
+}
+
+/// The badges of the stat changes `deltas`, in rows.
+pub(crate) fn diff_badges(deltas: &[PreviewStatDelta]) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(px(5.6))
+        .children(deltas.iter().map(badge))
 }
 
 fn badge(delta: &PreviewStatDelta) -> AnyElement {

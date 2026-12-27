@@ -1,0 +1,21 @@
+Item Class: Rings
+Rarity: Rare
+You cannot use this item. Its stats will be ignored
+--------
+Gale Loop
+Ruby Ring
+--------
+Requirements:
+Level: 40 (unmet)
+--------
+Item Level: 70
+--------
++25% to Fire Resistance (implicit)
+--------
++60 to maximum Life
++30 to maximum Mana (fractured)
++20% to Cold Resistance (crafted)
+--------
+Fractured Item
+--------
+Note: ~price 3 chaos

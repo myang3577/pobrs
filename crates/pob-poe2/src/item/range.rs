@@ -11,7 +11,7 @@ use pob_core::mod_scalability::antonym;
 const DEFAULT_HIGH_PRECISION: i32 = 1;
 
 /// Parses `-?\d+\.?\d*` at `pos`. Returns the value and the end index.
-fn parse_number(s: &[u8], pos: usize) -> Option<(f64, usize)> {
+pub(super) fn parse_number(s: &[u8], pos: usize) -> Option<(f64, usize)> {
     let mut end = pos;
     if s.get(end) == Some(&b'-') {
         end += 1;

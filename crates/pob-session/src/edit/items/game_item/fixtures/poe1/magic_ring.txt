@@ -1,0 +1,16 @@
+Item Class: Rings
+Rarity: Magic
+Hale Ruby Ring of the Penguin
+--------
+Requirements:
+Level: 20
+--------
+Item Level: 40
+--------
+{ Implicit Modifier — Elemental, Fire, Resistance }
++25(20-30)% to Fire Resistance
+--------
+{ Prefix Modifier "Hale" (Tier: 10) — Life }
++18(10-19) to maximum Life
+{ Suffix Modifier "of the Penguin" (Tier: 7) — Elemental, Cold, Resistance }
++15(12-17)% to Cold Resistance

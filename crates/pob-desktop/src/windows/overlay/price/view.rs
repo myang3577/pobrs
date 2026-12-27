@@ -37,7 +37,7 @@ fn name_color(rarity: GameItemRarity, cx: &App) -> Hsla {
 }
 
 /// A part of the popup, with a line above it.
-fn section(cx: &App) -> Div {
+pub(super) fn section(cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
         .flex()
@@ -49,7 +49,7 @@ fn section(cx: &App) -> Div {
 }
 
 /// The title of a part, with a short text on the right side.
-fn heading(title: &'static str, right: Option<String>, cx: &App) -> Div {
+pub(super) fn heading(title: &'static str, right: Option<String>, cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
         .flex()
@@ -65,7 +65,7 @@ fn heading(title: &'static str, right: Option<String>, cx: &App) -> Div {
         .children(right.map(|text| muted(text, cx)))
 }
 
-fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
+pub(super) fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
         .text_size(theme.text.compact)
@@ -426,6 +426,7 @@ impl Render for PricePopup {
             .children(self.ninja(window, cx))
             .child(filters)
             .children(listings)
+            .children(self.build_effect(cx))
             .child(self.footer(cx))
     }
 }

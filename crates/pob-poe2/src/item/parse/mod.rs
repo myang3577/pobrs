@@ -10,6 +10,7 @@ use crate::mod_parser::{ModParser, ParseResult};
 
 mod specs;
 
+use super::advanced_copy::{header_annotations, keep_rolled_values};
 use super::line::parse_mod_line;
 use super::spec::parse_spec;
 use super::stage::{StageTracker, is_granted_skill_section};
@@ -63,6 +64,7 @@ pub(super) fn parse_with_sources(
         pos: 0,
         item: seed,
         stage: StageTracker::new(),
+        annotations: String::new(),
         in_granted_skill_section: false,
         item_level_seen: false,
         implicit_count: None,
@@ -84,6 +86,8 @@ struct Parser<'a, 's> {
     pos: usize,
     item: Item,
     stage: StageTracker,
+    /// Annotations of the last modifier header, for the lines below it.
+    annotations: String,
     /// Currently parsing a section whose lines are all `Grants Skill:` (in-game copy format).
     in_granted_skill_section: bool,
     /// The text uses `--------` separators (in-game copy format).
@@ -166,7 +170,12 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn handle_line(&mut self, line: &str) {
-        if self.handle_marker(line) || line.starts_with("{ ") {
+        if self.handle_marker(line) {
+            return;
+        }
+        if let Some(annotations) = header_annotations(line) {
+            self.item.advanced_copy = true;
+            self.annotations = annotations;
             return;
         }
         if line.starts_with('(') && line.chars().nth(1).is_some_and(char::is_alphabetic) {
@@ -235,6 +244,7 @@ impl<'a> Parser<'a, '_> {
             }
             SEPARATOR => {
                 self.stage.on_separator();
+                self.annotations.clear();
                 self.in_granted_skill_section = false;
                 true
             }
@@ -250,7 +260,8 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn add_mod_line(&mut self, raw: &str, base_implicit: bool) {
-        let mut line = parse_mod_line(raw);
+        let mut line = parse_mod_line(&format!("{}{raw}", self.annotations));
+        line.line = keep_rolled_values(&line.line);
         let tag_only = line.line.is_empty() && line.groups.is_some() && line.variants.is_some();
         if !tag_only && (line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()))
         {
@@ -307,9 +318,10 @@ impl<'a> Parser<'a, '_> {
         };
         let next = parse_mod_line(next);
         let mut joined = line.clone();
-        joined.line = format!("{} {}", line.line, next.line);
+        let next_line = keep_rolled_values(&next.line);
+        joined.line = format!("{} {next_line}", line.line);
         if self.parse_line(&joined.text()).is_complete() {
-            joined.line = format!("{}\n{}", line.line, next.line);
+            joined.line = format!("{}\n{next_line}", line.line);
             *line = joined;
             self.pos += 1;
         }

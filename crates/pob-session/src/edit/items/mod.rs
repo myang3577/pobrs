@@ -8,6 +8,7 @@ mod anoint;
 pub(crate) mod display;
 #[cfg(test)]
 mod display_tests;
+mod game_item;
 pub(crate) mod mod_dialogs;
 #[cfg(test)]
 mod tests;

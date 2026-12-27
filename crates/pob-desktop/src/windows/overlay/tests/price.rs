@@ -11,6 +11,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
+use pob_session::{BuildSession, ChangeSource, SessionKind};
 use pob_trade::{TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
 use serde_json::{Value, json};
 
@@ -324,6 +325,50 @@ fn a_unique_item_has_the_price_of_poe_ninja_with_a_link(cx: &mut TestAppContext)
     click("price-ninja", &mut popup);
     let page = "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt";
     assert_eq!(cx.opened_url().as_deref(), Some(page));
+}
+
+/// A Ranger with the item `ring` in each ring slot.
+fn build_with_rings(ring: &str) -> String {
+    format!(
+        "<PathOfBuilding><Build level=\"90\" className=\"Ranger\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"2\"/></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">{ring}</Item><ItemSet id=\"1\">\
+         <Slot name=\"Ring 1\" itemId=\"1\"/><Slot name=\"Ring 2\" itemId=\"1\"/></ItemSet></Items>\
+         </PathOfBuilding>"
+    )
+}
+
+fn import(session: &BuildSession, build: &str) {
+    let imported = session.import_build(build);
+    assert!(imported.is_ok(), "{imported:?}");
+    session.notify_change(ChangeSource::User);
+}
+
+#[gpui::test]
+fn a_price_check_shows_the_effect_on_the_open_build(cx: &mut TestAppContext) {
+    let (overlay, _site, mut popup) = check_price("price_build", Vec::new(), cx);
+    let effect = "price-build: Equip in Ring 1 (replacing Old Loop)";
+    assert!(popup.debug_bounds(effect).is_none(), "no build is open");
+
+    let (id, session) = overlay.sessions.open(SessionKind::Window, Game::Poe1);
+    overlay.sessions.set_window_focused(id);
+    let loop_text = "Rarity: RARE\nOld Loop\nIron Ring\n+10 to maximum Life";
+    import(&session, &build_with_rings(loop_text));
+    cx.run_until_parked();
+    assert!(popup.debug_bounds(effect).is_some(), "the build changed");
+
+    let (other, session) = overlay.sessions.open(SessionKind::Window, Game::Poe2);
+    overlay.sessions.set_window_focused(other);
+    session.notify_change(ChangeSource::User);
+    cx.run_until_parked();
+    assert!(
+        popup.debug_bounds(effect).is_some(),
+        "the last window has no build of the game"
+    );
+
+    assert!(overlay.sessions.close(&id));
+    cx.run_until_parked();
+    assert!(popup.debug_bounds(effect).is_none(), "the build closed");
 }
 
 #[gpui::test]

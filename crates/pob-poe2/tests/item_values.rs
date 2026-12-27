@@ -108,6 +108,21 @@ fn a_magnitude_line_scales_the_other_lines() -> TestResult {
     Ok(())
 }
 
+/// The game copies the values of a detailed text without the catalyst and the magnitudes.
+#[test]
+fn a_detailed_copy_scales_with_the_tags_of_its_headers() -> TestResult {
+    let lines = resolved(&format!(
+        "{RING}--------\nQuality (Life Modifiers): +20% (augmented)\n--------\nItem Level: 80\n\
+         --------\n{{ Prefix Modifier \"Hale\" (Tier: 1) — Life }}\n+45(40-49) to maximum Life\n\
+         {{ Suffix Modifier \"of Ice\" (Tier: 1) — Cold, Resistance }}\n\
+         +35(30-35)% to Cold Resistance\n{{ Suffix Modifier \"of Light\" }}\n\
+         30% increased Explicit Life Modifier magnitudes"
+    ))?;
+    assert_eq!(lines[0], "+67 to maximum Life");
+    assert_eq!(lines[1], "+35% to Cold Resistance");
+    Ok(())
+}
+
 #[test]
 fn a_rolled_regeneration_keeps_its_decimal() -> TestResult {
     let lines = resolved(&format!(

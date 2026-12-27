@@ -142,6 +142,10 @@ fn an_item_that_the_character_cannot_use_has_a_name_too() -> TestResult {
     let item = read(text)?;
     assert_eq!(item.title.as_deref(), Some("Gale Loop"));
     assert_eq!(item.base_type, "Ruby Ring");
+    assert_eq!(
+        item.text,
+        "Item Class: Rings\nRarity: Rare\nGale Loop\nRuby Ring\n--------"
+    );
     Ok(())
 }
 

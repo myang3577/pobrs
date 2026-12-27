@@ -15,8 +15,8 @@ use crate::Sessions;
 /// The line that the game puts between two sections of an item.
 const SEPARATOR: &str = "--------";
 
-/// The game puts this line after the rarity of an item that the character cannot use.
-const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored";
+/// The game puts these lines after the rarity of an item that the character cannot use.
+const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored\n--------\n";
 
 /// The first words of the base type in the text that are not a part of its name.
 const BASE_WORDS: [&str; 4] = ["Superior ", "Exceptional ", "Synthesised ", "Vestigial "];
@@ -95,12 +95,12 @@ impl GameItem {
     #[must_use]
     pub fn read(text: &str, data: Option<&GameDataBundle>) -> Option<Self> {
         // The game puts zero-width spaces next to the icons of a text.
-        let text = normalize_item_text(&text.replace('\u{200b}', ""));
+        let text = normalize_item_text(&text.replace('\u{200b}', "")).replacen(CANNOT_USE, "", 1);
         let mut lines = text.lines().map(str::trim);
         let class = lines.next()?.strip_prefix("Item Class: ")?.to_owned();
         let rarity = GameItemRarity::of(lines.next()?.strip_prefix("Rarity: ")?);
         let mut names = lines
-            .skip_while(|line| *line == CANNOT_USE || *line == SEPARATOR)
+            .skip_while(|line| *line == SEPARATOR)
             .take_while(|line| *line != SEPARATOR);
         let first = names.next().filter(|name| !name.is_empty())?;
         let (title, base) = match names.next() {

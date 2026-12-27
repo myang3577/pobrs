@@ -1,0 +1,23 @@
+Item Class: Belts
+Rarity: Unique
+Mageblood
+Utility Belt
+--------
+Requires: Level 55
+--------
+Item Level: 81
+--------
+{ Implicit Modifier }
+20% of Flask Recovery applied Instantly
+{ Implicit Modifier — Charm }
+Has 2(1-2) Charm Slots
+--------
+{ Unique Modifier }
+Legacy of Gold(...) — Unscalable Value
+{ Unique Modifier }
+Legacy of Jade(...) — Unscalable Value
+{ Unique Modifier }
+Legacy of Quicksilver(...) — Unscalable Value
+--------
+Rivers of power coursed through their veins.
+Now, that power is yours, for good or ill.

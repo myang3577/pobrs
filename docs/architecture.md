@@ -156,6 +156,16 @@ flowchart TD
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
     or the chat key list only after the user changes it. A key of the file that the overlay cannot
     use is skipped, and the other settings stay.
+  - A copied item in the open build (`Sessions::compare_game_item`, `edit/items/game_item`): the
+    stat changes of an item that the game copied, for the overlay. It uses the build of its game in
+    the last used window, or else in another window, also when the window shows the other game. It
+    takes the first place of
+    `compare_item`, the comparison of the item cards: a free slot, then the slot of a similar item,
+    then the best stats. It calculates on a copy of the build, outside the session lock. It gives
+    nothing for a new build that nothing changed, an item without known mods, an
+    item whose base is not in the game data (such as a map), and an item that changes no stat. The
+    result is of the build at the time of the call, so the caller compares again after a
+    `SessionChange` of a window.
   - Upstream import: "Copy from Path of Building..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -329,6 +339,9 @@ flowchart TD
     the card shows the average price of the exchange in the game and sends no search. An item
     without a price there gets a search. The price of poe.ninja is above the filters, and opens its
     page. Its line also shows while it loads and after an error, so that the filters do not move.
+    Below the listings, In your build shows the stat changes of the item in the open build of the
+    game: the one of the last used window, else of another window. It follows each change of a
+    build.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
     and a window over the game (`page_window/`) show. Each view and the overlay read the settings
     five times a second. A click on a key button records the next key (`record.rs`). The recording

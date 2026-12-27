@@ -81,6 +81,11 @@ impl OpenBuild {
     const fn is_unsaved_import(&self) -> bool {
         self.is_import && self.build_name.is_none()
     }
+
+    /// Whether the build is a new build that nothing changed.
+    fn is_empty(&self) -> bool {
+        !self.is_dirty() && !self.is_import && self.build_name.is_none() && self.history.is_empty()
+    }
 }
 
 /// The open build of the game that is not active.
@@ -134,13 +139,23 @@ impl BuildState {
     pub fn kept_build(&self) -> Option<KeptBuild> {
         let kept = &self.kept;
         let (doc, _) = kept.build.as_ref()?;
-        let has_unsaved_work = kept.is_dirty() || kept.is_unsaved_import();
         Some(KeptBuild {
             game: doc.game,
             name: kept.build_name.clone(),
-            has_unsaved_work,
-            is_empty: !has_unsaved_work && kept.build_name.is_none() && kept.history.is_empty(),
+            has_unsaved_work: kept.is_dirty() || kept.is_unsaved_import(),
+            is_empty: kept.is_empty(),
         })
+    }
+
+    /// The open build of `game`, active or not. `None` when it is a new build that nothing changed.
+    pub(super) fn used_build(&self, game: Game) -> Option<&BuildDocument> {
+        let open = if game == self.active_game {
+            &self.open
+        } else {
+            &self.kept
+        };
+        let (doc, _) = open.build.as_ref()?;
+        (doc.game == game && !open.is_empty()).then_some(doc)
     }
 
     /// Makes `doc` the clean open build of its game, without a saved name or undo history, and

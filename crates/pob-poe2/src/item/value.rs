@@ -69,8 +69,10 @@ impl Item {
             .into_iter()
             .flat_map(|(kind, lines)| lines.iter().map(move |line| (kind, line)))
         };
-        // Lines that are copied from the game have the magnitude in their values.
-        let rolled = self.is(ItemState::Crafted) || lines().any(|(_, line)| has_range(&line.line));
+        // Lines that are copied from the game without details have the magnitude in their values.
+        let rolled = self.advanced_copy
+            || self.is(ItemState::Crafted)
+            || lines().any(|(_, line)| has_range(&line.line));
         let magnitudes: Vec<Magnitude> = if rolled {
             lines()
                 .filter(|(_, line)| !line.has(LineFlag::Disabled))

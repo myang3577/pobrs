@@ -2,10 +2,11 @@
 //!
 //! The parser reads both the in-game copy format and the `PoB` export format. It uses game data
 //! only to find the catalyst and the base implicits of in-game text, so it cannot resolve magic
-//! item bases or rebuild rune lines, and it does not port advanced copy
-//! (`{ Prefix Modifier ... }`) headers. [`Item::resolve_values`] resolves the rolls with game
-//! data.
+//! item bases or rebuild rune lines. It does not find the affix of a `{ Prefix Modifier ... }`
+//! header, and the lines below keep the rolled values without their ranges.
+//! [`Item::resolve_values`] resolves the rolls with game data.
 
+mod advanced_copy;
 mod controls;
 mod line;
 mod parse;
@@ -186,6 +187,9 @@ pub struct Item {
     pub weapon: WeaponStats,
     /// State markers.
     pub states: BTreeSet<ItemState>,
+    /// The text has the details of the modifiers, as the game copies them. Their values do not
+    /// have the modifier magnitudes.
+    pub advanced_copy: bool,
     /// League name.
     pub league: Option<String>,
     /// Unique id of the item.
