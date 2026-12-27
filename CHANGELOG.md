@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.20.0](https://github.com/myang3577/pobrs/compare/v0.19.0...v0.20.0) (2026-12-27)
+
+
+### Features
+
+* **desktop:** [Overlay 10/13] show the price of the in-game exchange for currency ([#801](https://github.com/myang3577/pobrs/issues/801)) ([9ab79e1](https://github.com/myang3577/pobrs/commit/9ab79e1165e89c8c9bb0465ba5b6431ed69af0a7))
+* **desktop:** [Overlay 11/13] show the price of poe.ninja as a second price ([#802](https://github.com/myang3577/pobrs/issues/802)) ([09e653e](https://github.com/myang3577/pobrs/commit/09e653eada62a9d5394a814988a84fc748ebe319))
+* **desktop:** [Overlay 12/13] show what an item changes in the open build ([#803](https://github.com/myang3577/pobrs/issues/803)) ([93aa79c](https://github.com/myang3577/pobrs/commit/93aa79c525c604bcec311f06126a0aced9638903))
+* **desktop:** [Overlay 2/13] send chat commands to the game with global keys ([#793](https://github.com/myang3577/pobrs/issues/793)) ([9733de1](https://github.com/myang3577/pobrs/commit/9733de16c476cc2c997904d9e1a563960ce9ad85))
+* **desktop:** [Overlay 3/13] open the wiki page of the item under the cursor ([#794](https://github.com/myang3577/pobrs/issues/794)) ([0b84b5b](https://github.com/myang3577/pobrs/commit/0b84b5b12a329aad115ee4db22303d54964dd494))
+* **desktop:** [Overlay 4/13] change the stash tab with Ctrl and the mouse wheel ([#795](https://github.com/myang3577/pobrs/issues/795)) ([f0b89f7](https://github.com/myang3577/pobrs/commit/f0b89f7ec6742a6d82b4110401330a3d6f59d9e3))
+* **desktop:** [Overlay 5/13] show a card over the game ([#796](https://github.com/myang3577/pobrs/issues/796)) ([83465e5](https://github.com/myang3577/pobrs/commit/83465e5285adc0f10fd21482c9c939872cc92751))
+* **desktop:** [Overlay 6/13] keep pobrs in the tray while the overlay is on ([#797](https://github.com/myang3577/pobrs/issues/797)) ([d6b777d](https://github.com/myang3577/pobrs/commit/d6b777d2262caffd044d47509a44c795681d9a8d))
+* **desktop:** [Overlay 7/13] add the Overlay page in the app and in the game ([#798](https://github.com/myang3577/pobrs/issues/798)) ([5733536](https://github.com/myang3577/pobrs/commit/573353684a0cc30a11b4cf8f185d4734cca79b65))
+* **desktop:** [Overlay 9/13] check the price of an item in the game ([#800](https://github.com/myang3577/pobrs/issues/800)) ([8008064](https://github.com/myang3577/pobrs/commit/8008064d47fa86dd6d80e466e4584dcc8fc92538))
+* **session:** [Overlay 1/13] store the settings and keys of the overlay ([#792](https://github.com/myang3577/pobrs/issues/792)) ([7156cc6](https://github.com/myang3577/pobrs/commit/7156cc656a6a6b211b0139a9f9b0d9741df78e49))
+* **session:** [Overlay 8/13] turn an item of the game into a trade search ([#799](https://github.com/myang3577/pobrs/issues/799)) ([b7fc61e](https://github.com/myang3577/pobrs/commit/b7fc61e719d99e6cb2f2e6ea5cd726afe5bc4578))
+
 ## [0.19.0](https://github.com/myang3577/pobrs/compare/v0.18.0...v0.19.0) (2026-12-26)
 
 
