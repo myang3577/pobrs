@@ -84,9 +84,10 @@ packaged app loads the same data from the platform resource directory.
 
 ## In-game overlay
 
-The overlay works on macOS and Windows while Path of Exile 1 or 2 has the keyboard. It is on by
-default. You can change its keys on the **Overlay** page, in the app or in the game, except `Ctrl`
-with the mouse wheel.
+The overlay works on macOS and Windows while Path of Exile 1 or 2 has the keyboard. It is off by
+default: turn it on on the **Overlay** page. The game then shows a short notice that the overlay is
+on. You can change its keys on the same page, in the app or in the game, except `Ctrl` with the mouse
+wheel.
 
 | Key                         | What it does                                     |
 | --------------------------- | ------------------------------------------------ |

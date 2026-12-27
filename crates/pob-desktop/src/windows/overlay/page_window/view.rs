@@ -75,15 +75,23 @@ impl PageView {
     /// Closes the window for `Esc` and for the key that opened it. The user can still hold that key
     /// when the window opens.
     fn press(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        let settings = self.sessions.overlay();
-        let closes = event.keystroke.key == "escape"
-            || overlay_key(&event.keystroke) == Ok(settings.key(OverlayAction::OpenSettings));
-        if closes {
-            cx.stop_propagation();
-            if !event.is_held {
-                self.close(cx);
-            }
+        let key = self.sessions.overlay().key(OverlayAction::OpenSettings);
+        let is_escape = event.keystroke.key == "escape";
+        if !is_escape && overlay_key(&event.keystroke) != Ok(key) {
+            return;
         }
+        cx.stop_propagation();
+        if event.is_held {
+            return;
+        }
+        let overlay = self.overlay.clone();
+        cx.defer(move |cx| {
+            let _ = overlay.update(cx, |overlay, cx| {
+                if is_escape || !overlay.is_held(key, cx) {
+                    overlay.close_page(cx);
+                }
+            });
+        });
     }
 }
 

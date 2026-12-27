@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use async_channel::Sender;
 use enigo::{Direction, Enigo, InputResult, Key, Keyboard, Settings};
@@ -14,6 +15,7 @@ use pob_session::settings::overlay::OverlayKey;
 #[cfg(target_os = "windows")]
 use winsafe::prelude::Handle;
 
+use super::key_code::key_code;
 use super::mouse::{ClickWatch, MouseWatch};
 use super::screen::{self, Screen};
 use super::{GameInput, InputEvent, InputEvents, Stroke};
@@ -57,6 +59,12 @@ const KEY_A: Key = Key::A;
 const KEY_C: Key = Key::C;
 #[cfg(target_os = "windows")]
 const KEY_V: Key = Key::V;
+
+/// The slowest first repeat of a key in the settings of Windows, for a system that gives no value.
+const SLOWEST_REPEAT: Duration = Duration::from_secs(1);
+
+/// The time by which the system can be late with the next press of a key that the user holds.
+const REPEAT_MARGIN: Duration = Duration::from_millis(100);
 
 /// Why the overlay has no global keys.
 #[derive(Debug, thiserror::Error)]
@@ -116,6 +124,19 @@ impl NativeInput {
     }
 }
 
+impl NativeInput {
+    /// Calls `send` with the connection for keys, if the system lets the app send keys.
+    fn with_sender(&self, send: impl FnOnce(&mut Enigo)) {
+        let mut sender = self.sender.borrow_mut();
+        if sender.is_none() {
+            *sender = connect(false);
+        }
+        if let Some(sender) = sender.as_mut() {
+            send(sender);
+        }
+    }
+}
+
 /// The key of the system for `key`. Its text has the names that the library reads.
 fn hot_key(key: OverlayKey) -> Option<HotKey> {
     key.to_string().parse().ok()
@@ -150,6 +171,18 @@ impl GameInput for NativeInput {
         Some(game)
     }
 
+    #[cfg(target_os = "macos")]
+    fn focused_process(&self) -> Option<u32> {
+        let app = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication()?;
+        app.processIdentifier().try_into().ok()
+    }
+
+    #[cfg(target_os = "windows")]
+    fn focused_process(&self) -> Option<u32> {
+        let (_, process) = winsafe::HWND::GetForegroundWindow()?.GetWindowThreadProcessId();
+        Some(process)
+    }
+
     fn register(&self, key: OverlayKey) -> bool {
         let Some(hot_key) = hot_key(key) else {
             return false;
@@ -176,6 +209,38 @@ impl GameInput for NativeInput {
         if known.is_some() {
             let _ = self.manager.unregister(hot_key);
         }
+    }
+
+    fn release(&self, key: OverlayKey) {
+        if let Some(code) = key_code(key) {
+            self.with_sender(|sender| {
+                let _ = sender.key(Key::Other(code), Direction::Release);
+            });
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn repeat_time(&self) -> Duration {
+        use objc2_app_kit::NSEvent;
+        let seconds = NSEvent::keyRepeatDelay().max(NSEvent::keyRepeatInterval());
+        Duration::try_from_secs_f64(seconds).unwrap_or(SLOWEST_REPEAT) + REPEAT_MARGIN
+    }
+
+    #[cfg(target_os = "windows")]
+    fn repeat_time(&self) -> Duration {
+        use winreg::RegKey;
+        use winreg::enums::HKEY_CURRENT_USER;
+        // The setting is 0 to 3, in steps of a quarter of a second. The time between two later
+        // presses is at most half a second.
+        let delay = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Control Panel\Keyboard")
+            .and_then(|keyboard| keyboard.get_value::<String, _>("KeyboardDelay"))
+            .ok()
+            .and_then(|delay| delay.parse::<u32>().ok());
+        let time = delay.map_or(SLOWEST_REPEAT, |delay| {
+            Duration::from_millis(250) * delay.saturating_add(1).clamp(2, 4)
+        });
+        time + REPEAT_MARGIN
     }
 
     fn may_send_keys(&self) -> bool {
@@ -239,20 +304,15 @@ impl GameInput for NativeInput {
     }
 
     fn send(&self, strokes: &[Stroke]) {
-        let mut sender = self.sender.borrow_mut();
-        if sender.is_none() {
-            *sender = connect(false);
-        }
-        let Some(sender) = sender.as_mut() else {
-            return;
-        };
-        release_modifiers(sender, strokes);
-        for stroke in strokes {
-            // The next keys would act on another text when one fails.
-            if send_stroke(sender, *stroke).is_err() {
-                return;
+        self.with_sender(|sender| {
+            release_modifiers(sender, strokes);
+            for stroke in strokes {
+                // The next keys would act on another text when one fails.
+                if send_stroke(sender, *stroke).is_err() {
+                    return;
+                }
             }
-        }
+        });
     }
 
     fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem> {
@@ -337,7 +397,7 @@ mod tests {
     use pob_core::Game;
     use pob_session::settings::overlay::{KeyModifiers, OverlayKey};
 
-    use super::{game_of, hot_key};
+    use super::{game_of, hot_key, key_code};
 
     #[test]
     fn the_system_knows_each_key_that_the_overlay_accepts() {
@@ -370,12 +430,22 @@ mod tests {
             .chain(functions)
             .chain(words.map(str::to_owned));
         let mut known = HashSet::new();
+        let mut codes = HashSet::new();
         for name in names {
             let key = OverlayKey::new(held, &name).ok().and_then(hot_key);
             assert!(
                 key.is_some_and(|key| {
                     key.mods == Modifiers::CONTROL | Modifiers::ALT && known.insert(key.key)
                 }),
+                "{name}"
+            );
+            // A keyboard of macOS has no key after F20.
+            let has_code = !cfg!(target_os = "macos")
+                || !["F21", "F22", "F23", "F24"].contains(&name.as_str());
+            let code = OverlayKey::new(held, &name).ok().and_then(key_code);
+            assert_eq!(
+                code.is_some_and(|code| codes.insert(code)),
+                has_code,
                 "{name}"
             );
         }

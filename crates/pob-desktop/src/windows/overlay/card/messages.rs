@@ -4,6 +4,7 @@ use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Sty
 use rubigo::{Button, Icon, IconName, Theme};
 
 use super::view::CardView;
+use crate::windows::overlay::live::LiveKeys;
 
 /// The page of System Settings where the user lets pobrs send keys.
 pub(super) const PERMISSION_PAGE: &str =
@@ -20,6 +21,30 @@ pub(super) fn notice(text: &'static str, cx: &App) -> AnyElement {
         .py(px(12.))
         .child(Icon::new(IconName::Info).size(px(18.)).color(color))
         .child(text)
+        .into_any_element()
+}
+
+/// Tells that the overlay is on, with its two main keys.
+pub(super) fn live(keys: &LiveKeys, cx: &App) -> AnyElement {
+    let theme = Theme::get(cx);
+    let help = format!(
+        "{} checks a price. {} opens the settings.",
+        keys.check_price, keys.open_settings
+    );
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(2.))
+        .px(px(20.))
+        .py(px(12.))
+        .child(
+            div()
+                .text_size(px(16.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("The pobrs overlay is on"),
+        )
+        .child(div().text_color(theme.colors.text_muted).child(help))
         .into_any_element()
 }
 

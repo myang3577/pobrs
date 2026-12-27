@@ -14,6 +14,21 @@ const PANEL_DISTANCE: f64 = 12.0;
 /// The smallest distance of a card from the edges of the game window, in pixels with no zoom.
 const EDGE_DISTANCE: f64 = 12.0;
 
+/// The part of a game window that is above the live notice.
+const BOTTOM: f64 = 0.8;
+
+/// What a card is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CardSpot {
+    /// Beside the cursor.
+    Cursor,
+    /// Beside the stash or the inventory when the cursor is in it, so that the card does not cover
+    /// it. Else beside the cursor.
+    Panel,
+    /// In the middle, near the bottom of the game window.
+    Bottom,
+}
+
 /// Where the game shows a card.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct CardPlace {
@@ -24,8 +39,7 @@ pub(super) struct CardPlace {
     pub(super) screen: Screen,
     /// The zoom of the app.
     pub(super) zoom: f64,
-    /// Whether the card must not cover the stash or the inventory when the cursor is in it.
-    pub(super) beside_panel: bool,
+    pub(super) spot: CardSpot,
 }
 
 impl CardPlace {
@@ -46,9 +60,10 @@ impl CardPlace {
         let Bounds { origin, size } = self.game;
         let panel = size.height * STASH_WIDTH;
         let x = self.cursor.x;
-        if self.beside_panel && x <= origin.x + panel {
+        let beside_panel = self.spot == CardSpot::Panel;
+        if beside_panel && x <= origin.x + panel {
             (origin.x, origin.x + panel, PANEL_DISTANCE)
-        } else if self.beside_panel && x >= origin.x + size.width - panel {
+        } else if beside_panel && x >= origin.x + size.width - panel {
             let right = origin.x + size.width;
             (right - panel, right, PANEL_DISTANCE)
         } else {
@@ -72,12 +87,18 @@ impl CardPlace {
         let Bounds { origin, size } = self.game;
         let right = right + distance;
         let has_room = right + card.width <= origin.x + size.width - edge;
-        let x = if has_room {
+        let x = if self.spot == CardSpot::Bottom {
+            origin.x + (size.width - card.width) / 2.0
+        } else if has_room {
             right
         } else {
             left - distance - card.width
         };
-        let y = top.unwrap_or(self.cursor.y - card.height / 2.0);
+        let y = top.unwrap_or(if self.spot == CardSpot::Bottom {
+            size.height.mul_add(BOTTOM, origin.y) - card.height
+        } else {
+            self.cursor.y - card.height / 2.0
+        });
         Bounds {
             origin: point(
                 inside(x, origin.x, size.width, card.width),
@@ -92,7 +113,7 @@ impl CardPlace {
 mod tests {
     use gpui::{Bounds, DisplayId, point, px, size};
 
-    use super::CardPlace;
+    use super::{CardPlace, CardSpot};
     use crate::windows::overlay::input::Screen;
 
     fn place(x: f64, y: f64, scale: f64) -> CardPlace {
@@ -105,7 +126,7 @@ mod tests {
                 scale,
             },
             zoom: 1.0,
-            beside_panel: false,
+            spot: CardSpot::Cursor,
         }
     }
 
@@ -127,13 +148,23 @@ mod tests {
         let card = size(px(400.0), px(200.0));
         let left = |x: f64| {
             let mut place = place(x, 450.0, 1.0);
-            place.beside_panel = true;
+            place.spot = CardSpot::Panel;
             place.bounds(card, None).left()
         };
         // Each panel of this window is 555 units wide.
         assert!((left(300.0) - 667.0).abs() < 0.1);
         assert!((left(1400.0) - 573.0).abs() < 0.1);
         assert!((left(800.0) - 824.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn the_live_notice_is_in_the_middle_near_the_bottom() {
+        let mut place = place(300.0, 450.0, 1.0);
+        place.spot = CardSpot::Bottom;
+        assert_eq!(
+            place.bounds(size(px(400.0), px(60.0)), None),
+            Bounds::new(point(620.0, 660.0), size(400.0, 60.0))
+        );
     }
 
     #[test]

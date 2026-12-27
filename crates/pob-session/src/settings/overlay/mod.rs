@@ -69,9 +69,9 @@ fn action_in_use(key: OverlayKey, action: OverlayAction) -> String {
     }
 }
 
-/// The settings of the in-game overlay. A key has no saved value until the user changes it, so that
-/// a new version of the app can change a default.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The settings of the in-game overlay, which is off until the user turns it on. A key has no saved
+/// value until the user changes it, so that a new version of the app can change a default.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "saved::SavedOverlay")]
 pub struct OverlaySettings {
     enabled: bool,
@@ -81,20 +81,6 @@ pub struct OverlaySettings {
     open_wiki_key: Option<OverlayKey>,
     open_settings_key: Option<OverlayKey>,
     chat_keys: Option<Vec<ChatKey>>,
-}
-
-impl Default for OverlaySettings {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            poe1_league: None,
-            poe2_league: None,
-            check_price_key: None,
-            open_wiki_key: None,
-            open_settings_key: None,
-            chat_keys: None,
-        }
-    }
 }
 
 impl OverlaySettings {

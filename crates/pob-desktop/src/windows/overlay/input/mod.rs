@@ -1,9 +1,12 @@
 //! The system calls of the overlay: which game has the keyboard, the global keys, the mouse, the
 //! places on the screen, and the keys that the overlay sends to the game.
 
+mod key_code;
 mod mouse;
 mod native;
 mod screen;
+
+use std::time::Duration;
 
 use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point};
 use pob_core::Game;
@@ -57,12 +60,23 @@ pub trait GameInput {
     /// The game whose window has the keyboard.
     fn focused_game(&self) -> Option<Game>;
 
+    /// The process of the app that has the keyboard. A game that starts again has a new process.
+    fn focused_process(&self) -> Option<u32>;
+
     /// Makes `key` a global key. Returns `false` if the system refuses it, for example because
     /// another app has it.
     fn register(&self, key: OverlayKey) -> bool;
 
     /// Gives `key` back to the other apps.
     fn unregister(&self, key: OverlayKey);
+
+    /// Releases `key`, but not its modifiers. The system can hide the press of a global key from
+    /// the game, but not the state of the key: the character would walk until the user releases it.
+    fn release(&self, key: OverlayKey);
+
+    /// The time after a press in which the next press of the same key can come from a key that the
+    /// user holds.
+    fn repeat_time(&self) -> Duration;
 
     /// Whether the system lets the app send keys.
     fn may_send_keys(&self) -> bool;

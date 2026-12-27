@@ -1,0 +1,57 @@
+//! Tests for the notice that the overlay is on.
+
+use gpui::{TestAppContext, VisualTestContext};
+use pob_core::Game;
+
+use super::{TestOverlay, turn_on, wait};
+use crate::windows::overlay::FOCUS_INTERVAL;
+use crate::windows::overlay::card::NOTICE_TIME;
+
+/// Whether a card is open.
+fn is_shown(cx: &TestAppContext) -> bool {
+    !cx.windows().is_empty()
+}
+
+/// Gives the keyboard to the game `process`, and waits until its notice is gone. Returns whether
+/// the game showed one.
+fn start_game(overlay: &TestOverlay, process: u32, cx: &mut TestAppContext) -> bool {
+    overlay.input.process.set(Some(process));
+    overlay.focus(Some(Game::Poe2), cx);
+    let shown = is_shown(cx);
+    wait(NOTICE_TIME, cx);
+    assert!(!is_shown(cx));
+    shown
+}
+
+#[gpui::test]
+fn each_start_of_a_game_tells_one_time_that_the_overlay_is_on(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_live", cx);
+    assert!(start_game(&overlay, 1, cx));
+    overlay.focus(None, cx);
+    assert!(!start_game(&overlay, 1, cx), "the same game");
+    assert!(start_game(&overlay, 2, cx), "the game started again");
+    assert!(!start_game(&overlay, 1, cx));
+
+    let mut settings = overlay.sessions.overlay();
+    settings.set_enabled(false);
+    assert!(overlay.sessions.set_overlay(settings).is_ok());
+    wait(FOCUS_INTERVAL, cx);
+    assert!(!is_shown(cx));
+    turn_on(&overlay.sessions);
+    assert!(start_game(&overlay, 2, cx), "the overlay went on again");
+}
+
+#[gpui::test]
+fn the_live_notice_takes_no_key_and_no_keyboard(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_live_keys", cx);
+    overlay.input.process.set(Some(1));
+    overlay.focus(Some(Game::Poe2), cx);
+    assert!(!overlay.keys().contains(&"Esc".to_owned()));
+    let Some(window) = cx.windows().first().copied() else {
+        unreachable!("the notice");
+    };
+    let mut notice = VisualTestContext::from_window(window, cx);
+    assert!(!notice.update(|window, _| window.is_window_active()));
+    overlay.press("F5", cx);
+    assert_eq!(overlay.sent(), [super::CHAT_COMMAND]);
+}

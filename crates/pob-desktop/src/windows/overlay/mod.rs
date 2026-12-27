@@ -11,6 +11,7 @@ mod clipboard;
 pub mod input;
 mod item;
 mod keys;
+mod live;
 pub(crate) mod page;
 mod page_window;
 mod price;
@@ -21,7 +22,7 @@ pub(super) mod tray;
 
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task, Window};
 use pob_core::Game;
@@ -58,6 +59,10 @@ struct Overlay {
     refused_keys: FxHashSet<OverlayKey>,
     /// Whether the overlay listens to the mouse.
     watches_mouse: bool,
+    /// The last key that the system reported, and the time.
+    last_press: Option<(OverlayKey, Instant)>,
+    /// The processes of the games in which the overlay told that it is on.
+    announced: FxHashSet<u32>,
     /// The work of the last key press. A key press does nothing while it runs.
     work: Option<Task<()>>,
     /// The card over the game.
@@ -180,6 +185,8 @@ impl Overlay {
             keys: Vec::new(),
             refused_keys: FxHashSet::default(),
             watches_mouse: false,
+            last_press: None,
+            announced: FxHashSet::default(),
             work: None,
             card: None,
             cards_opened: 0,
@@ -202,12 +209,14 @@ impl Overlay {
         }
         self.game = settings.enabled().then(|| self.focused_game()).flatten();
         if !settings.enabled() {
+            self.announced.clear();
             self.close_card(cx);
         }
         self.follow_card(self.game.is_some(), cx);
         self.follow_page(self.game.is_some(), cx);
         self.follow_mouse();
         self.follow_keys();
+        self.announce(&settings, cx);
     }
 
     /// Registers the keys of the game that has the keyboard, and gives back the others.
@@ -286,12 +295,28 @@ impl Overlay {
             .filter(|game| self.work.is_none() && self.focused_game() == Some(*game))
     }
 
+    /// Whether a press of `key` comes from a key that the user still holds. The system reports such
+    /// a press as a new one after the overlay released the key.
+    fn is_held(&mut self, key: OverlayKey, cx: &Context<Self>) -> bool {
+        let now = cx.background_executor().now();
+        let last = self.last_press.replace((key, now));
+        last.is_some_and(|(last, at)| {
+            last == key && now.duration_since(at) < self.input.repeat_time()
+        })
+    }
+
     /// Does the work of `key`.
     fn press(&mut self, key: OverlayKey, cx: &mut Context<Self>) {
         let Some(pressed) = self.keys.iter().find(|entry| entry.key == key) else {
             return;
         };
         let press = pressed.press.clone();
+        if self.game.is_some() && self.focused_game() == self.game {
+            self.input.release(key);
+        }
+        if self.is_held(key, cx) {
+            return;
+        }
         match press {
             KeyPress::Close => {
                 self.close_card(cx);

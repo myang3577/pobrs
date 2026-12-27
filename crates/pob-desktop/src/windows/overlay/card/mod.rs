@@ -9,13 +9,14 @@ use std::time::Duration;
 
 use gpui::{
     AppContext, Context, Pixels, Point, Size, WindowBackgroundAppearance, WindowBounds,
-    WindowHandle, WindowKind, WindowOptions, px, size,
+    WindowHandle, WindowKind, WindowOptions, point, px, size,
 };
 use rubigo::zoom;
 
 use super::Overlay;
+use super::live::LiveKeys;
 use super::price::PricedItem;
-use place::CardPlace;
+use place::{CardPlace, CardSpot};
 use view::CardView;
 
 /// The largest width of a card.
@@ -28,6 +29,8 @@ pub(super) const NOTICE_TIME: Duration = Duration::from_secs(3);
 pub(super) enum CardContent {
     /// A short text. It goes away, and it takes no key of the game.
     Notice(&'static str),
+    /// The overlay is on in a game that just started. It goes away as a notice does.
+    Live(LiveKeys),
     /// The price of an item.
     Price(Box<PricedItem>),
     /// The system does not let the app send keys.
@@ -80,11 +83,15 @@ impl Overlay {
     pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
         self.close_card(cx);
         let kind = match content {
-            CardContent::Notice(_) => CardKind::Notice,
+            CardContent::Notice(_) | CardContent::Live(_) => CardKind::Notice,
             CardContent::Price(_) | CardContent::Permission => CardKind::Dialog,
         };
-        let beside_panel = matches!(content, CardContent::Price(_));
-        let Some(place) = self.card_place(beside_panel, cx) else {
+        let spot = match content {
+            CardContent::Live(_) => CardSpot::Bottom,
+            CardContent::Price(_) => CardSpot::Panel,
+            CardContent::Notice(_) | CardContent::Permission => CardSpot::Cursor,
+        };
+        let Some(place) = self.card_place(spot, cx) else {
             return;
         };
         self.cards_opened += 1;
@@ -155,15 +162,24 @@ impl Overlay {
 
     /// The place of a card. `None` when the game lost the keyboard, for example during the read of
     /// an item.
-    fn card_place(&self, beside_panel: bool, cx: &Context<Self>) -> Option<CardPlace> {
+    fn card_place(&self, spot: CardSpot, cx: &Context<Self>) -> Option<CardPlace> {
         self.focused_game()?;
+        let game = self.input.game_window()?;
         let cursor = self.input.cursor()?;
+        // The cursor can be on another display than the game while the game starts.
+        let shown_at = match spot {
+            CardSpot::Bottom => point(
+                game.origin.x + game.size.width / 2.0,
+                game.origin.y + game.size.height / 2.0,
+            ),
+            CardSpot::Cursor | CardSpot::Panel => cursor,
+        };
         Some(CardPlace {
-            game: self.input.game_window()?,
+            game,
             cursor,
-            screen: self.input.screen_at(cursor, cx)?,
+            screen: self.input.screen_at(shown_at, cx)?,
             zoom: zoom::factor(cx).into(),
-            beside_panel,
+            spot,
         })
     }
 
