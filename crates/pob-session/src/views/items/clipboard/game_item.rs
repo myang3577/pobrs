@@ -14,7 +14,7 @@ const SEPARATOR: &str = "--------";
 const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored";
 
 /// The first words of the base type in the text that are not a part of its name.
-const BASE_WORDS: [&str; 3] = ["Superior ", "Synthesised ", "Vestigial "];
+const BASE_WORDS: [&str; 4] = ["Superior ", "Exceptional ", "Synthesised ", "Vestigial "];
 
 /// The rarity line of an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +72,8 @@ impl GameItem {
     /// `None` if the game did not copy the text.
     #[must_use]
     pub fn read(text: &str, data: Option<&GameDataBundle>) -> Option<Self> {
-        let text = normalize_item_text(text);
+        // The game puts zero-width spaces next to the icons of a text.
+        let text = normalize_item_text(&text.replace('\u{200b}', ""));
         let mut lines = text.lines().map(str::trim);
         let class = lines.next()?.strip_prefix("Item Class: ")?.to_owned();
         let rarity = GameItemRarity::of(lines.next()?.strip_prefix("Rarity: ")?);
@@ -109,6 +110,11 @@ impl GameItem {
             (Some(title), GameItemRarity::Unique) => {
                 title.strip_prefix("Foulborn ").unwrap_or(title)
             }
+            // The wiki has one page for all tiers of a `PoE` 1 map.
+            _ if self.class == "Maps" => match self.base_type.split_once(" (Tier ") {
+                Some((map, _)) => map,
+                None => &self.base_type,
+            },
             _ => &self.base_type,
         }
     }

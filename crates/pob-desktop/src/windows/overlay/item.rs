@@ -35,7 +35,7 @@ impl Overlay {
             for _ in 0..COPY_LOOKS {
                 cx.background_executor().timer(COPY_INTERVAL).await;
                 let text = overlay.update(cx, |overlay, cx| overlay.clipboard_text(cx));
-                copied = text.unwrap_or_default();
+                copied = text.ok().flatten().unwrap_or_default();
                 if is_game_item_text(&copied) {
                     break;
                 }

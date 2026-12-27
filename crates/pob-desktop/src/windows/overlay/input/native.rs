@@ -203,9 +203,9 @@ fn game_of(name: &str) -> Option<Game> {
 }
 
 /// Releases the modifiers that the user holds, because Windows adds them to each key that an app
-/// sends. The left and the right key of a modifier are different keys. `Ctrl` stays down for a copy
-/// of an item, so that the user can hold it and press the key of the overlay on one item after the
-/// other.
+/// sends. The left and the right key of a modifier are different keys. `Ctrl` and `Alt` stay
+/// down for a copy of an item, which works with them too. The user can then hold them and press the
+/// key of the overlay on one item after the other.
 #[cfg(target_os = "windows")]
 fn release_modifiers(sender: &mut Enigo, strokes: &[Stroke]) {
     use winsafe::{GetAsyncKeyState, co::VK};
@@ -217,7 +217,8 @@ fn release_modifiers(sender: &mut Enigo, strokes: &[Stroke]) {
         (VK::LSHIFT, Key::LShift),
         (VK::RSHIFT, Key::RShift),
     ] {
-        let stays = matches!(key, Key::LControl | Key::RControl) && strokes == [Stroke::CopyItem];
+        let is_shift = matches!(key, Key::LShift | Key::RShift);
+        let stays = strokes == [Stroke::CopyItem] && !is_shift;
         if GetAsyncKeyState(code) && !stays {
             let _ = sender.key(key, Direction::Release);
         }
