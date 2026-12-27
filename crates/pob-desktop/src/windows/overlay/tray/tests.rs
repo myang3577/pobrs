@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{AnyWindowHandle, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::import::OpenedLinks;
@@ -127,6 +127,10 @@ fn only_window(cx: &TestAppContext) -> Option<AppWindow> {
     let windows = cx.windows();
     assert_eq!(windows.len(), 1, "one window is open");
     AppWindow::of(*windows.first()?, cx)
+}
+
+fn active_window(cx: &mut TestAppContext) -> Option<AnyWindowHandle> {
+    cx.update(|cx| cx.active_window())
 }
 
 fn quits(cx: &mut TestAppContext) -> bool {
@@ -263,9 +267,9 @@ fn open_shows_the_window_that_the_user_used_last(cx: &mut TestAppContext) {
     for mut window in second.into_iter().chain([first]) {
         window.cx.update(|window, _| window.activate_window());
         window.cx.deactivate_window();
-        assert_eq!(cx.update(|cx| cx.active_window()), None);
+        assert_eq!(active_window(cx), None);
         app.tray.open(cx);
-        assert_eq!(cx.update(|cx| cx.active_window()), Some(window.handle()));
+        assert_eq!(active_window(cx), Some(window.handle()));
     }
     assert_eq!(cx.windows().len(), 2);
 }
@@ -287,9 +291,10 @@ fn a_later_launch_and_the_dock_icon_open_one_window(cx: &mut TestAppContext) {
         return;
     };
     launch_again(&[], cx);
-    let Some(window) = only_window(cx) else {
+    let Some(mut window) = only_window(cx) else {
         return;
     };
+    assert_eq!(active_window(cx), Some(window.handle()));
     cx.update(ensure_window);
     cx.run_until_parked();
     assert_eq!(cx.windows().len(), 1, "a window is open already");
@@ -298,6 +303,18 @@ fn a_later_launch_and_the_dock_icon_open_one_window(cx: &mut TestAppContext) {
     cx.update(ensure_window);
     cx.run_until_parked();
     assert!(only_window(cx).is_some());
+}
+
+#[gpui::test]
+fn a_later_launch_opens_another_window_in_front(cx: &mut TestAppContext) {
+    let Some((_app, mut window)) = TestApp::start("tray_launch_front", cx) else {
+        return;
+    };
+    window.cx.deactivate_window();
+    launch_again(&[], cx);
+    assert_eq!(cx.windows().len(), 2);
+    let active = active_window(cx);
+    assert!(active.is_some_and(|active| active != window.handle()));
 }
 
 #[gpui::test]
@@ -313,7 +330,10 @@ fn a_build_link_opens_a_window_that_takes_it(cx: &mut TestAppContext) {
         });
     });
     launch_again(&["pob://poeninja/overview/code?type=exp"], cx);
-    assert!(only_window(cx).is_some());
+    let Some(mut window) = only_window(cx) else {
+        return;
+    };
+    assert_eq!(active_window(cx), Some(window.handle()));
     assert!(links.take().is_empty(), "the window took the link");
 }
 
@@ -373,4 +393,19 @@ fn quit_and_a_close_ask_about_unsaved_changes(cx: &mut TestAppContext) {
         .update_in(window.cx, DesktopApp::discard_pending_guard);
     cx.run_until_parked();
     assert!(quits(cx));
+}
+
+#[gpui::test]
+fn quit_brings_a_window_that_already_asks_to_the_front(cx: &mut TestAppContext) {
+    let Some((app, mut window)) = TestApp::start("tray_quit_while_asking", cx) else {
+        return;
+    };
+    window.make_dirty("Unsaved");
+    assert!(!window.cx.simulate_close(), "a close asks first");
+    window.cx.deactivate_window();
+
+    app.tray.choose(TrayCommand::Quit, cx);
+    assert!(!quits(cx));
+    assert!(window.prompt_open());
+    assert_eq!(active_window(cx), Some(window.handle()));
 }

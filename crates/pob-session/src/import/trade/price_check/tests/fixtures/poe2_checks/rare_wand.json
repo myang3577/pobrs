@@ -1,5 +1,6 @@
 {
   "filters": [
+    "[ ] Grants Skill: Level 20 Chaos Bolt | min 18",
     "[x] 71% increased Chaos Damage | min 63",
     "[x] Gain 28% of Damage as Extra Cold Damage | min 25",
     "[x] 22% increased Mana Regeneration Rate | min 19",
@@ -8,7 +9,6 @@
     "[ ] Item level | min 82"
   ],
   "item": "Doom Bite (Withered Wand), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -63,5 +63,6 @@
       "option": "securable"
     }
   },
-  "unknown": ["Grants Skill: Level 20 Chaos Bolt"]
+  "unidentified": false,
+  "unknown": []
 }

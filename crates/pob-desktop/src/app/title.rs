@@ -8,7 +8,7 @@ use pob_session::SessionId;
 
 use super::DesktopApp;
 use crate::header::current_class_name;
-use crate::rail::ToolId;
+use crate::rail::{Page, ToolId};
 use crate::session::SessionController;
 use crate::sidebar::main_skill::main_skill_name;
 use crate::widgets::document_list::rules::name_of;
@@ -25,11 +25,12 @@ impl DesktopApp {
         let controller = self.session.read(cx);
         let id = controller.build_session().id();
         let title = match self.active_tool {
-            ToolId::Builds => builds_window_title(controller),
-            ToolId::Atlas => {
+            Some(ToolId::Builds) => builds_window_title(controller),
+            Some(ToolId::Atlas) => {
                 let doc = self.atlas.title_label(cx);
                 tool_window_label(id, doc.as_deref(), self.atlas.is_dirty(cx))
             }
+            None => tool_window_label(id, Some(Page::Overlay.label()), false),
         };
         if title != self.window_title {
             window.set_window_title(&title);

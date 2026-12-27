@@ -10,7 +10,6 @@
     "[ ] Item level | min 85"
   ],
   "item": "Dread Clutches (Slink Gloves), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "armour_filters": {
@@ -66,5 +65,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }

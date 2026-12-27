@@ -134,6 +134,12 @@ pub fn init(
     .detach();
 }
 
+/// The sessions of the process.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) fn sessions(cx: &App) -> Sessions {
+    cx.global::<WindowSessions>().sessions.clone()
+}
+
 /// Whether the app runs on when no window is open.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn runs_without_window(cx: &mut App) -> bool {
@@ -213,13 +219,17 @@ pub fn ensure_window(cx: &mut App) {
 }
 
 /// Brings the app and the window that the user used last to the front. It opens a window when none
-/// is open.
+/// is open. Windows can open that window behind other apps, so it also comes to the front.
 fn show_window(cx: &mut App) {
     cx.activate(true);
-    ensure_window(cx);
-    if let Some(window) = last_used_window(cx) {
-        let _ = window.update(cx, |_, window, _| window.activate_window());
-    }
+    with_window(
+        |cx| {
+            if let Some(window) = last_used_window(cx) {
+                let _ = window.update(cx, |_, window, _| window.activate_window());
+            }
+        },
+        cx,
+    );
 }
 
 /// The window that the user used last, or another one when that window is closed.
@@ -236,8 +246,12 @@ fn last_used_window(cx: &App) -> Option<WindowHandle<DesktopApp>> {
         .or_else(|| windows().next())
 }
 
-/// Runs `work` when a window is open to show its result. It opens a window when none is open.
+/// Runs `work` when a window is open to show its result. It opens a window when none is open. It
+/// does nothing before [`init`].
 fn with_window(work: impl FnOnce(&mut App) + 'static, cx: &mut App) {
+    if !cx.has_global::<WindowSessions>() {
+        return;
+    }
     let state = cx.global_mut::<WindowSessions>();
     if state.windows.is_empty() {
         state.waiting.push(Box::new(work));
@@ -328,12 +342,17 @@ pub(crate) fn open_imported_build(request: ImportRequest, cx: &mut App) {
         Some(request),
         cx,
     );
+    activate_when_open(opening, cx);
+}
+
+/// Brings the window of `opening` to the front when it is open.
+fn activate_when_open(opening: Task<gpui::Result<WindowHandle<DesktopApp>>>, cx: &App) {
     cx.spawn(async move |cx| {
-        if let Ok(window) = opening.await {
-            let _ = window.update(cx, |_, window, _| window.activate_window());
-        }
+        opening
+            .await?
+            .update(cx, |_, window, _| window.activate_window())
     })
-    .detach();
+    .detach_and_log_err(cx);
 }
 
 /// Opens a new window (or native tab on macOS) on the saved build `path`, and activates it.
@@ -380,12 +399,13 @@ fn stop_launches(cx: &App) {
     }
 }
 
-/// Serves a later launch of pobrs. Without `links`, it opens a window. Otherwise a window opens the
-/// build of the newest link, as for a link that the operating system opens.
+/// Serves a later launch of pobrs. Without `links`, it opens a window in front. Otherwise a window
+/// opens the build of the newest link, as for a link that the operating system opens.
 fn open_launch(links: Vec<String>, cx: &mut App) {
     if links.is_empty() {
         if cx.global::<WindowSessions>().has_window() {
-            open_new_window(cx);
+            let game = active_window_game(cx);
+            activate_when_open(open_window(game, StartupBuild::New, cx), cx);
         } else {
             show_window(cx);
         }

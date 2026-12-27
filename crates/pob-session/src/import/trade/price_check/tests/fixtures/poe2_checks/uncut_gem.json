@@ -1,7 +1,6 @@
 {
   "filters": ["[x] Gem level | min 19"],
   "item": "Uncut Skill Gem (Level 19) (Uncut Skill Gem (Level 19)), Named, Other",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -23,5 +22,6 @@
     },
     "type": "Uncut Skill Gem"
   },
+  "unidentified": false,
   "unknown": []
 }

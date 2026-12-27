@@ -331,6 +331,8 @@ fn generates_poe1_query_mods_and_pearl_group_from_fixtures() -> Result<(), Strin
         upstream_commit: "deadbeef".to_owned(),
         query_mods: groups,
         pseudo_stats: vec![stat("pseudo.total_life", "+# total Life")],
+        stats: Vec::new(),
+        wordings: Vec::new(),
         currency_names: BTreeMap::from([("Chaos".to_owned(), "Chaos Orb".to_owned())]),
     })?;
     assert!(encoded.contains("\"Ring\":[20,80]"));

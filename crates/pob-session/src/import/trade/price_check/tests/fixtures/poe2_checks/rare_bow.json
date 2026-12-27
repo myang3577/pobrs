@@ -10,7 +10,6 @@
     "[ ] Item level | min 80"
   ],
   "item": "Oblivion Strike (Rider Bow), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "equipment_filters": {
@@ -41,5 +40,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }

@@ -5,7 +5,6 @@
     "[ ] Item level | min 80"
   ],
   "item": "Silver Charm (Silver Charm), Gear, Magic",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -37,5 +36,6 @@
     },
     "type": "Silver Charm"
   },
+  "unidentified": false,
   "unknown": ["51% increased Charges"]
 }

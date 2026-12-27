@@ -5,8 +5,10 @@ pub(in crate::extract) mod api;
 pub(in crate::extract) mod cli;
 mod poe1;
 mod poe2;
+mod site_stats;
 #[cfg(test)]
 mod tests;
+mod wordings;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -16,6 +18,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
 use self::api::{TradeSiteCategory, TradeSiteStat, fetch_trade_stats, read_trade_stats};
+use self::site_stats::{TradeStatGroup, group_stats};
+use self::wordings::{TradeStatWording, extract_wordings};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::OpenInstall;
 use crate::extract::bases::{ExtractedBases, extract_bases_from_files};
@@ -107,6 +111,8 @@ pub(crate) struct TradeExport {
     pub(crate) upstream_commit: String,
     pub(crate) query_mods: BTreeMap<String, BTreeMap<String, QueryModEntry>>,
     pub(crate) pseudo_stats: Vec<TradeSiteStat>,
+    pub(crate) stats: Vec<TradeStatGroup>,
+    pub(crate) wordings: Vec<TradeStatWording>,
     pub(crate) currency_names: BTreeMap<String, String>,
 }
 
@@ -125,6 +131,8 @@ pub(in crate::extract) struct TradeExportSummary {
     pub(in crate::extract) client_build: u32,
     pub(in crate::extract) query_mod_groups: BTreeMap<String, usize>,
     pub(in crate::extract) pseudo_stat_count: usize,
+    pub(in crate::extract) stat_count: usize,
+    pub(in crate::extract) wording_count: usize,
     pub(in crate::extract) currency_name_count: usize,
 }
 
@@ -155,6 +163,8 @@ pub(in crate::extract) fn export_trade(
         client_build,
         query_mod_groups,
         pseudo_stat_count: exported.pseudo_stats.len(),
+        stat_count: exported.stats.iter().map(|group| group.stats.len()).sum(),
+        wording_count: exported.wordings.len(),
         currency_name_count: exported.currency_names.len(),
     })
 }
@@ -171,12 +181,16 @@ fn build_trade_export(
         Game::Poe2 => poe2::generate(open, client_build, categories)?,
     };
     let pseudo_stats = extract_pseudo_stats(categories)?;
+    let stats = group_stats(categories)?;
+    let wordings = extract_wordings(open, &stats)?;
     let currency_names = extract_currency_names(open)?;
     Ok(TradeExport {
         game: open.game,
         upstream_commit: upstream_commit.to_owned(),
         query_mods,
         pseudo_stats,
+        stats,
+        wordings,
         currency_names,
     })
 }

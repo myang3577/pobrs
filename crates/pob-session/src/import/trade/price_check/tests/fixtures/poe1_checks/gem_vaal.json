@@ -1,7 +1,6 @@
 {
   "filters": ["[x] Gem level | min 21", "[x] Quality | min 20", "[x] Corrupted"],
   "item": "Vaal Arc (Vaal Arc), Gem, Gem",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -29,5 +28,6 @@
     },
     "type": "Vaal Arc"
   },
+  "unidentified": false,
   "unknown": []
 }

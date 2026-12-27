@@ -300,7 +300,7 @@ fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
     let height = || {
         overlay
             .input
-            .card_place
+            .window_place
             .get()
             .map(|place| place.size.height)
     };
