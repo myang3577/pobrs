@@ -15,6 +15,15 @@ fn search_answer(ids: &[String], total: u64) -> TradeAnswer {
     )
 }
 
+/// A page that is not the API, such as a check for bots.
+fn page(status: u16) -> TradeAnswer {
+    TradeAnswer {
+        status,
+        headers: Vec::new(),
+        body: "<!DOCTYPE html>".to_owned(),
+    }
+}
+
 #[test]
 fn searches_the_league_of_the_realm_with_the_body() -> TestResult {
     let (client, site) = fake_client(Game::Poe1, |_| Ok(search_answer(&item_ids(1, 2), 2)));
@@ -65,15 +74,10 @@ fn reports_the_errors_of_the_site() {
             ),
             TradeError::LoginRequired,
         ),
-        (answer(403, &json!({}), &[]), TradeError::Status(403)),
-        (
-            TradeAnswer {
-                status: 200,
-                headers: Vec::new(),
-                body: "<html>".to_owned(),
-            },
-            TradeError::BadAnswer,
-        ),
+        (answer(503, &json!({}), &[]), TradeError::Status(503)),
+        (answer(403, &json!({}), &[]), TradeError::Blocked),
+        (page(200), TradeError::Blocked),
+        (page(400), TradeError::Blocked),
     ];
     for (reply, expected) in cases {
         let (client, _) = fake_client(Game::Poe1, move |_| Ok(reply.clone()));
@@ -185,6 +189,33 @@ fn fetches_at_most_the_wanted_listings_ten_at_a_time() -> TestResult {
     assert_eq!(listings.len(), 20);
     assert_eq!(site.urls().len(), 3);
     Ok(())
+}
+
+#[test]
+fn a_blocked_fetch_is_not_a_bad_answer() {
+    for (reply, expected) in [
+        (page(200), TradeError::Blocked),
+        (answer(403, &json!({}), &[]), TradeError::Blocked),
+        (answer(200, &json!({}), &[]), TradeError::BadAnswer),
+    ] {
+        let (client, _) = fake_client(Game::Poe2, move |_| Ok(reply.clone()));
+        let waits = Waits::new();
+        let result = client.fetch(&item_ids(1, 1), "queryId", 10, watch!(waits));
+        assert_eq!(result, Err(expected));
+    }
+}
+
+#[test]
+fn the_cheapest_search_sorts_by_price() {
+    let query = json!({ "stats": [] });
+    assert_eq!(
+        cheapest_search_body(Game::Poe1, &query),
+        json!({ "query": query, "sort": { "price": "asc" }, "engine": "new" })
+    );
+    assert_eq!(
+        cheapest_search_body(Game::Poe2, &query),
+        json!({ "query": query, "sort": { "price": "asc" } })
+    );
 }
 
 #[test]

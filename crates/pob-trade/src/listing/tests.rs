@@ -6,6 +6,7 @@ fn entry(item: &Value) -> Value {
     json!({
         "id": "abc",
         "listing": {
+            "indexed": "2026-12-08T22:31:05Z",
             "price": { "amount": 2, "currency": "divine", "type": "~price" },
             "whisper": "@seller Hi, I would like to buy your item",
             "account": { "name": "seller" },
@@ -51,6 +52,7 @@ fn writes_poe1_item_text_with_properties_mods_and_influences() -> Result<(), &'s
     assert!((listing.weight - 178.5).abs() < f64::EPSILON);
     let price = listing.price.ok_or("no price")?;
     assert_eq!((price.amount, price.currency.as_str()), (2.0, "divine"));
+    assert_eq!(listing.listed_at.as_deref(), Some("2026-12-08T22:31:05Z"));
     Ok(())
 }
 
