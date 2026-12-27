@@ -1,0 +1,31 @@
+//! The keys of the overlay in a game.
+
+use pob_core::Game;
+use pob_session::settings::overlay::{ChatText, OverlayKey, OverlaySettings};
+
+/// What a key press does in the game.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum KeyPress {
+    /// Sends the text to the chat.
+    Chat(ChatText),
+}
+
+/// A key and what it does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct GameKey {
+    pub(super) key: OverlayKey,
+    pub(super) press: KeyPress,
+}
+
+/// The keys of `settings` that work in `game`.
+pub(super) fn game_keys(settings: &OverlaySettings, game: Game) -> Vec<GameKey> {
+    settings
+        .chat_keys()
+        .into_iter()
+        .filter(|chat| chat.games.includes(game))
+        .map(|chat| GameKey {
+            key: chat.key,
+            press: KeyPress::Chat(chat.text),
+        })
+        .collect()
+}

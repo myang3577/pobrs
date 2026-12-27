@@ -274,6 +274,15 @@ flowchart TD
   - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.
+  - The in-game overlay (`windows/overlay/`, macOS and Windows only) works while a window of the
+    game has the keyboard. `GameInput` has its system calls: the focused game (by bundle ID on
+    macOS, and by window title on Windows), the global keys, and the keys that it sends. The keys
+    are global only while their game has the keyboard, so other apps keep them. A key press looks
+    at the focus again, does one game action, and does nothing while the last one runs. A chat key
+    pastes its text in the chat line and then restores the clipboard, of which GPUI keeps the text
+    and the images but not copied files. It cannot see an open chat line: when the user has typed a
+    text there, the first `Enter` sends that text. macOS asks for the Accessibility permission at
+    the first key press in the game.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and

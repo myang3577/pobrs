@@ -126,6 +126,8 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
         let app_location = location.clone();
         let start: StartApp = Box::new(move |sessions, cx| {
             let endpoint = pob_mcp::start(sessions.clone());
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            let overlay_sessions = sessions.clone();
             windows::init(
                 sessions,
                 bundled_data::dir(),
@@ -139,6 +141,10 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);
             windows::serve_agents(endpoint, first_window, cx);
             windows::serve_launches(launches, cx);
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Err(err) = windows::overlay::start(overlay_sessions, cx) {
+                let _ = writeln!(io::stderr(), "{err}");
+            }
             cx.activate(true);
             // A development build, or a platform without a release payload, does not update.
             if let Ok(updater) = Updater::for_this_app(app_data_dir.clone()) {
