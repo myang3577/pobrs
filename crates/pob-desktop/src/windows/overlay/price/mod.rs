@@ -290,6 +290,7 @@ impl PricePopup {
         let league = match self.find_league(cx) {
             None => {
                 self.waits_for_league = true;
+                self.show_loading();
                 return;
             }
             Some(Ok(league)) => league,
@@ -307,6 +308,15 @@ impl PricePopup {
             self.ask_exchange(client, league, cx);
         } else {
             self.search_trade_site(client, league, cx);
+        }
+    }
+
+    /// Shows that the price loads, also while only the league list loads.
+    fn show_loading(&mut self) {
+        if self.exchange.is_some() {
+            self.exchange = Some(Exchange::Loading);
+        } else {
+            self.listings = Some(Listings::Searching);
         }
     }
 
