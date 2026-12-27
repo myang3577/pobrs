@@ -11,7 +11,7 @@ use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
 
 use crate::dialogs::trade::site::TradeSite;
 use crate::windows::overlay::FOCUS_INTERVAL;
-use crate::windows::overlay::tests::{GAME_LEFT, TestOverlay, wait};
+use crate::windows::overlay::tests::{GAME_LEFT, TestOverlay, close_by_the_system, wait};
 
 #[derive(Debug)]
 struct NoSite;
@@ -84,6 +84,40 @@ fn the_key_escape_the_button_and_the_dimmed_game_close_the_page(cx: &mut TestApp
         wait(FOCUS_INTERVAL, cx);
         assert!(overlay.keys().contains(&"F5".to_owned()));
     }
+}
+
+#[gpui::test]
+fn a_close_by_the_system_gives_the_keyboard_back_to_the_game(cx: &mut TestAppContext) {
+    let overlay = in_game("overlay_window_system_close", cx);
+    let mut page = open(&overlay, cx);
+    close_by_the_system(&mut page);
+    assert_eq!(cx.windows().len(), 0);
+    overlay.assert_game_has_keyboard(cx);
+}
+
+#[gpui::test]
+fn the_keys_of_the_page_work_after_the_user_removes_a_row(cx: &mut TestAppContext) {
+    let overlay = in_game("overlay_window_removed_row", cx);
+    let mut page = open(&overlay, cx);
+    click("overlay-remove-1", &mut page);
+    page.run_until_parked();
+    assert_eq!(overlay.sessions.overlay().chat_keys().len(), 6);
+    assert!(page.update(|window, cx| window.focused(cx).is_some()));
+    page.simulate_keystrokes("escape");
+    assert_eq!(cx.windows().len(), 0);
+}
+
+#[gpui::test]
+fn a_text_applies_when_the_page_closes(cx: &mut TestAppContext) {
+    let overlay = in_game("overlay_window_text", cx);
+    let mut page = open(&overlay, cx);
+    click("overlay-text-1", &mut page);
+    page.simulate_keystrokes("secondary-a");
+    page.simulate_input("hi");
+    page.simulate_keystrokes("escape");
+    assert_eq!(cx.windows().len(), 0);
+    let keys = overlay.sessions.overlay().chat_keys();
+    assert_eq!(keys[1].text.as_str(), "hi");
 }
 
 #[gpui::test]

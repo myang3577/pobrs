@@ -89,6 +89,33 @@ fn a_row_that_is_not_complete_stays_while_another_page_shows(cx: &mut TestAppCon
     click(shell.cx, "rail-item-overlay");
     click(shell.cx, "overlay-text-7");
     shell.cx.simulate_input("hi");
+    shell.cx.simulate_keystrokes("enter");
     let settings = shell.cx.update(|_, cx| sessions(cx).overlay());
     assert_eq!(settings.chat_keys().len(), 8);
+}
+
+#[gpui::test]
+fn a_text_applies_when_the_user_opens_another_page_or_quits(cx: &mut TestAppContext) {
+    let Some(shell) = open_test_shell("overlay_page_left", (1280., 1000.), cx) else {
+        return;
+    };
+    let all = shell.cx.update(|_, cx| sessions(cx));
+    let text = || all.overlay().chat_keys()[1].text.as_str().to_owned();
+    click(shell.cx, "rail-item-overlay");
+    click(shell.cx, "overlay-text-1");
+    shell.cx.simulate_input(" 1");
+    assert_eq!(text(), "/hideout");
+    click(shell.cx, "rail-item-atlas");
+    assert_eq!(text(), "/hideout 1");
+
+    click(shell.cx, "rail-item-overlay");
+    click(shell.cx, "overlay-text-1");
+    shell.cx.simulate_input("2");
+    assert_eq!(text(), "/hideout 1");
+    let TestShell {
+        app, session, cx, ..
+    } = shell;
+    drop((app, session));
+    cx.cx.update(gpui::App::shutdown);
+    assert_eq!(text(), "/hideout 12");
 }

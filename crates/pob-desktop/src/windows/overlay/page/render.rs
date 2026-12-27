@@ -20,8 +20,6 @@ const CONTENT_WIDTH: f32 = 1000.;
 const PADDING: f32 = 24.;
 const GAP: f32 = 16.;
 const LEAGUE_WIDTH: f32 = 230.;
-/// The width of an error under a key button, which keeps the fields of the row in place.
-const FIELD_ERROR_WIDTH: f32 = 240.;
 
 fn error_text(error: impl Into<SharedString>, cx: &gpui::App) -> Div {
     let error = error.into();
@@ -137,7 +135,7 @@ impl OverlayPage {
                 },
                 cx,
             ));
-        let error = self.key_errors.get(&OverlayAction::OpenSettings);
+        let error = self.action_error(OverlayAction::OpenSettings);
         let open = row()
             .py(px(10.))
             .child(
@@ -145,9 +143,9 @@ impl OverlayPage {
                     .flex_1()
                     .min_w_0()
                     .child("Open this page in game")
-                    .children(error.map(|error| {
-                        error_text(error.clone(), cx).font_weight(FontWeight::NORMAL)
-                    })),
+                    .children(
+                        error.map(|error| error_text(error, cx).font_weight(FontWeight::NORMAL)),
+                    ),
             )
             .child(self.action_button(OverlayAction::OpenSettings, cx));
         card(cx).flex().flex_col().child(enabled).child(open)
@@ -161,23 +159,37 @@ impl OverlayPage {
                 .gap(px(6.))
                 .child(muted(label, cx))
                 .child(control)
-                .children(error.map(|error| error_text(error, cx).max_w(px(FIELD_ERROR_WIDTH))))
+                .children(error.map(|error| error_text(error, cx).max_w(px(LEAGUE_WIDTH))))
         };
         let actions = [
             ("Check price", OverlayAction::CheckPrice),
             ("Open wiki", OverlayAction::OpenWiki),
         ];
+        // The errors are under the fields, so that they do not move them.
+        let errors = actions.map(|(label, action)| {
+            self.action_error(action).map(|error| {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_x(px(6.))
+                    .mt(px(6.))
+                    .child(muted(label, cx))
+                    .child(error_text(error, cx))
+            })
+        });
         let actions = actions.map(|(label, action)| {
             let button = div().flex().child(self.action_button(action, cx));
-            let error = self.key_errors.get(&action).cloned();
-            field(label, button.into_any_element(), error)
+            field(label, button.into_any_element(), None)
         });
         let leagues = self.leagues.iter().map(|league| {
             let label = match league.game {
                 Game::Poe1 => "PoE 1 league",
                 Game::Poe2 => "PoE 2 league",
             };
-            let select = div().w(px(LEAGUE_WIDTH)).child(league.select.clone());
+            let select = div()
+                .debug_selector(move || label.to_owned())
+                .w(px(LEAGUE_WIDTH))
+                .child(league.select.clone());
             let error = league.error.is_some();
             field(
                 label,
@@ -185,16 +197,19 @@ impl OverlayPage {
                 error.then(|| "Couldn't load the leagues from the trade site.".to_owned()),
             )
         });
-        Panel::new("Items").flex_none().child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_start()
-                .gap_x(px(24.))
-                .gap_y(px(14.))
-                .children(actions)
-                .children(leagues),
-        )
+        Panel::new("Items")
+            .flex_none()
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_start()
+                    .gap_x(px(24.))
+                    .gap_y(px(14.))
+                    .children(actions)
+                    .children(leagues),
+            )
+            .children(errors.into_iter().flatten())
     }
 
     fn chat_row(&self, row: &ChatRow, cx: &Context<Self>) -> Div {
@@ -222,6 +237,8 @@ impl OverlayPage {
         )
         .icon_only(IconName::Trash2)
         .on_click(cx.listener(move |page, _, window, cx| page.remove_row(id, window, cx)));
+        let refused = || row.key.and_then(|key| self.refused_error(key));
+        let error = row.error.clone().or_else(refused);
         div()
             .flex()
             .flex_col()
@@ -248,7 +265,7 @@ impl OverlayPage {
                     )
                     .child(remove),
             )
-            .children(row.error.clone().map(|error| error_text(error, cx)))
+            .children(error.map(|error| error_text(error, cx)))
     }
 
     fn chat_panel(&self, cx: &Context<Self>) -> Panel {

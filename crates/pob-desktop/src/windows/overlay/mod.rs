@@ -21,10 +21,11 @@ pub(super) mod tray;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task};
+use gpui::{ActivityGuard, App, AppContext, Context, Entity, Global, Task, Window};
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayKey;
+use rustc_hash::FxHashSet;
 
 use card::{Card, CardContent};
 use input::{GameInput, InputEvent, InputEvents, NativeInput, NativeInputError};
@@ -49,6 +50,8 @@ struct Overlay {
     game: Option<Game>,
     /// The keys of `game`. They are registered, except those that the system refused.
     keys: Vec<GameKey>,
+    /// The keys that the system refused when the overlay tried them last.
+    refused_keys: FxHashSet<OverlayKey>,
     /// Whether the overlay listens to the mouse.
     watches_mouse: bool,
     /// The work of the last key press. A key press does nothing while it runs.
@@ -91,9 +94,16 @@ fn may_send_keys(cx: &App) -> bool {
 }
 
 /// Whether the overlay can get `key` from the system.
-fn accepts_key(key: OverlayKey, cx: &App) -> bool {
+fn accepts_key(key: OverlayKey, cx: &mut App) -> bool {
+    let overlay = cx.try_global::<ActiveOverlay>();
+    let overlay = overlay.map(|active| active.overlay.clone());
+    overlay.is_none_or(|overlay| overlay.update(cx, |overlay, _| overlay.accepts_key(key)))
+}
+
+/// The keys that the system refused when the overlay tried them last.
+fn refused_keys(cx: &App) -> FxHashSet<OverlayKey> {
     cx.try_global::<ActiveOverlay>()
-        .is_none_or(|active| active.overlay.read(cx).accepts_key(key))
+        .map_or_default(|active| active.overlay.read(cx).refused_keys.clone())
 }
 
 /// Makes the system ask the user to let the app send keys, after the current event.
@@ -103,6 +113,22 @@ fn ask_for_permission(cx: &mut App) {
             let overlay = active.overlay.clone();
             overlay.update(cx, Overlay::ask_for_permission);
         }
+    });
+}
+
+/// Calls `close` when the system closes the window of a view, for example after `Alt+F4`. The
+/// overlay then removes the window itself, so that it gives the keyboard back to the game.
+fn on_system_close<V: 'static>(
+    window: &Window,
+    close: fn(&mut V, &mut Context<V>),
+    cx: &Context<V>,
+) {
+    let view = cx.weak_entity();
+    window.on_window_should_close(cx, move |_, cx| {
+        // The system still uses the window during this call.
+        let view = view.clone();
+        cx.spawn(async move |cx| view.update(cx, close)).detach();
+        false
     });
 }
 
@@ -135,6 +161,7 @@ impl Overlay {
             input,
             game: None,
             keys: Vec::new(),
+            refused_keys: FxHashSet::default(),
             watches_mouse: false,
             work: None,
             card: None,
@@ -183,10 +210,21 @@ impl Overlay {
         }
         for new in &keys {
             if !has(&self.keys, new.key) {
-                self.input.register(new.key);
+                self.register(new.key);
             }
         }
         self.keys = keys;
+    }
+
+    /// Asks the system for `key`. Returns whether the overlay has it now.
+    fn register(&mut self, key: OverlayKey) -> bool {
+        let accepted = self.input.register(key);
+        if accepted {
+            self.refused_keys.remove(&key);
+        } else {
+            self.refused_keys.insert(key);
+        }
+        accepted
     }
 
     /// The game that has the keyboard. macOS also names the game while a window of the overlay has
@@ -208,13 +246,13 @@ impl Overlay {
 
     /// Whether the system gives `key` to the overlay. The overlay keeps only the keys of the game
     /// that has the keyboard.
-    fn accepts_key(&self, key: OverlayKey) -> bool {
+    fn accepts_key(&mut self, key: OverlayKey) -> bool {
         let is_own = self.keys.iter().any(|entry| entry.key == key);
-        if is_own {
+        if is_own && !self.refused_keys.contains(&key) {
             return true;
         }
-        let accepted = self.input.register(key);
-        if accepted {
+        let accepted = self.register(key);
+        if accepted && !is_own {
             self.input.unregister(key);
         }
         accepted
