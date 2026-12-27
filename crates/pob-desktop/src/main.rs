@@ -26,6 +26,8 @@ use pob_session::import::{OpenedLinks, TradeHttps};
 use pob_session::poe_ninja::PoeNinjaHttps;
 use pob_session::settings::{LocationFile, UserFolderProblem};
 use pob_session::{BuildSession, Sessions};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use {pob_session::poe_ninja::prices::PoeNinjaPrices, pob_trade::SystemClock};
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
@@ -147,7 +149,13 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             windows::serve_agents(endpoint, first_window, cx);
             windows::serve_launches(launches, cx);
             #[cfg(any(target_os = "macos", target_os = "windows"))]
-            if let Err(err) = windows::overlay::start(overlay_sessions, cx) {
+            let ninja = PoeNinjaPrices::new(
+                Arc::new(PoeNinjaHttps),
+                Arc::new(SystemClock),
+                &app_data_dir,
+            );
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Err(err) = windows::overlay::start(overlay_sessions, ninja, cx) {
                 let _ = writeln!(io::stderr(), "{err}");
             }
             cx.activate(true);

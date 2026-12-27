@@ -5,6 +5,7 @@ mod price;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
@@ -15,7 +16,10 @@ use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
 use pob_session::assets::AssetStore;
+use pob_session::import::TransferError;
+use pob_session::poe_ninja::prices::{NinjaAnswer, PoeNinjaPrices, PoeNinjaSource};
 use pob_session::settings::overlay::{ChatGames, ChatKey, ChatText, OverlayKey};
+use pob_trade::SystemClock;
 
 use super::chat::PASTE_TIME;
 use super::clipboard::RESTORE_INTERVAL;
@@ -154,6 +158,29 @@ impl RecordingInput {
     }
 }
 
+/// The price of one belt on poe.ninja.
+const NINJA_BELTS: &str = r#"{"lines": [{"name": "Headhunter", "baseType": "Leather Belt",
+    "sparkLine": {"totalChange": -13.26, "data": [0, -13.26]}, "chaosValue": 12500,
+    "divineValue": 62, "detailsId": "headhunter-leather-belt"}]}"#;
+
+/// poe.ninja with one league and the price of one belt.
+struct TestNinja;
+
+impl PoeNinjaSource for TestNinja {
+    fn get(&self, url: &str, _: Option<&str>) -> Result<NinjaAnswer, TransferError> {
+        let body = if url.ends_with("leagues") {
+            r#"[{"id": "Covens", "name": "Covens"}]"#
+        } else {
+            NINJA_BELTS
+        };
+        Ok(NinjaAnswer {
+            status: 200,
+            etag: None,
+            body: body.to_owned(),
+        })
+    }
+}
+
 /// A running overlay with the default settings in a new user folder.
 pub(in crate::windows::overlay) struct TestOverlay {
     pub(in crate::windows::overlay) dir: DesktopFixture,
@@ -184,7 +211,8 @@ impl TestOverlay {
             refused_reads: Cell::default(),
         });
         let (sender, events) = async_channel::unbounded();
-        cx.update(|cx| start_with(sessions.clone(), input.clone(), events, cx));
+        let ninja = PoeNinjaPrices::new(Arc::new(TestNinja), Arc::new(SystemClock), dir.root());
+        cx.update(|cx| start_with(sessions.clone(), ninja, input.clone(), events, cx));
         let overlay = Self {
             dir,
             sessions,

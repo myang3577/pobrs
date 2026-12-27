@@ -17,8 +17,8 @@ mod windows;
 
 /// Time limit of a transfer with all its redirects.
 pub(crate) const TIME_LIMIT: Duration = Duration::from_secs(20);
-/// Size limit of a build code. A large build code has some hundred kilobytes.
-pub(super) const MAX_BYTES: usize = 8 * 1024 * 1024;
+/// Size limit of an answer. The largest one, a price list of poe.ninja, has more than 5 MB.
+pub(super) const MAX_BYTES: usize = 32 * 1024 * 1024;
 /// Says which app sends the request, and nothing about the user or the computer.
 const USER_AGENT: &str = concat!(
     "pobrs/",
@@ -29,12 +29,22 @@ const USER_AGENT: &str = concat!(
 const FORM_CONTENT_TYPE: &str = "application/x-www-form-urlencoded";
 /// Content type of a POST of JSON, such as a trade search.
 const JSON_CONTENT_TYPE: &str = "application/json";
+/// The header with the version that the app has.
+const ETAG_CONDITION: &str = "If-None-Match";
 
 /// One HTTPS request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Request<'a> {
     /// Gets the text at the address.
     Get(&'a str),
+    /// Gets the text at `url` if the site has another version than `etag`. The answer has the
+    /// status 304 and no text if the version is current.
+    GetIfChanged {
+        /// The address.
+        url: &'a str,
+        /// The `ETag` header of the last answer.
+        etag: &'a str,
+    },
     /// Posts `body` to `url` as form data.
     Post {
         /// The address.
@@ -55,7 +65,10 @@ impl Request<'_> {
     /// The address of the request.
     pub(super) const fn url(&self) -> &str {
         match self {
-            Self::Get(url) | Self::Post { url, .. } | Self::PostJson { url, .. } => url,
+            Self::Get(url)
+            | Self::GetIfChanged { url, .. }
+            | Self::Post { url, .. }
+            | Self::PostJson { url, .. } => url,
         }
     }
 }
@@ -64,7 +77,7 @@ impl Request<'_> {
 pub(crate) struct Answer {
     pub(crate) status: u16,
     /// Names and values of the headers.
-    pub(super) headers: Vec<(String, String)>,
+    pub(crate) headers: Vec<(String, String)>,
     pub(crate) body: Box<dyn Read + Send>,
 }
 
@@ -99,6 +112,7 @@ pub(crate) fn https_request(
     );
     let response = match request {
         Request::Get(_) => agent.get(url).call(),
+        Request::GetIfChanged { etag, .. } => agent.get(url).header(ETAG_CONDITION, etag).call(),
         Request::Post { body, .. } => agent.post(url).content_type(FORM_CONTENT_TYPE).send(body),
         Request::PostJson { body, .. } => {
             agent.post(url).content_type(JSON_CONTENT_TYPE).send(body)

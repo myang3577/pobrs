@@ -1,0 +1,140 @@
+{
+  "lines": [
+    {
+      "id": 135098,
+      "name": "Foulborn Headhunter",
+      "levelRequired": 40,
+      "baseType": "Leather Belt",
+      "variant": "Culling Strike, Minimap Icons",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": 0,
+        "data": []
+      },
+      "statIds": ["additional_dexterity", "additional_strength"],
+      "itemType": "Belt",
+      "chaosValue": 1045976,
+      "exaltedValue": 1015511,
+      "divineValue": 5173,
+      "count": 1,
+      "detailsId": "foulborn-headhunter-culling-strike-minimap-icons-leather-belt",
+      "listingCount": 1
+    },
+    {
+      "id": 142079,
+      "name": "Mageblood",
+      "levelRequired": 44,
+      "baseType": "Heavy Belt",
+      "variant": "5 Flasks",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": -21.75,
+        "data": [0, -1.57, -4.76, -10.89, -16.05, -9.34, -21.75]
+      },
+      "statIds": ["additional_dexterity", "additional_strength"],
+      "itemType": "Belt",
+      "chaosValue": 422598,
+      "exaltedValue": 410289,
+      "divineValue": 2090,
+      "count": 11,
+      "detailsId": "mageblood-5-flasks-heavy-belt",
+      "listingCount": 14
+    },
+    {
+      "id": 142076,
+      "name": "Mageblood",
+      "levelRequired": 44,
+      "baseType": "Heavy Belt",
+      "variant": "4 Flasks",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": -22.49,
+        "data": [0, -3.53, -8.03, -10.95, -14.42, -19.62, -22.49]
+      },
+      "statIds": ["additional_dexterity", "additional_strength"],
+      "itemType": "Belt",
+      "chaosValue": 46506,
+      "exaltedValue": 45151,
+      "divineValue": 230.0,
+      "count": 286,
+      "detailsId": "mageblood-4-flasks-heavy-belt",
+      "listingCount": 439
+    },
+    {
+      "id": 142077,
+      "name": "Mageblood",
+      "levelRequired": 66,
+      "baseType": "Heavy Belt",
+      "variant": "3 Flasks",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": -25.02,
+        "data": [0, -1.77, -10.0, -18.2, -29.71, -22.51, -25.02]
+      },
+      "statIds": ["additional_dexterity", "additional_strength"],
+      "itemType": "Belt",
+      "chaosValue": 28308,
+      "exaltedValue": 27484,
+      "divineValue": 140.0,
+      "count": 76,
+      "detailsId": "mageblood-3-flasks-heavy-belt",
+      "listingCount": 133
+    },
+    {
+      "id": 607,
+      "name": "Headhunter",
+      "levelRequired": 40,
+      "baseType": "Leather Belt",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": -13.26,
+        "data": [0, -1.61, -3.99, -7.54, -9.93, -10.04, -13.26]
+      },
+      "statIds": ["additional_dexterity", "additional_strength"],
+      "itemType": "Belt",
+      "chaosValue": 12536,
+      "exaltedValue": 12171,
+      "divineValue": 62.0,
+      "count": 149,
+      "detailsId": "headhunter-leather-belt",
+      "listingCount": 461
+    },
+    {
+      "id": 142078,
+      "name": "Mageblood",
+      "levelRequired": 44,
+      "baseType": "Heavy Belt",
+      "variant": "2 Flasks",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": -30.84,
+        "data": [0, -1.76, -3.08, -15.19, -34.69, -29.83, -30.84]
+      },
+      "statIds": ["additional_dexterity", "additional_strength"],
+      "itemType": "Belt",
+      "chaosValue": 8088,
+      "exaltedValue": 7852,
+      "divineValue": 40.0,
+      "count": 104,
+      "detailsId": "mageblood-2-flasks-heavy-belt",
+      "listingCount": 201
+    },
+    {
+      "id": 1770,
+      "name": "Ventor's Gamble",
+      "levelRequired": 65,
+      "baseType": "Gold Ring",
+      "itemClass": 3,
+      "sparkLine": {
+        "totalChange": -50,
+        "data": [0, 0, 0, 0, 0, -50.0, -50]
+      },
+      "itemType": "Ring",
+      "chaosValue": 1.0,
+      "exaltedValue": 0.97,
+      "count": 399,
+      "detailsId": "ventors-gamble-gold-ring",
+      "listingCount": 23662
+    }
+  ]
+}

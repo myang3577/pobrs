@@ -105,10 +105,24 @@ flowchart TD
   user or the build. One app state fetches the list of each game once and shares it; after a
   failure, the next dialog fetches again, and the drop-down has only Standard. The app
   passes the source to `windows::init` in `Sites`; the tests pass one without the network.
+- **Item prices of poe.ninja** (`pob_session::poe_ninja::prices`): the price of an item, its change
+  in 7 days, and the address of its page. `PoeNinjaPrices` uses only the documented endpoints of
+  `https://poe.ninja/<poe1|poe2>/api/economy`: `leagues`, and
+  `stash/current/item/overview?league=<league>&type=<type>` for unique items in both games, for
+  gems, bases, and maps in `PoE` 1, and for precursor tablets in `PoE` 2. A price is only for an
+  item that matches exactly one line: the name, the base type, 5 or 6 links, the gem level and
+  quality, the item level, the influences, and the corruption where poe.ninja states it. A unique
+  item with a variant, such as the number of flasks of a Mageblood, has no price, because the item
+  text does not tell the variant. A request holds the User-Agent of the app and nothing about the
+  user. One request runs at a time. The answers are in `poe-ninja/<game>/` of the app data
+  directory: `leagues.json`, and `<league>/<type>.json` with the parsed prices, the `ETag`, and the
+  time of the check. A file is used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE`
+  2), and then requested with its `ETag`. After a failed request, there is no request for 30
+  minutes. The folder can be deleted at any time.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
-  `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
-  open builds:
+  items and sets, settings, import, poe.ninja builds search links and prices, and visual assets. It
+  runs on `pob-build` and lets the desktop shell choose how to schedule work. One process can hold
+  many open builds:
   - `BuildSession` is the open build of each game (a `BuildState`) with the views, edits, import,
     save, and load of the active one. `save_kept_build` saves the other one.
   - `AtlasSession` is the open atlas passive tree of each game (an `AtlasTree` on the game data of
@@ -313,7 +327,8 @@ flowchart TD
     minutes. When the trade site asks the app to wait, the card shows the time, and the search
     continues after it. A closed card cancels its search. For currency and other items that stack,
     the card shows the average price of the exchange in the game and sends no search. An item
-    without a price there gets a search.
+    without a price there gets a search. The price of poe.ninja is above the filters, and opens its
+    page. Its line also shows while it loads and after an error, so that the filters do not move.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
     and a window over the game (`page_window/`) show. Each view and the overlay read the settings
     five times a second. A click on a key button records the next key (`record.rs`). The recording

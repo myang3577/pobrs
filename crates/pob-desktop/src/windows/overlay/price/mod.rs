@@ -5,14 +5,18 @@ mod search;
 mod text;
 mod view;
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{App, AppContext, Context, Entity, EventEmitter, SharedString, Subscription, Window};
+use gpui::{
+    App, AppContext, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window,
+};
 use pob_build::CancelToken;
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceFilter, PriceItemKind};
 use pob_session::import::trade::{ExchangeItem, ExchangePrice};
+use pob_session::poe_ninja::prices::{NinjaItem, NinjaPrice, PoeNinjaPrices};
 use pob_session::views::items::clipboard::game_item::GameItem;
 use pob_trade::{Realm, TradeClient};
 use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
@@ -31,6 +35,7 @@ const RESULT_AGE: Duration = Duration::from_mins(3);
 #[derive(Clone)]
 pub(super) struct PricedItem {
     sessions: Sessions,
+    ninja: Arc<PoeNinjaPrices>,
     item: GameItem,
     check: PriceCheck,
 }
@@ -43,6 +48,14 @@ enum Exchange {
     Loading,
     Found(ExchangePrice),
     Failed,
+}
+
+/// The price of poe.ninja. The popup shows each state in one line, so that the filters below it do
+/// not move.
+enum Ninja {
+    Loading,
+    Found(NinjaPrice),
+    Absent,
 }
 
 /// What the popup shows below the filters.
@@ -69,6 +82,8 @@ pub(super) struct PricePopup {
     fields: Vec<FilterFields>,
     /// The league of the search, when it is known.
     league: Option<String>,
+    /// `None` for an item that poe.ninja has no price for.
+    ninja: Option<Ninja>,
     /// `None` for an item that the exchange does not have.
     exchange: Option<Exchange>,
     /// `None` for an item that is not identified.
@@ -78,6 +93,7 @@ pub(super) struct PricePopup {
     /// Whether the search waits for the list of the leagues.
     waits_for_league: bool,
     task: Option<CancelableTask>,
+    ninja_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -96,10 +112,12 @@ impl Overlay {
             return;
         };
         let sessions = self.sessions.clone();
+        let ninja = Arc::clone(&self.ninja);
         let check = cx.background_spawn(async move {
             let check = sessions.price_check(game, &item).ok()?;
             Some(Box::new(PricedItem {
                 sessions,
+                ninja,
                 item,
                 check,
             }))
@@ -148,16 +166,19 @@ impl PricePopup {
         }
         let item_is_searched = !item.check.unidentified;
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
+        let on_ninja = NinjaItem::of(game, &item.item).is_some();
         let mut popup = Self {
             icon: icon.map(|path| asset_path(game, &path).into()),
             item,
             fields,
             league: None,
+            ninja: on_ninja.then_some(Ninja::Loading),
             exchange: on_exchange.then_some(Exchange::Loading),
             listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
             changed: false,
             waits_for_league: false,
             task: None,
+            ninja_task: None,
             _subscriptions: subscriptions,
         };
         if item_is_searched {
@@ -307,6 +328,7 @@ impl PricePopup {
         if self.exchange.is_some() {
             self.ask_exchange(client, league, cx);
         } else {
+            self.ask_ninja(league.clone(), cx);
             self.search_trade_site(client, league, cx);
         }
     }
@@ -318,9 +340,15 @@ impl PricePopup {
         } else {
             self.listings = Some(Listings::Searching);
         }
+        if self.ninja.is_some() && self.ninja_task.is_none() {
+            self.ninja = Some(Ninja::Loading);
+        }
     }
 
     fn fail(&mut self, failure: SearchFailure) {
+        if matches!(self.ninja, Some(Ninja::Loading)) {
+            self.ninja = Some(Ninja::Absent);
+        }
         if self.exchange.is_some() {
             self.exchange = Some(Exchange::Failed);
         } else {
@@ -355,6 +383,31 @@ impl PricePopup {
             });
         });
         self.task = Some(CancelableTask::new(cancel, task));
+    }
+
+    /// Gets the price of poe.ninja one time. An error shows no price: the listings are the main
+    /// price.
+    fn ask_ninja(&mut self, league: String, cx: &mut Context<Self>) {
+        if self.ninja_task.is_some() {
+            return;
+        }
+        if self.ninja.is_none() {
+            return;
+        }
+        self.ninja = Some(Ninja::Loading);
+        let game = self.item.check.game;
+        let PricedItem { ninja, item, .. } = self.item.clone();
+        let price = cx.background_spawn(async move {
+            let item = NinjaItem::of(game, &item)?;
+            ninja.price(game, &league, &item).ok().flatten()
+        });
+        self.ninja_task = Some(cx.spawn(async move |popup, cx| {
+            let price = price.await;
+            let _ = popup.update(cx, |popup, cx| {
+                popup.ninja = Some(price.map_or(Ninja::Absent, Ninja::Found));
+                cx.notify();
+            });
+        }));
     }
 
     fn search_trade_site(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {

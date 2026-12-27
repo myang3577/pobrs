@@ -78,6 +78,13 @@ pub(super) fn amount(amount: f64) -> String {
     localize_number(text.trim_end_matches('0').trim_end_matches('.'))
 }
 
+/// A change of a price in percent, such as `-13% in 7 days`. `None` when the price is the same.
+pub(super) fn change(percent: f64) -> Option<String> {
+    let text = format!("{percent:+.0}");
+    let is_same = matches!(text.as_str(), "+0" | "-0");
+    (!is_same).then(|| format!("{}% in 7 days", localize_number(&text)))
+}
+
 /// The time from `listed_at`, such as `2026-12-08T22:31:05Z`, until `now`.
 pub(super) fn age(listed_at: &str, now: Timestamp) -> Option<String> {
     let listed: Timestamp = listed_at.parse().ok()?;
@@ -149,7 +156,9 @@ pub(super) fn unknown_mods(unknown: &[String]) -> Option<(&'static str, String)>
 mod tests {
     use jiff::Timestamp;
 
-    use super::{SearchFailure, age, amount, count, failure, found, gem_class, unknown_mods, wait};
+    use super::{
+        SearchFailure, age, amount, change, count, failure, found, gem_class, unknown_mods, wait,
+    };
 
     #[test]
     fn an_age_is_short() -> Result<(), jiff::Error> {
@@ -173,6 +182,9 @@ mod tests {
             ["12", "0.5", "200"]
         );
         assert_eq!([amount(203.63), amount(0.0042)], ["203.6", "0.0042"]);
+        assert_eq!(change(-13.26).as_deref(), Some("-13% in 7 days"));
+        assert_eq!(change(44.0).as_deref(), Some("+44% in 7 days"));
+        assert_eq!(change(-0.2), None);
         assert_eq!(count(1, "Divine Orb"), "1 orb");
         assert_eq!(count(3, "Orb of Fusing"), "3 orbs");
         assert_eq!(count(20, "Scroll of Wisdom"), "20 items");

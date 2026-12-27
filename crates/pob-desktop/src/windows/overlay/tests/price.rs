@@ -22,6 +22,9 @@ const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\
     Item Level: 84\r\n--------\r\n+30% to Fire Resistance (implicit)\r\n--------\r\n\
     +70 to maximum Life\r\n+40% to Cold Resistance\r\nTurns the wearer into a chicken\r\n";
 
+const BELT: &str = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nLeather Belt\r\n--------\r\n\
+    Item Level: 84\r\n--------\r\n+58 to maximum Life\r\n";
+
 /// A clock that moves only when a request waits.
 #[derive(Default)]
 struct WaitClock(AtomicI64);
@@ -315,6 +318,15 @@ fn an_item_that_the_exchange_does_not_have_gets_a_search(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn a_unique_item_has_the_price_of_poe_ninja_with_a_link(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price_of(BELT, "price_ninja", Vec::new(), cx);
+    assert_eq!(site.searches().len(), 1);
+    click("price-ninja", &mut popup);
+    let page = "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt";
+    assert_eq!(cx.opened_url().as_deref(), Some(page));
+}
+
+#[gpui::test]
 fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
     let (overlay, _site, popup) = check_price("price_grows", Vec::new(), cx);
     let height = || {
@@ -441,4 +453,18 @@ fn the_popup_closes_when_the_overlay_goes_off(cx: &mut TestAppContext) {
     assert!(overlay.sessions.set_overlay(settings).is_ok());
     wait(FOCUS_INTERVAL, cx);
     assert_eq!(cx.windows().len(), 0);
+}
+
+#[gpui::test]
+fn poe_ninja_does_not_load_while_the_league_is_not_known(cx: &mut TestAppContext) {
+    let site = TestSite::default();
+    site.has_no_leagues.store(true, Ordering::SeqCst);
+    let overlay = TestOverlay::start("price_ninja_leagues", cx);
+    let (site, mut popup) = check_price_on(site, BELT, &overlay, cx);
+    assert!(popup.debug_bounds("price-ninja-loading").is_none());
+    site.has_no_leagues.store(false, Ordering::SeqCst);
+    click("price-search", &mut popup);
+    // Only a price has a link.
+    click("price-ninja", &mut popup);
+    assert!(cx.opened_url().is_some());
 }
