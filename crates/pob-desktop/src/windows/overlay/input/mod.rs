@@ -1,15 +1,17 @@
-//! The system calls of the overlay: which game has the keyboard, the global keys, the mouse wheel,
-//! and the keys that the overlay sends to the game.
+//! The system calls of the overlay: which game has the keyboard, the global keys, the mouse, the
+//! places on the screen, and the keys that the overlay sends to the game.
 
 mod mouse;
 mod native;
+mod screen;
 
-use gpui::{App, Bounds, ClipboardItem, Point};
+use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point};
 use pob_core::Game;
 use pob_session::settings::overlay::OverlayKey;
 
 pub use mouse::WheelTurn;
 pub use native::{NativeInput, NativeInputError};
+pub use screen::Screen;
 
 /// Something that the user does in the game.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,7 +22,12 @@ pub enum InputEvent {
     Wheel {
         /// The direction.
         turn: WheelTurn,
-        /// The cursor, in the unit of [`GameInput::game_window`].
+        /// The cursor, in units of the [`Screen`].
+        at: Point<f64>,
+    },
+    /// A press of the left or the right mouse button.
+    Click {
+        /// The cursor, in units of the [`Screen`].
         at: Point<f64>,
     },
 }
@@ -71,12 +78,32 @@ pub trait GameInput {
     /// system refuses to open the clipboard, because another app has it.
     fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem>;
 
-    /// Starts or stops to report the mouse wheel. Returns whether the overlay now listens to it:
-    /// the system can refuse that.
-    fn watch_wheel(&self, on: bool) -> bool;
+    /// Starts or stops to listen to the mouse. Returns whether the overlay now listens to it: the
+    /// system can refuse that.
+    fn watch_mouse(&self, on: bool) -> bool;
 
-    /// The place on the screen of the window that has the keyboard, in the unit of the system.
+    /// Starts or stops to report the presses of the mouse buttons. It needs no permission.
+    fn watch_clicks(&self, on: bool);
+
+    /// The place on the screen of the window that has the keyboard, in units of the [`Screen`].
     fn game_window(&self) -> Option<Bounds<f64>>;
+
+    /// The place of the cursor, in units of the [`Screen`].
+    fn cursor(&self) -> Option<Point<f64>>;
+
+    /// The display that shows `at`.
+    fn screen_at(&self, at: Point<f64>, cx: &App) -> Option<Screen>;
+
+    /// Moves the window of the overlay with the title `title` to `to`, in units of the [`Screen`].
+    /// The window can report its new size at once, so do not call this during an update of the app.
+    fn move_window(&self, title: &str, to: Bounds<f64>);
+
+    /// Gives the keyboard to `window` of the overlay, which has the title `title`. The window can
+    /// tell the app at once, so do not call this during an update of the app.
+    fn focus_window(&self, title: &str, window: AnyWindowHandle, cx: &mut AsyncApp);
+
+    /// Gives the keyboard back to the game after a window of the overlay had it.
+    fn focus_game(&self);
 
     /// Writes `item` to the clipboard. The system can refuse it.
     fn write_clipboard(&self, item: ClipboardItem, cx: &App);

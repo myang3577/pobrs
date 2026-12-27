@@ -8,13 +8,14 @@ use async_channel::Sender;
 use enigo::{Direction, Enigo, InputResult, Key, Keyboard, Settings};
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
-use gpui::{App, Bounds, ClipboardItem};
+use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point};
 use pob_core::Game;
 use pob_session::settings::overlay::OverlayKey;
 #[cfg(target_os = "windows")]
 use winsafe::prelude::Handle;
 
-use super::mouse::{MouseWatch, frontmost_window};
+use super::mouse::{ClickWatch, MouseWatch};
+use super::screen::{self, Screen};
 use super::{GameInput, InputEvent, InputEvents, Stroke};
 
 /// The bundle ID of each game.
@@ -74,6 +75,10 @@ pub struct NativeInput {
     /// Where the presses and the turns of the wheel go.
     events: Sender<InputEvent>,
     mouse: RefCell<Option<MouseWatch>>,
+    clicks: ClickWatch,
+    /// The window of the game that had the keyboard last.
+    #[cfg(target_os = "windows")]
+    game_window: RefCell<Option<winsafe::HWND>>,
 }
 
 impl NativeInput {
@@ -103,6 +108,9 @@ impl NativeInput {
             sender: RefCell::default(),
             events,
             mouse: RefCell::default(),
+            clicks: ClickWatch::default(),
+            #[cfg(target_os = "windows")]
+            game_window: RefCell::default(),
         };
         Ok((input, received))
     }
@@ -135,7 +143,11 @@ impl GameInput for NativeInput {
         let window = winsafe::HWND::GetForegroundWindow()?;
         let game = game_of(&window.GetWindowText().ok()?)?;
         let class = window.GetClassName().ok()?;
-        (!EXPLORER_CLASSES.contains(&class.as_str())).then_some(game)
+        if EXPLORER_CLASSES.contains(&class.as_str()) {
+            return None;
+        }
+        self.game_window.replace(Some(window));
+        Some(game)
     }
 
     fn register(&self, key: OverlayKey) -> bool {
@@ -174,15 +186,56 @@ impl GameInput for NativeInput {
         let _ = connect(true);
     }
 
-    fn watch_wheel(&self, on: bool) -> bool {
+    fn watch_mouse(&self, on: bool) -> bool {
         let watch = on.then(|| MouseWatch::start(self.events.clone())).flatten();
         let listens = watch.is_some();
         self.mouse.replace(watch);
         listens
     }
 
+    fn watch_clicks(&self, on: bool) {
+        self.clicks.turn(on, &self.events);
+    }
+
     fn game_window(&self) -> Option<Bounds<f64>> {
-        frontmost_window()
+        screen::frontmost_window()
+    }
+
+    fn cursor(&self) -> Option<Point<f64>> {
+        screen::cursor()
+    }
+
+    fn screen_at(&self, at: Point<f64>, cx: &App) -> Option<Screen> {
+        screen::screen_at(at, cx)
+    }
+
+    fn move_window(&self, title: &str, to: Bounds<f64>) {
+        screen::move_window(title, to);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn focus_window(&self, _: &str, window: AnyWindowHandle, cx: &mut AsyncApp) {
+        let _ = window.update(cx, |_, window, _| window.activate_window());
+    }
+
+    /// GPUI presses `Alt` before it activates a window, and the game would get that key.
+    #[cfg(target_os = "windows")]
+    fn focus_window(&self, title: &str, _: AnyWindowHandle, _: &mut AsyncApp) {
+        if let Ok(Some(window)) = winsafe::HWND::FindWindow(None, Some(title)) {
+            window.SetForegroundWindow();
+        }
+    }
+
+    /// The game stays the active app while a window of the overlay has the keyboard, and macOS
+    /// gives the keyboard back when that window closes.
+    #[cfg(target_os = "macos")]
+    fn focus_game(&self) {}
+
+    #[cfg(target_os = "windows")]
+    fn focus_game(&self) {
+        if let Some(window) = self.game_window.borrow().as_ref() {
+            window.SetForegroundWindow();
+        }
     }
 
     fn send(&self, strokes: &[Stroke]) {

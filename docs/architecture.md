@@ -285,8 +285,13 @@ flowchart TD
     reads the text that the game copies (`GameItem`), and restores the clipboard. `Ctrl` and the
     mouse wheel change the stash tab: each step sends one arrow key while the cursor is in the game
     window and not on the stash, where the game does this itself (`stash.rs`). The overlay listens
-    to the wheel on a thread of its own (`input/mouse/`), and only while a game has the keyboard.
-    macOS asks for the Accessibility permission at the first key press in the game.
+    to the mouse on a thread of its own (`input/mouse/`), and only while a game or a card has the
+    keyboard. A card (`card/`) is a window over the game with the size of its content, beside the
+    cursor. The game keeps the keyboard until the mouse moves into the card or clicks it. `Esc` or
+    a click outside closes the card, and the game gets the keyboard back. While the card has the
+    keyboard, the overlay sends no key, although macOS still names the game as the active app.
+    On macOS, the first key press in the game shows a card that asks for the Accessibility
+    permission.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
