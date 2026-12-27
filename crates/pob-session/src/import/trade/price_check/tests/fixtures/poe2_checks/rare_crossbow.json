@@ -7,6 +7,7 @@
     "[ ] Grenade Skills Fire an additional Projectile",
     "[ ] +175 to Accuracy Rating | min 157",
     "[ ] +7 to Level of all Projectile Skills | min 7",
+    "[ ] Loads 2 additional bolts | min 2",
     "[ ] Item level | min 82",
     "[ ] Quality | min 29",
     "[ ] Rune sockets | min 2",
@@ -44,5 +45,5 @@
     }
   },
   "unidentified": false,
-  "unknown": ["Loads 2 additional bolts"]
+  "unknown": []
 }

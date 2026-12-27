@@ -14,7 +14,6 @@ mod query;
 mod tests;
 mod totals;
 
-use pob_build::trade::TradeData;
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -88,10 +87,10 @@ impl PriceCheck {
     /// The price check of `item`. `data` finds the normal gem of a transfigured gem and the mods
     /// of a unique item that can roll.
     #[must_use]
-    pub fn new(
+    pub(super) fn new(
         game: Game,
         item: &GameItem,
-        trade: &TradeData,
+        index: &StatIndex,
         data: Option<&GameDataBundle>,
     ) -> Self {
         let kind = PriceItemKind::of(game, item);
@@ -99,7 +98,7 @@ impl PriceCheck {
         let (filters, unknown) = if unidentified {
             Default::default()
         } else {
-            let mods = ItemMods::find(item, &StatIndex::new(trade), data);
+            let mods = ItemMods::find(game, item, index, data);
             first_filters(game, kind, item, mods)
         };
         Self {
@@ -142,8 +141,8 @@ fn first_filters(
     let has_no_total = !filters.iter().any(|filter| filter.on);
     filters.extend(mods.known.into_iter().map(|found| {
         let on = match (kind, found.kind) {
-            (PriceItemKind::Unique, GameItemModKind::Explicit) => found.rolls,
-            (PriceItemKind::Gear, GameItemModKind::Explicit) => has_no_total,
+            (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
+            (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
             (PriceItemKind::Gear | PriceItemKind::Base, GameItemModKind::Enchant) => is_cluster,
             _ => false,
         };
@@ -164,10 +163,10 @@ impl Sessions {
     /// Returns an error if the game data is not loaded or its trade data cannot be read.
     pub fn price_check(&self, game: Game, item: &GameItem) -> Result<PriceCheck, SessionError> {
         let game_data = self.game_data();
-        let trade = game_data.trade(game, self.assets().data_dir(game).as_deref())?;
+        let index = game_data.trade_stats(game, self.assets().data_dir(game).as_deref())?;
         let games = game_data.games();
         let data = games.iter().find(|data| data.game == game);
         let data = data.map(|data| &data.data);
-        Ok(PriceCheck::new(game, item, &trade, data))
+        Ok(PriceCheck::new(game, item, &index, data))
     }
 }

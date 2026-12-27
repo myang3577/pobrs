@@ -33,7 +33,12 @@ fn check_text(game: Game, text: &str) -> Result<PriceCheck, Box<dyn std::error::
     let data = shipped_bundle(game)?;
     let trade = TradeData::load_from_dir(game, &workspace_data_dir())?;
     let item = GameItem::read(text, Some(data)).ok_or("not an item")?;
-    Ok(PriceCheck::new(game, &item, &trade, Some(data)))
+    Ok(PriceCheck::new(
+        game,
+        &item,
+        &StatIndex::new(&trade),
+        Some(data),
+    ))
 }
 
 /// A price check as the popup shows it, and its query.
@@ -121,6 +126,33 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
 }
 
 #[test]
+fn the_mods_of_a_relic_have_their_own_type() -> TestResult {
+    for (game, line, id) in [
+        (
+            Game::Poe1,
+            "8% increased Resolve Aegis",
+            "sanctum.stat_1388771661",
+        ),
+        (
+            Game::Poe2,
+            "5% increased Honour restored",
+            "sanctum.stat_1583320325",
+        ),
+    ] {
+        let relic = format!(
+            "Item Class: Small Relics\nRarity: Magic\nUrn Relic\n--------\n\
+             Item Level: 80\n--------\n{line}"
+        );
+        let mut check = check_text(game, &relic)?;
+        for filter in &mut check.filters {
+            filter.on = filter.text == line;
+        }
+        assert_eq!(check.query()["stats"][0]["filters"][0]["id"], id, "{game}");
+    }
+    Ok(())
+}
+
+#[test]
 fn an_unidentified_item_has_no_filters() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let hidden = check(game, "unidentified")?;
@@ -204,7 +236,7 @@ fn the_shipped_data_has_each_stat_of_the_tables() -> TestResult {
             let line = text.replace('#', "1");
             let kinds = ["explicit", "implicit", "rune"].iter();
             kinds
-                .map(|kind| index.find(kind, &line))
+                .map(|kind| index.find(&[kind], &line))
                 .any(|found| found.is_some())
         };
         for total in totals::totals(game) {
@@ -225,6 +257,44 @@ fn the_shipped_data_has_each_stat_of_the_tables() -> TestResult {
     // The games share this table, and a few mods are in one game only.
     for text in properties::local_mods() {
         assert!(local.iter().any(|known| known.contains(&text)), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_shipped_names_have_the_items_of_the_exchange() -> TestResult {
+    for (game, items) in [
+        (
+            Game::Poe1,
+            [
+                (
+                    "MapFragments/AbyssPinnacleKeyGhastly",
+                    "Zorath's Eye of the Endless",
+                ),
+                (
+                    "DivinationCards/DivinationCardHouseOfMirrors",
+                    "House of Mirrors",
+                ),
+                ("Currency/CurrencyModValues", "Divine Orb"),
+            ],
+        ),
+        (
+            Game::Poe2,
+            [
+                (
+                    "Currency/OmenOnAbyssAddPrefixes",
+                    "Omen of Sinistral Necromancy",
+                ),
+                ("Expedition/Expedition2Logbook", "Expedition Logbook"),
+                ("Gems/ReservationGemUncut10", "Uncut Spirit Gem (Level 10)"),
+            ],
+        ),
+    ] {
+        let names = TradeData::load_from_dir(game, &workspace_data_dir())?.currency_names;
+        for (id, name) in items {
+            let found = names.get(&format!("Metadata/Items/{id}"));
+            assert_eq!(found.map(String::as_str), Some(name), "{game} {id}");
+        }
     }
     Ok(())
 }

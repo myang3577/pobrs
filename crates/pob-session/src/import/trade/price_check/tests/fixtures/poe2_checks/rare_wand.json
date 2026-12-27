@@ -1,5 +1,6 @@
 {
   "filters": [
+    "[ ] Grants Skill: Level 20 Chaos Bolt | min 18",
     "[x] 71% increased Chaos Damage | min 63",
     "[x] Gain 28% of Damage as Extra Cold Damage | min 25",
     "[x] 22% increased Mana Regeneration Rate | min 19",
@@ -63,5 +64,5 @@
     }
   },
   "unidentified": false,
-  "unknown": ["Grants Skill: Level 20 Chaos Bolt"]
+  "unknown": []
 }

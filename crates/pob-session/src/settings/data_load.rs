@@ -8,6 +8,7 @@ use pob_build::{BuildError, GameData};
 use pob_core::Game;
 use pob_core::keywords::KeywordGlossary;
 
+use crate::import::trade::matching::StatIndex;
 use crate::{BuildSession, SessionError, Sessions};
 
 /// A game whose data did not load at startup.
@@ -34,6 +35,8 @@ struct GameDataLoad {
     loaded: OnceLock<Loaded>,
     /// The trade search data of each game, which loads on first use.
     trade: [OnceLock<Result<Arc<TradeData>, String>>; 2],
+    /// The trade stats of each game by their text, which the first search of an item makes.
+    trade_stats: [OnceLock<Arc<StatIndex>>; 2],
 }
 
 #[derive(Debug)]
@@ -67,6 +70,19 @@ impl LoadedGameData {
         loaded
             .clone()
             .map_err(|message| BuildError::GameData(message).into())
+    }
+
+    /// The trade stats of `game` by their text. `dir` is the data directory of the game.
+    pub(crate) fn trade_stats(
+        &self,
+        game: Game,
+        dir: Option<&Path>,
+    ) -> Result<Arc<StatIndex>, SessionError> {
+        let trade = self.trade(game, dir)?;
+        let slot = &self.inner.trade_stats[usize::from(game == Game::Poe2)];
+        Ok(Arc::clone(
+            slot.get_or_init(|| Arc::new(StatIndex::new(&trade))),
+        ))
     }
 
     /// The keyword glossary of `game`.

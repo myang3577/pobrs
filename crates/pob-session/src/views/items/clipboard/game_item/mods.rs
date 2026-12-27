@@ -17,9 +17,9 @@ const MARKS: [(&str, GameItemModKind); 8] = [
     (" (enchant)", GameItemModKind::Enchant),
     (" (rune)", GameItemModKind::Rune),
     (" (scourge)", GameItemModKind::Scourge),
-    (" (crafted)", GameItemModKind::Explicit),
-    (" (fractured)", GameItemModKind::Explicit),
-    (" (desecrated)", GameItemModKind::Explicit),
+    (" (crafted)", GameItemModKind::Crafted),
+    (" (fractured)", GameItemModKind::Fractured),
+    (" (desecrated)", GameItemModKind::Desecrated),
     (" (mutated)", GameItemModKind::Explicit),
 ];
 
@@ -34,8 +34,25 @@ pub enum GameItemModKind {
     Rune,
     /// A mod of the Scourge league (`PoE` 1).
     Scourge,
-    /// Each other mod: also crafted, fractured, desecrated, and unique mods.
+    /// An explicit mod of the crafting bench (`PoE` 1) or of another craft (`PoE` 2).
+    Crafted,
+    /// An explicit mod that cannot change.
+    Fractured,
+    /// An explicit mod of the Well of Souls (`PoE` 2).
+    Desecrated,
+    /// Each other explicit mod, also a mod of a unique item.
     Explicit,
+}
+
+impl GameItemModKind {
+    /// Whether the mod is one of the explicit mods of the item.
+    #[must_use]
+    pub const fn is_explicit(self) -> bool {
+        matches!(
+            self,
+            Self::Crafted | Self::Fractured | Self::Desecrated | Self::Explicit
+        )
+    }
 }
 
 /// A line of a mod.
@@ -69,7 +86,7 @@ pub(super) fn read_mods(text: &str) -> Vec<GameItemMod> {
     let mut can_be_unmarked = !advanced && !hidden && !text.contains("\nRarity: Normal\n");
     for section in lines.split(|line| line.trim() == SEPARATOR).skip(1) {
         let found = read_section(section, can_be_unmarked);
-        if found.iter().any(|m| m.kind == GameItemModKind::Explicit) {
+        if found.iter().any(|m| m.kind.is_explicit()) {
             can_be_unmarked = false;
         }
         mods.extend(found);
@@ -139,6 +156,12 @@ fn header_kind(line: &str) -> GameItemModKind {
         GameItemModKind::Implicit
     } else if title.contains("Enhancement") {
         GameItemModKind::Enchant
+    } else if title.contains("Fractured") {
+        GameItemModKind::Fractured
+    } else if title.contains("Desecrated") {
+        GameItemModKind::Desecrated
+    } else if title.contains("Crafted") {
+        GameItemModKind::Crafted
     } else {
         GameItemModKind::Explicit
     }
@@ -253,7 +276,7 @@ Note: ~price 1 chaos";
                 ),
                 (GameItemModKind::Explicit, lines(&["+82 to maximum Life"])),
                 (
-                    GameItemModKind::Explicit,
+                    GameItemModKind::Fractured,
                     lines(&[
                         "Adds 3 to 5 Physical Damage",
                         "40% increased Rarity of Items found"
@@ -274,12 +297,34 @@ Note: ~price 1 chaos";
             mods(text),
             [
                 (GameItemModKind::Implicit, lines(&["+30 to maximum Life"])),
+                (GameItemModKind::Explicit, lines(&["+50 to Strength"])),
                 (
-                    GameItemModKind::Explicit,
-                    lines(&["+50 to Strength", "+20% to Cold Resistance"])
+                    GameItemModKind::Crafted,
+                    lines(&["+20% to Cold Resistance"])
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn a_header_tells_the_kind_of_the_mod() {
+        for (header, kind) in [
+            (
+                "{ Prefix Modifier \"Hale\" (Tier: 1) — Life }",
+                GameItemModKind::Explicit,
+            ),
+            ("{ Unique Modifier — Life }", GameItemModKind::Explicit),
+            (
+                "{ Master Crafted Prefix Modifier \"Upgraded\" (Rank: 1) }",
+                GameItemModKind::Crafted,
+            ),
+            (
+                "{ Desecrated Suffix Modifier \"of Amanamu\" (Tier: 1) }",
+                GameItemModKind::Desecrated,
+            ),
+        ] {
+            assert_eq!(header_kind(header), kind, "{header}");
+        }
     }
 
     #[test]
