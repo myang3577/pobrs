@@ -156,6 +156,17 @@ fn a_vaal_gem_has_its_own_name() -> TestResult {
 }
 
 #[test]
+fn a_transfigured_vaal_gem_has_the_page_of_the_vaal_gem() -> TestResult {
+    let text = "Item Class: Skill Gems\nRarity: Gem\nArc of Surging\n--------\nVaal, Spell\n\
+                --------\nVaal Arc\n--------\nSouls Per Use: 25\n";
+    let data = pob_fixtures::shipped_bundle(Game::Poe1)?;
+    let item = GameItem::read(text, Some(data)).ok_or("not an item of the game")?;
+    assert_eq!(item.base_type, "Vaal Arc of Surging");
+    assert_eq!(item.wiki_page(), "Vaal Arc");
+    Ok(())
+}
+
+#[test]
 fn currency_has_the_page_of_its_name() -> TestResult {
     let text = "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack \
                 Size: 3/20\n";
