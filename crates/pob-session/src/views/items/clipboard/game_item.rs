@@ -151,6 +151,13 @@ impl GameItem {
                 Some((map, _)) => map,
                 None => &self.base_type,
             },
+            // The wiki has no page for a Vaal gem of a transfigured skill, only for the normal one.
+            (_, GameItemRarity::Gem) => self
+                .text
+                .lines()
+                .map(str::trim)
+                .find(|line| line.starts_with("Vaal ") && self.base_type.starts_with(line))
+                .unwrap_or(&self.base_type),
             _ => &self.base_type,
         }
     }

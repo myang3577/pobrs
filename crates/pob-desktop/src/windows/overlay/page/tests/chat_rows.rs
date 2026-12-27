@@ -5,23 +5,56 @@ use gpui::TestAppContext;
 use pob_session::settings::overlay::{ChatGames, OverlayAction, OverlaySettings};
 
 use super::TestPage;
+use crate::windows::overlay::page::SETTINGS_INTERVAL;
+use crate::windows::overlay::tests::wait;
 
 const EMPTY: &str = "Type a command or a message.";
 
-#[gpui::test]
-fn a_text_applies_as_the_user_types_and_an_empty_one_does_not(cx: &mut TestAppContext) {
-    let mut page = TestPage::open("overlay_rows_text", cx);
-    page.click("overlay-text-1");
-    page.cx.simulate_keystrokes("secondary-a");
-    page.cx.simulate_input("hi");
-    assert_eq!(page.chat_keys()[1], ("F5".to_owned(), "hi".to_owned()));
+impl TestPage<'_> {
+    /// Replaces the text of the second row, and stays in its field.
+    fn type_text(&mut self, text: &str) {
+        self.click("overlay-text-1");
+        self.cx.simulate_keystrokes("secondary-a backspace");
+        self.cx.simulate_input(text);
+    }
 
-    page.cx.simulate_keystrokes("backspace backspace");
-    assert!(page.shows(EMPTY));
-    assert_eq!(page.chat_keys()[1].1, "h", "the last good text stays");
-    page.cx.simulate_input("ok");
-    assert!(!page.shows(EMPTY));
+    /// The text that the second row shows.
+    fn shown_text(&self) -> String {
+        self.page.read_with(self.cx, |page, cx| {
+            page.rows[1].text.read(cx).text().to_string()
+        })
+    }
+}
+
+#[gpui::test]
+fn a_text_applies_after_the_user_typed_it(cx: &mut TestAppContext) {
+    let mut page = TestPage::open("overlay_rows_text", cx);
+    page.type_text("hi");
+    wait(SETTINGS_INTERVAL, page.cx);
+    assert_eq!(page.chat_keys()[1].1, "/hideout", "not a part of the text");
+    page.cx.simulate_keystrokes("enter");
+    assert_eq!(page.chat_keys()[1], ("F5".to_owned(), "hi".to_owned()));
+    page.type_text("ok");
+    page.click("overlay-text-2");
     assert_eq!(page.chat_keys()[1].1, "ok");
+}
+
+#[gpui::test]
+fn an_empty_text_changes_back_to_the_last_good_one(cx: &mut TestAppContext) {
+    let mut page = TestPage::open("overlay_rows_empty", cx);
+    let before = page.settings();
+    let leaves: [fn(&mut TestPage<'_>); 2] = [
+        |page| page.cx.simulate_keystrokes("enter"),
+        |page| page.click("overlay-text-2"),
+    ];
+    for leave in leaves {
+        page.type_text("");
+        assert!(page.shows(EMPTY));
+        leave(&mut page);
+        assert_eq!(page.shown_text(), "/hideout");
+        assert!(!page.shows(EMPTY));
+        assert_eq!(page.settings(), before);
+    }
 }
 
 #[gpui::test]
@@ -42,6 +75,7 @@ fn a_row_that_is_not_complete_stays_and_is_not_saved(cx: &mut TestAppContext) {
     assert!(!page.shows("overlay-text-0"));
     page.click("overlay-text-7");
     page.cx.simulate_input("ty");
+    page.cx.simulate_keystrokes("enter");
     let saved = page.chat_keys();
     assert_eq!(saved.len(), before.len());
     assert_eq!(saved.last(), Some(&("F2".to_owned(), "ty".to_owned())));
