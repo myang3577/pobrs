@@ -50,6 +50,8 @@ pub(super) struct Card {
     window: Option<WindowHandle<CardView>>,
     /// Whether the card has the keyboard.
     pub(super) has_keyboard: bool,
+    /// Whether the mouse moved into the card.
+    entered: bool,
     /// Whether neither the game nor the card had the keyboard at the last look.
     left: bool,
 }
@@ -82,6 +84,7 @@ impl Overlay {
             size: None,
             window: None,
             has_keyboard: false,
+            entered: false,
             left: false,
         };
         // The window has the largest size and shows nothing around the card, until the card has its
@@ -102,12 +105,19 @@ impl Overlay {
         let title = card.title();
         let overlay = cx.weak_entity();
         self.card = Some(card);
+        self.input.watch_clicks(true);
+        self.follow_keys();
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
             cx.new(|cx| CardView::new(number, content, overlay, window, cx))
         });
         cx.spawn(async move |overlay, cx| {
             let Ok(window) = opening.await else {
+                let _ = overlay.update(cx, |overlay, cx| {
+                    if overlay.open_card_mut(number).is_some() {
+                        overlay.remove_card(cx);
+                    }
+                });
                 return;
             };
             let kept = overlay.update(cx, |overlay, _| {
@@ -129,7 +139,10 @@ impl Overlay {
         .detach();
     }
 
+    /// The place of a card. `None` when the game lost the keyboard, for example during the read of
+    /// an item.
     fn card_place(&self, cx: &Context<Self>) -> Option<CardPlace> {
+        self.focused_game()?;
         let cursor = self.input.cursor()?;
         Some(CardPlace {
             game: self.input.game_window()?,
@@ -157,6 +170,8 @@ impl Overlay {
 
     fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
         let card = self.card.take()?;
+        self.input.watch_clicks(false);
+        self.follow_keys();
         if let Some(window) = card.window {
             let _ = window.update(cx, |_, window, _| window.remove_window());
         }
@@ -208,14 +223,18 @@ impl Overlay {
 
     /// Gives the keyboard to the card `number` after the mouse moved into it. A card that opened
     /// under the cursor waits until the mouse moves.
-    fn enter_card(&mut self, number: u64, cx: &mut Context<Self>) {
-        let cursor = self.input.cursor();
-        let window = self
-            .open_card_mut(number)
-            .filter(|card| !card.content.is_notice() && cursor != Some(card.place.cursor))
-            .and_then(|card| card.window);
-        if let Some(window) = window {
-            let _ = window.update(cx, |_, window, _| window.activate_window());
+    fn enter_card(&mut self, number: u64, cx: &Context<Self>) {
+        let input = self.input.clone();
+        let cursor = input.cursor();
+        let Some(card) = self.open_card_mut(number) else {
+            return;
+        };
+        let waits = card.entered || card.content.is_notice() || cursor == Some(card.place.cursor);
+        if let Some(window) = card.window.filter(|_| !waits) {
+            card.entered = true;
+            let title = card.title();
+            cx.spawn(async move |_, cx| input.focus_window(&title, window.into(), cx))
+                .detach();
         }
     }
 
