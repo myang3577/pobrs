@@ -116,8 +116,7 @@ impl Overlay {
         }
     }
 
-    /// Registers the keys of the game that has the keyboard, and gives back the others. It also
-    /// applies a change of the settings.
+    /// Follows the window that has the keyboard, and a change of the settings.
     fn follow_focus(&mut self, cx: &mut Context<Self>) {
         let settings = self.sessions.overlay();
         if !settings.enabled() {
@@ -129,6 +128,12 @@ impl Overlay {
         self.game = settings.enabled().then(|| self.focused_game()).flatten();
         self.follow_card(self.game.is_some(), cx);
         self.follow_mouse();
+        self.follow_keys();
+    }
+
+    /// Registers the keys of the game that has the keyboard, and gives back the others.
+    fn follow_keys(&mut self) {
+        let settings = self.sessions.overlay();
         let mut keys = self.game.map_or_default(|game| game_keys(&settings, game));
         if self.game.is_some() && self.card.as_ref().is_some_and(Card::takes_escape) {
             keys.push(CLOSE_KEY);

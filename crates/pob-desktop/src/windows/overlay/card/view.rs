@@ -82,7 +82,7 @@ impl Render for CardView {
             .rounded(theme.border.panel_radius)
             .on_mouse_move(cx.listener(|view, _, window, cx| {
                 if !window.is_window_active() {
-                    view.tell(cx, Overlay::enter_card);
+                    view.tell(cx, |overlay, number, cx| overlay.enter_card(number, cx));
                 }
             }))
             .child(content);
