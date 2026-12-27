@@ -340,7 +340,7 @@ fn keeps_the_poe2_support_gem_names_and_knows_the_spirit_skills() -> TestResult 
     let tree = pob_fixtures::desktop_tree(Game::Poe2)?;
     let reservation = pob_fixtures::complete_skill(json!({
         "id": "MirageArcher", "name": "Projected Mirage", "is_support": false,
-        "skill_types": ["Meta", "HasReservation"],
+        "skill_types": ["Meta", "HasReservation"], "levels": [], "stat_sets": [],
     }));
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test", "bases": [], "gems": [],
