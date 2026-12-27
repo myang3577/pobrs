@@ -106,11 +106,20 @@ fn quality(game: Game, item: &GameItem, on: bool) -> PriceFilter {
     PriceFilter::at_least("Quality", on, quality, key)
 }
 
+fn corrupted(on: bool) -> PriceFilter {
+    state("Corrupted", on, "corrupted", "true")
+}
+
+fn not_corrupted(on: bool) -> PriceFilter {
+    state("Not corrupted", on, "corrupted", "false")
+}
+
+/// The filter for an item with a price that depends on its corruption.
 fn corruption(item: &GameItem) -> PriceFilter {
     if item.facts.has(GameItemState::Corrupted) {
-        state("Corrupted", true, "corrupted", "true")
+        corrupted(true)
     } else {
-        state("Not corrupted", true, "corrupted", "false")
+        not_corrupted(true)
     }
 }
 
@@ -156,12 +165,16 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             filters.extend(item_level(game, item, false));
             filters.extend(influences(item, false));
         }
-        PriceItemKind::Unique => filters.push(corruption(item)),
-        PriceItemKind::Base | PriceItemKind::Map => {}
+        PriceItemKind::Unique | PriceItemKind::Base | PriceItemKind::Map => {}
     }
-    if kind != PriceItemKind::Unique && item.facts.has(GameItemState::Corrupted) {
-        filters.push(state("Corrupted", false, "corrupted", "true"));
-    }
+    filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
+        (PriceItemKind::Unique, _) => Some(corruption(item)),
+        (_, true) => Some(corrupted(false)),
+        // A corrupted item has no use as a crafting base.
+        (PriceItemKind::Base, false) => Some(not_corrupted(true)),
+        (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
+        _ => None,
+    });
     if item
         .facts
         .quality

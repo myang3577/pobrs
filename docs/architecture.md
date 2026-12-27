@@ -331,28 +331,33 @@ flowchart TD
   - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It stands
     beside the stash or the inventory, so that it does not cover the item. It searches the trade
     site at once, in the league of the settings or else in the current league, for instant buyouts
-    only. An edit of a filter sends nothing until the user searches again. The search gets one page
-    of ten listings, of which the card shows five. The same search uses its listings again for
-    three minutes. When the trade site asks the app to wait, the card shows the time, and the
-    search continues after it. A closed card cancels its search. For currency and other items that
-    stack, the card shows the average price of the exchange in the game and sends no search. An item
+    only. The league list is at most an hour old, and a league that ended is not searched. An edit
+    of a filter sends nothing until the user searches again. The search gets one page of ten
+    listings, of which the card shows five. The same search uses its listings again for three
+    minutes. When the trade site asks the app to wait, the card shows the time, and the search
+    continues after it. A closed card cancels its search. For currency and other items that stack,
+    the card shows the average price of the exchange in the game and sends no search. An item
     without a price there gets a search. The price of poe.ninja is above the filters, and opens its
     page. Its line also shows while it loads and after an error, so that the filters do not move.
     Below the listings, In your build shows the stat changes of the item in the open build of the
     game: the one of the last used window, else of another window. It follows each change of a
     build.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
-    and a window over the game (`page_window/`) show. A change applies at once: each view and the
-    overlay read the settings five times a second. A click on a key button records the next key
-    (`record.rs`). The recording takes the key before the bindings of the app do, and it registers
-    the key for a moment to see if the system refuses it. A row that is not complete or not valid
-    stays on the page and is not saved. The league lists come from `TradeSite`, and only after a
-    page opens. The settings have no league while the user keeps the current one, so the choice
-    follows the next league.
+    and a window over the game (`page_window/`) show. Each view and the overlay read the settings
+    five times a second. A click on a key button records the next key (`record.rs`). The recording
+    takes the key before the bindings of the app do, and it registers the key for a moment to see if
+    the system refuses it. The overlay keeps the keys that the system refused at the last try
+    (`refused_keys`), and the page shows this at the saved keys. A chat text applies when the user
+    leaves its field, presses `Enter`, or closes the page. A text that is empty then changes back to
+    the last good one. A row that is not complete, or whose key belongs to another row, stays on the
+    page and is not saved. The league lists come from `TradeSite`, and only after a page opens. The
+    settings have no league while the user keeps the current one, so the choice follows the next
+    league.
   - `Shift+Space` in the game opens the window of the page, which covers the game and takes the
     keyboard. The same key, `Esc`, the close button, or a click beside the page closes it, and the
-    game gets the keyboard back. The keys of the overlay are not registered while the page has the
-    keyboard, so the page handles its own key.
+    game gets the keyboard back. When the system asks a window of the overlay to close, for example
+    after `Alt+F4`, the overlay closes it in the same way. The keys of the overlay are not
+    registered while the page has the keyboard, so the page handles its own key.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the

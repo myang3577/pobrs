@@ -10,6 +10,10 @@ use super::filter::{FilterTarget, PriceFilter};
 use super::lower_is_better::lower_is_better;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemModKind, GameItemModLine};
 
+/// The number of passives that a cluster jewel adds. The buyer chooses this number: neither a
+/// higher one nor a lower one is better.
+const CLUSTER_SIZE: &str = "adds # passive skills";
+
 /// A mod of the item with its trade stat, or the sum of its mods of one stat.
 #[derive(Debug)]
 pub(super) struct FoundMod {
@@ -123,10 +127,10 @@ impl FoundMod {
         let is_lower_better = lower_is_better(&self.stat);
         let StatMatch {
             mut ids,
+            pattern,
             value,
             invert,
             option,
-            ..
         } = self.stat;
         if let Some(value) = option {
             let id = ids.swap_remove(0);
@@ -134,6 +138,9 @@ impl FoundMod {
         }
         let target = FilterTarget::Stats { ids, invert };
         match value {
+            Some(value) if pattern == CLUSTER_SIZE => {
+                PriceFilter::exactly(self.text, on, value, target)
+            }
             Some(value) => PriceFilter::near(self.text, on, value, is_lower_better, target),
             None => PriceFilter::fixed(self.text, on, target),
         }

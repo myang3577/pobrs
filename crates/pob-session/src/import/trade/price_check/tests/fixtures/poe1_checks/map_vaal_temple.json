@@ -1,0 +1,43 @@
+{
+  "filters": [
+    "[ ] Item quantity | min 80",
+    "[ ] Item rarity | min 45",
+    "[ ] Pack size | min 28",
+    "[ ] 60% less effect of Curses on Monsters | max 66",
+    "[ ] Players have 60% less Recovery Rate of Life and Energy Shield | max 66"
+  ],
+  "item": "Dire Bluff (Vaal Temple Map), Map, Rare",
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "map_blighted": {
+            "option": "false"
+          },
+          "map_uberblighted": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Vaal Temple Map"
+  },
+  "unidentified": false,
+  "unknown": []
+}

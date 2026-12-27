@@ -3,7 +3,7 @@
 use gpui::{Modifiers, TestAppContext, VisualTestContext, point, px};
 use pob_core::Game;
 
-use super::{CHAT_COMMAND, GAME_LEFT, TestOverlay, wait, wait_for_the_copy};
+use super::{CHAT_COMMAND, GAME_LEFT, TestOverlay, close_by_the_system, wait, wait_for_the_copy};
 use crate::windows::overlay::FOCUS_INTERVAL;
 use crate::windows::overlay::card::NOTICE_TIME;
 
@@ -99,6 +99,24 @@ fn the_card_takes_the_keyboard_only_after_the_mouse_moves_into_it(cx: &mut TestA
     wait(FOCUS_INTERVAL, cx);
     overlay.press("F5", cx);
     assert_eq!(overlay.sent(), [CHAT_COMMAND]);
+}
+
+#[gpui::test]
+fn a_close_by_the_system_gives_the_keyboard_back_to_the_game(cx: &mut TestAppContext) {
+    let (overlay, mut card) = open_card("overlay_card_system_close", cx);
+    move_in_card(&overlay, 350.0, &mut card);
+    close_by_the_system(&mut card);
+    assert_eq!(cards(cx), 0);
+    overlay.assert_game_has_keyboard(cx);
+}
+
+#[gpui::test]
+fn a_close_by_the_system_leaves_the_keyboard_where_it_is(cx: &mut TestAppContext) {
+    let (overlay, mut card) = open_card("overlay_card_system_close_unfocused", cx);
+    close_by_the_system(&mut card);
+    assert_eq!(cards(cx), 0);
+    assert_eq!(overlay.input.focused_again.get(), 0);
+    assert!(!overlay.keys().contains(&"Esc".to_owned()));
 }
 
 #[gpui::test]

@@ -103,6 +103,39 @@ fn the_game_data_gives_the_base_of_a_magic_item_without_affix_lines() -> TestRes
 }
 
 #[test]
+fn the_class_gives_the_base_of_a_magic_item_that_the_game_data_does_not_have() -> TestResult {
+    for (class, name, expected) in [
+        (
+            "Tablet",
+            "Breeding Delirium Tablet of Phobia",
+            "Delirium Tablet",
+        ),
+        ("Tablet", "Irradiated Tablet of Phobia", "Irradiated Tablet"),
+        ("Relics", "Urn Relic of Honour", "Urn Relic"),
+        ("Idols", "Burning Minor Idol", "Minor Idol"),
+        (
+            "Waystones",
+            "Chilling Waystone (Tier 15) of Ice",
+            "Waystone (Tier 15)",
+        ),
+        ("Maps", "Chilling Map (Tier 16) of Ice", "Map (Tier 16)"),
+        (
+            "Maps",
+            "Chilling Blighted Map (Tier 14)",
+            "Blighted Map (Tier 14)",
+        ),
+        ("Maps", "Chilling Vaal Temple Map of Ice", "Vaal Temple Map"),
+    ] {
+        let text = format!("Item Class: {class}\nRarity: Magic\n{name}\n--------\n");
+        assert_eq!(read(&text)?.base_type, expected);
+    }
+    let text = "Item Class: Tablet\nRarity: Magic\nBreeding Delirium Precursor Tablet\n--------\n\
+                { Prefix Modifier \"Breeding\" }\n7% increased Pack Size in Map\n";
+    assert_eq!(read(text)?.base_type, "Delirium Precursor Tablet");
+    Ok(())
+}
+
+#[test]
 fn an_item_that_the_character_cannot_use_has_a_name_too() -> TestResult {
     let text = "Item Class: Rings\nRarity: Rare\nYou cannot use this item. Its stats will be \
                 ignored\n--------\nGale Loop\nRuby Ring\n--------\n";
@@ -123,6 +156,17 @@ fn a_vaal_gem_has_its_own_name() -> TestResult {
     assert_eq!(page(vaal)?, "Vaal Arc");
     let normal = "Item Class: Skill Gems\nRarity: Gem\nArc of Surging\n--------\nSpell\n";
     assert_eq!(page(normal)?, "Arc of Surging");
+    Ok(())
+}
+
+#[test]
+fn a_transfigured_vaal_gem_has_the_page_of_the_vaal_gem() -> TestResult {
+    let text = "Item Class: Skill Gems\nRarity: Gem\nArc of Surging\n--------\nVaal, Spell\n\
+                --------\nVaal Arc\n--------\nSouls Per Use: 25\n";
+    let data = pob_fixtures::shipped_bundle(Game::Poe1)?;
+    let item = GameItem::read(text, Some(data)).ok_or("not an item of the game")?;
+    assert_eq!(item.base_type, "Vaal Arc of Surging");
+    assert_eq!(item.wiki_page(), "Vaal Arc");
     Ok(())
 }
 

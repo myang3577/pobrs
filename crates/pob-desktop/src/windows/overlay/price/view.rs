@@ -215,7 +215,7 @@ impl PricePopup {
         };
         let button = button
             .w_full()
-            .on_click(cx.listener(|popup, _, _, cx| popup.search(cx)));
+            .on_click(cx.listener(|popup, _, _, cx| popup.search_again(cx)));
         section(cx)
             .py(px(8.))
             .children((0..self.fields.len()).map(|index| self.filter_row(index, cx)))
@@ -357,11 +357,18 @@ impl PricePopup {
                 let (title, text) = text::wait(*seconds);
                 message(title, text, cx)
             }
-            Listings::Found(found) if found.listings.is_empty() => message(
+            Listings::Found(found) if found.total == 0 => message(
                 "Nothing matches",
                 "Turn off a mod or lower a value, then search again.",
                 cx,
             ),
+            Listings::Found(found) if found.listings.iter().all(|item| item.price.is_none()) => {
+                message(
+                    "Couldn't read the prices",
+                    "Open the search on the trade site to see them.",
+                    cx,
+                )
+            }
             Listings::Found(found) => self.found(found, window, cx),
             Listings::Failed(failure) => {
                 let (title, text) = text::failure(failure);

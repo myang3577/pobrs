@@ -1,7 +1,9 @@
-//! The rows of the chat keys. A row can show a change that the overlay does not accept yet, such as
-//! an empty text. The settings then keep the last good chat key of the row.
+//! The rows of the chat keys. A text applies when the user leaves its field, presses Enter, or
+//! closes the page, so that the overlay never sends a part of it. A row can show a change that the
+//! overlay does not accept, such as a key of another row. The settings then keep the last good chat
+//! key.
 
-use gpui::{AppContext, Context, Entity, FocusHandle, Subscription, Window};
+use gpui::{AppContext, Context, Entity, FocusHandle, Focusable, Subscription, Window};
 use pob_session::settings::overlay::{
     ChatGames, ChatKey, ChatText, ChatTextError, OverlayKey, OverlaySettings,
 };
@@ -24,7 +26,7 @@ pub(super) struct ChatRow {
     pub(super) error: Option<String>,
     /// The focus of the key button.
     pub(super) focus: FocusHandle,
-    _text_changes: Subscription,
+    _text_events: [Subscription; 2],
 }
 
 impl ChatRow {
@@ -70,11 +72,16 @@ impl OverlayPage {
         let id = self.rows_made;
         self.rows_made += 1;
         let text = cx.new(|cx| TextInput::new(window, cx).placeholder("/command or message"));
-        let changes = cx.subscribe_in(&text, window, move |page, _, event, window, cx| {
-            if *event == TextInputEvent::Change {
-                page.change_row(id, |_| {}, window, cx);
-            }
-        });
+        let events = cx.subscribe_in(
+            &text,
+            window,
+            move |page, _, event, window, cx| match event {
+                TextInputEvent::Change => page.check_text(id, cx),
+                TextInputEvent::Submit => page.save_texts(window, cx),
+                TextInputEvent::Cancel => {}
+            },
+        );
+        let blur = cx.on_blur(&text.focus_handle(cx), window, Self::save_texts);
         ChatRow {
             id,
             saved: None,
@@ -83,7 +90,7 @@ impl OverlayPage {
             text,
             error: None,
             focus: cx.focus_handle(),
-            _text_changes: changes,
+            _text_events: [events, blur],
         }
     }
 
@@ -169,6 +176,31 @@ impl OverlayPage {
         }
     }
 
+    /// Tells whether the text that the user types in the row `id` can be a message.
+    fn check_text(&mut self, id: usize, cx: &mut Context<Self>) {
+        if let Some(row) = self.rows.iter_mut().find(|row| row.id == id) {
+            let error = row.chat_key(cx).and_then(Result::err);
+            row.error = error.map(|error| error.to_string());
+            cx.notify();
+        }
+    }
+
+    /// Saves the texts after the user typed them.
+    fn save_texts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow(window, cx);
+        self.save_rows(cx);
+    }
+
+    /// Saves the texts that the user still typed when the page closed. Chat keys that another place
+    /// changed since the last look stay, because the rows do not have them.
+    pub(super) fn save_last_texts(&mut self, cx: &gpui::App) {
+        let settings = self.sessions.overlay();
+        if settings.chat_keys() == self.settings.chat_keys() {
+            self.settings = settings;
+            self.store_rows(cx);
+        }
+    }
+
     /// The position in the settings of the chat key that the row `id` changes.
     pub(super) fn saved_position(&self, id: usize) -> Option<usize> {
         let mut saved = self.rows.iter().filter(|row| row.saved.is_some());
@@ -176,18 +208,31 @@ impl OverlayPage {
     }
 
     /// Saves the rows that show a change which the overlay accepts, and tells in the others why it
-    /// does not.
+    /// does not. A text that cannot be a message changes back to the last good one.
     pub(super) fn save_rows(&mut self, cx: &mut Context<Self>) {
+        for row in &mut self.rows {
+            if let Some(saved) = &row.saved
+                && ChatText::new(row.text.read(cx).text()).is_err()
+            {
+                let text = saved.text.as_str().to_owned();
+                row.text.update(cx, |input, cx| input.set_text(text, cx));
+                row.error = None;
+            }
+        }
+        self.store_rows(cx);
+        cx.notify();
+    }
+
+    fn store_rows(&mut self, cx: &gpui::App) {
         let mut settings = self.settings.clone();
         let mut saved: Vec<_> = self.rows.iter().map(|row| row.saved.clone()).collect();
         // A saved row can free a key for a row before it.
         while self.accept_rows(&mut settings, &mut saved, cx) {}
-        if settings != self.settings && self.save(settings, cx) {
+        if settings != self.settings && self.store(settings) {
             for (row, saved) in self.rows.iter_mut().zip(saved) {
                 row.saved = saved;
             }
         }
-        cx.notify();
     }
 
     /// Puts the rows with a change that the overlay accepts in `settings` and in `saved`, which has

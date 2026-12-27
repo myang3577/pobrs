@@ -186,7 +186,8 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
             Game::Poe1 => "Map tier",
             Game::Poe2 => "Waystone tier",
         };
-        PriceFilter::exactly(text, true, f64::from(tier), FilterKey(group, "map_tier"))
+        let target = FilterTarget::Property(FilterKey(group, "map_tier"));
+        PriceFilter::exactly(text, true, f64::from(tier), target)
     });
     let properties = match game {
         Game::Poe1 => &POE1_MAP[..],
