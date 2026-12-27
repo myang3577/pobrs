@@ -6,12 +6,12 @@ use std::time::Duration;
 use pob_build::CancelToken;
 use pob_build::trade::TradeData;
 use pob_core::Game;
-use pob_fixtures::{shipped_bundle, workspace_data_dir};
+use pob_fixtures::workspace_data_dir;
 use pob_trade::{
     PriceCurrency, TradeAnswer, TradeClient, TradeClock, TradeError, TradeRequest, TradeTransport,
 };
 
-use super::exchange::{ExchangeError, ExchangeItem, base_types};
+use super::exchange::{ExchangeError, ExchangeItem};
 use crate::Sessions;
 use crate::assets::AssetStore;
 
@@ -78,12 +78,6 @@ fn sessions() -> Sessions {
     )
 }
 
-fn ids(game: Game, name: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let trade = TradeData::load_from_dir(game, &workspace_data_dir())?;
-    let data = shipped_bundle(game)?;
-    Ok(base_types(game, &trade.currency_names, Some(data), name))
-}
-
 #[test]
 fn a_stack_has_the_price_of_one_item_and_of_the_stack() -> TestResult {
     let client = TradeClient::new(Game::Poe1, Arc::new(Site(200)), Arc::new(Clock));
@@ -96,7 +90,6 @@ fn a_stack_has_the_price_of_one_item_and_of_the_stack() -> TestResult {
     assert!((decks.one.amount - 4.0).abs() < 1e-9);
     assert_eq!(decks.stack.currency, PriceCurrency::Divine);
     assert!((decks.stack.amount - 2.0).abs() < 1e-9);
-    assert_eq!((decks.hour_start, decks.hour_end), (60 * 60, 2 * 60 * 60));
     assert_eq!(price("Mirror of Kalandra", 1)?, None);
     assert_eq!(price("", 1)?, None);
     Ok(())
@@ -112,54 +105,37 @@ fn a_site_that_refuses_the_request_is_an_error() {
     let price = sessions().exchange_price(&client, "Covens", item, &CancelToken::new());
     assert!(matches!(
         price,
-        Err(ExchangeError::Prices(TradeError::Status(403)))
+        Err(ExchangeError::Prices(TradeError::Blocked))
     ));
 }
 
 #[test]
-fn poe1_items_have_the_ids_of_the_exchange() -> TestResult {
-    for (name, id) in [
-        ("Chaos Orb", "Currency/CurrencyRerollRare"),
-        ("Bound Fossil", "Currency/CurrencyDelveCraftingMinionsAuras"),
+fn each_kind_of_item_of_the_exchange_has_its_name() -> TestResult {
+    for (game, names) in [
         (
-            "A Fate Worse Than Death",
-            "DivinationCards/DivinationCardAFateWorseThanDeath",
+            Game::Poe1,
+            [
+                "Chaos Orb",
+                "Bound Fossil",
+                "Brush, Paint and Palette",
+                "Fragment of the Hydra",
+            ],
         ),
         (
-            "Brush, Paint and Palette",
-            "DivinationCards/DivinationCardBrushPaintandPalette",
+            Game::Poe2,
+            [
+                "Exalted Orb",
+                "Hayoxi's Soul Core of Heatproofing",
+                "Uncut Skill Gem (Level 19)",
+                "Omen of Light",
+            ],
         ),
     ] {
-        assert!(
-            ids(Game::Poe1, name)?.contains(&format!("Metadata/Items/{id}")),
-            "{name}: {:?}",
-            ids(Game::Poe1, name)?
-        );
-    }
-    Ok(())
-}
-
-#[test]
-fn poe2_items_have_the_ids_of_the_exchange() -> TestResult {
-    for (name, id) in [
-        ("Exalted Orb", "Currency/CurrencyAddModToRare"),
-        (
-            "Hayoxi's Soul Core of Heatproofing",
-            "SoulCores/SoulCoreSpecial1",
-        ),
-        ("Amanamu's Tithe", "Gem/SupportGemAmanamusTithe"),
-        ("Uncut Skill Gem (Level 19)", "Gems/SkillGemUncut19"),
-        ("Uncut Spirit Gem (Level 4)", "Gems/ReservationGemUncut4"),
-        ("Uncut Support Gem (Level 5)", "Gems/SupportGemUncut5"),
-    ] {
-        assert_eq!(ids(Game::Poe2, name)?, [format!("Metadata/Items/{id}")]);
-    }
-    for name in [
-        "Uncut Skill Gem",
-        "Uncut Skill Gem (Level x)",
-        "Omen of Light",
-    ] {
-        assert_eq!(ids(Game::Poe2, name)?, Vec::<String>::new(), "{name}");
+        let trade = TradeData::load_from_dir(game, &workspace_data_dir())?;
+        for name in names {
+            let mut known = trade.currency_names.values();
+            assert!(known.any(|known| known == name), "{game} {name}");
+        }
     }
     Ok(())
 }

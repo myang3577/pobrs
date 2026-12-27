@@ -137,6 +137,8 @@ fn trade_data() -> Value {
             "ranges": { "Helmet": [10, 49] },
         } } },
         "pseudo_stats": [],
+        "stats": [],
+        "wordings": [],
         "currency_names": {},
     })
 }

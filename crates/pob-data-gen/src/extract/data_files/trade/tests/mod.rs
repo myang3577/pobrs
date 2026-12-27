@@ -3,6 +3,7 @@
 
 mod poe1;
 mod poe2;
+mod site_stats;
 
 use std::collections::BTreeMap;
 

@@ -28,7 +28,6 @@ pub use portrait::Portrait;
 pub(crate) use portrait::render_portrait;
 use share::SharePanel;
 
-use crate::rail::ToolId;
 use crate::session::SessionController;
 
 const MIN_LEVEL: f64 = 1.0;
@@ -71,8 +70,8 @@ pub enum HeaderSubject {
     Build,
     /// The open atlas tree.
     Atlas(AtlasSubject),
-    /// The library of the documents of a tool.
-    Library(ToolId),
+    /// The name of a page without a document, such as the library of a tool.
+    Heading(&'static str),
 }
 
 /// The commands that a document can run now.

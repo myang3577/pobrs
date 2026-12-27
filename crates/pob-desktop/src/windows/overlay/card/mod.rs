@@ -102,7 +102,8 @@ impl Overlay {
         };
         // The window has the largest size and shows nothing around the card, until the card has its
         // size.
-        let largest = place.bounds(size(CARD_WIDTH, place.max_height()), None);
+        let max_height = place.max_height();
+        let largest = place.bounds(size(CARD_WIDTH, max_height), None);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
             titlebar: None,
@@ -122,7 +123,7 @@ impl Overlay {
         self.follow_keys();
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
-            cx.new(|cx| CardView::new(number, content, overlay, window, cx))
+            cx.new(|cx| CardView::new(number, max_height, content, overlay, window, cx))
         });
         cx.spawn(async move |overlay, cx| {
             let Ok(window) = opening.await else {
@@ -182,7 +183,7 @@ impl Overlay {
         }
     }
 
-    fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
+    pub(super) fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
         let card = self.card.take()?;
         self.input.watch_clicks(false);
         self.follow_keys();
@@ -255,8 +256,9 @@ impl Overlay {
     }
 
     /// Makes the system ask the user to let the app send keys, and opens the page for it.
-    fn ask_for_permission(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn ask_for_permission(&mut self, cx: &mut Context<Self>) {
         self.remove_card(cx);
+        self.remove_page(cx);
         self.input.ask_to_send_keys();
         cx.open_url(messages::PERMISSION_PAGE);
     }

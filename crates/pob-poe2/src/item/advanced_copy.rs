@@ -23,7 +23,11 @@ pub(super) fn header_annotations(line: &str) -> Option<String> {
         annotations.extend(["{", word, "}"]);
     }
     if let Some(tags) = parts.next() {
-        let tags = tags.to_lowercase().replace(' ', "");
+        let tags: Vec<String> = tags
+            .split(',')
+            .map(|tag| tag.trim().to_lowercase().replace(' ', "_"))
+            .collect();
+        let tags = tags.join(",");
         annotations.extend(["{tags:", &tags, "}"]);
     }
     Some(annotations)

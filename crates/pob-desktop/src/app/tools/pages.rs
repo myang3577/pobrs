@@ -19,9 +19,10 @@ impl DesktopApp {
     #[must_use]
     pub fn active_page(&self) -> Option<Page> {
         match self.active_tool {
-            ToolId::Atlas => Some(Page::Atlas),
-            ToolId::Builds if self.is_builds_home_open() => Some(Page::Builds),
-            ToolId::Builds => self.active_tab.map(Page::Tab),
+            Some(ToolId::Atlas) => Some(Page::Atlas),
+            Some(ToolId::Builds) if self.is_builds_home_open() => Some(Page::Builds),
+            Some(ToolId::Builds) => self.active_tab.map(Page::Tab),
+            None => Some(Page::Overlay),
         }
     }
 
@@ -32,6 +33,10 @@ impl DesktopApp {
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            Page::Overlay => self.open_overlay_page(window, cx),
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            Page::Overlay => {}
             Page::Tab(tab) => self.select_tab(tab, cx),
         }
     }
@@ -96,7 +101,7 @@ impl DesktopApp {
             return;
         }
         self.close_popovers(cx);
-        if self.active_tool != tool {
+        if self.active_tool != Some(tool) {
             self.select_tool(tool, window, cx);
             return;
         }
@@ -142,13 +147,11 @@ impl DesktopApp {
     /// Shows the document of the active page in the header. A dialog closes the popovers,
     /// which would draw over it.
     pub(in crate::app) fn sync_header_subject(&self, cx: &mut Context<Self>) {
-        let subject = if self.is_tool_home_open(self.active_tool) {
-            HeaderSubject::Library(self.active_tool)
-        } else {
-            match self.active_tool {
-                ToolId::Builds => HeaderSubject::Build,
-                ToolId::Atlas => self.atlas_subject(cx),
-            }
+        let subject = match self.active_tool {
+            Some(tool) if self.is_tool_home_open(tool) => HeaderSubject::Heading(tool.home_label()),
+            Some(ToolId::Builds) => HeaderSubject::Build,
+            Some(ToolId::Atlas) => self.atlas_subject(cx),
+            None => HeaderSubject::Heading(Page::Overlay.label()),
         };
         let has_dialog = self.has_open_modal(cx);
         self.header
@@ -161,7 +164,7 @@ impl DesktopApp {
     fn atlas_subject(&self, cx: &Context<Self>) -> HeaderSubject {
         let controller = self.atlas.controller.read(cx);
         let Some(snapshot) = controller.snapshot() else {
-            return HeaderSubject::Library(ToolId::Atlas);
+            return HeaderSubject::Heading(ToolId::Atlas.home_label());
         };
         let busy = controller.is_busy();
         let is_named = snapshot.saved_name.is_some();

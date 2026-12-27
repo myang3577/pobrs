@@ -6,7 +6,6 @@
     "[ ] Sockets | min 4"
   ],
   "item": "Mirage Archer (Mirage Archer), Gem, Gem",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -31,5 +30,6 @@
     },
     "type": "Mirage Archer"
   },
+  "unidentified": false,
   "unknown": []
 }

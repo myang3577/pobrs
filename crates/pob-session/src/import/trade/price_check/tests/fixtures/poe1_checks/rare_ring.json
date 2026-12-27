@@ -8,7 +8,6 @@
     "[ ] Item level | min 85"
   ],
   "item": "Victory Whorl (Amethyst Ring), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -51,5 +50,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }

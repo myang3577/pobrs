@@ -16,6 +16,20 @@ fn price(
     Folder::new().prices(&ninja).price(game, "Covens", item)
 }
 
+/// What the price of the saved item `text` depends on.
+fn item_of(game: Game, text: &str, check: fn(Option<NinjaItem<'_>>) -> bool) -> bool {
+    GameItem::read(text, None).is_some_and(|item| check(NinjaItem::of(game, &item)))
+}
+
+macro_rules! saved_item {
+    ($path:literal) => {
+        include_str!(concat!(
+            "../../../import/trade/price_check/tests/fixtures/",
+            $path
+        ))
+    };
+}
+
 fn amount(price: Option<NinjaPrice>) -> Option<(f64, PriceCurrency)> {
     price.map(|found| (found.price.amount, found.price.currency))
 }
@@ -149,6 +163,7 @@ fn a_gem_needs_the_same_level_quality_and_corruption() -> TestResult {
     let gem = |level, quality, corrupted| {
         let item = NinjaItem::Gem {
             name: "Awakened Enlighten Support",
+            transfigured: None,
             level,
             quality,
             corrupted,
@@ -167,6 +182,47 @@ fn a_gem_needs_the_same_level_quality_and_corruption() -> TestResult {
     assert_eq!(gem(3, 20, true)?, divines(18.8));
     assert_eq!(gem(3, 0, true)?, None);
     assert_eq!(gem(2, 0, false)?, None);
+    Ok(())
+}
+
+#[test]
+fn a_unique_item_with_a_price_for_each_variant_has_no_price() -> TestResult {
+    // The line without a variant is not the price of each cluster jewel with this name.
+    let body = r#"{"lines": [
+        {"name": "Voices", "baseType": "Large Cluster Jewel", "chaosValue": 354568,
+            "detailsId": "voices"},
+        {"name": "Voices", "baseType": "Large Cluster Jewel", "variant": "7 passives",
+            "chaosValue": 0.43, "detailsId": "voices-7-passives"}
+    ]}"#;
+    let voices = NinjaItem::Unique {
+        item_class: "Jewels",
+        name: "Voices",
+        base_type: "Large Cluster Jewel",
+        links: 0,
+        corrupted: false,
+    };
+    let kind = "?league=Covens&type=UniqueJewel";
+    assert_eq!(price(Game::Poe1, kind, body, &voices)?, None);
+    Ok(())
+}
+
+#[test]
+fn a_transfigured_vaal_gem_has_its_own_price() -> TestResult {
+    let body = r#"{"lines": [
+        {"name": "Vaal Arc", "gemLevel": 21, "gemQuality": 20, "corrupted": true,
+            "chaosValue": 1, "detailsId": "vaal-arc"},
+        {"name": "Vaal Arc (Arc of Surging)", "gemLevel": 21, "gemQuality": 20, "corrupted": true,
+            "chaosValue": 800, "detailsId": "vaal-arc-arc-of-surging"}
+    ]}"#;
+    let arc = saved_item!("poe1/gem_vaal.txt");
+    let surging = arc.replacen("\nArc", "\nArc of Surging", 1);
+    for (text, chaos) in [(arc, 1.0), (surging.as_str(), 800.0)] {
+        let data = pob_fixtures::shipped_bundle(Game::Poe1)?;
+        let item = GameItem::read(text, Some(data)).ok_or("no item")?;
+        let gem = NinjaItem::of(Game::Poe1, &item).ok_or("no gem")?;
+        let found = price(Game::Poe1, "?league=Covens&type=SkillGem", body, &gem)?;
+        assert_eq!(amount(found), Some((chaos, PriceCurrency::Chaos)), "{text}");
+    }
     Ok(())
 }
 
@@ -268,6 +324,7 @@ fn a_type_that_poe_ninja_does_not_have_makes_no_request() -> TestResult {
     let folder = Folder::new();
     let gem = NinjaItem::Gem {
         name: "Fireball",
+        transfigured: None,
         level: 20,
         quality: 20,
         corrupted: false,
@@ -278,20 +335,6 @@ fn a_type_that_poe_ninja_does_not_have_makes_no_request() -> TestResult {
     );
     assert_eq!(ninja.requests(), []);
     Ok(())
-}
-
-/// What the price of the saved item `text` depends on.
-fn item_of(game: Game, text: &str, check: fn(Option<NinjaItem<'_>>) -> bool) -> bool {
-    GameItem::read(text, None).is_some_and(|item| check(NinjaItem::of(game, &item)))
-}
-
-macro_rules! saved_item {
-    ($path:literal) => {
-        include_str!(concat!(
-            "../../../import/trade/price_check/tests/fixtures/",
-            $path
-        ))
-    };
 }
 
 #[test]
@@ -329,9 +372,9 @@ fn an_item_of_the_game_tells_what_its_price_depends_on() {
     let gem = saved_item!("poe1/gem.txt");
     let is_gem = |item: Option<NinjaItem<'_>>| matches!(item, Some(NinjaItem::Gem { .. }));
     assert!(item_of(Game::Poe1, gem, is_gem));
-    let base = saved_item!("poe1/base.txt");
+    let base = saved_item!("poe1/base.txt").replace("B-B-B-B-B", "B-B-B-B B");
     let is_base = |item: Option<NinjaItem<'_>>| matches!(item, Some(NinjaItem::Base { .. }));
-    assert!(item_of(Game::Poe1, base, is_base));
+    assert!(item_of(Game::Poe1, &base, is_base));
     let tablet = saved_item!("poe2/tablet.txt");
     let is_tablet = |item: Option<NinjaItem<'_>>| matches!(item, Some(NinjaItem::Tablet { .. }));
     assert!(item_of(Game::Poe2, tablet, is_tablet));
@@ -346,5 +389,20 @@ fn an_item_with_a_price_that_depends_on_its_mods_has_none() {
         (Game::Poe2, saved_item!("poe2/base.txt")),
     ] {
         assert!(item_of(game, text, |item| item.is_none()), "{text}");
+    }
+}
+
+#[test]
+fn an_item_that_poe_ninja_does_not_tell_apart_has_none() {
+    let belt = saved_item!("poe1/unique_belt.txt");
+    let base = saved_item!("poe1/base.txt");
+    let is_none = |item: Option<NinjaItem<'_>>| item.is_none();
+    for text in [
+        belt.replace("Headhunter", "Forbidden Flame"),
+        format!("{belt}--------\nMirrored\n"),
+        format!("{}--------\nMirrored\n", base.replace("B-B-B-B-B", "B B")),
+        base.to_owned(),
+    ] {
+        assert!(item_of(Game::Poe1, &text, is_none), "{text}");
     }
 }

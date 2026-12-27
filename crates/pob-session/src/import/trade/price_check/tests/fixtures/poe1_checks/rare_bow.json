@@ -11,7 +11,6 @@
     "[x] Linked sockets | min 6"
   ],
   "item": "Gale Thirst (Thicket Bow), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "socket_filters": {
@@ -49,5 +48,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }

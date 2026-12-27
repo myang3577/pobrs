@@ -8,6 +8,23 @@ use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameIt
 /// The item level from which poe.ninja has one price for all levels.
 const TOP_ITEM_LEVEL: u32 = 86;
 
+/// The lowest item level of a base that poe.ninja has prices for.
+const LOWEST_ITEM_LEVEL: u32 = 82;
+
+/// Unique items whose price depends on a mod that poe.ninja does not name in the line.
+const PRICED_BY_MOD: [&str; 2] = ["Forbidden Flame", "Forbidden Flesh"];
+
+/// The states that give an item another price than the one of poe.ninja.
+const UNPRICED_STATES: [GameItemState; 7] = [
+    GameItemState::Unidentified,
+    GameItemState::TwiceCorrupted,
+    GameItemState::Mirrored,
+    GameItemState::Split,
+    GameItemState::Synthesised,
+    GameItemState::Sanctified,
+    GameItemState::Foil,
+];
+
 /// Fewer links than this do not change the price.
 const PRICED_LINKS: u32 = 5;
 
@@ -51,8 +68,10 @@ pub enum NinjaItem<'a> {
     },
     /// A gem of `PoE` 1.
     Gem {
-        /// The name, such as `Awakened Enlighten Support`.
+        /// The name, such as `Awakened Enlighten Support` or `Vaal Arc`.
         name: &'a str,
+        /// The other skill of a Vaal gem when it is a transfigured one, such as `Arc of Surging`.
+        transfigured: Option<&'a str>,
         /// The level without bonuses.
         level: u32,
         /// The quality in percent.
@@ -105,25 +124,30 @@ const fn file(kind: &'static str, page: &'static str) -> PriceFile {
 
 impl<'a> NinjaItem<'a> {
     /// What the price of `item` of `game` depends on. `None` for an item that poe.ninja has no
-    /// price for: it is not identified, or its price depends on its mods.
+    /// price for, for example because its price depends on its mods.
     #[must_use]
     pub fn of(game: Game, item: &'a GameItem) -> Option<Self> {
         let facts = &item.facts;
         let base_type = item.base_type.as_str();
         let corrupted = facts.has(GameItemState::Corrupted);
-        if facts.has(GameItemState::Unidentified) {
+        if UNPRICED_STATES.iter().any(|state| facts.has(*state)) {
             return None;
         }
-        match (item.rarity, item.class.as_str(), game) {
+        let links = u32::try_from(facts.links).ok()?;
+        let priced = match (item.rarity, item.class.as_str(), game) {
             (GameItemRarity::Unique, item_class, _) => Some(Self::Unique {
                 item_class,
-                name: item.title.as_deref()?,
+                name: item
+                    .title
+                    .as_deref()
+                    .filter(|name| !PRICED_BY_MOD.contains(name))?,
                 base_type,
-                links: facts.links.try_into().ok()?,
+                links,
                 corrupted,
             }),
             (GameItemRarity::Gem, _, Game::Poe1) => Some(Self::Gem {
                 name: base_type,
+                transfigured: transfigured_skill(item),
                 level: facts.gem_level?,
                 quality: facts.quality.unwrap_or(0),
                 corrupted,
@@ -141,14 +165,21 @@ impl<'a> NinjaItem<'a> {
                 rarity,
                 corrupted,
             }),
-            (GameItemRarity::Normal, _, Game::Poe1) => Some(Self::Base {
-                base_type,
-                item_level: facts.item_level?,
-                states: &facts.states,
-                corrupted,
-            }),
+            (GameItemRarity::Normal, _, Game::Poe1)
+                if links < PRICED_LINKS && !base_type.ends_with("Cluster Jewel") =>
+            {
+                Some(Self::Base {
+                    base_type,
+                    item_level: facts
+                        .item_level
+                        .filter(|level| *level >= LOWEST_ITEM_LEVEL)?,
+                    states: &facts.states,
+                    corrupted,
+                })
+            }
             _ => None,
-        }
+        };
+        priced.filter(|priced| priced.file(game).is_some())
     }
 }
 
@@ -167,13 +198,18 @@ impl NinjaItem<'_> {
         }
     }
 
-    /// Whether `line` has the price of the item.
+    /// Whether a variant of a line can be a difference that the item does not tell, such as the
+    /// number of passive skills of a jewel.
+    pub(super) const fn has_unknown_variant(&self) -> bool {
+        matches!(self, Self::Unique { .. })
+    }
+
+    /// Whether `line` can have the price of the item.
     pub(super) fn matches(&self, line: &Line) -> bool {
         let variant = line.variant.as_deref();
         // The unique items of PoE 1 do not tell whether the price is for a corrupted item.
         let is_corruption = |corrupted| line.corrupted.is_none_or(|priced| priced == corrupted);
         match *self {
-            // A variant is a roll of the item that its other facts do not tell.
             Self::Unique {
                 name,
                 base_type,
@@ -187,16 +223,20 @@ impl NinjaItem<'_> {
                         .as_deref()
                         .is_none_or(|base| base == base_type)
                     && line.links == Some(links).filter(|links| *links >= PRICED_LINKS)
-                    && variant.is_none()
                     && is_corruption(corrupted)
             }
             Self::Gem {
                 name,
+                transfigured,
                 level,
                 quality,
                 corrupted,
             } => {
-                line.name == name
+                let is_gem = transfigured.map_or_else(
+                    || line.name == name,
+                    |skill| line.name == format!("{name} ({skill})"),
+                );
+                is_gem
                     && line.gem_level == Some(level)
                     && line.gem_quality.unwrap_or(0) == quality
                     && line.corrupted.unwrap_or(false) == corrupted
@@ -232,6 +272,18 @@ impl NinjaItem<'_> {
             }
         }
     }
+}
+
+/// The first skill of a Vaal gem, when it is not the normal one of the Vaal skill.
+fn transfigured_skill(gem: &GameItem) -> Option<&str> {
+    let normal = gem.base_type.strip_prefix("Vaal ")?;
+    let name = gem
+        .text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "Rarity: Gem")
+        .nth(1)?;
+    (name != normal && name != gem.base_type).then_some(name)
 }
 
 /// The variant of a tablet with `rarity`.

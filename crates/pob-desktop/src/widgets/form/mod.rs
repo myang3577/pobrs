@@ -1,7 +1,8 @@
 //! Layout pieces of the form tabs: headings, labeled fields, banners, tooltips, resize grips,
-//! toggle buttons, and view switches.
+//! switches, toggle buttons, and view switches.
 
 pub mod resize_grip;
+pub mod switch;
 pub mod toggle_button;
 pub mod view_switch;
 

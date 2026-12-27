@@ -1,11 +1,15 @@
 {
   "filters": [
+    "[x] Adds 4 Passive Skills | min 4",
+    "[x] 1 Added Passive Skill is a Jewel Socket | min 1",
+    "[x] Added Small Passive Skills grant: 10% increased Damage while affected by a Herald",
     "[x] 1 Added Passive Skill is Endbringer",
     "[x] 1 Added Passive Skill is Empowered Envoy",
+    "[x] Added Small Passive Skills also grant: Regenerate 0.1% of Life per Second | min 0.09",
+    "[x] Added Small Passive Skills also grant: 5% increased Mana Regeneration Rate | min 5",
     "[ ] Item level | min 74"
   ],
   "item": "Fulgent Scar (Medium Cluster Jewel), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -23,10 +27,37 @@
       {
         "filters": [
           {
+            "id": "enchant.stat_3086156145",
+            "value": {
+              "min": 4.0
+            }
+          },
+          {
+            "id": "enchant.stat_4079888060",
+            "value": {
+              "min": 1.0
+            }
+          },
+          {
+            "id": "enchant.stat_3948993189|26"
+          },
+          {
             "id": "explicit.stat_2150878631"
           },
           {
             "id": "explicit.stat_2032453153"
+          },
+          {
+            "id": "explicit.stat_3721672021",
+            "value": {
+              "min": 0.09
+            }
+          },
+          {
+            "id": "explicit.stat_2474836297",
+            "value": {
+              "min": 5.0
+            }
           }
         ],
         "type": "and"
@@ -37,11 +68,6 @@
     },
     "type": "Medium Cluster Jewel"
   },
-  "unknown": [
-    "Adds 4 Passive Skills",
-    "1 Added Passive Skill is a Jewel Socket",
-    "Added Small Passive Skills grant: 10% increased Damage while affected by a Herald",
-    "Added Small Passive Skills also grant: Regenerate 0.1% of Life per Second",
-    "Added Small Passive Skills also grant: 5% increased Mana Regeneration Rate"
-  ]
+  "unidentified": false,
+  "unknown": []
 }

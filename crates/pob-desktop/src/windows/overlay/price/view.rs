@@ -5,12 +5,11 @@ use gpui::{
     SharedString, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use jiff::Timestamp;
-use pob_session::import::trade::price_check::NoSearch;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
 use rubigo::{Button, Checkbox, Icon, IconName, NumberField, Theme};
 
 use super::search::Found;
-use super::{Exchange, Listings, PriceClosed, PricePopup, text};
+use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, text};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::widgets::colors;
@@ -284,6 +283,13 @@ impl PricePopup {
                 let count = if stack.is_some() { 2 } else { 1 };
                 return searching(EXCHANGE, count, cx);
             }
+            Exchange::Failed => {
+                let text = "Check your connection, or try again in a few minutes.";
+                let button = Button::new("price-retry", "Try again")
+                    .on_click(cx.listener(|popup, _, _, cx| popup.search(cx)));
+                return message("Couldn't get the exchange price", text, cx)
+                    .child(div().flex().pt(px(8.)).child(button));
+            }
             Exchange::Found(price) => price,
         };
         let stack = stack.map(|count| (count, price.stack));
@@ -309,7 +315,20 @@ impl PricePopup {
 
     /// The price of poe.ninja, which opens its page.
     fn ninja(&self, window: &Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
-        let found = self.ninja.as_ref()?;
+        let row = section(cx)
+            .id("price-ninja")
+            .debug_selector(|| "price-ninja".to_owned())
+            .flex_row()
+            .items_center()
+            .gap(px(6.))
+            .h(px(44.))
+            .py(px(0.))
+            .child(muted("poe.ninja", cx).min_w(px(72.)));
+        let found = match self.ninja.as_ref()? {
+            Ninja::Loading => return Some(row.child(muted("Loading…", cx))),
+            Ninja::Absent => return Some(row.child(muted("No price for this item", cx))),
+            Ninja::Found(found) => found,
+        };
         let (amount, currency) = (found.price.amount, found.price.currency.id());
         let price = self.price(amount, currency, window, cx);
         let change = found.change.and_then(text::change);
@@ -317,22 +336,13 @@ impl PricePopup {
         let theme = Theme::get(cx);
         let icon = Icon::new(IconName::ExternalLink).size(px(15.));
         Some(
-            section(cx)
-                .id("price-ninja")
-                .debug_selector(|| "price-ninja".to_owned())
-                .role(Role::Link)
+            row.role(Role::Link)
                 .aria_label("Open poe.ninja")
                 .focusable()
                 .tab_stop(true)
-                .flex_row()
-                .items_center()
-                .gap(px(6.))
-                .h(px(44.))
-                .py(px(0.))
                 .cursor_pointer()
                 .hover(|row| row.bg(theme.colors.raised))
                 .on_click(move |_, _, cx| cx.open_url(&page))
-                .child(muted("poe.ninja", cx).min_w(px(72.)))
                 .child(price)
                 .child(div().flex_1())
                 .children(change.map(|change| muted(change, cx)))
@@ -385,7 +395,7 @@ impl Render for PricePopup {
             .w_full()
             .line_height(relative(1.3))
             .child(self.header(window, cx));
-        if self.item.check.no_search == Some(NoSearch::Unidentified) {
+        if self.item.check.unidentified {
             let text = "Its price depends on the mods.";
             return popup.child(message("Identify this item first", text, cx));
         }

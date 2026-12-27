@@ -3,8 +3,10 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+use pob_build::CancelToken;
 use pob_core::Game;
 
+use super::best_change;
 use crate::assets::AssetStore;
 use crate::views::items::pool::comparison_heading;
 use crate::{BuildSession, SessionKind, Sessions};
@@ -77,7 +79,10 @@ fn effect(session: &BuildSession, game: Game, text: &str) -> TestResult<Option<V
     let item = sessions()
         .read_game_item(game, text)
         .ok_or("not an item of the game")?;
-    let comparison = session.compare_game_item(game, &item)?;
+    let comparison = match session.game_item_comparison(game, &item)? {
+        Some(snapshot) => best_change(&snapshot, &CancelToken::new())?,
+        None => None,
+    };
     Ok(comparison.map(|comparison| {
         let deltas = comparison.deltas.iter().map(|delta| {
             let mark = if delta.improved { "good" } else { "bad" };
@@ -286,6 +291,18 @@ fn only_an_open_build_of_the_game_shows_the_item() -> TestResult {
         let (_, empty) = sessions().open(SessionKind::Windowless, game);
         assert_eq!(effect(&empty, game, &ring)?, None, "{game}");
         assert_eq!(effect(&build(other)?, game, &ring)?, None, "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_build_that_is_not_active_shows_the_item() -> TestResult {
+    for (game, other) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
+        let session = build(game)?;
+        session.switch_game(other)?;
+        assert_eq!(session.active_game(), other);
+        let ring = effect(&session, game, &text(game, "rare_ring")?)?;
+        assert!(ring.is_some(), "{game}");
     }
     Ok(())
 }

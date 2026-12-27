@@ -88,10 +88,8 @@ flowchart TD
   trades of the last full hour for Chaos, Exalted, or Divine Orbs, divided by the number of items.
   One file has all leagues, and the client keeps it in memory for the hour. A price is in Divine
   Orbs from one Divine Orb up, else in Chaos Orbs (`PoE` 1) or Exalted Orbs (`PoE` 2). The exchange
-  names items by base type ID. The names come from `currency_names` of the trade data, and from the
-  gems and runes of the game data. The ID of a divination card or an uncut gem has its name. These
-  names have no known ID, so they have no price: `PoE` 1 map fragments, Threads, and resonators, and
-  `PoE` 2 omens, keys, fragments, and logbooks.
+  names items by base type ID. The names come from `currency_names` of the trade data, which has
+  each item of the exchange.
 - **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
   these items" and "Find on trade" of the Gear page, Buy Similar (the display item, the item
   menus, and the Compare tab), and the trade controls of the Timeless Jewel finder. One app state
@@ -113,14 +111,14 @@ flowchart TD
   `stash/current/item/overview?league=<league>&type=<type>` for unique items in both games, for
   gems, bases, and maps in `PoE` 1, and for precursor tablets in `PoE` 2. A price is only for an
   item that matches exactly one line: the name, the base type, 5 or 6 links, the gem level and
-  quality, the item level, the influences, and the corruption where poe.ninja states it. A line with
-  a variant that the item does not tell, such as the number of flasks of a Mageblood, gives no
-  price. A request holds the User-Agent of the app and nothing about the user. One request runs at
-  a time. The answers are in `poe-ninja/<game>/` of the app data directory: `leagues.json`, and
-  `<league>/<type>.json` with the parsed prices, the `ETag`, and the time of the check. A file is
-  used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE` 2), and then requested with
-  its `ETag`. After a failed request, there is no request for 30 minutes. The folder can be deleted
-  at any time.
+  quality, the item level, the influences, and the corruption where poe.ninja states it. A unique
+  item with a variant, such as the number of flasks of a Mageblood, has no price, because the item
+  text does not tell the variant. A request holds the User-Agent of the app and nothing about the
+  user. One request runs at a time. The answers are in `poe-ninja/<game>/` of the app data
+  directory: `leagues.json`, and `<league>/<type>.json` with the parsed prices, the `ETag`, and the
+  time of the check. A file is used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE`
+  2), and then requested with its `ETag`. After a failed request, there is no request for 30
+  minutes. The folder can be deleted at any time.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links and prices, and visual assets. It
   runs on `pob-build` and lets the desktop shell choose how to schedule work. One process can hold
@@ -158,14 +156,16 @@ flowchart TD
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
     or the chat key list only after the user changes it. A key of the file that the overlay cannot
     use is skipped, and the other settings stay.
-  - A copied item in the open build (`BuildSession::compare_game_item`, `edit/items/game_item`): the
-    stat changes of an item that the game copied, for the overlay. It takes the first place of
+  - A copied item in the open build (`Sessions::compare_game_item`, `edit/items/game_item`): the
+    stat changes of an item that the game copied, for the overlay. It uses the build of its game in
+    the last used window, or else in another window, also when the window shows the other game. It
+    takes the first place of
     `compare_item`, the comparison of the item cards: a free slot, then the slot of a similar item,
     then the best stats. It calculates on a copy of the build, outside the session lock. It gives
-    nothing for the other game, a new build that nothing changed, an item without known mods, an
+    nothing for a new build that nothing changed, an item without known mods, an
     item whose base is not in the game data (such as a map), and an item that changes no stat. The
     result is of the build at the time of the call, so the caller compares again after a
-    `SessionChange` of the session.
+    `SessionChange` of a window.
   - Upstream import: "Copy from Path of Building..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -269,21 +269,23 @@ flowchart TD
     of the rail (see below).
   - Each window has a navigation rail on its far left (`app/rail`, 172 px). At its top is the
     switch between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are
-    the two tools, Build and Atlas. The open Build tool shows its pages (`Page`): All builds, then
-    Tree, Gear, Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the
-    update button, Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
+    the two tools, Build and Atlas, and the Overlay page, which Linux does not have
+    (`Page::OVERLAY`). The open Build tool shows its pages (`Page`): All builds, then Tree, Gear,
+    Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the update button,
+    Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
     icons, 54 px wide, with the names in tooltips. The settings of the user folder keep this state,
     and all windows share it (`app/rail/expanded.rs`). `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open
-    the pages of the build in rail order, then Atlas.
+    the pages of the build in rail order, then Atlas. The Overlay page has no key.
   - Build and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
-    switch shows them as they were and asks nothing. The Builds page is the library of builds; the
-    other pages show the open build. A click on the open Atlas tool goes to the Atlas home page
-    and back. The rail does nothing while a modal is open. A dot on Build, Atlas, or the game means
-    unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
-    click on Build or Atlas opens its context menu: new document, home page, the three most
-    recently saved documents, and Open in new window.
+    switch shows them as they were and asks nothing. The Overlay page belongs to no tool
+    (`DesktopApp::active_tool` is `None`), so the commands of a document do nothing there. The
+    Builds page is the library of builds; the other pages show the open build. A click on the open
+    Atlas tool goes to the Atlas home page and back. The rail does nothing while a modal is open. A
+    dot on Build, Atlas, or the game means unsaved changes (`DesktopApp::has_unsaved_work_in`, as
+    the close and quit prompts). A right click on Build or Atlas opens its context menu: new
+    document, home page, the three most recently saved documents, and Open in new window.
   - An opened build shows the Tree page. An import without game data shows the Builds page. A build
     that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, level, and
@@ -334,25 +336,39 @@ flowchart TD
     three minutes. When the trade site asks the app to wait, the card shows the time, and the
     search continues after it. A closed card cancels its search. For currency and other items that
     stack, the card shows the average price of the exchange in the game and sends no search. An item
-    without a price there gets a search. A price of poe.ninja shows above the filters when it comes,
-    and opens its page. The card shows nothing in its place after an error.
-    Below the listings, In your build shows the stat changes of the item in the build of the last
-    used window, and follows each change of that build.
+    without a price there gets a search. The price of poe.ninja is above the filters, and opens its
+    page. Its line also shows while it loads and after an error, so that the filters do not move.
+    Below the listings, In your build shows the stat changes of the item in the open build of the
+    game: the one of the last used window, else of another window. It follows each change of a
+    build.
+  - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
+    and a window over the game (`page_window/`) show. A change applies at once: each view and the
+    overlay read the settings five times a second. A click on a key button records the next key
+    (`record.rs`). The recording takes the key before the bindings of the app do, and it registers
+    the key for a moment to see if the system refuses it. A row that is not complete or not valid
+    stays on the page and is not saved. The league lists come from `TradeSite`, and only after a
+    page opens. The settings have no league while the user keeps the current one, so the choice
+    follows the next league.
+  - `Shift+Space` in the game opens the window of the page, which covers the game and takes the
+    keyboard. The same key, `Esc`, the close button, or a click beside the page closes it, and the
+    game gets the keyboard back. The keys of the overlay are not registered while the page has the
+    keyboard, so the page handles its own key.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
     quit rule follows the icon: without the icon, for example because the system refuses it, the
     last window quits the app. When the overlay goes off and no window is open, a window opens, so
-    the user can always reach the app. `TrayIcon` has the system calls, and the `tray-icon` crate
-    is only in the macOS and Windows builds. GPUI would quit on Windows with the last window, so
-    `main` sets `QuitMode::Explicit` there.
+    the user can always reach the app. pobrs tries to show a refused icon again while the overlay
+    is on. When Explorer restarts, the `tray-icon` crate adds the icon again. `TrayIcon` has the
+    system calls, and the crate is only in the macOS and Windows builds. GPUI would quit on Windows
+    with the last window, so `main` sets `QuitMode::Explicit` there.
     - Open pobrs shows the window that the user used last, or opens one. With automatic updates on,
       it also checks for an update. Overlay turns the overlay off, which removes the icon. Quit
       pobrs asks the windows as each quit does.
     - A later launch, a build link, and a click on the Dock icon also open a window when none is
       open. A crash and an automatic update check do not. Their result shows in the next window,
-      for an update after a check by Open pobrs. Check for Updates and a failed Restart to Update
-      open a window for their result (`windows::with_window`).
+      for an update after a check by Open pobrs. The update actions of the user open a window for
+      their result (`windows::with_window`).
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
@@ -765,7 +781,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has the query mods (the trade stat and the value
   range per item category of each mod, in the shape of upstream `Data/QueryMods.lua`), the pseudo
-  stats, and the currency names (`currency_names`). `pob-data-gen export-trade`
+  stats, the trade stats of all item mods (`stats` and `wordings`), and the names of the currency
+  and of each other item on the currency exchange by base type ID (`currency_names`).
+  `pob-data-gen export-trade`
   (`tools/data-gen/export_trade.sh`) writes it in Rust with no upstream checkout, Docker, or Lua.
   Its inputs are the local game install (the modifier pools, bases, essences, `PoE` 1
   `master_mods` and stat descriptions, and `PoE` 2 runes), `data-src/poe1/drop_only.toml`, and
@@ -779,7 +797,14 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   API stat category is missing or empty, or a modifier, pool, or base that the generator needs is
   missing. The `PoE` 1 file also has the group `PearlOfTsoatha`: the support gems of that ring,
   which upstream makes in code and pobrs makes with `StatDescriptions::describe`. The trade search
-  loads it on first use. `task data:parity` runs the export offline with upstream's
+  loads it on first use. `stats` groups the stats of the site by their types (`explicit`,
+  `crafted`, ...) and leaves out the categories that are not mods of an item (`site_stats.rs`).
+  `wordings` has the other texts of the game for these stats, such as `an additional Arrow` for
+  `# additional Arrows`, from the stat descriptions of the install (`wordings.rs`). The price check
+  and Buy Similar find the stat of a mod line in these two lists. Find Upgrades uses the query mods.
+  `StatIndex` (`crates/pob-session/src/import/trade/matching/mod.rs`) makes the index of the texts on
+  first use, not at the start of the app, and `stat_types` has the types that the site uses for each
+  kind of mod in each game. `task data:parity` runs the export offline with upstream's
   `Data/TradeSiteStats.lua` as the API input and compares the query mods with upstream's
   `Data/QueryMods.lua` by mod group and trade stat id, not by the `statOrder` numbers that client
   patches change. `crates/pob-data-gen/ledger/<game>/trade.txt` records each verified client or

@@ -2,14 +2,15 @@
 
 use std::collections::HashSet;
 
+use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::super::matching::{StatIndex, StatMatch, pattern};
+use super::super::matching::{StatIndex, StatMatch, pattern, stat_types};
 use super::filter::{FilterTarget, PriceFilter};
 use super::lower_is_better::lower_is_better;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemModKind, GameItemModLine};
 
-/// A mod of the item with its trade stat, or the sum of its mods of one kind and one stat.
+/// A mod of the item with its trade stat, or the sum of its mods of one stat.
 #[derive(Debug)]
 pub(super) struct FoundMod {
     pub(super) kind: GameItemModKind,
@@ -27,21 +28,25 @@ pub(super) struct ItemMods {
     pub(super) unknown: Vec<String>,
 }
 
-/// The prefix of the trade stats of a kind.
-const fn stat_kind(kind: GameItemModKind) -> &'static str {
-    match kind {
-        GameItemModKind::Implicit => "implicit",
-        GameItemModKind::Enchant => "enchant",
-        GameItemModKind::Rune => "rune",
-        GameItemModKind::Scourge => "scourge",
-        GameItemModKind::Explicit => "explicit",
+/// The types of the trade stats of a mod of `item`, the best one first.
+fn types_of(game: Game, item: &GameItem, kind: GameItemModKind) -> &'static [&'static str] {
+    // The explicit mods of a relic of the Trial of the Sekhemas or the Sanctum have a type of
+    // their own.
+    if item.class.ends_with("Relics") && kind.is_explicit() {
+        return &["sanctum"];
     }
+    stat_types(game, kind)
 }
 
 impl ItemMods {
     /// The mods of `item`. A mod can have more than one line, and so can a trade stat: the
     /// longest run of lines that a stat has wins.
-    pub(super) fn find(item: &GameItem, index: &StatIndex, data: Option<&GameDataBundle>) -> Self {
+    pub(super) fn find(
+        game: Game,
+        item: &GameItem,
+        index: &StatIndex,
+        data: Option<&GameDataBundle>,
+    ) -> Self {
         let has_ranges = item
             .mods
             .iter()
@@ -58,7 +63,7 @@ impl ItemMods {
             while let Some(first) = lines.first() {
                 let run = (1..=lines.len()).rev().find_map(|count| {
                     let text = join(&lines[..count]);
-                    let stat = index.find(stat_kind(found.kind), &text)?;
+                    let stat = index.find(types_of(game, item, found.kind), &text)?;
                     Some((count, text, stat))
                 });
                 let Some((count, text, stat)) = run else {
@@ -89,11 +94,10 @@ impl ItemMods {
             .retain(|line| !patterns.contains(&pattern(line).0.as_str()));
     }
 
-    /// Adds a mod. The trade site adds up the mods of one kind and one stat.
+    /// Adds a mod. The trade site adds up the mods of one stat.
     fn add(&mut self, new: FoundMod) {
         let same = self.known.iter_mut().find(|known| {
-            known.kind == new.kind
-                && known.stat.ids == new.stat.ids
+            known.stat.ids == new.stat.ids
                 && known.stat.option.is_none()
                 && known.stat.value.is_some()
         });

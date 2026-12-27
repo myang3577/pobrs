@@ -48,6 +48,15 @@ pub(super) struct PriceClosed;
 enum Exchange {
     Loading,
     Found(ExchangePrice),
+    Failed,
+}
+
+/// The price of poe.ninja. The popup shows each state in one line, so that the filters below it do
+/// not move.
+enum Ninja {
+    Loading,
+    Found(NinjaPrice),
+    Absent,
 }
 
 /// What the popup shows below the filters.
@@ -74,11 +83,11 @@ pub(super) struct PricePopup {
     fields: Vec<FilterFields>,
     /// The league of the search, when it is known.
     league: Option<String>,
-    /// The price of poe.ninja, after it came.
-    ninja: Option<NinjaPrice>,
+    /// `None` for an item that poe.ninja has no price for.
+    ninja: Option<Ninja>,
     /// `None` for an item that the exchange does not have.
     exchange: Option<Exchange>,
-    /// `None` for an item that needs no search.
+    /// `None` for an item that is not identified.
     listings: Option<Listings>,
     /// Whether the user changed a filter after the last search started.
     changed: bool,
@@ -88,7 +97,7 @@ pub(super) struct PricePopup {
     build_effect: Option<ItemComparison>,
     task: Option<CancelableTask>,
     ninja_task: Option<Task<()>>,
-    build_task: Option<Task<()>>,
+    build_task: Option<CancelableTask>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -109,7 +118,7 @@ impl Overlay {
         let sessions = self.sessions.clone();
         let ninja = Arc::clone(&self.ninja);
         let check = cx.background_spawn(async move {
-            let check = sessions.price_check(game, &item, false).ok()?;
+            let check = sessions.price_check(game, &item).ok()?;
             Some(Box::new(PricedItem {
                 sessions,
                 ninja,
@@ -169,14 +178,15 @@ impl PricePopup {
                 max: has_max.then(|| field("Maximum", filter.max, cx)),
             });
         }
-        let item_is_searched = item.check.no_search.is_none();
+        let item_is_searched = !item.check.unidentified;
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
+        let on_ninja = NinjaItem::of(game, &item.item).is_some();
         let mut popup = Self {
             icon: icon.map(|path| asset_path(game, &path).into()),
             item,
             fields,
             league: None,
-            ninja: None,
+            ninja: on_ninja.then_some(Ninja::Loading),
             exchange: on_exchange.then_some(Exchange::Loading),
             listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
             changed: false,
@@ -277,12 +287,16 @@ impl PricePopup {
     }
 
     fn fail(&mut self, failure: SearchFailure) {
-        self.exchange = None;
-        self.listings = Some(Listings::Failed(failure));
+        if self.exchange.is_some() {
+            self.exchange = Some(Exchange::Failed);
+        } else {
+            self.listings = Some(Listings::Failed(failure));
+        }
     }
 
     /// Gets the price of the exchange. An item without one gets a search of the trade site.
     fn ask_exchange(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
+        self.exchange = Some(Exchange::Loading);
         let PricedItem { sessions, item, .. } = self.item.clone();
         let cancel = CancelToken::new();
         let token = cancel.clone();
@@ -294,9 +308,12 @@ impl PricePopup {
             sessions.exchange_price(&client, &league, item, &token)
         });
         let task = cx.spawn(async move |popup, cx| {
-            let price = price.await.ok().flatten();
+            let price = price.await;
             let _ = popup.update(cx, |popup, cx| {
-                popup.exchange = price.map(Exchange::Found);
+                popup.exchange = match price {
+                    Ok(price) => price.map(Exchange::Found),
+                    Err(_) => Some(Exchange::Failed),
+                };
                 if popup.exchange.is_none() {
                     popup.search(cx);
                 }
@@ -312,6 +329,9 @@ impl PricePopup {
         if self.ninja_task.is_some() {
             return;
         }
+        if self.ninja.is_none() {
+            return;
+        }
         let game = self.item.check.game;
         let PricedItem { ninja, item, .. } = self.item.clone();
         let price = cx.background_spawn(async move {
@@ -321,7 +341,7 @@ impl PricePopup {
         self.ninja_task = Some(cx.spawn(async move |popup, cx| {
             let price = price.await;
             let _ = popup.update(cx, |popup, cx| {
-                popup.ninja = price;
+                popup.ninja = Some(price.map_or(Ninja::Absent, Ninja::Found));
                 cx.notify();
             });
         }));
