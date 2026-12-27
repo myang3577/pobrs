@@ -282,7 +282,10 @@ flowchart TD
     pastes its text in the chat line and then restores the clipboard, of which GPUI keeps the text
     and the images but not copied files. It cannot see an open chat line: when the user has typed a
     text there, the first `Enter` sends that text. A key for an item sends `Ctrl+C`,
-    reads the text that the game copies (`GameItem`), and restores the clipboard.
+    reads the text that the game copies (`GameItem`), and restores the clipboard. `Ctrl` and the
+    mouse wheel change the stash tab: each step sends one arrow key while the cursor is in the game
+    window and not on the stash, where the game does this itself (`stash.rs`). The overlay listens
+    to the wheel on a thread of its own (`input/mouse/`), and only while a game has the keyboard.
     macOS asks for the Accessibility permission at the first key press in the game.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the

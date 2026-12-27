@@ -1,16 +1,32 @@
-//! The system calls of the overlay: which game has the keyboard, the global keys, and the keys that
-//! the overlay sends to the game.
+//! The system calls of the overlay: which game has the keyboard, the global keys, the mouse wheel,
+//! and the keys that the overlay sends to the game.
 
+mod mouse;
 mod native;
 
-use gpui::{App, ClipboardItem};
+use gpui::{App, Bounds, ClipboardItem, Point};
 use pob_core::Game;
 use pob_session::settings::overlay::OverlayKey;
 
+pub use mouse::WheelTurn;
 pub use native::{NativeInput, NativeInputError};
 
-/// The presses of the global keys. A key that the user holds gives one press.
-pub type KeyPresses = async_channel::Receiver<OverlayKey>;
+/// Something that the user does in the game.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum InputEvent {
+    /// A press of a global key. A key that the user holds gives one press.
+    Key(OverlayKey),
+    /// A step of the mouse wheel with `Ctrl`.
+    Wheel {
+        /// The direction.
+        turn: WheelTurn,
+        /// The cursor, in the unit of [`GameInput::game_window`].
+        at: Point<f64>,
+    },
+}
+
+/// What the user does in the game.
+pub type InputEvents = async_channel::Receiver<InputEvent>;
 
 /// A key, or a key with a modifier, that the overlay sends to the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +39,10 @@ pub enum Stroke {
     Paste,
     /// Copies the text of the item under the cursor.
     CopyItem,
+    /// Goes to the stash tab on the left.
+    PreviousTab,
+    /// Goes to the stash tab on the right.
+    NextTab,
 }
 
 /// The system calls of the overlay.
@@ -50,6 +70,13 @@ pub trait GameInput {
     /// What the clipboard has. An empty clipboard gives an empty text, and `None` means that the
     /// system refuses to open the clipboard, because another app has it.
     fn read_clipboard(&self, cx: &App) -> Option<ClipboardItem>;
+
+    /// Starts or stops to report the mouse wheel. Returns whether the overlay now listens to it:
+    /// the system can refuse that.
+    fn watch_wheel(&self, on: bool) -> bool;
+
+    /// The place on the screen of the window that has the keyboard, in the unit of the system.
+    fn game_window(&self) -> Option<Bounds<f64>>;
 
     /// Writes `item` to the clipboard. The system can refuse it.
     fn write_clipboard(&self, item: ClipboardItem, cx: &App);

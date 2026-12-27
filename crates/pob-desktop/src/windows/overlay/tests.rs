@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, ClipboardItem, TestAppContext};
+use gpui::{App, Bounds, ClipboardItem, TestAppContext, point, size};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
@@ -13,12 +13,15 @@ use pob_session::settings::overlay::{ChatGames, ChatKey, ChatText, OverlayKey};
 
 use super::chat::PASTE_TIME;
 use super::clipboard::RESTORE_INTERVAL;
-use super::input::{GameInput, Stroke};
+use super::input::{GameInput, InputEvent, Stroke, WheelTurn};
 use super::item::{COPY_INTERVAL, COPY_LOOKS};
 use super::{FOCUS_INTERVAL, start_with};
 
 /// The strokes of one press, with the text of the clipboard at that time.
 type Sent = (String, Vec<Stroke>);
+
+/// The left edge of the window of the game, which is on the second screen.
+const GAME_LEFT: f64 = 2000.0;
 
 /// An input that records what the overlay does.
 struct RecordingInput {
@@ -27,6 +30,7 @@ struct RecordingInput {
     asked: Cell<u32>,
     keys: RefCell<Vec<OverlayKey>>,
     sent: RefCell<Vec<Sent>>,
+    watches_wheel: Cell<bool>,
     clipboard: RefCell<Option<ClipboardItem>>,
     /// The number of writes that the system refuses, as when another app has the clipboard.
     refused_writes: Cell<u32>,
@@ -54,6 +58,18 @@ impl GameInput for RecordingInput {
 
     fn ask_to_send_keys(&self) {
         self.asked.set(self.asked.get() + 1);
+    }
+
+    fn watch_wheel(&self, on: bool) -> bool {
+        self.watches_wheel.set(on);
+        on
+    }
+
+    fn game_window(&self) -> Option<Bounds<f64>> {
+        Some(Bounds {
+            origin: point(GAME_LEFT, 0.0),
+            size: size(1600.0, 900.0),
+        })
     }
 
     fn send(&self, strokes: &[Stroke]) {
@@ -98,7 +114,7 @@ struct TestOverlay {
     _dir: DesktopFixture,
     sessions: Sessions,
     input: Rc<RecordingInput>,
-    presses: async_channel::Sender<OverlayKey>,
+    events: async_channel::Sender<InputEvent>,
 }
 
 impl TestOverlay {
@@ -111,17 +127,18 @@ impl TestOverlay {
             asked: Cell::default(),
             keys: RefCell::default(),
             sent: RefCell::default(),
+            watches_wheel: Cell::default(),
             clipboard: RefCell::default(),
             refused_writes: Cell::default(),
             refused_reads: Cell::default(),
         });
-        let (sender, presses) = async_channel::unbounded();
-        cx.update(|cx| start_with(sessions.clone(), input.clone(), presses, cx));
+        let (sender, events) = async_channel::unbounded();
+        cx.update(|cx| start_with(sessions.clone(), input.clone(), events, cx));
         let overlay = Self {
             _dir: dir,
             sessions,
             input,
-            presses: sender,
+            events: sender,
         };
         cx.run_until_parked();
         overlay
@@ -134,7 +151,17 @@ impl TestOverlay {
     }
 
     fn press(&self, key: &str, cx: &mut TestAppContext) {
-        assert!(self.presses.try_send(overlay_key(key)).is_ok());
+        self.event(InputEvent::Key(overlay_key(key)), cx);
+    }
+
+    /// Turns the wheel with the cursor at `x` and `y` in the window of the game.
+    fn wheel(&self, turn: WheelTurn, x: f64, y: f64, cx: &mut TestAppContext) {
+        let at = point(GAME_LEFT + x, y);
+        self.event(InputEvent::Wheel { turn, at }, cx);
+    }
+
+    fn event(&self, event: InputEvent, cx: &mut TestAppContext) {
+        assert!(self.events.try_send(event).is_ok());
         cx.run_until_parked();
     }
 
@@ -354,4 +381,51 @@ fn a_text_that_the_user_copies_during_the_read_stays(cx: &mut TestAppContext) {
     wait_for_the_copy(cx);
     assert_eq!(overlay.input.clipboard_text().as_deref(), Some("newer"));
     assert_eq!(cx.opened_url(), None);
+}
+
+#[gpui::test]
+fn a_wheel_step_outside_the_stash_changes_the_tab_once(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_wheel", cx);
+    overlay.focus(Some(Game::Poe1), cx);
+    overlay.wheel(WheelTurn::Down, 900.0, 400.0, cx);
+    assert_eq!(overlay.sent(), [[Stroke::NextTab]]);
+    overlay.wheel(WheelTurn::Up, 900.0, 400.0, cx);
+    assert_eq!(overlay.sent(), [[Stroke::PreviousTab]]);
+    // The tabs are above the items of the stash.
+    overlay.wheel(WheelTurn::Up, 200.0, 40.0, cx);
+    assert_eq!(overlay.sent(), [[Stroke::PreviousTab]]);
+}
+
+#[gpui::test]
+fn a_wheel_step_sends_nothing_on_the_stash_or_outside_the_game(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_wheel_ignored", cx);
+    overlay.focus(Some(Game::Poe2), cx);
+    overlay.wheel(WheelTurn::Down, 200.0, 400.0, cx);
+    overlay.wheel(WheelTurn::Down, -50.0, 40.0, cx);
+    overlay.input.game.set(None);
+    overlay.wheel(WheelTurn::Down, 900.0, 400.0, cx);
+    overlay.input.game.set(Some(Game::Poe2));
+    overlay.press("F5", cx);
+    overlay.wheel(WheelTurn::Down, 900.0, 400.0, cx);
+    assert_eq!(
+        overlay.sent(),
+        [CHAT_COMMAND],
+        "no step during the work of a key"
+    );
+}
+
+#[gpui::test]
+fn the_overlay_listens_to_the_wheel_only_in_the_game_and_with_the_permission(
+    cx: &mut TestAppContext,
+) {
+    let overlay = TestOverlay::start("overlay_wheel_watch", cx);
+    let input = &overlay.input;
+    input.permitted.set(false);
+    overlay.focus(Some(Game::Poe1), cx);
+    assert!(!input.watches_wheel.get());
+    input.permitted.set(true);
+    wait(FOCUS_INTERVAL, cx);
+    assert!(input.watches_wheel.get());
+    overlay.focus(None, cx);
+    assert!(!input.watches_wheel.get());
 }
