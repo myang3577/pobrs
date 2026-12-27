@@ -12,6 +12,7 @@ use pob_build::CancelToken;
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use crate::currency::ExchangeHour;
 use crate::listing::parse_listing;
 use crate::rate_limit::{BLOCKED, RateLimiter};
 use crate::urls::{Realm, SITE, build_url, trade_path};
@@ -62,13 +63,15 @@ pub struct SearchResult {
     pub result: Vec<String>,
 }
 
-/// A client of the trade API of one game. Clones share the rate limits.
+/// A client of the trade API of one game. Clones share the rate limits and the exchange prices.
 #[derive(Clone)]
 pub struct TradeClient {
     game: Game,
     transport: Arc<dyn TradeTransport>,
     clock: Arc<dyn TradeClock>,
     limiter: Arc<Mutex<RateLimiter>>,
+    /// The prices of the last hour of the currency exchange that the client fetched.
+    pub(super) exchange: Arc<Mutex<Option<Arc<ExchangeHour>>>>,
 }
 
 impl std::fmt::Debug for TradeClient {
@@ -88,6 +91,7 @@ impl TradeClient {
             transport,
             clock,
             limiter: Arc::default(),
+            exchange: Arc::default(),
         }
     }
 

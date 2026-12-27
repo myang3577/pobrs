@@ -1,21 +1,37 @@
 //! The value of each currency in Divine Orbs, from the currency exchange of the last hour
 //! (`TradeQuery:PullCXData`).
 
+mod exchange;
+mod price;
+
 use std::collections::{BTreeMap, HashMap};
 
 use pob_build::CancelToken;
 use serde_json::Value;
 
+use self::price::{CHAOS, DIVINE};
 use crate::urls::Realm;
 use crate::{TradeClient, TradeError};
 
+pub use self::exchange::ExchangeHour;
+pub use self::price::{CurrencyPrice, PriceCurrency};
+
 /// The currency exchange API of the site.
 const EXCHANGE_URL: &str = "https://web.poecdn.com/api/currency-exchange";
-/// Base type of a Divine Orb.
-const DIVINE: &str = "Metadata/Items/Currency/CurrencyModValues";
-/// Base type of a Chaos Orb.
-const CHAOS: &str = "Metadata/Items/Currency/CurrencyRerollRare";
 const HOUR: i64 = 60 * 60;
+
+/// The start of the last full hour before `now`, in seconds since the Unix epoch.
+const fn last_full_hour(now: i64) -> i64 {
+    (now.div_euclid(HOUR) - 1) * HOUR
+}
+
+/// The address of the exchange data of `realm` for the hour that starts at `start`.
+fn exchange_url(realm: Realm, start: i64) -> String {
+    match realm {
+        Realm::Pc => format!("{EXCHANGE_URL}/{start}"),
+        realm => format!("{EXCHANGE_URL}/{}/{start}", realm.id()),
+    }
+}
 
 /// The value in Divine Orbs of one item of each currency, by league and short trade ID.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -160,7 +176,7 @@ fn short_ids<'a>(
 }
 
 impl TradeClient {
-    /// The currency rates of each league of `realm` in the hour before the last full hour.
+    /// The currency rates of each league of `realm` in the last full hour.
     /// `currency_names` has the name of each currency base type of the game.
     ///
     /// # Errors
@@ -173,13 +189,7 @@ impl TradeClient {
         cancel: &CancelToken,
     ) -> Result<CurrencyRates, TradeError> {
         let static_data = self.get_json(self.api_url("data/static"), cancel)?;
-        let mut url = EXCHANGE_URL.to_owned();
-        if realm != Realm::Pc {
-            url.push('/');
-            url.push_str(realm.id());
-        }
-        let hour = (self.now().div_euclid(HOUR) - 1) * HOUR;
-        let markets = self.get_json(format!("{url}/{hour}"), cancel)?;
+        let markets = self.get_json(exchange_url(realm, last_full_hour(self.now())), cancel)?;
         Ok(parse_rates(
             &markets,
             &short_ids(&static_data, currency_names),
@@ -187,5 +197,7 @@ impl TradeClient {
     }
 }
 
+#[cfg(test)]
+mod exchange_tests;
 #[cfg(test)]
 mod tests;

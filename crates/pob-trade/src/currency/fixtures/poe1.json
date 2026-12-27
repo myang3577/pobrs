@@ -1,0 +1,93 @@
+{
+  "next_change_id": 1798351200,
+  "markets": [
+    {
+      "league": "Covens",
+      "market_pair": [
+        "Metadata/Items/DivinationCards/DivinationCardDeck",
+        "Metadata/Items/Currency/CurrencyRerollRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/DivinationCards/DivinationCardDeck": 15145,
+        "Metadata/Items/Currency/CurrencyRerollRare": 54379
+      }
+    },
+    {
+      "league": "Covens",
+      "market_pair": [
+        "Metadata/Items/DivinationCards/DivinationCardDeck",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/DivinationCards/DivinationCardDeck": 64073,
+        "Metadata/Items/Currency/CurrencyModValues": 1449
+      }
+    },
+    {
+      "league": "Covens",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+        "Metadata/Items/Currency/CurrencyRerollRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyUpgradeToMagic": 1738,
+        "Metadata/Items/Currency/CurrencyRerollRare": 60
+      }
+    },
+    {
+      "league": "Covens",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyUpgradeToMagic": 4500,
+        "Metadata/Items/Currency/CurrencyModValues": 1
+      }
+    },
+    {
+      "league": "Covens",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare": 509314,
+        "Metadata/Items/Currency/CurrencyModValues": 2502
+      }
+    },
+    {
+      "league": "Covens",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyModValues",
+        "Metadata/Items/DivinationCards/DivinationCardHouseOfMirrors"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyModValues": 24818,
+        "Metadata/Items/DivinationCards/DivinationCardHouseOfMirrors": 86
+      }
+    },
+    {
+      "league": "Standard",
+      "market_pair": [
+        "Metadata/Items/MapFragments/AbyssPinnacleKeySearching",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/MapFragments/AbyssPinnacleKeySearching": 0,
+        "Metadata/Items/Currency/CurrencyModValues": 0
+      }
+    },
+    {
+      "league": "Standard",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyRerollRare",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyRerollRare": 58435,
+        "Metadata/Items/Currency/CurrencyModValues": 81
+      }
+    }
+  ]
+}
