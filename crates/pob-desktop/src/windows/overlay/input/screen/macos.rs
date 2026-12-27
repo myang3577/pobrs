@@ -56,7 +56,8 @@ pub(in crate::windows::overlay::input) fn move_window(title: &str, to: Bounds<f6
 }
 
 /// The place on the screen of the largest window of the app that has the keyboard, in points from
-/// the top left of the main display. The mouse events have the same unit.
+/// the top left of the main display. The mouse events have the same unit. It includes the title bar
+/// of a window that is not full screen.
 pub(in crate::windows::overlay::input) fn frontmost_window() -> Option<Bounds<f64>> {
     let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
     let app = i64::from(app.processIdentifier());

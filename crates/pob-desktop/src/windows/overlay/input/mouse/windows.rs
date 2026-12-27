@@ -118,3 +118,19 @@ fn mouse_data(data: isize) -> Option<(Point<f64>, f64)> {
     let delta = i16::from_le_bytes([d0, d1]);
     Some((point(x.into(), y.into()), delta.into()))
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::point;
+
+    use super::mouse_data;
+
+    #[test]
+    fn the_wheel_data_comes_from_the_struct_of_the_hook() {
+        // The high half of the third number is the turn. The low half has no meaning.
+        let event: [i32; 3] = [-1500, 700, (-120 << 16) | 0x1234];
+        let address = event.as_ptr().expose_provenance().cast_signed();
+        assert_eq!(mouse_data(address), Some((point(-1500.0, 700.0), -120.0)));
+        assert_eq!(mouse_data(0), None);
+    }
+}
