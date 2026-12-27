@@ -3,6 +3,7 @@
     "[x] Item level | min 86",
     "[x] Shaper influence",
     "[x] Hunter influence",
+    "[x] Not corrupted",
     "[ ] Quality | min 28",
     "[ ] Linked sockets | min 5"
   ],
@@ -11,6 +12,9 @@
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "ilvl": {
             "min": 86.0
           }

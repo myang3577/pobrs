@@ -21,6 +21,19 @@ const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored";
 /// The first words of the base type in the text that are not a part of its name.
 const BASE_WORDS: [&str; 4] = ["Superior ", "Exceptional ", "Synthesised ", "Vestigial "];
 
+/// The maps and the waystones, which the game data does not have. A name that is a part of another
+/// name is last.
+const MAPS: [&str; 8] = [
+    "Blight-ravaged Map",
+    "Blighted Map",
+    "Nightmare Map",
+    "Shaper Guardian Map",
+    "Vaal Temple Map",
+    "Valdo Map",
+    "Waystone",
+    "Map",
+];
+
 /// The rarity line of an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameItemRarity {
@@ -98,7 +111,7 @@ impl GameItem {
             .iter()
             .fold(base, |base, word| base.strip_prefix(word).unwrap_or(base));
         let base_type = match rarity {
-            GameItemRarity::Magic => magic_base(base, &text, data),
+            GameItemRarity::Magic => magic_base(&class, base, &text, data),
             GameItemRarity::Gem => gem_name(base, &text, data),
             _ => base,
         };
@@ -144,9 +157,14 @@ impl GameItem {
 }
 
 /// The base type in the name of a magic item, which can also have the names of its affixes. The
-/// lines above the mods give these names. The game data gives the base when the text has no such
-/// lines.
-fn magic_base<'a>(name: &'a str, text: &str, data: Option<&GameDataBundle>) -> &'a str {
+/// lines above the mods give these names. The class or the game data gives the base when the text
+/// has no such lines.
+fn magic_base<'a>(
+    class: &str,
+    name: &'a str,
+    text: &str,
+    data: Option<&GameDataBundle>,
+) -> &'a str {
     let mut base = name;
     for header in text.lines().filter(|line| line.starts_with("{ ")) {
         let mut parts = header.split('"');
@@ -159,6 +177,11 @@ fn magic_base<'a>(name: &'a str, text: &str, data: Option<&GameDataBundle>) -> &
             base = base.strip_suffix(affix).unwrap_or(base);
         }
     }
+    if base == name
+        && let Some(base) = base_of_class(class, name)
+    {
+        return base;
+    }
     let base = base.trim();
     let known = data.filter(|data| data.base_by_name(base).is_none());
     known
@@ -170,15 +193,41 @@ fn magic_base<'a>(name: &'a str, text: &str, data: Option<&GameDataBundle>) -> &
         .unwrap_or(base)
 }
 
-/// The name of a gem. The text of a Vaal gem starts with the name of the normal gem, and has its
-/// own name in a line above the Vaal skill.
-fn gem_name<'a>(name: &'a str, text: &'a str, data: Option<&GameDataBundle>) -> &'a str {
+/// The base type in the name of a magic item of a class that the game data does not have.
+fn base_of_class<'a>(class: &str, name: &'a str) -> Option<&'a str> {
+    let last_word = match class {
+        "Maps" | "Waystones" => {
+            let at = MAPS.iter().find_map(|map| Some((name.find(map)?, map)));
+            let (start, map) = at?;
+            let end = start + map.len();
+            let tier = name[end..].strip_prefix(" (Tier ");
+            let tier_end = tier.and_then(|_| name[end..].find(')'));
+            return name.get(start..tier_end.map_or(end, |at| end + at + 1));
+        }
+        "Idols" => " Idol",
+        "Tablet" => " Tablet",
+        _ if class.ends_with("Relics") => " Relic",
+        _ => return None,
+    };
+    // Each base of these classes has two words, such as `Urn Relic`.
+    let first_word_end = name.find(last_word)?;
+    let start = name[..first_word_end].rfind(' ').map_or(0, |at| at + 1);
+    name.get(start..first_word_end + last_word.len())
+}
+
+/// The name of a gem. The text of a Vaal gem starts with the name of the normal gem or of the
+/// transfigured gem. A line above the Vaal skill has the Vaal name of the normal gem.
+fn gem_name<'a>(name: &'a str, text: &'a str, data: Option<&'a GameDataBundle>) -> &'a str {
     let is_gem = |line: &&str| {
         line.starts_with("Vaal ")
             && (line.strip_prefix("Vaal ") == Some(name)
                 || data.is_some_and(|data| data.gem_by_name(line).is_some()))
     };
-    text.lines().map(str::trim).find(is_gem).unwrap_or(name)
+    let Some(vaal) = text.lines().map(str::trim).find(is_gem) else {
+        return name;
+    };
+    let of_name = data.and_then(|data| data.gem_by_name(&format!("Vaal {name}")));
+    of_name.map_or(vaal, |gem| &gem.name)
 }
 
 impl Sessions {

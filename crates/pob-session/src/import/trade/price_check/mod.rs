@@ -14,6 +14,7 @@ mod query;
 mod tests;
 mod totals;
 
+use pob_build::BuildError;
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -166,7 +167,7 @@ impl Sessions {
         let index = game_data.trade_stats(game, self.assets().data_dir(game).as_deref())?;
         let games = game_data.games();
         let data = games.iter().find(|data| data.game == game);
-        let data = data.map(|data| &data.data);
-        Ok(PriceCheck::new(game, item, &index, data))
+        let data = data.ok_or(BuildError::GameDataNotLoaded(game))?;
+        Ok(PriceCheck::new(game, item, &index, Some(&data.data)))
     }
 }

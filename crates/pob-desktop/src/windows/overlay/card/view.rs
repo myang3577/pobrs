@@ -92,11 +92,13 @@ impl Render for CardView {
             Body::Permission => messages::permission(cx),
             Body::Price(popup) => popup.clone().into_any_element(),
         };
+        let is_price = matches!(self.body, Body::Price(_));
         let theme = Theme::get(cx);
         let view = cx.weak_entity();
         let card = div()
             .id("overlay-card")
             .max_w(CARD_WIDTH)
+            .when(is_price, |card| card.w(CARD_WIDTH))
             .max_h(self.max_height)
             .overflow_y_scroll()
             .bg(theme.colors.surface)
