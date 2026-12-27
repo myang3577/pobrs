@@ -1,9 +1,14 @@
 //! An item as the game copies it: the text that the game writes to the clipboard when the user
 //! presses `Ctrl+C` with the cursor on an item.
 
+mod facts;
+mod mods;
+
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
+pub use self::facts::{GameItemFacts, GameItemState};
+pub use self::mods::{GameItemMod, GameItemModKind, GameItemModLine};
 use super::normalize_item_text;
 use crate::Sessions;
 
@@ -14,7 +19,7 @@ const SEPARATOR: &str = "--------";
 const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored";
 
 /// The first words of the base type in the text that are not a part of its name.
-const BASE_WORDS: [&str; 3] = ["Superior ", "Synthesised ", "Vestigial "];
+const BASE_WORDS: [&str; 4] = ["Superior ", "Exceptional ", "Synthesised ", "Vestigial "];
 
 /// The rarity line of an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +62,10 @@ pub struct GameItem {
     pub title: Option<String>,
     /// The base type without the affix names, or the name of a gem or another item.
     pub base_type: String,
+    /// The levels, the counts, and the states.
+    pub facts: GameItemFacts,
+    /// The mods. A gem and currency have none.
+    pub mods: Vec<GameItemMod>,
     /// The text of the item.
     pub text: String,
 }
@@ -96,9 +105,23 @@ impl GameItem {
             class,
             rarity,
             title,
+            facts: GameItemFacts::read(&text, base, rarity == GameItemRarity::Gem),
+            mods: match rarity {
+                GameItemRarity::Gem | GameItemRarity::Other => Vec::new(),
+                _ => mods::read_mods(&text),
+            },
             base_type: base_type.to_owned(),
             text: text.clone(),
         })
+    }
+
+    /// The value of the line `label: value`, such as `3075 (augmented)` for `Armour`.
+    #[must_use]
+    pub fn property(&self, label: &str) -> Option<&str> {
+        self.text
+            .lines()
+            .find_map(|line| line.strip_prefix(label)?.strip_prefix(": "))
+            .map(str::trim)
     }
 
     /// The name of the wiki page of the item: the name of a unique item, and the base type of each
