@@ -1,4 +1,4 @@
-//! The mouse on macOS: an event tap that only listens. It works with the Accessibility
+//! The mouse wheel on macOS: an event tap that only listens. It works with the Accessibility
 //! permission that the overlay needs to send keys.
 
 use std::cell::RefCell;
@@ -11,7 +11,7 @@ use core_graphics::event::{
     CGEvent, CGEventField, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions,
     CGEventTapPlacement, CGEventType, CallbackResult, EventField,
 };
-use gpui::{Point, point};
+use gpui::point;
 
 use super::{WheelSteps, start_listener};
 use crate::windows::overlay::input::InputEvent;
@@ -23,14 +23,14 @@ const POINTS_PER_STEP: f64 = 40.0;
 /// (`kCGScrollWheelEventMomentumPhase`).
 const MOMENTUM_PHASE: CGEventField = 123;
 
-/// Listens to the mouse until it drops.
+/// Listens to the mouse wheel until it drops.
 pub(in crate::windows::overlay::input) struct MouseWatch {
     run_loop: CFRunLoop,
     stopped: Arc<AtomicBool>,
 }
 
 impl MouseWatch {
-    /// Starts to send what the user does to `events`. `None` when macOS refuses.
+    /// Starts to send each turn of the wheel with `Ctrl` to `events`. `None` when macOS refuses.
     pub(in crate::windows::overlay::input) fn start(events: Sender<InputEvent>) -> Option<Self> {
         let (stopped, run_loop) = start_listener(move |stopped, ready| {
             let steps = RefCell::new(WheelSteps::default());
@@ -40,22 +40,13 @@ impl MouseWatch {
                     CGEventTapLocation::Session,
                     CGEventTapPlacement::HeadInsertEventTap,
                     CGEventTapOptions::ListenOnly,
-                    vec![
-                        CGEventType::ScrollWheel,
-                        CGEventType::LeftMouseDown,
-                        CGEventType::RightMouseDown,
-                    ],
+                    vec![CGEventType::ScrollWheel],
                     |_, kind, event| {
-                        let is_off = matches!(
-                            kind,
-                            CGEventType::TapDisabledByTimeout | CGEventType::TapDisabledByUserInput
-                        );
+                        let is_off = !matches!(kind, CGEventType::ScrollWheel);
                         if is_off || stopped.load(Ordering::Relaxed) {
                             CFRunLoop::get_current().stop();
-                        } else if let Some(event) =
-                            input_event(kind, event, &mut steps.borrow_mut())
-                        {
-                            let _ = events.try_send(event);
+                        } else if let Some(turn) = wheel_turn(event, &mut steps.borrow_mut()) {
+                            let _ = events.try_send(turn);
                         }
                         CallbackResult::Keep
                     },
@@ -80,17 +71,7 @@ impl Drop for MouseWatch {
     }
 }
 
-fn input_event(kind: CGEventType, event: &CGEvent, steps: &mut WheelSteps) -> Option<InputEvent> {
-    let at = event.location();
-    let at = point(at.x, at.y);
-    if matches!(kind, CGEventType::ScrollWheel) {
-        wheel_turn(event, at, steps)
-    } else {
-        Some(InputEvent::Click { at })
-    }
-}
-
-fn wheel_turn(event: &CGEvent, at: Point<f64>, steps: &mut WheelSteps) -> Option<InputEvent> {
+fn wheel_turn(event: &CGEvent, steps: &mut WheelSteps) -> Option<InputEvent> {
     let coasts = event.get_integer_value_field(MOMENTUM_PHASE) != 0;
     if coasts || !event.get_flags().contains(CGEventFlags::CGEventFlagControl) {
         return None;
@@ -105,5 +86,9 @@ fn wheel_turn(event: &CGEvent, at: Point<f64>, steps: &mut WheelSteps) -> Option
         i32::try_from(lines.signum()).unwrap_or_default().into()
     };
     let turn = steps.add(part)?;
-    Some(InputEvent::Wheel { turn, at })
+    let at = event.location();
+    Some(InputEvent::Wheel {
+        turn,
+        at: point(at.x, at.y),
+    })
 }

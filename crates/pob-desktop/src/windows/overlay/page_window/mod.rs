@@ -42,7 +42,7 @@ impl Overlay {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(screen.window_bounds(game))),
             titlebar: None,
-            focus: true,
+            focus: false,
             kind: WindowKind::PopUp,
             is_movable: false,
             is_resizable: false,
@@ -66,7 +66,6 @@ impl Overlay {
         let window_title = title.clone();
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&window_title);
-            window.activate_window();
             cx.new(|cx| PageView::new(number, sessions, overlay, window, cx))
         });
         cx.spawn(async move |overlay, cx| {
@@ -85,6 +84,7 @@ impl Overlay {
             if let Ok(Some(input)) = input {
                 // The system can keep a window that it opens out of the menu bar.
                 input.move_window(&title, game);
+                input.focus_window(&title, window.into(), cx);
             } else {
                 // The page closed before its window opened.
                 let _ = window.update(cx, |_, window, _| window.remove_window());

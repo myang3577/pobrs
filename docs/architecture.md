@@ -313,16 +313,17 @@ flowchart TD
     the sessions of agents without a window continue. The icon follows the overlay setting, and the
     quit rule follows the icon: without the icon, for example because the system refuses it, the
     last window quits the app. When the overlay goes off and no window is open, a window opens, so
-    the user can always reach the app. `TrayIcon` has the system calls, and the `tray-icon` crate
-    is only in the macOS and Windows builds. GPUI would quit on Windows with the last window, so
-    `main` sets `QuitMode::Explicit` there.
+    the user can always reach the app. pobrs tries to show a refused icon again while the overlay
+    is on. When Explorer restarts, the `tray-icon` crate adds the icon again. `TrayIcon` has the
+    system calls, and the crate is only in the macOS and Windows builds. GPUI would quit on Windows
+    with the last window, so `main` sets `QuitMode::Explicit` there.
     - Open pobrs shows the window that the user used last, or opens one. With automatic updates on,
       it also checks for an update. Overlay turns the overlay off, which removes the icon. Quit
       pobrs asks the windows as each quit does.
     - A later launch, a build link, and a click on the Dock icon also open a window when none is
       open. A crash and an automatic update check do not. Their result shows in the next window,
-      for an update after a check by Open pobrs. Check for Updates and a failed Restart to Update
-      open a window for their result (`windows::with_window`).
+      for an update after a check by Open pobrs. The update actions of the user open a window for
+      their result (`windows::with_window`).
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and

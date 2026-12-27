@@ -50,10 +50,12 @@ fn build() -> Option<tray_icon::TrayIcon> {
     let quit = item(TrayCommand::Quit);
     let separator = PredefinedMenuItem::separator();
     let menu = Menu::with_items(&[&open, &overlay, &separator, &quit]).ok()?;
-    let builder = TrayIconBuilder::new()
-        .with_menu(Box::new(menu))
-        .with_tooltip("pobrs");
-    with_art(builder)?.build().ok()
+    let builder = TrayIconBuilder::new().with_menu(Box::new(menu));
+    let icon = with_art(builder)?.build().ok()?;
+    // On Windows, `build` succeeds also when the tray refuses the icon, but a change of an icon
+    // that is not in the tray fails.
+    icon.set_tooltip(Some("pobrs")).ok()?;
+    Some(icon)
 }
 
 fn item(command: TrayCommand) -> MenuItem {

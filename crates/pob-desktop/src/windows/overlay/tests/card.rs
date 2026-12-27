@@ -24,7 +24,6 @@ fn open_card(label: &str, cx: &mut TestAppContext) -> (TestOverlay, VisualTestCo
     overlay.input.permitted.set(false);
     overlay.focus(Some(Game::Poe1), cx);
     overlay.press("F5", cx);
-    wait(FOCUS_INTERVAL, cx);
     let card = card(cx).unwrap_or_else(|| unreachable!("the card"));
     (overlay, card)
 }
@@ -108,7 +107,6 @@ fn escape_in_the_game_closes_the_card(cx: &mut TestAppContext) {
     overlay.event_escape(cx);
     assert_eq!(cards(cx), 0);
     assert_eq!(overlay.input.focused_again.get(), 0, "the game kept it");
-    wait(FOCUS_INTERVAL, cx);
     assert!(!overlay.keys().contains(&"Esc".to_owned()));
 }
 
@@ -119,6 +117,7 @@ fn a_click_outside_the_card_closes_it(cx: &mut TestAppContext) {
     assert_eq!(cards(cx), 1);
     overlay.click(1500.0, 450.0, cx);
     assert_eq!(cards(cx), 0);
+    assert!(!overlay.input.watches_clicks.get());
 }
 
 #[gpui::test]
@@ -131,6 +130,16 @@ fn the_card_closes_when_another_app_has_the_keyboard(cx: &mut TestAppContext) {
         "the keyboard can be between two windows"
     );
     wait(FOCUS_INTERVAL, cx);
+    assert_eq!(cards(cx), 0);
+}
+
+#[gpui::test]
+fn a_notice_does_not_open_over_another_app(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_notice_left", cx);
+    overlay.focus(Some(Game::Poe1), cx);
+    overlay.press("Alt+W", cx);
+    overlay.input.game.set(None);
+    wait_for_the_copy(cx);
     assert_eq!(cards(cx), 0);
 }
 
