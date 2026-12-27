@@ -46,6 +46,10 @@ pub(in crate::windows::overlay) fn overlay_key(
     OverlayKey::new(modifiers, &keystroke.key)
 }
 
+fn refused_message(key: OverlayKey) -> String {
+    format!("Your system or another app uses {key}. Pick another key.")
+}
+
 /// Whether `keystroke` leaves the button, as in the rest of the page.
 fn leaves(keystroke: &Keystroke) -> bool {
     let held = keystroke.modifiers;
@@ -55,6 +59,19 @@ fn leaves(keystroke: &Keystroke) -> bool {
 impl OverlayPage {
     pub(super) fn recording_target(&self) -> Option<KeyTarget> {
         self.recording.as_ref().map(|recording| recording.target)
+    }
+
+    /// Why `action` does not have the last key that the user picked, or why its key does not work.
+    pub(super) fn action_error(&self, action: OverlayAction) -> Option<String> {
+        let error = self.key_errors.get(&action).cloned();
+        error.or_else(|| self.refused_error(self.settings.key(action)))
+    }
+
+    /// The error of a key that the overlay has in its settings and that the system refused.
+    pub(super) fn refused_error(&self, key: OverlayKey) -> Option<String> {
+        self.refused_keys
+            .contains(&key)
+            .then(|| refused_message(key))
     }
 
     /// The focus of the key button of `target`.
@@ -159,9 +176,7 @@ impl OverlayPage {
         };
         is_free.map_err(|error| error.to_string())?;
         if !super::super::accepts_key(key, cx) {
-            return Err(format!(
-                "Your system or another app uses {key}. Pick another key."
-            ));
+            return Err(refused_message(key));
         }
         match target {
             KeyTarget::Action(_) => {
