@@ -9,8 +9,8 @@ use super::view::CardView;
 pub(super) const PERMISSION_PAGE: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
-/// Tells that the game copied no item.
-pub(super) fn no_item(cx: &App) -> AnyElement {
+/// Tells `text`.
+pub(super) fn notice(text: &'static str, cx: &App) -> AnyElement {
     let color = Theme::get(cx).colors.text_muted;
     div()
         .flex()
@@ -19,7 +19,7 @@ pub(super) fn no_item(cx: &App) -> AnyElement {
         .px(px(14.))
         .py(px(12.))
         .child(Icon::new(IconName::Info).size(px(18.)).color(color))
-        .child("No item under the cursor")
+        .child(text)
         .into_any_element()
 }
 

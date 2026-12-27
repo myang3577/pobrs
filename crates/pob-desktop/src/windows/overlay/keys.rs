@@ -6,6 +6,8 @@ use pob_session::settings::overlay::{ChatText, OverlayAction, OverlayKey, Overla
 /// What a key press does in the game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum KeyPress {
+    /// Checks the price of the item under the cursor.
+    CheckPrice,
     /// Opens the wiki page of the item under the cursor.
     OpenWiki,
     /// Sends the text to the chat.
@@ -33,6 +35,7 @@ pub(super) const CLOSE_KEY: GameKey = GameKey {
 pub(super) fn game_keys(settings: &OverlaySettings, game: Game) -> Vec<GameKey> {
     let actions = [
         (OverlayAction::OpenSettings, KeyPress::OpenSettings),
+        (OverlayAction::CheckPrice, KeyPress::CheckPrice),
         (OverlayAction::OpenWiki, KeyPress::OpenWiki),
     ];
     let actions = actions.map(|(action, press)| GameKey {

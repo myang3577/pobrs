@@ -221,9 +221,13 @@ fn a_session_checks_an_item_without_an_open_build() -> TestResult {
     let item = sessions
         .read_game_item(Game::Poe2, &text)
         .ok_or("not an item")?;
+    assert!(
+        sessions.price_check(Game::Poe2, &item).is_err(),
+        "it still loads"
+    );
+    sessions.load_game_data(&Ok(workspace_data_dir()));
     let found = sessions.price_check(Game::Poe2, &item)?;
     assert_eq!(found, check(Game::Poe2, "rare_ring")?);
-    assert!(sessions.price_check(Game::Poe1, &item).is_err());
     Ok(())
 }
 

@@ -13,6 +13,7 @@ mod item;
 mod keys;
 pub(crate) mod page;
 mod page_window;
+mod price;
 mod stash;
 #[cfg(test)]
 mod tests;
@@ -184,6 +185,9 @@ impl Overlay {
             self.awake = Some(guard);
         }
         self.game = settings.enabled().then(|| self.focused_game()).flatten();
+        if !settings.enabled() {
+            self.close_card(cx);
+        }
         self.follow_card(self.game.is_some(), cx);
         self.follow_page(self.game.is_some(), cx);
         self.follow_mouse();
@@ -297,6 +301,7 @@ impl Overlay {
             return;
         }
         match press {
+            KeyPress::CheckPrice => self.read_item(game, Self::check_price, cx),
             KeyPress::OpenWiki => self.read_item(game, Self::open_wiki, cx),
             KeyPress::Chat(text) => self.send_chat(text, cx),
             KeyPress::OpenSettings | KeyPress::Close => {}

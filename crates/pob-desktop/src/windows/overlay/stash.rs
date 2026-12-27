@@ -5,8 +5,9 @@ use gpui::{Bounds, Point};
 use super::Overlay;
 use super::input::{Stroke, WheelTurn};
 
-/// The width of the stash panel for each unit of the height of the game.
-const STASH_WIDTH: f64 = 370.0 / 600.0;
+/// The width of the stash panel, and of the inventory on the other side, for each unit of the
+/// height of the game.
+pub(super) const STASH_WIDTH: f64 = 370.0 / 600.0;
 
 /// The top and the bottom of the stash for each unit of the height of the game.
 const STASH_ROWS: std::ops::Range<f64> = 154.0 / 1600.0..1192.0 / 1600.0;

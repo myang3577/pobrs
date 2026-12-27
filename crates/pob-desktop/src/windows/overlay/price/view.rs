@@ -1,0 +1,344 @@
+//! The view of a price check.
+
+use gpui::{
+    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render,
+    SharedString, Styled, Window, div, prelude::*, px, relative,
+};
+use jiff::Timestamp;
+use pob_session::views::items::clipboard::game_item::GameItemRarity;
+use pob_trade::TradePrice;
+use rubigo::{Button, Checkbox, Icon, IconName, NumberField, Theme};
+
+use super::search::Found;
+use super::{Listings, PriceClosed, PricePopup, text};
+use crate::assets::asset_path;
+use crate::assets::item_art::render_item_art_thumb;
+use crate::widgets::colors;
+
+/// The number of listings that the popup shows.
+const SHOWN: usize = 5;
+/// The height of a listing.
+const ROW_HEIGHT: f32 = 34.;
+/// The width of the field of a value.
+const FIELD_WIDTH: f32 = 64.;
+
+/// The color of the name of an item.
+fn name_color(rarity: GameItemRarity, cx: &App) -> Hsla {
+    let tone = match rarity {
+        GameItemRarity::Normal => None,
+        GameItemRarity::Magic => Some("magic"),
+        GameItemRarity::Rare => Some("rare"),
+        GameItemRarity::Unique => Some("unique"),
+        GameItemRarity::Gem => Some("gem"),
+        GameItemRarity::Other => Some("currency"),
+    };
+    colors::tone_color(tone, Theme::get(cx).colors.text)
+}
+
+/// A part of the popup, with a line above it.
+fn section(cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .flex()
+        .flex_col()
+        .px(px(14.))
+        .py(px(12.))
+        .border_t(theme.border.width)
+        .border_color(theme.colors.hairline)
+}
+
+/// The title of a part, with a short text on the right side.
+fn heading(title: &'static str, right: Option<String>, cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .flex()
+        .items_baseline()
+        .justify_between()
+        .child(
+            div()
+                .font_family(theme.text.heading_family.clone())
+                .text_size(theme.text.section)
+                .font_weight(theme.text.section_weight)
+                .child(title),
+        )
+        .children(right.map(|text| muted(text, cx)))
+}
+
+fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .text_size(theme.text.compact)
+        .text_color(theme.colors.text_muted)
+        .child(text.into())
+}
+
+/// A message in the place of the listings.
+fn message(title: &'static str, text: impl Into<SharedString>, cx: &App) -> Div {
+    let color = Theme::get(cx).colors.text_muted;
+    section(cx)
+        .py(px(20.))
+        .gap(px(4.))
+        .child(heading(title, None, cx))
+        .child(div().text_color(color).child(text.into()))
+}
+
+/// The bars of the listings that do not have a price yet.
+fn searching(cx: &App) -> Div {
+    let color = Theme::get(cx).colors.raised;
+    let bar = |width: f32| div().w(px(width)).h(px(12.)).rounded(px(6.)).bg(color);
+    section(cx)
+        .child(heading("Searching…", None, cx))
+        .children((0..SHOWN).map(|_| {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .h(px(ROW_HEIGHT))
+                .child(bar(110.))
+                .child(bar(56.))
+        }))
+}
+
+impl PricePopup {
+    fn header(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let popup = &self.item;
+        let art = self.icon.as_ref();
+        let art = art.and_then(|path| render_item_art_thumb(path, 42., window, cx));
+        let color = name_color(popup.item.rarity, cx);
+        let subtitle = text::subtitle(&popup.item, &popup.check);
+        let theme = Theme::get(cx);
+        let icon = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(48.))
+            .border(theme.border.width)
+            .border_color(theme.colors.border_strong)
+            .rounded(theme.border.radius)
+            .bg(theme.colors.background)
+            .children(art);
+        let name = div()
+            .text_size(px(17.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(color)
+            .child(popup.check.name.clone());
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .p(px(12.))
+            .child(icon)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(name)
+                    .child(muted(subtitle, cx)),
+            )
+            .child(
+                Button::new("price-close", "Close")
+                    .icon_only(IconName::X)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(PriceClosed))),
+            )
+    }
+
+    fn filter_row(&self, index: usize, cx: &Context<Self>) -> Div {
+        let filter = &self.item.check.filters[index];
+        let fields = &self.fields[index];
+        let colors = &Theme::get(cx).colors;
+        let color = if filter.on {
+            colors.text
+        } else {
+            colors.text_muted
+        };
+        let field = |label: &'static str, field: &gpui::Entity<NumberField>| {
+            muted(label, cx)
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(8.))
+                .child(div().w(px(FIELD_WIDTH)).child(field.clone()))
+        };
+        let check = Checkbox::new(("price-filter", index), filter.text.clone(), filter.on)
+            .text_color(color)
+            .on_change(cx.listener(move |popup, on, _, cx| popup.switch_filter(index, *on, cx)));
+        div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .min_h(px(40.))
+            .child(
+                div()
+                    .debug_selector(move || format!("price-filter-{index}"))
+                    .flex_1()
+                    .min_w_0()
+                    .child(check),
+            )
+            .children(
+                fields.min.as_ref().map(|min| {
+                    field("min", min).debug_selector(move || format!("price-min-{index}"))
+                }),
+            )
+            .children(fields.max.as_ref().map(|max| field("max", max)))
+    }
+
+    /// The mod lines that the search leaves out.
+    fn unknown(&self, cx: &App) -> Option<Div> {
+        let (title, text) = text::unknown_mods(&self.item.check.unknown)?;
+        let theme = Theme::get(cx);
+        let icon = Icon::new(IconName::TriangleAlert).size(px(18.));
+        Some(
+            div()
+                .debug_selector(|| "price-unknown".to_owned())
+                .flex()
+                .gap(px(10.))
+                .mt(px(6.))
+                .p(px(10.))
+                .rounded(theme.border.radius)
+                .bg(theme.colors.background)
+                .child(icon.color(colors::warn()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().text_color(colors::warn()).child(title))
+                        .child(muted(text, cx)),
+                ),
+        )
+    }
+
+    fn filters(&self, cx: &Context<Self>) -> Div {
+        let button = Button::new("price-search", "Search again").icon(IconName::Search);
+        let button = if self.can_search() {
+            button.primary()
+        } else {
+            button.disabled(true)
+        };
+        let button = button
+            .w_full()
+            .on_click(cx.listener(|popup, _, _, cx| popup.search_again(cx)));
+        section(cx)
+            .py(px(8.))
+            .children((0..self.fields.len()).map(|index| self.filter_row(index, cx)))
+            .children(self.unknown(cx))
+            .child(div().pt(px(8.)).pb(px(4.)).child(button))
+    }
+
+    fn price(&self, price: &TradePrice, window: &Window, cx: &mut Context<Self>) -> Div {
+        let game = self.item.check.game;
+        let art = self.item.sessions.currency_art(game, &price.currency);
+        let art = art.map(|path| SharedString::from(asset_path(game, &path)));
+        let art = art.and_then(|path| render_item_art_thumb(&path, 26., window, cx));
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(
+                div()
+                    .min_w(px(38.))
+                    .text_right()
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(text::amount(price.amount)),
+            )
+            .children(art)
+            .child(muted(price.currency.clone(), cx))
+    }
+
+    fn found(&self, found: &Found, window: &Window, cx: &mut Context<Self>) -> Div {
+        let now = Timestamp::now();
+        let priced = found.listings.iter().filter_map(|listing| {
+            let age = listing.listed_at.as_ref();
+            Some((
+                listing.price.as_ref()?,
+                age.and_then(|at| text::age(at, now)),
+            ))
+        });
+        let rows: Vec<Div> = priced
+            .take(SHOWN)
+            .enumerate()
+            .map(|(index, (price, age))| {
+                div()
+                    .debug_selector(move || format!("price-listing-{index}"))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .h(px(ROW_HEIGHT))
+                    .child(self.price(price, window, cx))
+                    .children(age.map(|age| muted(age, cx)))
+            })
+            .collect();
+        let count = text::found(found.total);
+        section(cx)
+            .child(heading("Cheapest instant buyouts", Some(count), cx))
+            .children(rows)
+    }
+
+    fn listings(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
+        Some(match self.listings.as_ref()? {
+            Listings::Searching => searching(cx),
+            Listings::Waiting(seconds) => {
+                let (title, text) = text::wait(*seconds);
+                message(title, text, cx)
+            }
+            Listings::Found(found) if found.total == 0 => message(
+                "Nothing matches",
+                "Turn off a mod or lower a value, then search again.",
+                cx,
+            ),
+            Listings::Found(found) if found.listings.iter().all(|item| item.price.is_none()) => {
+                message(
+                    "Couldn't read the prices",
+                    "Open the search on the trade site to see them.",
+                    cx,
+                )
+            }
+            Listings::Found(found) => self.found(found, window, cx),
+            Listings::Failed(failure) => {
+                let (title, text) = text::failure(failure);
+                message(title, text, cx)
+            }
+        })
+    }
+
+    fn footer(&self, cx: &Context<Self>) -> Div {
+        section(cx)
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .gap(px(12.))
+            .py(px(10.))
+            .child(muted(self.league.clone().unwrap_or_default(), cx))
+            .child(
+                Button::new("price-trade-site", "Open on trade site")
+                    .icon(IconName::ExternalLink)
+                    .disabled(self.league.is_none())
+                    .on_click(cx.listener(|popup, _, _, cx| popup.open_trade_site(cx))),
+            )
+    }
+}
+
+impl Render for PricePopup {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let popup = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .line_height(relative(1.3))
+            .child(self.header(window, cx));
+        if self.item.check.unidentified {
+            let text = "Its price depends on the mods.";
+            return popup.child(message("Identify this item first", text, cx));
+        }
+        let listings = self.listings(window, cx).map(IntoElement::into_any_element);
+        let filters: AnyElement = self.filters(cx).into_any_element();
+        popup
+            .child(filters)
+            .children(listings)
+            .child(self.footer(cx))
+    }
+}

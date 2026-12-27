@@ -1,18 +1,28 @@
 //! The window of a card.
 
 use gpui::{
-    App, Context, FocusHandle, IntoElement, KeyDownEvent, ParentElement, Render, Styled,
-    WeakEntity, Window, div, prelude::*,
+    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, ParentElement,
+    Pixels, Render, Styled, WeakEntity, Window, div, prelude::*,
 };
 use rubigo::Theme;
 
 use super::{CARD_WIDTH, CardContent, messages};
+use crate::windows::overlay::price::{PriceClosed, PricePopup};
 use crate::windows::overlay::{Overlay, on_system_close};
+
+/// What the window shows.
+enum Body {
+    Notice(&'static str),
+    Price(Entity<PricePopup>),
+    Permission,
+}
 
 /// The view of a card. It has the size of the card in the window, and nothing around it.
 pub(super) struct CardView {
     number: u64,
-    content: CardContent,
+    /// The window is not higher than its card, so the card cannot take its limit from the window.
+    max_height: Pixels,
+    body: Body,
     overlay: WeakEntity<Overlay>,
     focus: FocusHandle,
 }
@@ -20,6 +30,7 @@ pub(super) struct CardView {
 impl CardView {
     pub(super) fn new(
         number: u64,
+        max_height: Pixels,
         content: CardContent,
         overlay: WeakEntity<Overlay>,
         window: &mut Window,
@@ -37,9 +48,20 @@ impl CardView {
         })
         .detach();
         on_system_close(window, |view, cx| view.close(cx), cx);
+        let body = match content {
+            CardContent::Notice(text) => Body::Notice(text),
+            CardContent::Permission => Body::Permission,
+            CardContent::Price(item) => {
+                let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
+                cx.subscribe(&popup, |view, _, _: &PriceClosed, cx| view.close(cx))
+                    .detach();
+                Body::Price(popup)
+            }
+        };
         Self {
             number,
-            content,
+            max_height,
+            body,
             overlay,
             focus,
         }
@@ -66,16 +88,19 @@ impl CardView {
 
 impl Render for CardView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = match self.content {
-            CardContent::NoItem => messages::no_item(cx),
-            CardContent::Permission => messages::permission(cx),
+        let content = match &self.body {
+            Body::Notice(text) => messages::notice(text, cx),
+            Body::Permission => messages::permission(cx),
+            Body::Price(popup) => popup.clone().into_any_element(),
         };
+        let is_price = matches!(self.body, Body::Price(_));
         let theme = Theme::get(cx);
         let view = cx.weak_entity();
         let card = div()
             .id("overlay-card")
             .max_w(CARD_WIDTH)
-            .max_h_full()
+            .when(is_price, |card| card.w(CARD_WIDTH))
+            .max_h(self.max_height)
             .overflow_y_scroll()
             .bg(theme.colors.surface)
             .border(theme.border.width)

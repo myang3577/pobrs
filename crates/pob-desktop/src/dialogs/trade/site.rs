@@ -24,10 +24,15 @@ const RATES_AGE: i64 = 61 * 60;
 /// a site that refuses requests does not get one for each dialog.
 const LEAGUES_RETRY: i64 = 30;
 
+/// Seconds after which a dialog or a price check fetches the leagues again. The app can run for
+/// days, and a new league can start in that time.
+const LEAGUES_AGE: i64 = 60 * 60;
+
 /// A value that the app fetches from the trade site.
 #[derive(Debug, Clone)]
 enum Fetch<T> {
-    Loading,
+    /// The new value loads. It has the value from before, if there is one.
+    Loading(Option<T>),
     Ready(T),
     Failed(String),
 }
@@ -64,7 +69,8 @@ impl TradeSite {
         cx.set_global(Self::new(transport, Arc::new(SystemClock)));
     }
 
-    fn new(transport: Arc<dyn TradeTransport>, clock: Arc<dyn TradeClock>) -> Self {
+    /// The trade site through `transport`, which waits with `clock`.
+    pub(crate) fn new(transport: Arc<dyn TradeTransport>, clock: Arc<dyn TradeClock>) -> Self {
         Self {
             transport,
             clock,
@@ -149,8 +155,8 @@ impl TradeSite {
                 loading: false,
                 error: Some(error),
             },
-            Some(Fetch::Loading) => LeagueChoices {
-                leagues: fallback(),
+            Some(Fetch::Loading(known)) => LeagueChoices {
+                leagues: known.unwrap_or_else(fallback),
                 loading: true,
                 error: None,
             },
@@ -165,17 +171,32 @@ impl TradeSite {
         }
     }
 
-    /// Fetches the leagues of `realm` again if the last fetch failed at least
-    /// [`LEAGUES_RETRY`] seconds ago. A trade dialog calls it when it opens.
-    pub(crate) fn retry_leagues(realm: Realm, cx: &mut App) {
+    /// Fetches the leagues of `realm` again if the last fetch failed at least [`LEAGUES_RETRY`]
+    /// seconds ago, or if the list is older than [`LEAGUES_AGE`]. A trade dialog calls it when it
+    /// opens.
+    pub(crate) fn refresh_leagues(realm: Realm, cx: &mut App) {
         let Some(site) = cx.try_global::<Self>() else {
             return;
         };
         let now = site.clock.now();
-        let failed = matches!(
-            site.leagues.get(&realm),
-            Some((fetched, Fetch::Failed(_))) if now - fetched >= LEAGUES_RETRY
-        );
+        let is_old = match site.leagues.get(&realm) {
+            Some((fetched, Fetch::Failed(_))) => now - fetched >= LEAGUES_RETRY,
+            Some((fetched, Fetch::Ready(_))) => now - fetched >= LEAGUES_AGE,
+            Some((_, Fetch::Loading(_))) | None => false,
+        };
+        if is_old {
+            Self::fetch_leagues(realm, cx);
+        }
+    }
+
+    /// Fetches the leagues of `realm` again at once if the last fetch failed, because the user
+    /// asks for it.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) fn retry_leagues(realm: Realm, cx: &mut App) {
+        let failed = cx
+            .try_global::<Self>()
+            .and_then(|site| site.leagues.get(&realm))
+            .is_some_and(|(_, state)| matches!(state, Fetch::Failed(_)));
         if failed {
             Self::fetch_leagues(realm, cx);
         }
@@ -188,17 +209,30 @@ impl TradeSite {
         };
         let site = cx.global_mut::<Self>();
         let now = site.clock.now();
-        site.leagues.insert(realm, (now, Fetch::Loading));
+        let known = match site.leagues.remove(&realm) {
+            Some((_, Fetch::Ready(leagues) | Fetch::Loading(Some(leagues)))) => Some(leagues),
+            _ => None,
+        };
+        site.leagues
+            .insert(realm, (now, Fetch::Loading(known.clone())));
         let fetched = cx
             .background_executor()
             .spawn(async move { client.leagues(realm, &CancelToken::new()) });
         Self::store(fetched, cx, move |site, result| {
-            let state = match result {
-                Ok(leagues) if !leagues.is_empty() => Fetch::Ready(league_choices(&leagues)),
-                Ok(_) => Fetch::Failed("the trade site returned no leagues".to_owned()),
-                Err(error) => Fetch::Failed(error.to_string()),
+            let error = match result {
+                Ok(leagues) if !leagues.is_empty() => {
+                    let leagues = Fetch::Ready(league_choices(&leagues));
+                    site.leagues.insert(realm, (now, leagues));
+                    return;
+                }
+                Ok(_) => "the trade site returned no leagues".to_owned(),
+                Err(error) => error.to_string(),
             };
-            site.leagues.insert(realm, (now, state));
+            let state = known.map_or((now, Fetch::Failed(error)), |known| {
+                // The list from before is better than none. The next dialog tries again soon.
+                (now - LEAGUES_AGE + LEAGUES_RETRY, Fetch::Ready(known))
+            });
+            site.leagues.insert(realm, state);
         });
         true
     }
@@ -213,7 +247,7 @@ impl TradeSite {
         let site = cx.try_global::<Self>()?;
         let now = site.clock.now();
         match site.rates.get(&realm) {
-            Some((_, Fetch::Loading)) => return None,
+            Some((_, Fetch::Loading(_))) => return None,
             Some((fetched, Fetch::Ready(rates))) if now - fetched < RATES_AGE => {
                 return Some(rates.clone());
             }
@@ -227,7 +261,7 @@ impl TradeSite {
         };
         cx.global_mut::<Self>()
             .rates
-            .insert(realm, (now, Fetch::Loading));
+            .insert(realm, (now, Fetch::Loading(None)));
         let names = names.clone();
         let fetched = cx
             .background_executor()

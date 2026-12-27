@@ -47,7 +47,8 @@ impl RequestKind {
 pub struct TradeWatch<'a> {
     /// Stops the request.
     pub cancel: &'a CancelToken,
-    /// Gets the seconds of each wait for a rate limit that is longer than 1 second.
+    /// Gets the seconds of each wait for a rate limit that is longer than 1 second, and 0 when the
+    /// request continues after a wait.
     pub on_wait: &'a (dyn Fn(i64) + Sync),
 }
 
@@ -133,6 +134,7 @@ impl TradeClient {
         let policy = kind.policy();
         let mut attempts = 0_u32;
         let mut retry_time = None;
+        let mut waited = false;
         loop {
             if watch.cancel.is_canceled() {
                 return Err(TradeError::Canceled);
@@ -147,9 +149,13 @@ impl TradeClient {
                 Ok(id) => id,
                 Err(next) => {
                     self.wait_until(next, watch)?;
+                    waited = true;
                     continue;
                 }
             };
+            if waited {
+                (watch.on_wait)(0);
+            }
             let answer = self.transport.send(request);
             let mut limiter = self.limiter();
             limiter.finish_request(policy, id);
@@ -168,6 +174,7 @@ impl TradeClient {
             let backoff = 2_i64.pow(attempts.min(6)).min(MAX_BACKOFF).max(retry_after);
             retry_time = Some(now + backoff);
             (watch.on_wait)(backoff);
+            waited = true;
         }
     }
 
