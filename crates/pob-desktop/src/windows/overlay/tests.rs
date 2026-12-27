@@ -14,6 +14,7 @@ use pob_session::settings::overlay::{ChatGames, ChatKey, ChatText, OverlayKey};
 use super::chat::PASTE_TIME;
 use super::clipboard::RESTORE_INTERVAL;
 use super::input::{GameInput, Stroke};
+use super::item::{COPY_INTERVAL, COPY_LOOKS};
 use super::{FOCUS_INTERVAL, start_with};
 
 /// The strokes of one press, with the text of the clipboard at that time.
@@ -165,9 +166,12 @@ fn the_keys_are_global_only_while_their_game_has_the_keyboard(cx: &mut TestAppCo
     let overlay = TestOverlay::start("overlay_focus", cx);
     assert_eq!(overlay.keys(), [""; 0]);
     overlay.focus(Some(Game::Poe1), cx);
-    assert_eq!(overlay.keys(), ["F4", "F5", "F7", "F8", "F9", "F10", "F11"]);
+    assert_eq!(
+        overlay.keys(),
+        ["Alt+W", "F4", "F5", "F7", "F8", "F9", "F10", "F11"]
+    );
     overlay.focus(Some(Game::Poe2), cx);
-    assert_eq!(overlay.keys(), ["F5", "F7", "F8", "F9"]);
+    assert_eq!(overlay.keys(), ["Alt+W", "F5", "F7", "F8", "F9"]);
     overlay.focus(None, cx);
     assert_eq!(overlay.keys(), [""; 0]);
 }
@@ -267,7 +271,7 @@ fn a_change_of_the_settings_applies_at_once(cx: &mut TestAppContext) {
     assert!(settings.set_chat_keys(thanks.into_iter().collect()).is_ok());
     assert!(overlay.sessions.set_overlay(settings.clone()).is_ok());
     wait(FOCUS_INTERVAL, cx);
-    assert_eq!(overlay.keys(), ["Ctrl+1"]);
+    assert_eq!(overlay.keys(), ["Alt+W", "Ctrl+1"]);
     overlay.press("Ctrl+1", cx);
     let strokes = vec![
         Stroke::Enter,
@@ -281,4 +285,73 @@ fn a_change_of_the_settings_applies_at_once(cx: &mut TestAppContext) {
     assert!(overlay.sessions.set_overlay(settings).is_ok());
     wait(FOCUS_INTERVAL, cx);
     assert_eq!(overlay.keys(), [""; 0]);
+}
+
+const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\n";
+
+fn wait_for_the_copy(cx: &mut TestAppContext) {
+    for _ in 0..COPY_LOOKS {
+        wait(COPY_INTERVAL, cx);
+    }
+}
+
+#[gpui::test]
+fn the_wiki_key_opens_the_page_of_the_item_and_restores_the_clipboard(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_wiki", cx);
+    let input = &overlay.input;
+    for (game, url) in [
+        (Game::Poe1, "https://www.poewiki.net/wiki/Ruby_Ring"),
+        (Game::Poe2, "https://www.poe2wiki.net/wiki/Ruby_Ring"),
+    ] {
+        input.copy("mine");
+        overlay.focus(Some(game), cx);
+        overlay.press("Alt+W", cx);
+        let sent = input.sent.take();
+        assert_eq!(sent, [(String::new(), vec![Stroke::CopyItem])]);
+
+        wait(COPY_INTERVAL, cx);
+        overlay.press("F5", cx);
+        assert_eq!(
+            overlay.sent(),
+            [[]; 0],
+            "the overlay still waits for the item"
+        );
+        input.copy(RING);
+        wait(COPY_INTERVAL, cx);
+        assert_eq!(cx.opened_url().as_deref(), Some(url));
+        assert_eq!(input.clipboard_text().as_deref(), Some("mine"));
+    }
+}
+
+#[gpui::test]
+fn the_wiki_key_does_not_use_an_item_from_before(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_no_item", cx);
+    overlay.input.copy(RING);
+    overlay.focus(Some(Game::Poe1), cx);
+    overlay.input.refused_writes.set(1);
+    overlay.press("Alt+W", cx);
+    assert_eq!(
+        overlay.sent(),
+        [[]; 0],
+        "the old item is still on the clipboard"
+    );
+
+    overlay.press("Alt+W", cx);
+    wait_for_the_copy(cx);
+    assert_eq!(cx.opened_url(), None);
+    assert_eq!(overlay.input.clipboard_text().as_deref(), Some(RING));
+    overlay.press("F5", cx);
+    assert_eq!(overlay.sent().len(), 2, "the overlay is ready again");
+}
+
+#[gpui::test]
+fn a_text_that_the_user_copies_during_the_read_stays(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_copy_during_read", cx);
+    overlay.input.copy("mine");
+    overlay.focus(Some(Game::Poe1), cx);
+    overlay.press("Alt+W", cx);
+    overlay.input.copy("newer");
+    wait_for_the_copy(cx);
+    assert_eq!(overlay.input.clipboard_text().as_deref(), Some("newer"));
+    assert_eq!(cx.opened_url(), None);
 }

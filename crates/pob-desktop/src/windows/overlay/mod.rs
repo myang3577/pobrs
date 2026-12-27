@@ -8,6 +8,7 @@
 mod chat;
 mod clipboard;
 pub mod input;
+mod item;
 mod keys;
 #[cfg(test)]
 mod tests;
@@ -21,6 +22,7 @@ use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayKey;
 
 use input::{GameInput, KeyPresses, NativeInput, NativeInputError};
+use item::open_wiki;
 use keys::{GameKey, KeyPress, game_keys};
 
 /// The time between two looks at the window that has the keyboard.
@@ -137,7 +139,10 @@ impl Overlay {
     /// Does the work of `key`. The game can lose the keyboard between two looks at the focus, so
     /// it looks again: the overlay sends nothing to another window.
     fn press(&mut self, key: OverlayKey, cx: &mut Context<Self>) {
-        if self.work.is_some() || self.game.is_none() || self.input.focused_game() != self.game {
+        let Some(game) = self.game else {
+            return;
+        };
+        if self.work.is_some() || self.input.focused_game() != Some(game) {
             return;
         }
         let Some(pressed) = self.keys.iter().find(|entry| entry.key == key) else {
@@ -148,6 +153,11 @@ impl Overlay {
             return;
         }
         match pressed.press.clone() {
+            KeyPress::OpenWiki => self.read_item(
+                game,
+                |_, game, item, cx| open_wiki(game, item.as_ref(), cx),
+                cx,
+            ),
             KeyPress::Chat(text) => self.send_chat(text, cx),
         }
     }

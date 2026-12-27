@@ -1,11 +1,13 @@
 //! The keys of the overlay in a game.
 
 use pob_core::Game;
-use pob_session::settings::overlay::{ChatText, OverlayKey, OverlaySettings};
+use pob_session::settings::overlay::{ChatText, OverlayAction, OverlayKey, OverlaySettings};
 
 /// What a key press does in the game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum KeyPress {
+    /// Opens the wiki page of the item under the cursor.
+    OpenWiki,
     /// Sends the text to the chat.
     Chat(ChatText),
 }
@@ -19,13 +21,17 @@ pub(super) struct GameKey {
 
 /// The keys of `settings` that work in `game`.
 pub(super) fn game_keys(settings: &OverlaySettings, game: Game) -> Vec<GameKey> {
-    settings
+    let wiki = GameKey {
+        key: settings.key(OverlayAction::OpenWiki),
+        press: KeyPress::OpenWiki,
+    };
+    let chat = settings
         .chat_keys()
         .into_iter()
         .filter(|chat| chat.games.includes(game))
         .map(|chat| GameKey {
             key: chat.key,
             press: KeyPress::Chat(chat.text),
-        })
-        .collect()
+        });
+    std::iter::once(wiki).chain(chat).collect()
 }

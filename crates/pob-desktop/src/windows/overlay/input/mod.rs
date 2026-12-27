@@ -21,6 +21,8 @@ pub enum Stroke {
     SelectAll,
     /// Pastes the clipboard in the chat line.
     Paste,
+    /// Copies the text of the item under the cursor.
+    CopyItem,
 }
 
 /// The system calls of the overlay.

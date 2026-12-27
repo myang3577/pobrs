@@ -1,4 +1,9 @@
-//! Item text on the clipboard: what the copy and paste shortcuts of the Gear page accept.
+//! Item text on the clipboard: what the copy and paste shortcuts of the Gear page accept, and the
+//! items that the overlay makes the game copy.
+
+pub mod game_item;
+#[cfg(test)]
+mod game_item_tests;
 
 use super::card::ItemDisplay;
 
