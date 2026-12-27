@@ -113,14 +113,14 @@ flowchart TD
   `stash/current/item/overview?league=<league>&type=<type>` for unique items in both games, for
   gems, bases, and maps in `PoE` 1, and for precursor tablets in `PoE` 2. A price is only for an
   item that matches exactly one line: the name, the base type, 5 or 6 links, the gem level and
-  quality, the item level, the influences, and the corruption where poe.ninja states it. A line with
-  a variant that the item does not tell, such as the number of flasks of a Mageblood, gives no
-  price. A request holds the User-Agent of the app and nothing about the user. One request runs at
-  a time. The answers are in `poe-ninja/<game>/` of the app data directory: `leagues.json`, and
-  `<league>/<type>.json` with the parsed prices, the `ETag`, and the time of the check. A file is
-  used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE` 2), and then requested with
-  its `ETag`. After a failed request, there is no request for 30 minutes. The folder can be deleted
-  at any time.
+  quality, the item level, the influences, and the corruption where poe.ninja states it. A unique
+  item with a variant, such as the number of flasks of a Mageblood, has no price, because the item
+  text does not tell the variant. A request holds the User-Agent of the app and nothing about the
+  user. One request runs at a time. The answers are in `poe-ninja/<game>/` of the app data
+  directory: `leagues.json`, and `<league>/<type>.json` with the parsed prices, the `ETag`, and the
+  time of the check. A file is used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE`
+  2), and then requested with its `ETag`. After a failed request, there is no request for 30
+  minutes. The folder can be deleted at any time.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links and prices, and visual assets. It
   runs on `pob-build` and lets the desktop shell choose how to schedule work. One process can hold
@@ -326,8 +326,8 @@ flowchart TD
     three minutes. When the trade site asks the app to wait, the card shows the time, and the
     search continues after it. A closed card cancels its search. For currency and other items that
     stack, the card shows the average price of the exchange in the game and sends no search. An item
-    without a price there gets a search. A price of poe.ninja shows above the filters when it comes,
-    and opens its page. The card shows nothing in its place after an error.
+    without a price there gets a search. The price of poe.ninja is above the filters, and opens its
+    page. Its line also shows while it loads and after an error, so that the filters do not move.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the

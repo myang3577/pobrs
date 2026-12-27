@@ -1,11 +1,11 @@
 //! Tests for the price check with the shipped game data and a trade site that answers from the
 //! test, so no test sends a request.
 
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use gpui::{Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
 use pob_trade::{TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
@@ -39,6 +39,8 @@ impl TradeClock for WaitClock {
 struct TestSite {
     answers: Mutex<Vec<TradeAnswer>>,
     requests: Mutex<Vec<TradeRequest>>,
+    /// The next request to the exchange fails.
+    no_exchange: AtomicBool,
 }
 
 fn answer(status: u16, body: &Value) -> TradeAnswer {
@@ -70,6 +72,9 @@ impl TradeTransport for TestSite {
             return Ok(answer(200, &json!({ "result": leagues })));
         }
         if request.url.contains("currency-exchange") {
+            if self.no_exchange.swap(false, Ordering::SeqCst) {
+                return Err(TradeError::Request("no connection".to_owned()));
+            }
             let (divine, chaos) = (
                 "Metadata/Items/Currency/CurrencyModValues",
                 "Metadata/Items/Currency/CurrencyRerollRare",
@@ -113,16 +118,20 @@ fn check_price_of(
     overlay.sessions.load_game_data(&Ok(workspace_data_dir()));
     let site = Arc::new(TestSite {
         answers: Mutex::new(answers),
-        requests: Mutex::default(),
+        ..TestSite::default()
     });
     let transport: Arc<dyn TradeTransport> = site.clone();
     cx.update(|cx| cx.set_global(TradeSite::new(transport, Arc::new(WaitClock::default()))));
     overlay.focus(Some(Game::Poe1), cx);
     press(item, &overlay, cx);
+    let popup = open_popup(cx);
+    (overlay, site, popup)
+}
+
+fn open_popup(cx: &TestAppContext) -> VisualTestContext {
     let window = cx.windows().into_iter().next();
     let window = window.unwrap_or_else(|| unreachable!("the popup"));
-    let popup = VisualTestContext::from_window(window, cx);
-    (overlay, site, popup)
+    VisualTestContext::from_window(window, cx)
 }
 
 /// Opens the price check of [`RING`].
@@ -250,6 +259,22 @@ fn currency_has_the_price_of_the_exchange_and_no_search(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn a_failed_exchange_can_be_asked_again_and_starts_no_search(cx: &mut TestAppContext) {
+    let orbs = currency("Divine Orb");
+    let (overlay, site, _popup) = check_price_of(&orbs, "price_orb_failed", Vec::new(), cx);
+    // A new client does not have the prices of the first check.
+    let transport: Arc<dyn TradeTransport> = site.clone();
+    site.no_exchange.store(true, Ordering::SeqCst);
+    cx.update(|cx| cx.set_global(TradeSite::new(transport, Arc::new(WaitClock::default()))));
+    press(&orbs, &overlay, cx);
+    let mut popup = open_popup(cx);
+    assert!(popup.debug_bounds("price-exchange-1").is_none());
+    click("price-retry", &mut popup);
+    assert!(popup.debug_bounds("price-exchange-1").is_some());
+    assert_eq!(site.searches(), [] as [Value; 0]);
+}
+
+#[gpui::test]
 fn an_item_that_the_exchange_does_not_have_gets_a_search(cx: &mut TestAppContext) {
     let shards = currency("Mirror Shard");
     let (_overlay, site, mut popup) = check_price_of(&shards, "price_shard", Vec::new(), cx);
@@ -267,4 +292,21 @@ fn a_unique_item_has_the_price_of_poe_ninja_with_a_link(cx: &mut TestAppContext)
     click("price-ninja", &mut popup);
     let page = "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt";
     assert_eq!(cx.opened_url().as_deref(), Some(page));
+}
+
+#[gpui::test]
+fn the_popup_grows_in_a_window_that_is_too_small(cx: &mut TestAppContext) {
+    let (overlay, _site, popup) = check_price("price_grows", Vec::new(), cx);
+    let height = || {
+        overlay
+            .input
+            .card_place
+            .get()
+            .map(|place| place.size.height)
+    };
+    let before = height();
+    assert!(before.is_some_and(|height| height > 300.0), "{before:?}");
+    popup.simulate_resize(size(px(400.), px(200.)));
+    popup.run_until_parked();
+    assert_eq!(height(), before);
 }

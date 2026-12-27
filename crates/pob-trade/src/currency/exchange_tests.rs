@@ -149,7 +149,7 @@ fn the_clones_of_a_client_fetch_an_hour_one_time() -> TestResult {
     let first = client.exchange_hour(&cancel)?;
     assert!(Arc::ptr_eq(&first, &client.clone().exchange_hour(&cancel)?));
     let start = (START / HOUR - 1) * HOUR;
-    assert_eq!((first.start(), first.end()), (start, start + HOUR));
+    assert_eq!(first.start(), start);
     assert_eq!(
         site.urls(),
         [format!(
@@ -163,16 +163,33 @@ fn the_clones_of_a_client_fetch_an_hour_one_time() -> TestResult {
 }
 
 #[test]
-fn an_empty_hour_or_an_error_is_not_kept() -> TestResult {
-    let (client, site) = fake_client(Game::Poe1, |_| {
-        Ok(answer(200, &json!({ "markets": [] }), &[]))
+fn an_hour_without_trades_has_the_prices_of_the_hour_before() -> TestResult {
+    let body: Value = serde_json::from_str(POE1)?;
+    let last = (START / HOUR - 1) * HOUR;
+    // The site has the hour before the last one, and never writes the later ones.
+    let (client, site) = fake_client(Game::Poe1, move |request| {
+        let has_trades = request.url.ends_with(&format!("/{}", last - HOUR));
+        let empty = json!({ "markets": [] });
+        Ok(answer(200, if has_trades { &body } else { &empty }, &[]))
     });
     let cancel = CancelToken::new();
-    let empty = client.exchange_hour(&cancel)?;
-    assert_eq!(empty.price(COVENS, DIVINE, 1), None);
-    client.exchange_hour(&cancel)?;
+    let first = client.exchange_hour(&cancel)?;
+    assert_eq!(first.start(), last - HOUR);
+    assert!(first.price(COVENS, DIVINE, 1).is_some());
     assert_eq!(site.urls().len(), 2);
 
+    assert!(Arc::ptr_eq(&first, &client.exchange_hour(&cancel)?));
+    assert_eq!(
+        site.urls().len(),
+        3,
+        "only the last hour is requested again"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_error_is_not_kept() {
+    let cancel = CancelToken::new();
     let (client, site) = fake_client(Game::Poe1, |_| Ok(answer(503, &json!({}), &[])));
     for _ in 0..2 {
         assert_eq!(client.exchange_hour(&cancel), Err(TradeError::Status(503)));
@@ -180,5 +197,4 @@ fn an_empty_hour_or_an_error_is_not_kept() -> TestResult {
     assert_eq!(site.urls().len(), 2);
     let (client, _) = fake_client(Game::Poe1, |_| Ok(answer(200, &json!([]), &[])));
     assert_eq!(client.exchange_hour(&cancel), Err(TradeError::BadAnswer));
-    Ok(())
 }

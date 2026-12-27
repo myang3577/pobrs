@@ -2,7 +2,7 @@
 
 use gpui::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, ParentElement,
-    Render, Styled, WeakEntity, Window, div, prelude::*,
+    Pixels, Render, Styled, WeakEntity, Window, div, prelude::*,
 };
 use rubigo::Theme;
 
@@ -20,6 +20,8 @@ enum Body {
 /// The view of a card. It has the size of the card in the window, and nothing around it.
 pub(super) struct CardView {
     number: u64,
+    /// The window is not higher than its card, so the card cannot take its limit from the window.
+    max_height: Pixels,
     body: Body,
     overlay: WeakEntity<Overlay>,
     focus: FocusHandle,
@@ -28,6 +30,7 @@ pub(super) struct CardView {
 impl CardView {
     pub(super) fn new(
         number: u64,
+        max_height: Pixels,
         content: CardContent,
         overlay: WeakEntity<Overlay>,
         window: &mut Window,
@@ -56,6 +59,7 @@ impl CardView {
         };
         Self {
             number,
+            max_height,
             body,
             overlay,
             focus,
@@ -93,7 +97,7 @@ impl Render for CardView {
         let card = div()
             .id("overlay-card")
             .max_w(CARD_WIDTH)
-            .max_h_full()
+            .max_h(self.max_height)
             .overflow_y_scroll()
             .bg(theme.colors.surface)
             .border(theme.border.width)

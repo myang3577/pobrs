@@ -37,12 +37,6 @@ impl ExchangeHour {
         self.start
     }
 
-    /// The end of the hour, in seconds since the Unix epoch.
-    #[must_use]
-    pub const fn end(&self) -> i64 {
-        self.start + HOUR
-    }
-
     /// The price of `count` items of `base_type` in `league`. `None` when no trade of the hour
     /// gives the price. The case of the ID does not matter.
     #[must_use]
@@ -153,7 +147,8 @@ fn values(game: Game, markets: &[Market<'_>]) -> HashMap<String, f64> {
 
 impl TradeClient {
     /// The prices of the currency exchange of the game in the last full hour. The client and its
-    /// clones fetch an hour one time, and a second caller waits for the first.
+    /// clones fetch an hour one time, and a second caller waits for the first. At the start of an
+    /// hour, the site can have no trades of the last one yet. The answer is then the hour before.
     ///
     /// # Errors
     ///
@@ -164,15 +159,23 @@ impl TradeClient {
         if let Some(hour) = kept.as_ref().filter(|hour| hour.start == start) {
             return Ok(Arc::clone(hour));
         }
-        let game = self.game();
-        let url = exchange_url(Realm::of_game(game)[0], start);
-        let answer = self.get_json(url, cancel)?;
-        let hour = ExchangeHour::parse(game, start, &answer).ok_or(TradeError::BadAnswer)?;
-        let hour = Arc::new(hour);
-        // An hour without a trade can be one that the site has not written yet.
-        if !hour.leagues.is_empty() {
-            *kept = Some(Arc::clone(&hour));
+        let mut hour = self.fetch_hour(start, cancel)?;
+        if hour.leagues.is_empty() {
+            let before = start - HOUR;
+            if let Some(hour) = kept.as_ref().filter(|hour| hour.start == before) {
+                return Ok(Arc::clone(hour));
+            }
+            hour = self.fetch_hour(before, cancel)?;
         }
+        let hour = Arc::new(hour);
+        *kept = Some(Arc::clone(&hour));
         Ok(hour)
+    }
+
+    /// Requests the hour that starts at `start`.
+    fn fetch_hour(&self, start: i64, cancel: &CancelToken) -> Result<ExchangeHour, TradeError> {
+        let game = self.game();
+        let answer = self.get_json(exchange_url(Realm::of_game(game)[0], start), cancel)?;
+        ExchangeHour::parse(game, start, &answer).ok_or(TradeError::BadAnswer)
     }
 }
