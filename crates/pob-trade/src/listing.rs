@@ -29,6 +29,8 @@ pub struct TradeListing {
     pub item_text: String,
     /// The asking price, if the seller set one.
     pub price: Option<TradePrice>,
+    /// The time when the item was listed, such as `2026-12-08T22:31:05Z`.
+    pub listed_at: Option<String>,
     /// Message that buys the item in game.
     pub whisper: Option<String>,
     /// Account name of the seller.
@@ -287,6 +289,9 @@ pub(super) fn parse_listing(game: Game, entry: &Value) -> Option<TradeListing> {
         id: text(entry, "id")?.to_owned(),
         item_text,
         price,
+        listed_at: listing
+            .and_then(|listing| text(listing, "indexed"))
+            .map(str::to_owned),
         whisper: listing
             .and_then(|listing| text(listing, "whisper"))
             .map(str::to_owned),

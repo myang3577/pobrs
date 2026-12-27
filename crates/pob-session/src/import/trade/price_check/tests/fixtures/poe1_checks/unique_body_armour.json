@@ -1,0 +1,60 @@
+{
+  "filters": [
+    "[x] 170% increased Armour and Evasion | min 153",
+    "[x] 35% increased maximum Life | min 31",
+    "[ ] +15% to all Elemental Resistances | min 13",
+    "[ ] 50% increased Flask Life Recovery rate | min 45",
+    "[ ] Armour | min 1260",
+    "[ ] Evasion rating | min 1260",
+    "[x] Corrupted",
+    "[x] Linked sockets | min 6"
+  ],
+  "item": "Foulborn Belly of the Beast (Full Wyrmscale), Unique, Unique",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "true"
+          },
+          "foulborn_item": {
+            "option": "true"
+          }
+        }
+      },
+      "socket_filters": {
+        "filters": {
+          "links": {
+            "min": 6.0
+          }
+        }
+      }
+    },
+    "name": "Belly of the Beast",
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_2451402625",
+            "value": {
+              "min": 153.0
+            }
+          },
+          {
+            "id": "explicit.stat_983749596",
+            "value": {
+              "min": 31.0
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Full Wyrmscale"
+  },
+  "unknown": ["Extra Gore"]
+}

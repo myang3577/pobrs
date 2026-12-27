@@ -5,6 +5,7 @@
 //! `pob_trade`; [`TradeHttps`] sends them.
 
 mod matching;
+pub mod price_check;
 mod similar;
 #[cfg(test)]
 mod tests;

@@ -191,10 +191,10 @@ impl TradeClient {
         };
         let answer = self.send(RequestKind::Search, &request, watch)?;
         // The site explains a rejected search in the body of a 400 answer.
-        if !answer.is_success() && answer.status != 400 {
-            return Err(TradeError::Status(answer.status));
+        if answer.status != 400 {
+            check_status(&answer)?;
         }
-        let json: Value = serde_json::from_str(&answer.body).map_err(|_| TradeError::BadAnswer)?;
+        let json = body_json(&answer)?;
         let ids: Vec<String> =
             json.get("result")
                 .and_then(Value::as_array)
@@ -292,10 +292,23 @@ pub const FALLBACK_LEAGUES: [&str; 2] = ["Standard", "Hardcore"];
 
 /// The JSON of an answer with a success status.
 fn success_json(answer: &TradeAnswer) -> Result<Value, TradeError> {
-    if !answer.is_success() {
-        return Err(TradeError::Status(answer.status));
+    check_status(answer)?;
+    body_json(answer)
+}
+
+/// The error of an answer without a success status.
+const fn check_status(answer: &TradeAnswer) -> Result<(), TradeError> {
+    match answer.status {
+        403 => Err(TradeError::Blocked),
+        status if !answer.is_success() => Err(TradeError::Status(status)),
+        _ => Ok(()),
     }
-    serde_json::from_str(&answer.body).map_err(|_| TradeError::BadAnswer)
+}
+
+/// The JSON of an answer. The API always answers with JSON, so another body is a page that
+/// stands in front of it, such as a check for bots.
+fn body_json(answer: &TradeAnswer) -> Result<Value, TradeError> {
+    serde_json::from_str(&answer.body).map_err(|_| TradeError::Blocked)
 }
 
 /// The `result` list of an answer.
@@ -319,6 +332,12 @@ fn api_error(error: &Value) -> TradeError {
         },
         _ => TradeError::BadAnswer,
     }
+}
+
+/// The API body of a search for the cheapest items of `query`.
+#[must_use]
+pub fn cheapest_search_body(game: Game, query: &Value) -> Value {
+    search_body(game, query, &json!({ "price": "asc" }))
 }
 
 /// The API body of a search: the query, its sort order, and for `PoE` 1 the new search engine.

@@ -1,0 +1,63 @@
+{
+  "filters": [
+    "[ ] 20% of Flask Recovery applied Instantly | min 18",
+    "[x] Legacy of Gold",
+    "[x] Legacy of Silver",
+    "[x] Legacy of Quicksilver",
+    "[x] Legacy of Jade",
+    "[x] Not corrupted"
+  ],
+  "item": "Mageblood (Utility Belt), Unique, Unique",
+  "no_search": null,
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      }
+    },
+    "name": "Mageblood",
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_264262054",
+            "value": {
+              "option": 5
+            }
+          },
+          {
+            "id": "explicit.stat_264262054",
+            "value": {
+              "option": 11
+            }
+          },
+          {
+            "id": "explicit.stat_264262054",
+            "value": {
+              "option": 8
+            }
+          },
+          {
+            "id": "explicit.stat_264262054",
+            "value": {
+              "option": 7
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Utility Belt"
+  },
+  "unknown": [
+    "Has 2 Charm Slots",
+    "All Mage's Legacies have 39% increased effect per duplicate Mage's Legacy you have"
+  ]
+}
