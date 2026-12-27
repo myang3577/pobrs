@@ -42,6 +42,7 @@ pub(super) struct PriceClosed;
 enum Exchange {
     Loading,
     Found(ExchangePrice),
+    Failed,
 }
 
 /// What the popup shows below the filters.
@@ -257,12 +258,16 @@ impl PricePopup {
     }
 
     fn fail(&mut self, failure: SearchFailure) {
-        self.exchange = None;
-        self.listings = Some(Listings::Failed(failure));
+        if self.exchange.is_some() {
+            self.exchange = Some(Exchange::Failed);
+        } else {
+            self.listings = Some(Listings::Failed(failure));
+        }
     }
 
     /// Gets the price of the exchange. An item without one gets a search of the trade site.
     fn ask_exchange(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
+        self.exchange = Some(Exchange::Loading);
         let PricedItem { sessions, item, .. } = self.item.clone();
         let cancel = CancelToken::new();
         let token = cancel.clone();
@@ -274,9 +279,12 @@ impl PricePopup {
             sessions.exchange_price(&client, &league, item, &token)
         });
         let task = cx.spawn(async move |popup, cx| {
-            let price = price.await.ok().flatten();
+            let price = price.await;
             let _ = popup.update(cx, |popup, cx| {
-                popup.exchange = price.map(Exchange::Found);
+                popup.exchange = match price {
+                    Ok(price) => price.map(Exchange::Found),
+                    Err(_) => Some(Exchange::Failed),
+                };
                 if popup.exchange.is_none() {
                     popup.search(cx);
                 }

@@ -38,10 +38,6 @@ pub struct ExchangePrice {
     pub one: CurrencyPrice,
     /// The price of the stack. A large stack can be in another currency than one item.
     pub stack: CurrencyPrice,
-    /// The start of the hour of the trades, in seconds since the Unix epoch.
-    pub hour_start: i64,
-    /// The end of the hour of the trades, in seconds since the Unix epoch.
-    pub hour_end: i64,
 }
 
 /// Why the currency exchange gave no answer about an item.
@@ -84,8 +80,6 @@ impl Sessions {
             Some(ExchangePrice {
                 one: hour.price(league, base_type, 1)?,
                 stack: hour.price(league, base_type, item.count)?,
-                hour_start: hour.start(),
-                hour_end: hour.end(),
             })
         }))
     }

@@ -284,6 +284,13 @@ impl PricePopup {
                 let count = if stack.is_some() { 2 } else { 1 };
                 return searching(EXCHANGE, count, cx);
             }
+            Exchange::Failed => {
+                let text = "Check your connection, or try again in a few minutes.";
+                let button = Button::new("price-retry", "Try again")
+                    .on_click(cx.listener(|popup, _, _, cx| popup.search(cx)));
+                return message("Couldn't get the exchange price", text, cx)
+                    .child(div().flex().pt(px(8.)).child(button));
+            }
             Exchange::Found(price) => price,
         };
         let stack = stack.map(|count| (count, price.stack));
