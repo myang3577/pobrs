@@ -7,11 +7,10 @@ use gpui::{
 use jiff::Timestamp;
 use pob_session::import::trade::price_check::NoSearch;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
-use pob_trade::TradePrice;
 use rubigo::{Button, Checkbox, Icon, IconName, NumberField, Theme};
 
 use super::search::Found;
-use super::{Listings, PriceClosed, PricePopup, text};
+use super::{Exchange, Listings, PriceClosed, PricePopup, text};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::widgets::colors;
@@ -22,6 +21,8 @@ const SHOWN: usize = 5;
 const ROW_HEIGHT: f32 = 34.;
 /// The width of the field of a value.
 const FIELD_WIDTH: f32 = 64.;
+/// The title of the prices of the exchange.
+const EXCHANGE: &str = "In-game exchange";
 
 /// The color of the name of an item.
 fn name_color(rarity: GameItemRarity, cx: &App) -> Hsla {
@@ -83,13 +84,13 @@ fn message(title: &'static str, text: impl Into<SharedString>, cx: &App) -> Div 
         .child(div().text_color(color).child(text.into()))
 }
 
-/// The bars of the listings that do not have a price yet.
-fn searching(cx: &App) -> Div {
+/// The bars of `count` prices that did not come yet.
+fn searching(title: &'static str, count: usize, cx: &App) -> Div {
     let color = Theme::get(cx).colors.raised;
     let bar = |width: f32| div().w(px(width)).h(px(12.)).rounded(px(6.)).bg(color);
     section(cx)
-        .child(heading("Searching…", None, cx))
-        .children((0..SHOWN).map(|_| {
+        .child(heading(title, None, cx))
+        .children((0..count).map(|_| {
             div()
                 .flex()
                 .items_center()
@@ -223,9 +224,10 @@ impl PricePopup {
             .child(div().pt(px(8.)).pb(px(4.)).child(button))
     }
 
-    fn price(&self, price: &TradePrice, window: &Window, cx: &mut Context<Self>) -> Div {
+    /// A price of `amount` items of `currency`, a short trade ID.
+    fn price(&self, amount: f64, currency: &str, window: &Window, cx: &mut Context<Self>) -> Div {
         let game = self.item.check.game;
-        let art = self.item.sessions.currency_art(game, &price.currency);
+        let art = self.item.sessions.currency_art(game, currency);
         let art = art.map(|path| SharedString::from(asset_path(game, &path)));
         let art = art.and_then(|path| render_item_art_thumb(&path, 26., window, cx));
         div()
@@ -238,10 +240,10 @@ impl PricePopup {
                     .text_right()
                     .text_size(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(text::amount(price.amount)),
+                    .child(text::amount(amount)),
             )
             .children(art)
-            .child(muted(price.currency.clone(), cx))
+            .child(muted(currency.to_owned(), cx))
     }
 
     fn found(&self, found: &Found, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -263,7 +265,7 @@ impl PricePopup {
                     .items_center()
                     .justify_between()
                     .h(px(ROW_HEIGHT))
-                    .child(self.price(price, window, cx))
+                    .child(self.price(price.amount, &price.currency, window, cx))
                     .children(age.map(|age| muted(age, cx)))
             })
             .collect();
@@ -273,9 +275,41 @@ impl PricePopup {
             .children(rows)
     }
 
+    /// The prices of the exchange for one item and for the stack.
+    fn exchange(&self, exchange: &Exchange, window: &Window, cx: &mut Context<Self>) -> Div {
+        let item = &self.item.item;
+        let stack = item.facts.stack_size.filter(|count| *count > 1);
+        let price = match exchange {
+            Exchange::Loading => {
+                let count = if stack.is_some() { 2 } else { 1 };
+                return searching(EXCHANGE, count, cx);
+            }
+            Exchange::Found(price) => price,
+        };
+        let stack = stack.map(|count| (count, price.stack));
+        let rows: Vec<Div> = std::iter::once((1, price.one))
+            .chain(stack)
+            .map(|(count, price)| {
+                let label = text::count(count, &item.base_type);
+                div()
+                    .debug_selector(move || format!("price-exchange-{count}"))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .h(px(ROW_HEIGHT))
+                    .child(muted(label, cx).min_w(px(64.)))
+                    .child(self.price(price.amount, price.currency.id(), window, cx))
+            })
+            .collect();
+        let hour = "average, last hour".to_owned();
+        section(cx)
+            .child(heading(EXCHANGE, Some(hour), cx))
+            .children(rows)
+    }
+
     fn listings(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         Some(match self.listings.as_ref()? {
-            Listings::Searching => searching(cx),
+            Listings::Searching => searching("Searching…", SHOWN, cx),
             Listings::Waiting(seconds) => {
                 let (title, text) = text::wait(*seconds);
                 message(title, text, cx)
@@ -301,12 +335,12 @@ impl PricePopup {
             .gap(px(12.))
             .py(px(10.))
             .child(muted(self.league.clone().unwrap_or_default(), cx))
-            .child(
+            .children(self.exchange.is_none().then(|| {
                 Button::new("price-trade-site", "Open on trade site")
                     .icon(IconName::ExternalLink)
                     .disabled(self.league.is_none())
-                    .on_click(cx.listener(|popup, _, _, cx| popup.open_trade_site(cx))),
-            )
+                    .on_click(cx.listener(|popup, _, _, cx| popup.open_trade_site(cx)))
+            }))
     }
 }
 
@@ -321,6 +355,11 @@ impl Render for PricePopup {
         if self.item.check.no_search == Some(NoSearch::Unidentified) {
             let text = "Its price depends on the mods.";
             return popup.child(message("Identify this item first", text, cx));
+        }
+        if let Some(exchange) = &self.exchange {
+            return popup
+                .child(self.exchange(exchange, window, cx))
+                .child(self.footer(cx));
         }
         let listings = self.listings(window, cx).map(IntoElement::into_any_element);
         let filters: AnyElement = self.filters(cx).into_any_element();

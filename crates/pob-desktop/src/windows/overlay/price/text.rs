@@ -45,9 +45,23 @@ pub(super) fn found(total: u64) -> String {
     format!("{number}{more} found")
 }
 
-/// A price with at most two decimals.
+/// `count` items named `name`, such as `3 orbs`.
+pub(super) fn count(count: u32, name: &str) -> String {
+    let is_orb = name.split(' ').any(|word| word == "Orb");
+    let noun = if is_orb { "orb" } else { "item" };
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{} {noun}{plural}", localize_number(&count.to_string()))
+}
+
+/// A price with the decimals that matter: a small average has more of them.
 pub(super) fn amount(amount: f64) -> String {
-    let text = format!("{amount:.2}");
+    let decimals = match amount {
+        100.0.. => 1,
+        1.0.. => 2,
+        0.01.. => 3,
+        _ => 5,
+    };
+    let text = format!("{amount:.decimals$}");
     localize_number(text.trim_end_matches('0').trim_end_matches('.'))
 }
 
@@ -121,7 +135,7 @@ pub(super) fn unknown_mods(unknown: &[String]) -> Option<(&'static str, String)>
 mod tests {
     use jiff::Timestamp;
 
-    use super::{age, amount, found, unknown_mods, wait};
+    use super::{age, amount, count, found, unknown_mods, wait};
 
     #[test]
     fn an_age_is_short() -> Result<(), jiff::Error> {
@@ -144,6 +158,10 @@ mod tests {
             [amount(12.0), amount(0.5), amount(200.0)],
             ["12", "0.5", "200"]
         );
+        assert_eq!([amount(203.63), amount(0.0042)], ["203.6", "0.0042"]);
+        assert_eq!(count(1, "Divine Orb"), "1 orb");
+        assert_eq!(count(3, "Orb of Fusing"), "3 orbs");
+        assert_eq!(count(20, "Scroll of Wisdom"), "20 items");
         assert_eq!([found(48), found(10_000)], ["48 found", "10,000+ found"]);
         assert!(wait(42).1.ends_with("again in 42 seconds."));
         assert!(wait(290).1.ends_with("again in 5 minutes."));
