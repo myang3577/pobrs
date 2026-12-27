@@ -9,7 +9,6 @@
     "[x] Not corrupted"
   ],
   "item": "The Eternal Spark (Crystal Focus), Unique, Unique",
-  "no_search": null,
   "query": {
     "filters": {
       "misc_filters": {
@@ -45,5 +44,6 @@
     },
     "type": "Crystal Focus"
   },
+  "unidentified": false,
   "unknown": []
 }

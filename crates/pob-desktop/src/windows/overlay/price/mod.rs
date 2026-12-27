@@ -61,7 +61,7 @@ pub(super) struct PricePopup {
     fields: Vec<FilterFields>,
     /// The league of the search, when it is known.
     league: Option<String>,
-    /// `None` for an item that needs no search.
+    /// `None` for an item that is not identified.
     listings: Option<Listings>,
     /// Whether the user changed a filter after the last search started.
     changed: bool,
@@ -87,7 +87,7 @@ impl Overlay {
         };
         let sessions = self.sessions.clone();
         let check = cx.background_spawn(async move {
-            let check = sessions.price_check(game, &item, false).ok()?;
+            let check = sessions.price_check(game, &item).ok()?;
             Some(Box::new(PricedItem {
                 sessions,
                 item,
@@ -157,7 +157,7 @@ impl PricePopup {
             task: None,
             _subscriptions: subscriptions,
         };
-        if popup.item.check.no_search.is_none() {
+        if !popup.item.check.unidentified {
             TradeSite::retry_leagues(popup.realm(), cx);
             popup.search(cx);
         }

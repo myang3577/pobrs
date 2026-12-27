@@ -127,7 +127,7 @@ fn paste_anywhere_switches_between_builds_and_atlas(cx: &mut TestAppContext) {
     let (app, visual) = (shell.app, shell.cx);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
+        Some(ToolId::Builds)
     );
 
     // Pasting an atlas link while on Builds switches to Atlas and opens the imported tree.
@@ -135,7 +135,7 @@ fn paste_anywhere_switches_between_builds_and_atlas(cx: &mut TestAppContext) {
     paste_clipboard_key(&format!("Try this tree: {link}"), visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     let imported = snapshot(&app, visual);
@@ -149,7 +149,7 @@ fn paste_anywhere_switches_between_builds_and_atlas(cx: &mut TestAppContext) {
     paste_clipboard_key(build_link, visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
+        Some(ToolId::Builds)
     );
     assert_eq!(
         app.read_with(visual, |app, _| app.active_page()),
@@ -170,7 +170,7 @@ fn paste_anywhere_switches_between_builds_and_atlas(cx: &mut TestAppContext) {
     paste_clipboard_key(&bad_link, visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     assert!(is_atlas_home_open(&app, visual));
     let err = app
@@ -204,7 +204,7 @@ fn paste_guards_dirty_atlas_tree_with_cancel_discard_and_save(cx: &mut TestAppCo
     paste_clipboard_key(&incoming, visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
+        Some(ToolId::Atlas)
     );
     let dirty = app.read_with(visual, DesktopApp::pending_guard_dirty_documents);
     assert_eq!(

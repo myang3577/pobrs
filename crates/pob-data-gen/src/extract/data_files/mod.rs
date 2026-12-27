@@ -137,11 +137,11 @@ pub(in crate::extract) fn extract_stat_lookups(install: &OpenInstall) -> Result<
     poe2_lookups::names(&install.files, &install.schema)
 }
 
-/// Extracts the currency base item names for `install`'s game.
+/// Extracts the names of the currency and of each other item on the currency exchange.
 pub(in crate::extract) fn extract_currency_names(
     install: &OpenInstall,
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
-    currency_names::extract(install)
+    currency_names::extract_with_exchange(install)
 }
 
 /// Extracts `PoE` 1 crafting bench modifiers for the trade query generator.

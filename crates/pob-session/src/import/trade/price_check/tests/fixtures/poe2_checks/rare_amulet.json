@@ -12,7 +12,6 @@
     "[ ] Fractured"
   ],
   "item": "Brood Locket (Gold Amulet), Gear, Rare",
-  "no_search": null,
   "query": {
     "filters": {
       "type_filters": {
@@ -49,5 +48,6 @@
       "option": "securable"
     }
   },
+  "unidentified": false,
   "unknown": []
 }

@@ -133,8 +133,8 @@ impl DesktopApp {
         }
     }
 
-    /// Answers a quit request: the window agrees when it has no unsaved work, and otherwise shows
-    /// the unsaved-changes prompt in front.
+    /// Answers a quit request: the window agrees when it has no unsaved work. Otherwise it comes to
+    /// the front with the unsaved-changes prompt, also when the prompt is open already.
     pub(crate) fn ask_to_quit(
         &mut self,
         window: &mut Window,
@@ -146,11 +146,11 @@ impl DesktopApp {
         {
             return QuitAnswer::Agrees;
         }
+        window.activate_window();
         let Some(prompt) = self.close_guard.open_prompt() else {
             return QuitAnswer::Refuses;
         };
         self.pending_guard = Some(PendingGuard::QuitApp(prompt));
-        window.activate_window();
         cx.notify();
         QuitAnswer::Asking
     }

@@ -12,7 +12,7 @@ use crate::tabs::TabId;
 /// What the window shows of a game. A game without a page yet opens on the startup tab.
 pub(in crate::app) struct GamePage {
     tab: Option<TabId>,
-    tool: ToolId,
+    tool: Option<ToolId>,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     atlas_home: Option<(Entity<AtlasHome>, Subscription)>,
 }
@@ -21,14 +21,14 @@ impl GamePage {
     pub(in crate::app) const fn new() -> Self {
         Self {
             tab: None,
-            tool: ToolId::Builds,
+            tool: Some(ToolId::Builds),
             builds_home: None,
             atlas_home: None,
         }
     }
 
     /// What of the page is visible.
-    const fn view(&self) -> (Option<TabId>, ToolId, bool, bool) {
+    const fn view(&self) -> (Option<TabId>, Option<ToolId>, bool, bool) {
         (
             self.tab,
             self.tool,
@@ -106,7 +106,7 @@ impl DesktopApp {
             self.close_atlas_home(cx);
             self.sync_window_title(window, cx);
         } else {
-            self.other_page.tool = ToolId::Atlas;
+            self.other_page.tool = Some(ToolId::Atlas);
             self.other_page.atlas_home = None;
             self.request_switch_game(game, cx);
         }
