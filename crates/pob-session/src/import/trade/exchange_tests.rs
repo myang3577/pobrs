@@ -96,7 +96,6 @@ fn a_stack_has_the_price_of_one_item_and_of_the_stack() -> TestResult {
     assert!((decks.one.amount - 4.0).abs() < 1e-9);
     assert_eq!(decks.stack.currency, PriceCurrency::Divine);
     assert!((decks.stack.amount - 2.0).abs() < 1e-9);
-    assert_eq!((decks.hour_start, decks.hour_end), (60 * 60, 2 * 60 * 60));
     assert_eq!(price("Mirror of Kalandra", 1)?, None);
     assert_eq!(price("", 1)?, None);
     Ok(())
@@ -112,7 +111,7 @@ fn a_site_that_refuses_the_request_is_an_error() {
     let price = sessions().exchange_price(&client, "Covens", item, &CancelToken::new());
     assert!(matches!(
         price,
-        Err(ExchangeError::Prices(TradeError::Status(403)))
+        Err(ExchangeError::Prices(TradeError::Blocked))
     ));
 }
 

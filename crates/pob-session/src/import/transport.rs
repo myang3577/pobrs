@@ -17,8 +17,8 @@ mod windows;
 
 /// Time limit of a transfer with all its redirects.
 pub(crate) const TIME_LIMIT: Duration = Duration::from_secs(20);
-/// Size limit of a build code. A large build code has some hundred kilobytes.
-pub(super) const MAX_BYTES: usize = 8 * 1024 * 1024;
+/// Size limit of an answer. The largest one, a price list of poe.ninja, has more than 5 MB.
+pub(super) const MAX_BYTES: usize = 32 * 1024 * 1024;
 /// Says which app sends the request, and nothing about the user or the computer.
 const USER_AGENT: &str = concat!(
     "pobrs/",

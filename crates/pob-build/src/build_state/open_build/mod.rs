@@ -147,10 +147,15 @@ impl BuildState {
         })
     }
 
-    /// Whether the active build is a new build that nothing changed, or no build is active.
-    #[must_use]
-    pub fn is_empty_build(&self) -> bool {
-        self.open.is_empty()
+    /// The open build of `game`, active or not. `None` when it is a new build that nothing changed.
+    pub(super) fn used_build(&self, game: Game) -> Option<&BuildDocument> {
+        let open = if game == self.active_game {
+            &self.open
+        } else {
+            &self.kept
+        };
+        let (doc, _) = open.build.as_ref()?;
+        (doc.game == game && !open.is_empty()).then_some(doc)
     }
 
     /// Makes `doc` the clean open build of its game, without a saved name or undo history, and

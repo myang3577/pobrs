@@ -113,14 +113,14 @@ flowchart TD
   `stash/current/item/overview?league=<league>&type=<type>` for unique items in both games, for
   gems, bases, and maps in `PoE` 1, and for precursor tablets in `PoE` 2. A price is only for an
   item that matches exactly one line: the name, the base type, 5 or 6 links, the gem level and
-  quality, the item level, the influences, and the corruption where poe.ninja states it. A line with
-  a variant that the item does not tell, such as the number of flasks of a Mageblood, gives no
-  price. A request holds the User-Agent of the app and nothing about the user. One request runs at
-  a time. The answers are in `poe-ninja/<game>/` of the app data directory: `leagues.json`, and
-  `<league>/<type>.json` with the parsed prices, the `ETag`, and the time of the check. A file is
-  used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE` 2), and then requested with
-  its `ETag`. After a failed request, there is no request for 30 minutes. The folder can be deleted
-  at any time.
+  quality, the item level, the influences, and the corruption where poe.ninja states it. A unique
+  item with a variant, such as the number of flasks of a Mageblood, has no price, because the item
+  text does not tell the variant. A request holds the User-Agent of the app and nothing about the
+  user. One request runs at a time. The answers are in `poe-ninja/<game>/` of the app data
+  directory: `leagues.json`, and `<league>/<type>.json` with the parsed prices, the `ETag`, and the
+  time of the check. A file is used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE`
+  2), and then requested with its `ETag`. After a failed request, there is no request for 30
+  minutes. The folder can be deleted at any time.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links and prices, and visual assets. It
   runs on `pob-build` and lets the desktop shell choose how to schedule work. One process can hold
@@ -158,14 +158,16 @@ flowchart TD
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
     or the chat key list only after the user changes it. A key of the file that the overlay cannot
     use is skipped, and the other settings stay.
-  - A copied item in the open build (`BuildSession::compare_game_item`, `edit/items/game_item`): the
-    stat changes of an item that the game copied, for the overlay. It takes the first place of
+  - A copied item in the open build (`Sessions::compare_game_item`, `edit/items/game_item`): the
+    stat changes of an item that the game copied, for the overlay. It uses the build of its game in
+    the last used window, or else in another window, also when the window shows the other game. It
+    takes the first place of
     `compare_item`, the comparison of the item cards: a free slot, then the slot of a similar item,
     then the best stats. It calculates on a copy of the build, outside the session lock. It gives
-    nothing for the other game, a new build that nothing changed, an item without known mods, an
+    nothing for a new build that nothing changed, an item without known mods, an
     item whose base is not in the game data (such as a map), and an item that changes no stat. The
     result is of the build at the time of the call, so the caller compares again after a
-    `SessionChange` of the session.
+    `SessionChange` of a window.
   - Upstream import: "Copy from Path of Building..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -334,10 +336,11 @@ flowchart TD
     three minutes. When the trade site asks the app to wait, the card shows the time, and the
     search continues after it. A closed card cancels its search. For currency and other items that
     stack, the card shows the average price of the exchange in the game and sends no search. An item
-    without a price there gets a search. A price of poe.ninja shows above the filters when it comes,
-    and opens its page. The card shows nothing in its place after an error.
-    Below the listings, In your build shows the stat changes of the item in the build of the last
-    used window, and follows each change of that build.
+    without a price there gets a search. The price of poe.ninja is above the filters, and opens its
+    page. Its line also shows while it loads and after an error, so that the filters do not move.
+    Below the listings, In your build shows the stat changes of the item in the open build of the
+    game: the one of the last used window, else of another window. It follows each change of a
+    build.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the

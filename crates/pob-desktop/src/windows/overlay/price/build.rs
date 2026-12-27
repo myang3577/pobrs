@@ -1,27 +1,27 @@
 //! What the item changes in the build that is open in pobrs.
 
 use async_channel::Receiver;
-use gpui::{AppContext, Context, InteractiveElement, IntoElement, ParentElement, Styled, Task, px};
-use pob_build::ItemComparison;
-use pob_session::{SessionChange, Sessions};
+use gpui::{AppContext, Context, InteractiveElement, IntoElement, ParentElement, Styled, px};
+use pob_build::{CancelToken, ItemComparison};
+use pob_session::{SessionChange, SessionKind};
 
 use super::view::{heading, muted, section};
 use super::{PricePopup, PricedItem};
+use crate::session::CancelableTask;
 use crate::widgets::item_card::{ItemDiffSection, diff_badges};
+use crate::windows::crash;
 
-/// Whether `change` can change the effect of an item on the build of the last used window.
-fn concerns_the_build(sessions: &Sessions, change: &SessionChange) -> bool {
-    match change {
-        SessionChange::Opened(_) => false,
-        SessionChange::Closed(_) => true,
-        SessionChange::Build { id, .. } => sessions.focused_window() == Some(*id),
-    }
+/// Whether `change` can change the effect of an item on the open build.
+fn concerns_a_window(change: &SessionChange) -> bool {
+    let (SessionChange::Opened(id) | SessionChange::Closed(id) | SessionChange::Build { id, .. }) =
+        change;
+    id.kind() == SessionKind::Window
 }
 
-/// Waits for the next change of the build. `false` when no more changes come.
-async fn next_change(sessions: &Sessions, changes: &Receiver<SessionChange>) -> bool {
+/// Waits for the next change of a build in a window. `false` when no more changes come.
+async fn next_change(changes: &Receiver<SessionChange>) -> bool {
     while let Ok(change) = changes.recv().await {
-        if concerns_the_build(sessions, &change) {
+        if concerns_a_window(&change) {
             // One comparison is enough for all changes until now.
             while changes.try_recv().is_ok() {}
             return true;
@@ -31,12 +31,13 @@ async fn next_change(sessions: &Sessions, changes: &Receiver<SessionChange>) -> 
 }
 
 impl PricePopup {
-    /// Compares the item with the build of the last used window, and again after each change of
-    /// that build.
-    pub(super) fn follow_build(&self, cx: &Context<Self>) -> Task<()> {
+    /// Compares the item with the open build of its game, and again after each change of a build.
+    pub(super) fn follow_build(&self, cx: &Context<Self>) -> CancelableTask {
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
         let priced = self.item.clone();
         let changes = priced.sessions.changes();
-        cx.spawn(async move |popup, cx| {
+        let task = cx.spawn(async move |popup, cx| {
             loop {
                 let PricedItem {
                     sessions,
@@ -44,23 +45,26 @@ impl PricePopup {
                     check,
                     ..
                 } = priced.clone();
+                let cancel = token.clone();
                 let effect = cx.background_spawn(async move {
-                    let session = sessions.get(&sessions.focused_window()?)?;
-                    session.compare_game_item(check.game, &item).ok().flatten()
+                    crash::guard(|| sessions.compare_game_item(check.game, &item, &cancel))
                 });
                 let effect = effect.await;
                 let shown = popup.update(cx, |popup, cx| {
-                    popup.build_effect = effect;
+                    let effect =
+                        effect.unwrap_or_else(|report| crash::operation_failed(report, cx));
+                    popup.build_effect = effect.ok().flatten();
                     cx.notify();
                 });
                 if shown.is_err() {
                     return;
                 }
-                if !next_change(&priced.sessions, &changes).await {
+                if !next_change(&changes).await {
                     return;
                 }
             }
-        })
+        });
+        CancelableTask::new(cancel, task)
     }
 
     /// The stat changes of the item in the build.

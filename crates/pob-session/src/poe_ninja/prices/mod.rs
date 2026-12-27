@@ -141,6 +141,9 @@ impl PoeNinjaPrices {
         let (Some(line), None) = (found.next(), found.next()) else {
             return Ok(None);
         };
+        if item.has_unknown_variant() && line.variant.is_some() {
+            return Ok(None);
+        }
         let price = CurrencyPrice::readable(game, line.small, line.divines);
         Ok(price.map(|price| NinjaPrice {
             price,

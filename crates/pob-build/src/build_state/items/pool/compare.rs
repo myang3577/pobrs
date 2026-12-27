@@ -4,6 +4,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
@@ -17,7 +18,8 @@ use crate::build_state::items::{
 };
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::{
-    BuildError, GameData, PreviewStatDelta, UnifiedCalcOutput, active_spec, evaluate_build,
+    BuildError, CancelToken, GameData, PreviewStatDelta, UnifiedCalcOutput, active_spec,
+    evaluate_build,
 };
 
 const MAX_WORKERS: usize = 8;
@@ -145,6 +147,20 @@ impl BuildState {
         Ok(snapshot)
     }
 
+    /// Copies the open build of `game` and its game data to compare the item `text`, which the
+    /// build does not have. The build does not have to be the active one. `None` when that build is
+    /// a new build that nothing changed, or when the game data is missing.
+    #[must_use]
+    pub fn game_item_comparison_snapshot(
+        &self,
+        game: Game,
+        text: &str,
+    ) -> Option<ItemComparisonSnapshot> {
+        let doc = self.used_build(game)?.clone();
+        let game_data = self.game_data_shared(game)?;
+        Some(ItemComparisonSnapshot::of_text(doc, game_data, text, None))
+    }
+
     fn item_comparison_data(&self) -> Result<(BuildDocument, Arc<GameData>), BuildError> {
         let doc = self.active_build_ref()?.clone();
         let game_data = self
@@ -194,6 +210,16 @@ impl ItemComparisonSnapshot {
     ///
     /// Returns an error if the calculation of the build fails.
     pub fn compute(&self) -> Result<Vec<ItemComparison>, BuildError> {
+        self.compute_until(&CancelToken::new())
+    }
+
+    /// [`Self::compute`] that stops when `cancel` asks for it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the calculation of the build fails, and [`BuildError::Canceled`] after
+    /// `cancel`.
+    pub fn compute_until(&self, cancel: &CancelToken) -> Result<Vec<ItemComparison>, BuildError> {
         let baseline = evaluate_build(&self.doc, &self.game_data)?;
         let candidates = self.limited_unique_places(self.candidates(&baseline));
         let mut results = evaluate_parallel(
@@ -201,6 +227,7 @@ impl ItemComparisonSnapshot {
             available_workers(MAX_WORKERS),
             || (),
             |(), candidate| {
+                cancel.check().ok()?;
                 let before = match self.base_id {
                     Some(base_id) => Some(self.evaluate_item(candidate, base_id)?),
                     None => None,
@@ -208,6 +235,7 @@ impl ItemComparisonSnapshot {
                 Some((candidate, before, self.evaluate(candidate)?))
             },
         );
+        cancel.check()?;
         results.sort_by(|(a, _, out_a), (b, _, out_b)| {
             let rank = |candidate: &Candidate| {
                 (
