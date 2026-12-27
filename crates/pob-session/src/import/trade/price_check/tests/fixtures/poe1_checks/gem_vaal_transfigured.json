@@ -1,0 +1,36 @@
+{
+  "filters": ["[x] Gem level | min 21", "[x] Quality | min 20", "[x] Corrupted"],
+  "item": "Vaal Arc of Surging (Vaal Arc of Surging), Gem, Gem",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "true"
+          },
+          "gem_level": {
+            "min": 21.0
+          },
+          "quality": {
+            "min": 20.0
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": {
+      "discriminator": "alt_x",
+      "option": "Vaal Arc"
+    }
+  },
+  "unidentified": false,
+  "unknown": []
+}
