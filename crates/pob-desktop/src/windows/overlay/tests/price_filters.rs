@@ -6,11 +6,11 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext, VisualTestContext,
     point, px,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::TestOverlay;
 use super::price::{
-    BELT, RING, TestSite, check_price, check_price_of, check_price_on, click, stats,
+    BELT, RING, TestSite, answer, check_price, check_price_of, check_price_on, click, stats,
 };
 
 /// Clicks the checkbox of the first filter within one frame, so that a field loses the focus only
@@ -106,6 +106,13 @@ fn a_fact_without_a_value_is_off(cx: &mut TestAppContext) {
     popup.simulate_input("8");
     popup.simulate_keystrokes("backspace");
     assert!(!is_on(&mut popup), "a digit that is gone again");
+    popup.simulate_input("80");
+    click("price-min-0", &mut popup);
+    click("price-filter-2", &mut popup);
+    assert!(!is_on(&mut popup), "off by the user");
+    click("price-min-2", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a backspace");
+    assert!(!is_on(&mut popup), "a value that the user deletes");
 }
 
 #[gpui::test]
@@ -167,4 +174,14 @@ fn a_fact_has_the_icon_of_its_orb(cx: &mut TestAppContext) {
     );
     let level = popup.debug_bounds("price-fact-icon-2");
     assert!(level.is_none(), "an item level has no icon");
+}
+
+#[gpui::test]
+fn the_text_for_no_result_stays_until_the_next_search(cx: &mut TestAppContext) {
+    let answers = vec![answer(200, &json!({ "id": "q", "total": 0, "result": [] }))];
+    let (_overlay, _site, mut popup) = check_price("price_nothing", answers, cx);
+    assert!(popup.debug_bounds("Nothing matches").is_some());
+    click("price-filter-0", &mut popup);
+    click("price-filter-1", &mut popup);
+    assert!(popup.debug_bounds("Nothing matches").is_some());
 }

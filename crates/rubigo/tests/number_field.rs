@@ -353,3 +353,21 @@ fn a_field_without_wheel_step_ignores_the_wheel_even_when_focused(cx: &mut TestA
     assert_eq!(commits(&form, cx), []);
     assert_eq!(page_scrolls(&form, cx), 2);
 }
+
+#[gpui::test]
+fn the_first_step_of_an_empty_field_gives_the_set_value(cx: &mut TestAppContext) {
+    let (_form, field, cx) = open(cx, |field| bounded(field).clearable());
+    let value = |cx: &mut VisualTestContext| field.read_with(cx, |field, _| field.value());
+    let mut step_from = |first: Option<f64>, key: &str| {
+        field.update(cx, |field, cx| {
+            field.set_value(None, cx);
+            field.set_first_step(first);
+        });
+        cx.simulate_keystrokes(key);
+        value(cx)
+    };
+    assert_eq!(step_from(Some(40.), "up"), Some(40.));
+    assert_eq!(step_from(Some(40.), "down down"), Some(39.));
+    assert_eq!(step_from(Some(500.), "up"), Some(99.), "the range");
+    assert_eq!(step_from(None, "up"), Some(1.));
+}

@@ -16,6 +16,8 @@ const TYPE: &str = "type_filters";
 
 /// The quality that each player can give to an item.
 const NORMAL_QUALITY: u32 = 20;
+/// The categories of the `PoE` 2 weapons that have their own currency for quality.
+const POE2_CASTER_WEAPONS: [&str; 3] = ["weapon.wand", "weapon.staff", "weapon.sceptre"];
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
@@ -114,6 +116,9 @@ fn quality_icon(game: Game, item: &GameItem) -> Option<FactIcon> {
         return Some(FactIcon::Currency("Gemcutter's Prism"));
     }
     let category = category(game, item)?;
+    if game == Game::Poe2 && POE2_CASTER_WEAPONS.contains(&category) {
+        return Some(FactIcon::Currency("Arcanist's Etcher"));
+    }
     let group = category
         .split_once('.')
         .map_or(category, |(group, _)| group);
@@ -249,4 +254,41 @@ fn sockets(game: Game, item: &GameItem) -> Option<PriceFilter> {
 
 fn count(sockets: usize) -> f64 {
     u32::try_from(sockets).map_or(0.0, f64::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
+
+    use super::{FactIcon, quality_icon};
+    use crate::views::items::clipboard::game_item::GameItem;
+
+    #[test]
+    fn quality_has_the_icon_of_the_currency_for_the_item_class() {
+        let icon = |game, class: &str| {
+            let text = format!(
+                "Item Class: {class}\nRarity: Rare\nGale Loop\nSome Base\n--------\n\
+                 Quality: +28% (augmented)\n--------\nItem Level: 80\n"
+            );
+            quality_icon(game, &GameItem::read(&text, None)?)
+        };
+        for (game, class, name) in [
+            (Game::Poe1, "Wands", "Blacksmith's Whetstone"),
+            (Game::Poe1, "Bows", "Blacksmith's Whetstone"),
+            (Game::Poe1, "Utility Flasks", "Glassblower's Bauble"),
+            (Game::Poe1, "Gloves", "Armourer's Scrap"),
+            (Game::Poe2, "Wands", "Arcanist's Etcher"),
+            (Game::Poe2, "Staves", "Arcanist's Etcher"),
+            (Game::Poe2, "Sceptres", "Arcanist's Etcher"),
+            (Game::Poe2, "Quarterstaves", "Blacksmith's Whetstone"),
+            (Game::Poe2, "Foci", "Armourer's Scrap"),
+        ] {
+            assert_eq!(
+                icon(game, class),
+                Some(FactIcon::Currency(name)),
+                "{game} {class}"
+            );
+        }
+        assert_eq!(icon(Game::Poe1, "Rings"), None);
+    }
 }

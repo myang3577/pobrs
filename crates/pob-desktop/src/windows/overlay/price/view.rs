@@ -416,9 +416,8 @@ impl PricePopup {
                 message(title, text, cx)
             }
             Listings::Found(found) if found.total == 0 => {
-                let (title, text) =
-                    text::nothing_found(self.item.check.filters.iter().any(|filter| filter.on));
-                message(title, text, cx)
+                let (title, text) = text::nothing_found(found.has_filters);
+                message(title, text, cx).debug_selector(|| title.to_owned())
             }
             Listings::Found(found) if found.listings.iter().all(|item| item.price.is_none()) => {
                 message(

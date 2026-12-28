@@ -99,9 +99,16 @@ mod tests {
         "Armourer's Scrap",
         "Glassblower's Bauble",
     ];
-    const SOCKETS: [(Game, &[&str]); 2] = [
+    const OTHERS: [(Game, &[&str]); 2] = [
         (Game::Poe1, &["Orb of Fusing"]),
-        (Game::Poe2, &["Artificer's Orb", "Lesser Jeweller's Orb"]),
+        (
+            Game::Poe2,
+            &[
+                "Artificer's Orb",
+                "Lesser Jeweller's Orb",
+                "Arcanist's Etcher",
+            ],
+        ),
     ];
 
     #[test]
@@ -124,7 +131,7 @@ mod tests {
                 has_art(game, icon.ok_or_else(|| format!("{game} {state:?}"))?);
             }
         }
-        for (game, names) in SOCKETS {
+        for (game, names) in OTHERS {
             for name in names.iter().chain(&QUALITY) {
                 has_art(game, FactIcon::Currency(name));
             }

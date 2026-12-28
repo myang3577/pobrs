@@ -41,6 +41,8 @@ pub(super) struct PricedItem {
     ninja: Arc<PoeNinjaPrices>,
     item: GameItem,
     check: PriceCheck,
+    /// The paths of the icons of the filters.
+    fact_icons: Vec<Option<SharedString>>,
     /// The data of pobrs does not have the item.
     is_new: bool,
 }
@@ -97,8 +99,6 @@ pub(super) struct PricePopup {
     changed: bool,
     /// Whether the search waits for the list of the leagues.
     waits_for_league: bool,
-    /// The paths of the icons of the filters.
-    fact_icons: Vec<Option<SharedString>>,
     /// What the item changes in the open build.
     build_effect: Option<ItemComparison>,
     /// Whether the user opened **In your build**.
@@ -129,11 +129,19 @@ impl Overlay {
         let check = cx.background_spawn(async move {
             let check = sessions.price_check(game, &item).ok()?;
             let is_new = sessions.lacks_game_item(game, &item);
+            // The first icon can load the list of all art, which takes too long for the UI thread.
+            let filters = check.filters.iter();
+            let fact_icons = filters.map(|filter| {
+                let path = sessions.fact_icon_art(game, filter.icon?)?;
+                Some(asset_path(game, &path).into())
+            });
+            let fact_icons = fact_icons.collect();
             Some(Box::new(PricedItem {
                 sessions,
                 ninja,
                 item,
                 check,
+                fact_icons,
                 is_new,
             }))
         });
@@ -178,12 +186,6 @@ impl PricePopup {
                 max: has_max.then(|| field(false, cx)),
             });
         }
-        let filters = item.check.filters.iter();
-        let fact_icons = filters.map(|filter| {
-            let path = item.sessions.fact_icon_art(game, filter.icon?)?;
-            Some(asset_path(game, &path).into())
-        });
-        let fact_icons = fact_icons.collect();
         let item_is_searched = !item.check.unidentified;
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
@@ -197,7 +199,6 @@ impl PricePopup {
             listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
             changed: false,
             waits_for_league: false,
-            fact_icons,
             build_effect: None,
             shows_build: false,
             scroll: ScrollHandle::new(),
@@ -240,9 +241,15 @@ impl PricePopup {
         input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
         let typed = cx.subscribe(&input, move |popup, input, event, cx| {
             if matches!(event, TextInputEvent::Change) {
+                let mut filter = popup.item.check.filters[index].clone();
+                let value = if is_min {
+                    &mut filter.min
+                } else {
+                    &mut filter.max
+                };
+                *value = None;
                 let has_text = !input.read(cx).text().trim().is_empty();
-                let on = has_text || popup.item.check.filters[index].has_effect();
-                popup.set_filter(index, on, cx);
+                popup.set_filter(index, has_text || filter.has_effect(), cx);
             }
         });
         // The arrow keys change the value without a change of the text by the user.
@@ -327,6 +334,11 @@ impl PricePopup {
         for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
             read(&fields.min, filter.on, &mut filter.min, cx);
             read(&fields.max, filter.on, &mut filter.max, cx);
+            for (field, other) in [(&fields.min, filter.max), (&fields.max, filter.min)] {
+                if let Some(field) = field {
+                    field.update(cx, |field, _| field.set_first_step(other));
+                }
+            }
         }
         if valid {
             for filter in &mut self.item.check.filters {
@@ -482,6 +494,7 @@ impl PricePopup {
             realm: self.realm(),
             league,
             body: self.item.check.body(),
+            has_filters: self.item.check.filters.iter().any(|filter| filter.on),
         };
         if let Some(found) = search.recent(cx) {
             self.listings = Some(Listings::Found(found));

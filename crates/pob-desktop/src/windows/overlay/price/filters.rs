@@ -47,7 +47,7 @@ impl PricePopup {
         let filter = &self.item.check.filters[index];
         let is_unused = matches!(filter.icon, Some(FactIcon::Unused(_)));
         // The box keeps its place while the art loads, so that the buttons do not move.
-        let icon = self.fact_icons[index].as_ref().map(|path| {
+        let icon = self.item.fact_icons[index].as_ref().map(|path| {
             div()
                 .debug_selector(move || format!("price-fact-icon-{index}"))
                 .flex_none()

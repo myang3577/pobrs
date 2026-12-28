@@ -50,7 +50,7 @@ pub(super) struct TestSite {
     pub(super) has_no_leagues: AtomicBool,
 }
 
-fn answer(status: u16, body: &Value) -> TradeAnswer {
+pub(super) fn answer(status: u16, body: &Value) -> TradeAnswer {
     TradeAnswer {
         status,
         headers: Vec::new(),
