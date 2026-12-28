@@ -8,11 +8,11 @@
     "[ ] +175 to Accuracy Rating | min 157",
     "[ ] +7 to Level of all Projectile Skills | min 7",
     "[ ] Loads 2 additional bolts | min 2",
-    "[ ] Item level | min 82",
-    "[ ] Not corrupted",
-    "[ ] Quality | min 29",
-    "[ ] Rune sockets | min 2",
-    "[ ] Fractured"
+    "[ ] Item level | min 82 | fact",
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[ ] Quality | min 29 | fact | Currency(\"Blacksmith's Whetstone\")",
+    "[ ] Rune sockets | min 2 | fact | Currency(\"Artificer's Orb\")",
+    "[ ] Fractured | fact | Symbol(\"fractureditemsymbol\")"
   ],
   "item": "Dragon Core (Siege Crossbow), Gear, Rare",
   "query": {

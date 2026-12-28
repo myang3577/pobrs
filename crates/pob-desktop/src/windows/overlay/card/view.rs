@@ -7,6 +7,7 @@ use gpui::{
 use rubigo::Theme;
 
 use super::{CARD_WIDTH, CardContent, messages};
+use crate::widgets::input::lost_focus::restore_lost_focus;
 use crate::windows::overlay::live::LiveNotice;
 use crate::windows::overlay::price::{PriceClosed, PricePopup};
 use crate::windows::overlay::{Overlay, on_system_close};
@@ -50,6 +51,11 @@ impl CardView {
         })
         .detach();
         on_system_close(window, |view, cx| view.close(cx), cx);
+        // The search button goes away after a click, and `Esc` needs a focus.
+        cx.on_focus_lost(window, |view, window, cx| {
+            restore_lost_focus(|_| view.focus.clone(), window, cx);
+        })
+        .detach();
         let body = match content {
             CardContent::Notice(text) => Body::Notice(text),
             CardContent::Live(notice) => Body::Live(notice),

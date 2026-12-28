@@ -6,7 +6,7 @@
     "[x] +58 to maximum Life | min 52",
     "[x] 25% increased Damage with Hits against Rare monsters | min 22",
     "[ ] When you Kill a Rare monster, you gain its Modifiers for 60 seconds",
-    "[x] Not corrupted"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Headhunter (Leather Belt), Unique, Unique",
   "query": {

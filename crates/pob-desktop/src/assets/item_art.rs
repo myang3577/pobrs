@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext, AssetSource, Entity, EntityId, Global, ImageCache,
-    ImageCacheError, IntoElement, ObjectFit, RenderImage, Resource, SharedString, Styled,
+    ImageCacheError, Img, IntoElement, ObjectFit, RenderImage, Resource, SharedString, Styled,
     StyledImage, Task, WeakEntity, Window, img, px,
 };
 use image::{Frame, RgbaImage};
@@ -327,13 +327,26 @@ fn load_for_window(path: &SharedString, window: &Window, cx: &mut App) -> Option
     cache.update(cx, |cache, cx| cache.get_or_load(path, waiter, cx))
 }
 
-fn render_decoded_art(image: Arc<RenderImage>, width: f32, height: f32) -> AnyElement {
+fn render_decoded_art(image: Arc<RenderImage>, width: f32, height: f32) -> Img {
     img(image)
         .w(px(width))
         .h(px(height))
         .flex_none()
         .object_fit(ObjectFit::Contain)
-        .into_any_element()
+}
+
+/// Renders a square icon of `size_px` from item art or an interface image, without its colors when
+/// `is_gray`. `None` while loading or when the art is missing.
+pub fn render_art_icon(
+    path: &SharedString,
+    size_px: f32,
+    is_gray: bool,
+    window: &Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    let art = load_for_window(path, window, cx)?;
+    let icon = render_decoded_art(art.image, size_px, size_px).grayscale(is_gray);
+    Some(icon.into_any_element())
 }
 
 /// Renders a small item art thumbnail fitted inside `size_px` square, or `None` while loading or
@@ -356,7 +369,7 @@ pub fn render_item_art_box(
     cx: &mut App,
 ) -> Option<AnyElement> {
     let art = load_for_window(path, window, cx)?;
-    Some(render_decoded_art(art.image, width, height))
+    Some(render_decoded_art(art.image, width, height).into_any_element())
 }
 
 /// Renders item art for an item card header area, sized by the inventory cells of its base,
@@ -368,7 +381,8 @@ pub fn render_item_art_card(
 ) -> Option<(f32, AnyElement)> {
     let decoded = load_for_window(&art.path, window, cx)?;
     let (width, height) = card_art_size(art.cells, decoded.width, decoded.height);
-    Some((height, render_decoded_art(decoded.image, width, height)))
+    let art = render_decoded_art(decoded.image, width, height);
+    Some((height, art.into_any_element()))
 }
 
 /// Decodes item art bytes (`WebP`, `PNG`, `JPEG`) into a GPUI [`DecodedItemArt`], compositing

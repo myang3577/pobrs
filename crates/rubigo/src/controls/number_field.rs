@@ -74,6 +74,7 @@ pub struct NumberField {
     min: f64,
     max: f64,
     step: f64,
+    first_step: Option<f64>,
     clearable: bool,
     step_buttons: bool,
     wheel: Option<Wheel>,
@@ -107,6 +108,7 @@ impl NumberField {
             min: f64::NEG_INFINITY,
             max: f64::INFINITY,
             step: 1.,
+            first_step: None,
             clearable: false,
             step_buttons: false,
             wheel: None,
@@ -316,13 +318,20 @@ impl NumberField {
         }
     }
 
+    /// Give an empty field `value` at its first step. With `None`, it steps from 0.
+    pub fn set_first_step(&mut self, value: Option<f64>) {
+        self.first_step = value;
+    }
+
     fn step_by(&mut self, direction: f64, cx: &mut Context<Self>) {
         let typed = parse_number(self.input.read(cx).text().trim());
         let base = typed
             .filter(|number| self.normalize(*number).is_some())
-            .or(self.value)
-            .unwrap_or(0.);
-        let stepped = round_like(base + direction * self.step, self.step);
+            .or(self.value);
+        let stepped = match (base, self.first_step) {
+            (None, Some(first)) => first,
+            (base, _) => round_like(base.unwrap_or(0.) + direction * self.step, self.step),
+        };
         if let Some(number) = self.normalize(stepped.max(self.min)) {
             self.commit_value(Some(number), cx);
         }

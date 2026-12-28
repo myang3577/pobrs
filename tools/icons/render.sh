@@ -3,8 +3,9 @@
 #   icon.png   1024 px macOS layout (cargo-packager PNG icon)
 #   icon.icns  macOS layout, 16 to 512 pt at @1x and @2x (iconutil)
 #   icon.ico   Windows layout, PNG entries from 16 to 256 px
+#   app.png    the macOS plate without its margin, for the notice of the overlay
 #   tray-macos.png  menu bar template image, 18 pt at @2x
-# Needs resvg (pinned in mise.toml) and the macOS iconutil.
+# Needs resvg (pinned in mise.toml), and the macOS iconutil and sips.
 set -euo pipefail
 
 ICONS_DIR="${1:-}"
@@ -41,6 +42,8 @@ for pt in 16 32 128 256 512; do
 done
 iconutil --convert icns --output "$ICONS_DIR/icon.icns" "$ICONSET"
 cp "$ICONSET/icon_512x512@2x.png" "$ICONS_DIR/icon.png"
+sips --cropToHeightWidth 824 824 "$ICONS_DIR/icon.png" --out "$WORK/plate.png" >/dev/null
+sips --resampleHeightWidth 132 132 "$WORK/plate.png" --out "$ICONS_DIR/app.png" >/dev/null
 
 # The menu bar of macOS.
 render "$SRC/tray-macos.svg" 36 "$ICONS_DIR/tray-macos.png"

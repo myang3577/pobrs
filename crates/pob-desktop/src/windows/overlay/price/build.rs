@@ -98,7 +98,12 @@ impl PricePopup {
             }))
             .child(heading("In your build", None, cx))
             .child(icon);
-        let part = section(cx).child(title);
+        let part = section()
+            .mt(px(8.))
+            .py(px(8.))
+            .border_t(theme.border.width)
+            .border_color(theme.colors.hairline)
+            .child(title);
         Some(if shows {
             let text = format!("{}:", changes.heading);
             part.child(

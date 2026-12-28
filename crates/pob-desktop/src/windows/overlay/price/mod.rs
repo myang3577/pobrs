@@ -2,6 +2,7 @@
 //! or with the filters of the item and the cheapest listings of the trade site.
 
 mod build;
+mod filters;
 mod search;
 mod text;
 mod view;
@@ -40,6 +41,8 @@ pub(super) struct PricedItem {
     ninja: Arc<PoeNinjaPrices>,
     item: GameItem,
     check: PriceCheck,
+    /// The paths of the icons of the filters.
+    fact_icons: Vec<Option<SharedString>>,
     /// The data of pobrs does not have the item.
     is_new: bool,
 }
@@ -126,11 +129,19 @@ impl Overlay {
         let check = cx.background_spawn(async move {
             let check = sessions.price_check(game, &item).ok()?;
             let is_new = sessions.lacks_game_item(game, &item);
+            // The first icon can load the list of all art, which takes too long for the UI thread.
+            let filters = check.filters.iter();
+            let fact_icons = filters.map(|filter| {
+                let path = sessions.fact_icon_art(game, filter.icon?)?;
+                Some(asset_path(game, &path).into())
+            });
+            let fact_icons = fact_icons.collect();
             Some(Box::new(PricedItem {
                 sessions,
                 ninja,
                 item,
                 check,
+                fact_icons,
                 is_new,
             }))
         });
@@ -162,9 +173,8 @@ impl PricePopup {
         for (index, filter) in item.check.filters.iter().enumerate() {
             let (has_min, has_max) = match filter.bound {
                 PriceBound::Fixed => (false, false),
-                PriceBound::Min => (true, false),
-                PriceBound::Max => (false, true),
-                PriceBound::Both => (true, true),
+                PriceBound::Min if filter.is_fact => (true, false),
+                PriceBound::Min | PriceBound::Max | PriceBound::Both => (true, true),
             };
             let mut field = |is_min: bool, cx: &mut Context<Self>| {
                 let (field, changes) = Self::field(index, filter, is_min, window, cx);
@@ -213,10 +223,10 @@ impl PricePopup {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<NumberField>, [Subscription; 2]) {
-        let (label, value) = if is_min {
-            ("Minimum", filter.min)
+        let (label, placeholder, value) = if is_min {
+            ("Minimum", "min", filter.min)
         } else {
-            ("Maximum", filter.max)
+            ("Maximum", "max", filter.max)
         };
         let label = format!("{label} {}", filter.text);
         let field = cx.new(|cx| {
@@ -225,27 +235,55 @@ impl PricePopup {
                 .compact(cx)
                 .aria_label(label, cx)
         });
+        let other = if is_min { filter.max } else { filter.min };
+        field.update(cx, |field, _| field.set_first_step(other));
         let input = field.read(cx).input().clone();
-        let typed = cx.subscribe(&input, move |popup, _, event, cx| {
+        input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
+        let typed = cx.subscribe(&input, move |popup, input, event, cx| {
             if matches!(event, TextInputEvent::Change) {
-                popup.set_filter(index, true, cx);
+                let mut filter = popup.item.check.filters[index].clone();
+                let value = if is_min {
+                    &mut filter.min
+                } else {
+                    &mut filter.max
+                };
+                *value = None;
+                let has_text = !input.read(cx).text().trim().is_empty();
+                popup.set_filter(index, has_text || filter.has_effect(), cx);
             }
         });
         // The arrow keys change the value without a change of the text by the user.
         let committed = cx.subscribe(&field, move |popup, _, event, cx| {
             let NumberFieldEvent::Commit(value) = *event;
-            let filter = &mut popup.item.check.filters[index];
-            let stored = if is_min {
-                &mut filter.min
-            } else {
-                &mut filter.max
-            };
-            if *stored != value {
-                *stored = value;
-                popup.set_filter(index, true, cx);
-            }
+            popup.store_value(index, is_min, value, cx);
         });
         (field, [typed, committed])
+    }
+
+    /// Stores the new minimum or maximum of the filter `index`.
+    fn store_value(
+        &mut self,
+        index: usize,
+        is_min: bool,
+        value: Option<f64>,
+        cx: &mut Context<Self>,
+    ) {
+        let filter = &mut self.item.check.filters[index];
+        let fields = &self.fields[index];
+        let (stored, other) = if is_min {
+            (&mut filter.min, &fields.max)
+        } else {
+            (&mut filter.max, &fields.min)
+        };
+        if *stored == value {
+            return;
+        }
+        *stored = value;
+        if let Some(other) = other {
+            other.update(cx, |other, _| other.set_first_step(value));
+        }
+        let on = filter.has_effect();
+        self.set_filter(index, on, cx);
     }
 
     const fn realm(&self) -> Realm {
@@ -260,13 +298,15 @@ impl PricePopup {
     }
 
     /// Turns the filter `index` on or off with its checkbox. A field that the user edited gives its
-    /// value first, because a new value turns its filter on.
+    /// value first, because a new value turns its filter on. A filter that needs a value and has
+    /// none stays off.
     fn switch_filter(&mut self, index: usize, on: bool, cx: &mut Context<Self>) {
         self.read_fields(cx);
+        let on = on && self.item.check.filters[index].has_effect();
         self.set_filter(index, on, cx);
     }
 
-    /// Whether **Search again** can start a search.
+    /// Whether **Search** can start a search.
     const fn can_search(&self) -> bool {
         match self.listings {
             Some(Listings::Found(_)) => self.changed,
@@ -294,6 +334,16 @@ impl PricePopup {
         for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
             read(&fields.min, filter.on, &mut filter.min, cx);
             read(&fields.max, filter.on, &mut filter.max, cx);
+            for (field, other) in [(&fields.min, filter.max), (&fields.max, filter.min)] {
+                if let Some(field) = field {
+                    field.update(cx, |field, _| field.set_first_step(other));
+                }
+            }
+        }
+        if valid {
+            for filter in &mut self.item.check.filters {
+                filter.on &= filter.has_effect();
+            }
         }
         valid
     }
@@ -430,6 +480,10 @@ impl PricePopup {
 
     fn search_trade_site(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
         if !self.read_fields(cx) {
+            // The league list loaded after the edit, so no listings show yet.
+            if matches!(self.listings, Some(Listings::Searching)) {
+                self.listings = Some(Listings::Failed(SearchFailure::NotANumber));
+            }
             cx.notify();
             return;
         }
@@ -440,6 +494,7 @@ impl PricePopup {
             realm: self.realm(),
             league,
             body: self.item.check.body(),
+            has_filters: self.item.check.filters.iter().any(|filter| filter.on),
         };
         if let Some(found) = search.recent(cx) {
             self.listings = Some(Listings::Found(found));

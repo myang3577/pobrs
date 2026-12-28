@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use super::icon::FactIcon;
+
 /// The values that the user can change in a filter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PriceBound {
@@ -24,6 +26,10 @@ pub struct PriceFilter {
     pub on: bool,
     /// Whether pobrs selected the filter.
     pub selected: bool,
+    /// Whether the filter is a level, a count, or a state of the item, and not one of its stats.
+    pub is_fact: bool,
+    /// The icon of a fact.
+    pub icon: Option<FactIcon>,
     /// The values that the filter has.
     pub bound: PriceBound,
     /// The lowest value.
@@ -53,6 +59,14 @@ pub(super) enum FilterTarget {
 pub(super) struct FilterKey(pub(super) &'static str, pub(super) &'static str);
 
 impl PriceFilter {
+    /// Whether the filter changes the search when it is on. A filter of a property needs a value.
+    #[must_use]
+    pub const fn has_effect(&self) -> bool {
+        !matches!(self.target, FilterTarget::Property(_))
+            || self.min.is_some()
+            || self.max.is_some()
+    }
+
     /// A filter for `value` less 10%, or for `value` and 10% more when a lower value is better.
     pub(super) fn near(
         text: impl Into<String>,
@@ -101,12 +115,30 @@ impl PriceFilter {
         }
     }
 
+    /// The filter as a fact of the item.
+    pub(super) fn fact(self) -> Self {
+        Self {
+            is_fact: true,
+            ..self
+        }
+    }
+
+    /// The filter with `icon`.
+    pub(super) fn with_icon(self, icon: impl Into<Option<FactIcon>>) -> Self {
+        Self {
+            icon: icon.into(),
+            ..self
+        }
+    }
+
     /// A filter without a value.
     pub(super) fn fixed(text: impl Into<String>, on: bool, target: FilterTarget) -> Self {
         Self {
             text: text.into(),
             on,
             selected: on,
+            is_fact: false,
+            icon: None,
             bound: PriceBound::Fixed,
             min: None,
             max: None,

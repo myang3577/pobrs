@@ -1,6 +1,6 @@
 {
   "filters": [
-    "[x] Map tier | min 14 | max 14",
+    "[x] Map tier | min 14 | max 14 | fact",
     "[ ] Natural inhabitants of this area have been removed"
   ],
   "item": "Blighted Map (Tier 14) (Blighted Map (Tier 14)), Map, Normal",

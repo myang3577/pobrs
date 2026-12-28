@@ -3,8 +3,10 @@
 use pob_core::Game;
 
 use super::PriceItemKind;
+use super::category::category;
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
-use crate::views::items::clipboard::game_item::{GameItem, GameItemState};
+use super::icon::{FactIcon, VAAL_ORB};
+use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The group of the filters that `PoE` 1 has for the item level and the quality.
 const MISC: &str = "misc_filters";
@@ -14,6 +16,8 @@ const TYPE: &str = "type_filters";
 
 /// The quality that each player can give to an item.
 const NORMAL_QUALITY: u32 = 20;
+/// The categories of the `PoE` 2 weapons that have their own currency for quality.
+const POE2_CASTER_WEAPONS: [&str; 3] = ["weapon.wand", "weapon.staff", "weapon.sceptre"];
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
@@ -103,15 +107,35 @@ fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
 fn quality(game: Game, item: &GameItem, on: bool) -> PriceFilter {
     let quality = f64::from(item.facts.quality.unwrap_or(0));
     let key = FilterKey(type_group(game), "quality");
-    PriceFilter::at_least("Quality", on, quality, key)
+    PriceFilter::at_least("Quality", on, quality, key).with_icon(quality_icon(game, item))
+}
+
+/// The currency that improves the quality of `item`.
+fn quality_icon(game: Game, item: &GameItem) -> Option<FactIcon> {
+    if item.rarity == GameItemRarity::Gem {
+        return Some(FactIcon::Currency("Gemcutter's Prism"));
+    }
+    let category = category(game, item)?;
+    if game == Game::Poe2 && POE2_CASTER_WEAPONS.contains(&category) {
+        return Some(FactIcon::Currency("Arcanist's Etcher"));
+    }
+    let group = category
+        .split_once('.')
+        .map_or(category, |(group, _)| group);
+    Some(FactIcon::Currency(match group {
+        "weapon" => "Blacksmith's Whetstone",
+        "armour" => "Armourer's Scrap",
+        "flask" => "Glassblower's Bauble",
+        _ => return None,
+    }))
 }
 
 fn corrupted(on: bool) -> PriceFilter {
-    state("Corrupted", on, "corrupted", "true")
+    state("Corrupted", on, "corrupted", "true").with_icon(FactIcon::Currency(VAAL_ORB))
 }
 
 fn not_corrupted(on: bool) -> PriceFilter {
-    state("Not corrupted", on, "corrupted", "false")
+    state("Not corrupted", on, "corrupted", "false").with_icon(FactIcon::Unused(VAAL_ORB))
 }
 
 /// The filter for an item with a price that depends on its corruption.
@@ -137,12 +161,11 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             filters.push(corruption(item));
             if game == Game::Poe2 && item.facts.sockets > 0 {
                 let key = FilterKey(MISC, "gem_sockets");
-                filters.push(PriceFilter::at_least(
-                    "Sockets",
-                    false,
-                    count(item.facts.sockets),
-                    key,
-                ));
+                let sockets = count(item.facts.sockets);
+                filters.push(
+                    PriceFilter::at_least("Sockets", false, sockets, key)
+                        .with_icon(FactIcon::Currency("Lesser Jeweller's Orb")),
+                );
             }
             filters
         }
@@ -191,7 +214,9 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
         STATES
             .iter()
             .filter(|(known, ..)| item.facts.has(*known))
-            .map(|(_, text, key)| state(text, false, key, "true")),
+            .map(|(known, text, key)| {
+                state(text, false, key, "true").with_icon(FactIcon::of_state(game, *known))
+            }),
     );
     filters
 }
@@ -200,12 +225,13 @@ fn influences(item: &GameItem, on: bool) -> impl Iterator<Item = PriceFilter> {
     let known = INFLUENCES
         .iter()
         .filter(|(state, ..)| item.facts.has(*state));
-    known.map(move |(_, text, id)| {
+    known.map(move |(known, text, id)| {
         let target = FilterTarget::Stats {
             ids: vec![(*id).to_owned()],
             invert: false,
         };
-        PriceFilter::fixed(*text, on, target)
+        // Only `PoE` 1 has influences.
+        PriceFilter::fixed(*text, on, target).with_icon(FactIcon::of_state(Game::Poe1, *known))
     })
 }
 
@@ -216,14 +242,53 @@ fn sockets(game: Game, item: &GameItem) -> Option<PriceFilter> {
         Game::Poe1 => (links >= FIVE_LINKS).then(|| {
             let key = FilterKey("socket_filters", "links");
             PriceFilter::at_least("Linked sockets", links >= SIX_LINKS, count(links), key)
+                .with_icon(FactIcon::Currency("Orb of Fusing"))
         }),
         Game::Poe2 => (sockets > 0).then(|| {
             let key = FilterKey("equipment_filters", "rune_sockets");
             PriceFilter::at_least("Rune sockets", false, count(sockets), key)
+                .with_icon(FactIcon::Currency("Artificer's Orb"))
         }),
     }
 }
 
 fn count(sockets: usize) -> f64 {
     u32::try_from(sockets).map_or(0.0, f64::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
+
+    use super::{FactIcon, quality_icon};
+    use crate::views::items::clipboard::game_item::GameItem;
+
+    #[test]
+    fn quality_has_the_icon_of_the_currency_for_the_item_class() {
+        let icon = |game, class: &str| {
+            let text = format!(
+                "Item Class: {class}\nRarity: Rare\nGale Loop\nSome Base\n--------\n\
+                 Quality: +28% (augmented)\n--------\nItem Level: 80\n"
+            );
+            quality_icon(game, &GameItem::read(&text, None)?)
+        };
+        for (game, class, name) in [
+            (Game::Poe1, "Wands", "Blacksmith's Whetstone"),
+            (Game::Poe1, "Bows", "Blacksmith's Whetstone"),
+            (Game::Poe1, "Utility Flasks", "Glassblower's Bauble"),
+            (Game::Poe1, "Gloves", "Armourer's Scrap"),
+            (Game::Poe2, "Wands", "Arcanist's Etcher"),
+            (Game::Poe2, "Staves", "Arcanist's Etcher"),
+            (Game::Poe2, "Sceptres", "Arcanist's Etcher"),
+            (Game::Poe2, "Quarterstaves", "Blacksmith's Whetstone"),
+            (Game::Poe2, "Foci", "Armourer's Scrap"),
+        ] {
+            assert_eq!(
+                icon(game, class),
+                Some(FactIcon::Currency(name)),
+                "{game} {class}"
+            );
+        }
+        assert_eq!(icon(Game::Poe1, "Rings"), None);
+    }
 }

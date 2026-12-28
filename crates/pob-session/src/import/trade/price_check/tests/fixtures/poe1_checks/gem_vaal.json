@@ -1,5 +1,9 @@
 {
-  "filters": ["[x] Gem level | min 21", "[x] Quality | min 20", "[x] Corrupted"],
+  "filters": [
+    "[x] Gem level | min 21 | fact",
+    "[x] Quality | min 20 | fact | Currency(\"Gemcutter's Prism\")",
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")"
+  ],
   "item": "Vaal Arc (Vaal Arc), Gem, Gem",
   "query": {
     "filters": {

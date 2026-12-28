@@ -20,6 +20,8 @@ pub(super) struct Found {
     /// The number of items that match.
     pub(super) total: u64,
     pub(super) listings: Rc<[TradeListing]>,
+    /// Whether the search had a filter.
+    pub(super) has_filters: bool,
 }
 
 /// Why a search has no answer.
@@ -33,6 +35,8 @@ pub(super) enum SearchFailure {
     Offline,
     /// The app does not know the current league, because the list did not load.
     NoLeague,
+    /// A filter that is on has a value that is not a number.
+    NotANumber,
     /// Each other error.
     Other(String),
 }
@@ -61,6 +65,7 @@ pub(super) struct Search {
     pub(super) realm: Realm,
     pub(super) league: String,
     pub(super) body: Value,
+    pub(super) has_filters: bool,
 }
 
 impl Search {
@@ -110,6 +115,7 @@ impl Search {
                 realm,
                 league,
                 body,
+                ..
             } = &search;
             let result = client.search(*realm, league, body, watch)?;
             if result.result.is_empty() {
@@ -118,11 +124,13 @@ impl Search {
             let listings = client.fetch(&result.result, &result.id, FETCHED, watch)?;
             Ok::<_, TradeError>((result.total, listings))
         });
+        let has_filters = self.has_filters;
         cx.foreground_executor().spawn(async move {
             let (total, listings) = answer.await?;
             Ok(Found {
                 total,
                 listings: listings.into(),
+                has_filters,
             })
         })
     }

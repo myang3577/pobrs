@@ -1,9 +1,9 @@
 {
   "filters": [
-    "[x] Gem level | min 14",
-    "[ ] Quality | min 0",
-    "[x] Not corrupted",
-    "[ ] Sockets | min 4"
+    "[x] Gem level | min 14 | fact",
+    "[ ] Quality | min 0 | fact | Currency(\"Gemcutter's Prism\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[ ] Sockets | min 4 | fact | Currency(\"Lesser Jeweller's Orb\")"
   ],
   "item": "Mirage Archer (Mirage Archer), Gem, Gem",
   "query": {

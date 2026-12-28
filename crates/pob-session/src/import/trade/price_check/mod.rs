@@ -6,6 +6,7 @@
 mod category;
 mod facts;
 mod filter;
+mod icon;
 mod known;
 mod lower_is_better;
 mod mods;
@@ -21,6 +22,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use self::category::{category, is_searched_by_base};
 pub use self::filter::{PriceBound, PriceFilter};
+pub use self::icon::FactIcon;
 use self::mods::ItemMods;
 use self::query::ItemSearch;
 use super::matching::StatIndex;
@@ -73,8 +75,6 @@ pub struct PriceCheck {
     pub base_type: String,
     /// The rarity.
     pub rarity: GameItemRarity,
-    /// The item level.
-    pub item_level: Option<u32>,
     /// The filters in the order of the popup.
     pub filters: Vec<PriceFilter>,
     /// The mod lines that the trade data of pobrs does not have. The search leaves them out.
@@ -109,7 +109,6 @@ impl PriceCheck {
             name: item.title.as_ref().unwrap_or(&item.base_type).clone(),
             base_type: item.base_type.clone(),
             rarity: item.rarity,
-            item_level: item.facts.item_level,
             filters,
             unknown,
             unidentified,
@@ -137,7 +136,10 @@ fn first_filters(
             filters
         }
         PriceItemKind::Map => properties::map_filters(game, item),
-        _ => facts::first_filters(game, kind, item),
+        _ => {
+            let facts = facts::first_filters(game, kind, item).into_iter();
+            facts.map(PriceFilter::fact).collect()
+        }
     };
     // Without a total, such as for a jewel or a wand, the mods themselves are the value.
     let has_no_total = !filters.iter().any(|filter| filter.on);
@@ -153,7 +155,8 @@ fn first_filters(
     if kind == PriceItemKind::Unique {
         filters.extend(properties::property_filters(game, item, false));
     }
-    filters.extend(facts::last_filters(game, kind, item));
+    let facts = facts::last_filters(game, kind, item).into_iter();
+    filters.extend(facts.map(PriceFilter::fact));
     (filters, mods.unknown)
 }
 

@@ -4,6 +4,7 @@ mod card;
 mod held;
 mod live;
 mod price;
+mod price_filters;
 mod price_view;
 
 use std::cell::{Cell, RefCell};

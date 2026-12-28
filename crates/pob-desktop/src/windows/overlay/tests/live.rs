@@ -2,6 +2,7 @@
 
 use gpui::{TestAppContext, VisualTestContext};
 use pob_core::Game;
+use pob_session::settings::overlay::OverlayAction;
 
 use super::{TestOverlay, turn_on, wait};
 use crate::windows::overlay::FOCUS_INTERVAL;
@@ -68,4 +69,19 @@ fn a_game_that_loses_the_keyboard_shows_the_notice_again(cx: &mut TestAppContext
     assert!(!is_shown(cx));
     assert!(start_game(&overlay, 1, cx));
     assert!(!start_game(&overlay, 1, cx));
+}
+
+#[gpui::test]
+fn the_live_notice_shows_only_the_keys_that_work(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_live_refused", cx);
+    let price = overlay.sessions.overlay().key(OverlayAction::CheckPrice);
+    overlay.input.refused_keys.borrow_mut().push(price);
+    overlay.input.process.set(Some(1));
+    overlay.focus(Some(Game::Poe2), cx);
+    let Some(window) = cx.windows().first().copied() else {
+        unreachable!("the notice");
+    };
+    let mut notice = VisualTestContext::from_window(window, cx);
+    assert!(notice.debug_bounds("live-key: Ctrl+D").is_none());
+    assert!(notice.debug_bounds("live-key: Shift+Space").is_some());
 }

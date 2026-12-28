@@ -5,10 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use gpui::{
-    Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
-    VisualTestContext, point, px,
-};
+use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
 use pob_session::{BuildSession, ChangeSource, SessionId, SessionKind};
@@ -19,7 +16,7 @@ use super::{TestOverlay, wait, wait_for_the_copy};
 use crate::dialogs::trade::site::TradeSite;
 use crate::windows::overlay::FOCUS_INTERVAL;
 
-const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\n\
+pub(super) const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\n\
     Item Level: 84\r\n--------\r\n+30% to Fire Resistance (implicit)\r\n--------\r\n\
     +70 to maximum Life\r\n+40% to Cold Resistance\r\nTurns the wearer into a chicken\r\n";
 
@@ -50,10 +47,10 @@ pub(super) struct TestSite {
     /// The next request to the exchange fails.
     no_exchange: AtomicBool,
     /// Whether the site refuses the list of the leagues.
-    has_no_leagues: AtomicBool,
+    pub(super) has_no_leagues: AtomicBool,
 }
 
-fn answer(status: u16, body: &Value) -> TradeAnswer {
+pub(super) fn answer(status: u16, body: &Value) -> TradeAnswer {
     TradeAnswer {
         status,
         headers: Vec::new(),
@@ -181,7 +178,7 @@ pub(super) fn click(id: &'static str, popup: &mut VisualTestContext) {
 }
 
 /// The trade stats and their lowest values in a search.
-fn stats(search: &Value) -> String {
+pub(super) fn stats(search: &Value) -> String {
     search["query"]["stats"].to_string()
 }
 
@@ -217,10 +214,12 @@ fn a_price_check_searches_at_once_in_the_current_league(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn a_change_waits_for_search_again(cx: &mut TestAppContext) {
+fn a_change_waits_for_a_search_by_the_user(cx: &mut TestAppContext) {
     let (_overlay, site, mut popup) = check_price("price_change", Vec::new(), cx);
-    click("price-search", &mut popup);
-    assert_eq!(site.searches().len(), 1, "nothing changed");
+    assert!(
+        popup.debug_bounds("price-search").is_none(),
+        "nothing changed"
+    );
 
     click("price-min-0", &mut popup);
     popup.simulate_keystrokes("cmd-a ctrl-a");
@@ -264,7 +263,7 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
 }
 
 /// Currency named `name` in a stack of 3.
-pub(super) fn currency(name: &str) -> String {
+fn currency(name: &str) -> String {
     format!(
         "Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\n\
          Stack Size: 3/20\r\n--------\r\n"
@@ -382,26 +381,6 @@ fn a_price_check_shows_the_effect_on_the_open_build(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn an_arrow_key_in_a_field_changes_the_search(cx: &mut TestAppContext) {
-    let (_overlay, site, mut popup) = check_price("price_arrow", Vec::new(), cx);
-    click("price-min-0", &mut popup);
-    popup.simulate_keystrokes("up");
-    click("price-search", &mut popup);
-    let searches = site.searches();
-    assert_eq!(searches.len(), 2);
-    assert_ne!(stats(&searches[0]), stats(&searches[1]));
-}
-
-#[gpui::test]
-fn a_field_without_a_number_stops_the_search(cx: &mut TestAppContext) {
-    let (_overlay, site, mut popup) = check_price("price_invalid", Vec::new(), cx);
-    click("price-min-0", &mut popup);
-    popup.simulate_input("o");
-    click("price-search", &mut popup);
-    assert_eq!(site.searches().len(), 1);
-}
-
-#[gpui::test]
 fn search_again_loads_the_leagues_again(cx: &mut TestAppContext) {
     let site = TestSite::default();
     site.has_no_leagues.store(true, Ordering::SeqCst);
@@ -429,59 +408,6 @@ fn a_league_that_ended_is_not_searched(cx: &mut TestAppContext) {
     );
 }
 
-/// Clicks the checkbox of the first filter within one frame, so that a field loses the focus only
-/// after the click.
-fn switch_filter(popup: &mut VisualTestContext) {
-    let filter = popup.debug_bounds("price-filter-0");
-    let filter = filter.unwrap_or_else(|| unreachable!("the filter"));
-    let at = filter.origin + point(px(8.), filter.size.height / 2.);
-    let button = MouseButton::Left;
-    popup.update(|window, cx| {
-        let down = MouseDownEvent {
-            button,
-            position: at,
-            click_count: 1,
-            ..MouseDownEvent::default()
-        };
-        window.dispatch_event(PlatformInput::MouseDown(down), cx);
-        let up = MouseUpEvent {
-            button,
-            position: at,
-            click_count: 1,
-            ..MouseUpEvent::default()
-        };
-        window.dispatch_event(PlatformInput::MouseUp(up), cx);
-        window.draw(cx).clear(cx);
-    });
-    popup.run_until_parked();
-}
-
-#[gpui::test]
-fn a_filter_stays_off_after_an_edit(cx: &mut TestAppContext) {
-    let (_overlay, site, mut popup) = check_price("price_off", Vec::new(), cx);
-    // Only an active window tells a field that it lost the focus.
-    popup.update(|window, _| window.activate_window());
-    click("price-min-0", &mut popup);
-    popup.simulate_keystrokes("cmd-a ctrl-a");
-    popup.simulate_input("50");
-    switch_filter(&mut popup);
-    click("price-search", &mut popup);
-    let searches = site.searches();
-    assert_eq!(searches.len(), 2);
-    let changed = stats(&searches[1]);
-    assert!(!changed.contains("50"), "{changed}");
-}
-
-#[gpui::test]
-fn a_filter_that_is_off_needs_no_number(cx: &mut TestAppContext) {
-    let (_overlay, site, mut popup) = check_price("price_invalid_off", Vec::new(), cx);
-    click("price-min-0", &mut popup);
-    popup.simulate_input("o");
-    switch_filter(&mut popup);
-    click("price-search", &mut popup);
-    assert_eq!(site.searches().len(), 2);
-}
-
 #[gpui::test]
 fn the_popup_closes_when_the_overlay_goes_off(cx: &mut TestAppContext) {
     let (overlay, _site, mut popup) = check_price("price_overlay_off", Vec::new(), cx);
@@ -505,4 +431,24 @@ fn poe_ninja_does_not_load_while_the_league_is_not_known(cx: &mut TestAppContext
     // Only a price has a link.
     click("price-ninja", &mut popup);
     assert!(cx.opened_url().is_some());
+}
+
+#[gpui::test]
+fn the_trade_button_opens_the_search(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price("price_trade_site", Vec::new(), cx);
+    click("price-trade-site", &mut popup);
+    let page = cx.opened_url().unwrap_or_default();
+    assert!(page.contains("/trade/search/Covens"), "{page}");
+}
+
+#[gpui::test]
+fn escape_closes_the_popup_after_a_search(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price("price_escape_search", Vec::new(), cx);
+    popup.update(|window, _| window.activate_window());
+    click("price-min-0", &mut popup);
+    popup.simulate_input("5");
+    click("price-search", &mut popup);
+    assert!(popup.debug_bounds("price-search").is_none());
+    popup.simulate_keystrokes("escape");
+    assert_eq!(cx.windows().len(), 0);
 }

@@ -3,8 +3,7 @@
 use gpui::{KeyUpEvent, Keystroke, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use super::price::{
-    BELT, EFFECT, TestSite, check_price, check_price_of, check_price_on, click, currency,
-    open_build,
+    BELT, EFFECT, TestSite, check_price, check_price_of, check_price_on, click, open_build,
 };
 use super::{GAME_LEFT, TestOverlay};
 
@@ -60,29 +59,24 @@ fn each_price_check_has_the_height_of_the_game(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_footer_is_at_the_bottom_of_a_short_and_a_long_price_check(cx: &mut TestAppContext) {
-    let short = currency("Divine Orb");
-    for (label, item) in [
-        ("price_footer_short", short.as_str()),
-        ("price_footer_long", MAP),
-    ] {
-        let (overlay, _site, mut popup) = check_price_of(item, label, Vec::new(), cx);
-        let footer = popup.debug_bounds("price-footer");
-        assert!(
-            footer.is_some_and(|footer| (footer.bottom() - px(900.)).abs() < px(2.)),
-            "{label} {footer:?}"
-        );
-        popup.simulate_keystrokes("escape");
-        drop(overlay);
-    }
+fn the_trade_site_is_between_the_filters_and_the_listings(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price("price_order", Vec::new(), cx);
+    let mut bounds = |id| {
+        let bounds = popup.debug_bounds(id);
+        bounds.unwrap_or_else(|| unreachable!("{id}"))
+    };
+    let trade = bounds("price-trade-site");
+    assert!(bounds("price-filter-0").bottom() <= trade.top());
+    assert!(trade.bottom() <= bounds("price-listing-0").top());
 }
 
 #[gpui::test]
 fn each_row_has_the_same_space_on_both_sides(cx: &mut TestAppContext) {
     let (_overlay, _site, mut popup) = check_price_of(MAP, "price_sides", Vec::new(), cx);
     for (first, last) in [
-        ("price-filter-0", "price-max-0"),
-        ("price-filter-4", "price-min-4"),
+        ("price-header", "price-header"),
+        ("price-filter-1", "price-max-1"),
+        ("price-filter-4", "price-max-4"),
         ("price-listing-0", "price-listing-0"),
         ("price-listing-1", "price-listing-1"),
     ] {
@@ -95,17 +89,14 @@ fn the_parts_keep_their_size_in_a_low_game_window(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("price_low", cx);
     overlay.input.game_height.set(200.0);
     let (_site, mut popup) = check_price_on(TestSite::default(), BELT, &overlay, cx);
-    let footer = popup.debug_bounds("price-footer");
     let listing = popup.debug_bounds("price-listing-1");
     assert!(
-        footer
-            .zip(listing)
-            .is_some_and(|(footer, listing)| listing.top() > footer.bottom()),
+        listing.is_some_and(|listing| listing.top() > px(200.)),
         "the parts scroll"
     );
     let row = popup.debug_bounds("price-ninja");
-    assert!(row.is_some_and(|row| row.size.height >= px(32.)), "{row:?}");
-    assert_same_sides("price-filter-0", "price-min-0", &mut popup);
+    assert!(row.is_some_and(|row| row.size.height >= px(44.)), "{row:?}");
+    assert_same_sides("price-filter-0", "price-max-0", &mut popup);
 }
 
 #[gpui::test]
@@ -135,10 +126,10 @@ fn an_item_that_the_data_does_not_have_gets_a_message_and_a_search(cx: &mut Test
 }
 
 #[gpui::test]
-fn an_unidentified_item_has_no_footer_and_no_search(cx: &mut TestAppContext) {
+fn an_unidentified_item_has_no_trade_site_and_no_search(cx: &mut TestAppContext) {
     let item = "Item Class: Rings\r\nRarity: Rare\r\nRuby Ring\r\n--------\r\n\
         Item Level: 84\r\n--------\r\nUnidentified\r\n";
     let (_overlay, site, mut popup) = check_price_of(item, "price_unidentified", Vec::new(), cx);
-    assert!(popup.debug_bounds("price-footer").is_none());
+    assert!(popup.debug_bounds("price-trade-site").is_none());
     assert_eq!(site.searches().len(), 0);
 }
