@@ -24,6 +24,8 @@ pub struct PriceFilter {
     pub on: bool,
     /// Whether pobrs selected the filter.
     pub selected: bool,
+    /// Whether the filter is a level, a count, or a state of the item, and not one of its stats.
+    pub is_fact: bool,
     /// The values that the filter has.
     pub bound: PriceBound,
     /// The lowest value.
@@ -101,12 +103,21 @@ impl PriceFilter {
         }
     }
 
+    /// The filter as a fact of the item.
+    pub(super) fn fact(self) -> Self {
+        Self {
+            is_fact: true,
+            ..self
+        }
+    }
+
     /// A filter without a value.
     pub(super) fn fixed(text: impl Into<String>, on: bool, target: FilterTarget) -> Self {
         Self {
             text: text.into(),
             on,
             selected: on,
+            is_fact: false,
             bound: PriceBound::Fixed,
             min: None,
             max: None,

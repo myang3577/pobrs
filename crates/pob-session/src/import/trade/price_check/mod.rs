@@ -137,7 +137,10 @@ fn first_filters(
             filters
         }
         PriceItemKind::Map => properties::map_filters(game, item),
-        _ => facts::first_filters(game, kind, item),
+        _ => {
+            let facts = facts::first_filters(game, kind, item).into_iter();
+            facts.map(PriceFilter::fact).collect()
+        }
     };
     // Without a total, such as for a jewel or a wand, the mods themselves are the value.
     let has_no_total = !filters.iter().any(|filter| filter.on);
@@ -153,7 +156,8 @@ fn first_filters(
     if kind == PriceItemKind::Unique {
         filters.extend(properties::property_filters(game, item, false));
     }
-    filters.extend(facts::last_filters(game, kind, item));
+    let facts = facts::last_filters(game, kind, item).into_iter();
+    filters.extend(facts.map(PriceFilter::fact));
     (filters, mods.unknown)
 }
 

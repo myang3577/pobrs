@@ -2,7 +2,6 @@
 
 use jiff::Timestamp;
 use pob_format::localize_number;
-use pob_session::import::trade::price_check::{PriceCheck, PriceItemKind};
 use pob_session::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 use super::search::SearchFailure;
@@ -11,7 +10,7 @@ use super::search::SearchFailure;
 const LARGEST_TOTAL: u64 = 10_000;
 
 /// The line below the name of an item.
-pub(super) fn subtitle(item: &GameItem, check: &PriceCheck) -> String {
+pub(super) fn subtitle(item: &GameItem) -> String {
     let rarity = match item.rarity {
         GameItemRarity::Normal => "Normal",
         GameItemRarity::Magic => "Magic",
@@ -28,14 +27,8 @@ pub(super) fn subtitle(item: &GameItem, check: &PriceCheck) -> String {
     if item.facts.has(GameItemState::Unidentified) {
         return format!("{rarity}, unidentified");
     }
-    let first = item.title.as_ref().map_or(rarity, |_| &item.base_type);
-    match check
-        .item_level
-        .filter(|_| check.kind == PriceItemKind::Gear)
-    {
-        Some(level) => format!("{first}, item level {level}"),
-        None => first.to_owned(),
-    }
+    let text = item.title.as_ref().map_or(rarity, |_| &item.base_type);
+    text.to_owned()
 }
 
 /// The class of a gem as a text, for example `Support gem` for `Support Gems`.
@@ -55,7 +48,8 @@ fn sentence(text: &str) -> String {
 pub(super) fn found(total: u64) -> String {
     let number = localize_number(&total.min(LARGEST_TOTAL).to_string());
     let more = if total >= LARGEST_TOTAL { "+" } else { "" };
-    format!("{number}{more} found")
+    let plural = if total == 1 { "" } else { "s" };
+    format!("{number}{more} instant buyout{plural}")
 }
 
 /// `count` items named `name`, such as `3 orbs`.
@@ -195,7 +189,14 @@ mod tests {
         assert_eq!(count(1, "Divine Orb"), "1 orb");
         assert_eq!(count(3, "Orb of Fusing"), "3 orbs");
         assert_eq!(count(20, "Scroll of Wisdom"), "20 items");
-        assert_eq!([found(48), found(10_000)], ["48 found", "10,000+ found"]);
+        assert_eq!(
+            [found(1), found(48), found(10_000)],
+            [
+                "1 instant buyout",
+                "48 instant buyouts",
+                "10,000+ instant buyouts"
+            ]
+        );
         assert!(wait(42).1.ends_with("again in 42 seconds."));
         assert!(wait(290).1.ends_with("again in 5 minutes."));
         assert!(wait(20_000).1.ends_with("again in 6 hours."));

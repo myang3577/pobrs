@@ -217,10 +217,12 @@ fn a_price_check_searches_at_once_in_the_current_league(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn a_change_waits_for_search_again(cx: &mut TestAppContext) {
+fn a_change_waits_for_a_search_by_the_user(cx: &mut TestAppContext) {
     let (_overlay, site, mut popup) = check_price("price_change", Vec::new(), cx);
-    click("price-search", &mut popup);
-    assert_eq!(site.searches().len(), 1, "nothing changed");
+    assert!(
+        popup.debug_bounds("price-search").is_none(),
+        "nothing changed"
+    );
 
     click("price-min-0", &mut popup);
     popup.simulate_keystrokes("cmd-a ctrl-a");
@@ -264,7 +266,7 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
 }
 
 /// Currency named `name` in a stack of 3.
-pub(super) fn currency(name: &str) -> String {
+fn currency(name: &str) -> String {
     format!(
         "Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\n\
          Stack Size: 3/20\r\n--------\r\n"
@@ -505,4 +507,35 @@ fn poe_ninja_does_not_load_while_the_league_is_not_known(cx: &mut TestAppContext
     // Only a price has a link.
     click("price-ninja", &mut popup);
     assert!(cx.opened_url().is_some());
+}
+
+#[gpui::test]
+fn a_stat_has_a_highest_value(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_max", Vec::new(), cx);
+    click("price-max-0", &mut popup);
+    popup.simulate_input("77");
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    let changed = stats(&searches[1]);
+    assert!(changed.contains("\"max\":77"), "{changed}");
+}
+
+#[gpui::test]
+fn a_click_on_a_fact_turns_its_filter_off(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price_of(BELT, "price_fact", Vec::new(), cx);
+    let corrupted = |search: &Value| search["query"]["filters"]["misc_filters"].to_string();
+    let first = corrupted(&site.searches()[0]);
+    assert!(first.contains("corrupted"), "{first}");
+    click("price-filter-1", &mut popup);
+    click("price-search", &mut popup);
+    let second = corrupted(&site.searches()[1]);
+    assert!(!second.contains("corrupted"), "{second}");
+}
+
+#[gpui::test]
+fn the_trade_button_opens_the_search(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price("price_trade_site", Vec::new(), cx);
+    click("price-trade-site", &mut popup);
+    let page = cx.opened_url().unwrap_or_default();
+    assert!(page.contains("/trade/search/Covens"), "{page}");
 }

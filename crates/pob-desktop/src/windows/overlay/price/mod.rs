@@ -2,6 +2,7 @@
 //! or with the filters of the item and the cheapest listings of the trade site.
 
 mod build;
+mod filters;
 mod search;
 mod text;
 mod view;
@@ -162,9 +163,8 @@ impl PricePopup {
         for (index, filter) in item.check.filters.iter().enumerate() {
             let (has_min, has_max) = match filter.bound {
                 PriceBound::Fixed => (false, false),
-                PriceBound::Min => (true, false),
-                PriceBound::Max => (false, true),
-                PriceBound::Both => (true, true),
+                PriceBound::Min if filter.is_fact => (true, false),
+                PriceBound::Min | PriceBound::Max | PriceBound::Both => (true, true),
             };
             let mut field = |is_min: bool, cx: &mut Context<Self>| {
                 let (field, changes) = Self::field(index, filter, is_min, window, cx);
@@ -213,10 +213,10 @@ impl PricePopup {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<NumberField>, [Subscription; 2]) {
-        let (label, value) = if is_min {
-            ("Minimum", filter.min)
+        let (label, placeholder, value) = if is_min {
+            ("Minimum", "min", filter.min)
         } else {
-            ("Maximum", filter.max)
+            ("Maximum", "max", filter.max)
         };
         let label = format!("{label} {}", filter.text);
         let field = cx.new(|cx| {
@@ -226,6 +226,7 @@ impl PricePopup {
                 .aria_label(label, cx)
         });
         let input = field.read(cx).input().clone();
+        input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
         let typed = cx.subscribe(&input, move |popup, _, event, cx| {
             if matches!(event, TextInputEvent::Change) {
                 popup.set_filter(index, true, cx);
@@ -266,7 +267,7 @@ impl PricePopup {
         self.set_filter(index, on, cx);
     }
 
-    /// Whether **Search again** can start a search.
+    /// Whether **Search** can start a search.
     const fn can_search(&self) -> bool {
         match self.listings {
             Some(Listings::Found(_)) => self.changed,
