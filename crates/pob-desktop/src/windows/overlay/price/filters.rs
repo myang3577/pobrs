@@ -70,6 +70,9 @@ impl PricePopup {
                 theme.colors.raised
             })
             .text_color(color(filter, cx))
+            .when(on, |fact| {
+                fact.debug_selector(|| format!("price-fact-on-{index}"))
+            })
             .child(name)
             .children(self.value_fields(index, FACT_FIELD_WIDTH))
     }

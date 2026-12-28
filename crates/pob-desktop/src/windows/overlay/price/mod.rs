@@ -222,33 +222,52 @@ impl PricePopup {
         let field = cx.new(|cx| {
             NumberField::new(value, window, cx)
                 .clearable()
-                .step_from(filter.min.or(filter.max).unwrap_or(0.))
                 .compact(cx)
                 .aria_label(label, cx)
         });
+        let other = if is_min { filter.max } else { filter.min };
+        field.update(cx, |field, _| field.set_first_step(other));
         let input = field.read(cx).input().clone();
         input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
-        let typed = cx.subscribe(&input, move |popup, _, event, cx| {
+        let typed = cx.subscribe(&input, move |popup, input, event, cx| {
             if matches!(event, TextInputEvent::Change) {
-                popup.set_filter(index, true, cx);
+                let has_text = !input.read(cx).text().trim().is_empty();
+                let on = has_text || popup.item.check.filters[index].has_effect();
+                popup.set_filter(index, on, cx);
             }
         });
         // The arrow keys change the value without a change of the text by the user.
         let committed = cx.subscribe(&field, move |popup, _, event, cx| {
             let NumberFieldEvent::Commit(value) = *event;
-            let filter = &mut popup.item.check.filters[index];
-            let stored = if is_min {
-                &mut filter.min
-            } else {
-                &mut filter.max
-            };
-            if *stored != value {
-                *stored = value;
-                let on = filter.has_effect();
-                popup.set_filter(index, on, cx);
-            }
+            popup.store_value(index, is_min, value, cx);
         });
         (field, [typed, committed])
+    }
+
+    /// Stores the new minimum or maximum of the filter `index`.
+    fn store_value(
+        &mut self,
+        index: usize,
+        is_min: bool,
+        value: Option<f64>,
+        cx: &mut Context<Self>,
+    ) {
+        let filter = &mut self.item.check.filters[index];
+        let fields = &self.fields[index];
+        let (stored, other) = if is_min {
+            (&mut filter.min, &fields.max)
+        } else {
+            (&mut filter.max, &fields.min)
+        };
+        if *stored == value {
+            return;
+        }
+        *stored = value;
+        if let Some(other) = other {
+            other.update(cx, |other, _| other.set_first_step(value));
+        }
+        let on = filter.has_effect();
+        self.set_filter(index, on, cx);
     }
 
     const fn realm(&self) -> Realm {
@@ -263,9 +282,11 @@ impl PricePopup {
     }
 
     /// Turns the filter `index` on or off with its checkbox. A field that the user edited gives its
-    /// value first, because a new value turns its filter on.
+    /// value first, because a new value turns its filter on. A filter that needs a value and has
+    /// none stays off.
     fn switch_filter(&mut self, index: usize, on: bool, cx: &mut Context<Self>) {
         self.read_fields(cx);
+        let on = on && self.item.check.filters[index].has_effect();
         self.set_filter(index, on, cx);
     }
 

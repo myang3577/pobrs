@@ -78,13 +78,34 @@ fn an_arrow_key_in_a_field_changes_the_search(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn an_arrow_key_in_an_empty_field_starts_at_the_other_value(cx: &mut TestAppContext) {
+fn the_first_arrow_key_in_an_empty_field_copies_the_other_value(cx: &mut TestAppContext) {
     let (_overlay, site, mut popup) = check_price("price_arrow_max", Vec::new(), cx);
+    popup.update(|window, _| window.activate_window());
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a");
+    popup.simulate_input("100");
     click("price-max-0", &mut popup);
-    popup.simulate_keystrokes("up");
+    popup.simulate_keystrokes("down");
     click("price-search", &mut popup);
     let changed = stats(&site.searches()[1]);
-    assert!(changed.contains("\"min\":63,\"max\":64"), "{changed}");
+    assert!(changed.contains("\"min\":100,\"max\":100"), "{changed}");
+}
+
+#[gpui::test]
+fn a_fact_without_a_value_is_off(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price("price_empty_fact", Vec::new(), cx);
+    popup.update(|window, _| window.activate_window());
+    let is_on = |popup: &mut VisualTestContext| popup.debug_bounds("price-fact-on-2").is_some();
+    click("price-min-2", &mut popup);
+    popup.simulate_input("8");
+    assert!(is_on(&mut popup), "a new item level");
+    popup.simulate_keystrokes("cmd-a ctrl-a backspace");
+    click("price-filter-2", &mut popup);
+    assert!(!is_on(&mut popup), "a click after the value is gone");
+    click("price-min-2", &mut popup);
+    popup.simulate_input("8");
+    popup.simulate_keystrokes("backspace");
+    assert!(!is_on(&mut popup), "a digit that is gone again");
 }
 
 #[gpui::test]

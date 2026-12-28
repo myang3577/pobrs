@@ -104,16 +104,16 @@ pub(super) fn wait(seconds: i64) -> (&'static str, String) {
 }
 
 /// The title and the text of a search that found no item.
-pub(super) const fn nothing_found(has_no_filters: bool) -> (&'static str, &'static str) {
-    if has_no_filters {
-        (
-            "Nothing found",
-            "Nobody sells this for an instant buyout right now.",
-        )
-    } else {
+pub(super) const fn nothing_found(has_filters: bool) -> (&'static str, &'static str) {
+    if has_filters {
         (
             "Nothing matches",
             "Turn off a filter or change a value, then search again.",
+        )
+    } else {
+        (
+            "Nothing found",
+            "Nobody sells this for an instant buyout right now.",
         )
     }
 }
