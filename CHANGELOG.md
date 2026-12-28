@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/myang3577/pobrs/compare/v0.22.0...v0.23.0) (2026-12-28)
+
+
+### Features
+
+* **desktop:** use Ctrl+Alt+W as the default wiki key ([#815](https://github.com/myang3577/pobrs/issues/815)) ([a3ff48d](https://github.com/myang3577/pobrs/commit/a3ff48d2b5b5782c25c5aaec0304a3d86329640a))
+
 ## [0.22.0](https://github.com/myang3577/pobrs/compare/v0.21.0...v0.22.0) (2026-12-28)
 
 
