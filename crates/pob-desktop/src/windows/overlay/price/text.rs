@@ -103,6 +103,21 @@ pub(super) fn wait(seconds: i64) -> (&'static str, String) {
     ("Too many searches", text)
 }
 
+/// The title and the text of a search that found no item.
+pub(super) const fn nothing_found(has_no_filters: bool) -> (&'static str, &'static str) {
+    if has_no_filters {
+        (
+            "Nothing found",
+            "Nobody sells this for an instant buyout right now.",
+        )
+    } else {
+        (
+            "Nothing matches",
+            "Turn off a filter or change a value, then search again.",
+        )
+    }
+}
+
 /// The title and the text of a search with no answer.
 pub(super) fn failure(failure: &SearchFailure) -> (&'static str, String) {
     let (title, text) = match failure {
@@ -121,6 +136,10 @@ pub(super) fn failure(failure: &SearchFailure) -> (&'static str, String) {
         SearchFailure::NoLeague => (
             "Couldn't find the current league",
             "Check your connection, then search again.",
+        ),
+        SearchFailure::NotANumber => (
+            "One of the values isn't a number",
+            "Fix the marked field, then search again.",
         ),
         SearchFailure::Other(error) => {
             let error = sentence(error.trim_end_matches('.'));

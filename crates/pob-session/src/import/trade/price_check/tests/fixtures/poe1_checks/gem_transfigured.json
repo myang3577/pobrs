@@ -1,5 +1,9 @@
 {
-  "filters": ["[x] Gem level | min 20", "[ ] Quality | min 0", "[x] Not corrupted"],
+  "filters": [
+    "[x] Gem level | min 20 | fact",
+    "[ ] Quality | min 0 | fact",
+    "[x] Not corrupted | fact"
+  ],
   "item": "Arc of Surging (Arc of Surging), Gem, Gem",
   "query": {
     "filters": {

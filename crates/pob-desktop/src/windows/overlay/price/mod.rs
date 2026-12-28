@@ -222,6 +222,7 @@ impl PricePopup {
         let field = cx.new(|cx| {
             NumberField::new(value, window, cx)
                 .clearable()
+                .step_from(filter.min.or(filter.max).unwrap_or(0.))
                 .compact(cx)
                 .aria_label(label, cx)
         });
@@ -243,7 +244,8 @@ impl PricePopup {
             };
             if *stored != value {
                 *stored = value;
-                popup.set_filter(index, true, cx);
+                let on = filter.has_effect();
+                popup.set_filter(index, on, cx);
             }
         });
         (field, [typed, committed])
@@ -295,6 +297,11 @@ impl PricePopup {
         for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
             read(&fields.min, filter.on, &mut filter.min, cx);
             read(&fields.max, filter.on, &mut filter.max, cx);
+        }
+        if valid {
+            for filter in &mut self.item.check.filters {
+                filter.on &= filter.has_effect();
+            }
         }
         valid
     }
@@ -431,6 +438,10 @@ impl PricePopup {
 
     fn search_trade_site(&mut self, client: TradeClient, league: String, cx: &mut Context<Self>) {
         if !self.read_fields(cx) {
+            // The league list loaded after the edit, so no listings show yet.
+            if matches!(self.listings, Some(Listings::Searching)) {
+                self.listings = Some(Listings::Failed(SearchFailure::NotANumber));
+            }
             cx.notify();
             return;
         }

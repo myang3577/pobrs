@@ -1,5 +1,9 @@
 {
-  "filters": ["[x] Gem level | min 21", "[x] Quality | min 20", "[x] Corrupted"],
+  "filters": [
+    "[x] Gem level | min 21 | fact",
+    "[x] Quality | min 20 | fact",
+    "[x] Corrupted | fact"
+  ],
   "item": "Vaal Arc of Surging (Vaal Arc of Surging), Gem, Gem",
   "query": {
     "filters": {

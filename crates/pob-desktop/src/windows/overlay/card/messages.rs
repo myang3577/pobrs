@@ -3,8 +3,8 @@
 use std::sync::{Arc, LazyLock};
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, IntoElement, ParentElement,
-    Styled, div, img, px,
+    AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, IntoElement, div, img,
+    prelude::*, px,
 };
 use pob_session::settings::overlay::OverlayKey;
 use rubigo::{Button, Icon, IconName, Theme};
@@ -32,14 +32,15 @@ pub(super) fn notice(text: &'static str, cx: &App) -> AnyElement {
 
 /// The icon of pobrs without the space around it.
 static APP_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    let bytes = include_bytes!("../../../../icons/app.webp");
-    Arc::new(Image::from_bytes(ImageFormat::Webp, bytes.to_vec()))
+    let bytes = include_bytes!("../../../../icons/app.png");
+    Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
 });
 
 /// What `key` does.
 fn key_help(key: OverlayKey, action: &'static str, cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
+        .debug_selector(move || format!("live-key: {key}"))
         .flex()
         .items_center()
         .gap(px(6.))
@@ -70,7 +71,9 @@ pub(super) fn live(notice: &LiveNotice, cx: &App) -> AnyElement {
     let keys = (!keys.is_empty()).then(|| {
         div()
             .flex()
-            .gap(px(14.))
+            .flex_wrap()
+            .gap_x(px(14.))
+            .gap_y(px(4.))
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
             .whitespace_nowrap()
@@ -86,6 +89,7 @@ pub(super) fn live(notice: &LiveNotice, cx: &App) -> AnyElement {
         .child(img(Arc::clone(&APP_ICON)).size(px(44.)).flex_none())
         .child(
             div()
+                .min_w_0()
                 .flex()
                 .flex_col()
                 .gap(px(5.))

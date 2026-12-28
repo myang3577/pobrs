@@ -1,6 +1,6 @@
 {
   "filters": [
-    "[x] Waystone tier | min 14 | max 14",
+    "[x] Waystone tier | min 14 | max 14 | fact",
     "[ ] Item rarity | min 46",
     "[ ] Pack size | min 9",
     "[ ] Waystone drop chance | min 85",

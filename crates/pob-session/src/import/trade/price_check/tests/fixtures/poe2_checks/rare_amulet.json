@@ -8,9 +8,9 @@
     "[ ] +30 to Spirit | min 27",
     "[ ] 29% increased Spell Damage | min 26",
     "[ ] +3 to Level of all Spell Skills | min 3",
-    "[ ] Item level | min 81",
-    "[ ] Not corrupted",
-    "[ ] Fractured"
+    "[ ] Item level | min 81 | fact",
+    "[ ] Not corrupted | fact",
+    "[ ] Fractured | fact"
   ],
   "item": "Brood Locket (Gold Amulet), Gear, Rare",
   "query": {

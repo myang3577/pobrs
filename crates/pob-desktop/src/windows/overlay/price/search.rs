@@ -33,6 +33,8 @@ pub(super) enum SearchFailure {
     Offline,
     /// The app does not know the current league, because the list did not load.
     NoLeague,
+    /// A filter that is on has a value that is not a number.
+    NotANumber,
     /// Each other error.
     Other(String),
 }

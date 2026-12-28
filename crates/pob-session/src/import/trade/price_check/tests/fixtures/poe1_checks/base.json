@@ -1,11 +1,11 @@
 {
   "filters": [
-    "[x] Item level | min 86",
-    "[x] Shaper influence",
-    "[x] Hunter influence",
-    "[x] Not corrupted",
-    "[ ] Quality | min 28",
-    "[ ] Linked sockets | min 5"
+    "[x] Item level | min 86 | fact",
+    "[x] Shaper influence | fact",
+    "[x] Hunter influence | fact",
+    "[x] Not corrupted | fact",
+    "[ ] Quality | min 28 | fact",
+    "[ ] Linked sockets | min 5 | fact"
   ],
   "item": "Vaal Regalia (Vaal Regalia), Base, Normal",
   "query": {

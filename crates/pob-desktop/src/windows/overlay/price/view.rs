@@ -2,11 +2,11 @@
 
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render, Role,
-    SharedString, Stateful, Styled, Window, div, prelude::*, px, relative, transparent_black,
+    SharedString, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use jiff::Timestamp;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
-use rubigo::{Button, Icon, IconName, Scrollbar, Theme, scroll_y};
+use rubigo::{Button, FocusableRow, Icon, IconName, Scrollbar, Theme, scroll_y};
 
 use super::search::Found;
 use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, text};
@@ -141,7 +141,6 @@ impl PricePopup {
                 Button::new("price-close", "Close")
                     .icon_only(IconName::X)
                     .compact()
-                    .bg(transparent_black())
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(PriceClosed))),
             )
     }
@@ -202,6 +201,7 @@ impl PricePopup {
         } else {
             let text = match &self.listings {
                 Some(Listings::Found(found)) => text::found(found.total),
+                Some(Listings::Waiting(_)) => "Waiting…".to_owned(),
                 _ => "Searching…".to_owned(),
             };
             muted(text, cx).pl(px(CELL_SIDE)).into_any_element()
@@ -373,6 +373,11 @@ impl PricePopup {
             Ninja::Found(found) => found,
         };
         let price = (found.price.amount, found.price.currency.id());
+        let label = format!(
+            "{} {} on poe.ninja, opens its page",
+            text::amount(price.0),
+            price.1
+        );
         let price = self.price(price, PriceSize::Main, window, cx);
         let change = found.change.and_then(text::change);
         let page = found.page.clone();
@@ -386,9 +391,8 @@ impl PricePopup {
             .child(icon.color(theme.colors.text_muted));
         Some(
             row.role(Role::Link)
-                .aria_label("Open poe.ninja")
-                .focusable()
-                .tab_stop(true)
+                .aria_label(label)
+                .focusable_row(theme)
                 .cursor_pointer()
                 .hover(|row| row.bg(theme.colors.raised))
                 .on_click(move |_, _, cx| cx.open_url(&page))
@@ -411,11 +415,10 @@ impl PricePopup {
                 let (title, text) = text::wait(*seconds);
                 message(title, text, cx)
             }
-            Listings::Found(found) if found.total == 0 => message(
-                "Nothing matches",
-                "Turn off a mod or lower a value, then search again.",
-                cx,
-            ),
+            Listings::Found(found) if found.total == 0 => {
+                let (title, text) = text::nothing_found(self.item.check.filters.is_empty());
+                message(title, text, cx)
+            }
             Listings::Found(found) if found.listings.iter().all(|item| item.price.is_none()) => {
                 message(
                     "Couldn't read the prices",

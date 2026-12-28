@@ -65,7 +65,7 @@ impl PricePopup {
             .items_center()
             .rounded(theme.border.radius)
             .bg(if on {
-                theme.colors.selection_fill
+                theme.controls.button.bg.selected
             } else {
                 theme.colors.raised
             })

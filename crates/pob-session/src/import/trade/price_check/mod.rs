@@ -73,8 +73,6 @@ pub struct PriceCheck {
     pub base_type: String,
     /// The rarity.
     pub rarity: GameItemRarity,
-    /// The item level.
-    pub item_level: Option<u32>,
     /// The filters in the order of the popup.
     pub filters: Vec<PriceFilter>,
     /// The mod lines that the trade data of pobrs does not have. The search leaves them out.
@@ -109,7 +107,6 @@ impl PriceCheck {
             name: item.title.as_ref().unwrap_or(&item.base_type).clone(),
             base_type: item.base_type.clone(),
             rarity: item.rarity,
-            item_level: item.facts.item_level,
             filters,
             unknown,
             unidentified,

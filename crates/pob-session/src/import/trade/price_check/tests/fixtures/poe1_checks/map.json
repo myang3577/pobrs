@@ -1,6 +1,6 @@
 {
   "filters": [
-    "[x] Map tier | min 16 | max 16",
+    "[x] Map tier | min 16 | max 16 | fact",
     "[ ] Item quantity | min 80",
     "[ ] Item rarity | min 45",
     "[ ] Pack size | min 28",

@@ -1,0 +1,138 @@
+//! The filters of the price popup, and the search that they change.
+
+use std::sync::atomic::Ordering;
+
+use gpui::{
+    MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext, VisualTestContext,
+    point, px,
+};
+use serde_json::Value;
+
+use super::TestOverlay;
+use super::price::{
+    BELT, RING, TestSite, check_price, check_price_of, check_price_on, click, stats,
+};
+
+/// Clicks the checkbox of the first filter within one frame, so that a field loses the focus only
+/// after the click.
+fn switch_filter(popup: &mut VisualTestContext) {
+    let filter = popup.debug_bounds("price-filter-0");
+    let filter = filter.unwrap_or_else(|| unreachable!("the filter"));
+    let at = filter.origin + point(px(8.), filter.size.height / 2.);
+    let button = MouseButton::Left;
+    popup.update(|window, cx| {
+        let down = MouseDownEvent {
+            button,
+            position: at,
+            click_count: 1,
+            ..MouseDownEvent::default()
+        };
+        window.dispatch_event(PlatformInput::MouseDown(down), cx);
+        let up = MouseUpEvent {
+            button,
+            position: at,
+            click_count: 1,
+            ..MouseUpEvent::default()
+        };
+        window.dispatch_event(PlatformInput::MouseUp(up), cx);
+        window.draw(cx).clear(cx);
+    });
+    popup.run_until_parked();
+}
+
+#[gpui::test]
+fn a_filter_stays_off_after_an_edit(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_off", Vec::new(), cx);
+    // Only an active window tells a field that it lost the focus.
+    popup.update(|window, _| window.activate_window());
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a");
+    popup.simulate_input("50");
+    switch_filter(&mut popup);
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 2);
+    let changed = stats(&searches[1]);
+    assert!(!changed.contains("50"), "{changed}");
+}
+
+#[gpui::test]
+fn a_filter_that_is_off_needs_no_number(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_invalid_off", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    popup.simulate_input("o");
+    switch_filter(&mut popup);
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 2);
+}
+
+#[gpui::test]
+fn an_arrow_key_in_a_field_changes_the_search(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_arrow", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("up");
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 2);
+    assert_ne!(stats(&searches[0]), stats(&searches[1]));
+}
+
+#[gpui::test]
+fn an_arrow_key_in_an_empty_field_starts_at_the_other_value(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_arrow_max", Vec::new(), cx);
+    click("price-max-0", &mut popup);
+    popup.simulate_keystrokes("up");
+    click("price-search", &mut popup);
+    let changed = stats(&site.searches()[1]);
+    assert!(changed.contains("\"min\":63,\"max\":64"), "{changed}");
+}
+
+#[gpui::test]
+fn a_field_without_a_number_stops_the_search(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_invalid", Vec::new(), cx);
+    click("price-min-0", &mut popup);
+    popup.simulate_input("o");
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 1);
+}
+
+#[gpui::test]
+fn a_wrong_value_before_the_leagues_load_does_not_end_the_search(cx: &mut TestAppContext) {
+    let site = TestSite::default();
+    site.has_no_leagues.store(true, Ordering::SeqCst);
+    let overlay = TestOverlay::start("price_invalid_leagues", cx);
+    let (site, mut popup) = check_price_on(site, RING, &overlay, cx);
+    site.has_no_leagues.store(false, Ordering::SeqCst);
+    click("price-min-0", &mut popup);
+    popup.simulate_input("o");
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 0);
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a");
+    popup.simulate_input("50");
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 1);
+}
+
+#[gpui::test]
+fn a_stat_has_a_highest_value(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_max", Vec::new(), cx);
+    click("price-max-0", &mut popup);
+    popup.simulate_input("77");
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    let changed = stats(&searches[1]);
+    assert!(changed.contains("\"max\":77"), "{changed}");
+}
+
+#[gpui::test]
+fn a_click_on_a_fact_turns_its_filter_off(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price_of(BELT, "price_fact", Vec::new(), cx);
+    let corrupted = |search: &Value| search["query"]["filters"]["misc_filters"].to_string();
+    let first = corrupted(&site.searches()[0]);
+    assert!(first.contains("corrupted"), "{first}");
+    click("price-filter-1", &mut popup);
+    click("price-search", &mut popup);
+    let second = corrupted(&site.searches()[1]);
+    assert!(!second.contains("corrupted"), "{second}");
+}

@@ -1116,8 +1116,9 @@ the `pob` and `pob2` URL schemes.
 - **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
   continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
   canvas, a menu bar layout without the plate and the colors, and a light macOS variant that the
-  packages do not use. On macOS, `task icons` renders `icon.png`, `icon.icns`, `icon.ico`, and
-  `tray-macos.png` from them with `resvg` and `iconutil`. At 16 and 24 px the ring gets a thicker
+  packages do not use. On macOS, `task icons` renders `icon.png`, `icon.icns`, `icon.ico`, `app.png`
+  (the plate in the notice of the overlay), and `tray-macos.png` from them with `resvg`, `iconutil`,
+  and `sips`. At 16 and 24 px the ring gets a thicker
   stroke so that it stays visible. The Windows tray shows `icon.ico` from the executable.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory

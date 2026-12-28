@@ -57,6 +57,9 @@ fn summary(check: &PriceCheck) -> Value {
                     let _ = write!(text, " | {name} {value}");
                 }
             }
+            if filter.is_fact {
+                text.push_str(" | fact");
+            }
             text
         })
         .collect();
@@ -120,8 +123,8 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
             "[ ] Total elemental resistance | min -22",
             "[x] +100 to Accuracy Rating + +20 to Accuracy Rating | min 108",
             "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 11",
-            "[ ] Item level | min 80",
-            "[ ] Corrupted",
+            "[ ] Item level | min 80 | fact",
+            "[ ] Corrupted | fact",
         ])
     );
     assert_eq!(check.unknown, ["Has a Strange Glow"]);
@@ -195,6 +198,14 @@ fn a_changed_filter_changes_the_next_query() -> TestResult {
         ring.query()["stats"][0]["filters"],
         json!([{ "id": "pseudo.pseudo_total_life" }])
     );
+    assert!(ring.filters[0].has_effect(), "the item has the stat");
+    let level = ring
+        .filters
+        .iter_mut()
+        .find(|filter| filter.on && filter.is_fact);
+    let level = level.ok_or("no item level")?;
+    level.min = None;
+    assert!(!level.has_effect(), "a level needs a value");
     Ok(())
 }
 

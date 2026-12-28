@@ -1,5 +1,5 @@
 {
-  "filters": ["[x] Gem level | min 19"],
+  "filters": ["[x] Gem level | min 19 | fact"],
   "item": "Uncut Skill Gem (Level 19) (Uncut Skill Gem (Level 19)), Named, Other",
   "query": {
     "filters": {

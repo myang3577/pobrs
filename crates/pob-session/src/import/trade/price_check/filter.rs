@@ -55,6 +55,14 @@ pub(super) enum FilterTarget {
 pub(super) struct FilterKey(pub(super) &'static str, pub(super) &'static str);
 
 impl PriceFilter {
+    /// Whether the filter changes the search when it is on. A filter of a property needs a value.
+    #[must_use]
+    pub const fn has_effect(&self) -> bool {
+        !matches!(self.target, FilterTarget::Property(_))
+            || self.min.is_some()
+            || self.max.is_some()
+    }
+
     /// A filter for `value` less 10%, or for `value` and 10% more when a lower value is better.
     pub(super) fn near(
         text: impl Into<String>,

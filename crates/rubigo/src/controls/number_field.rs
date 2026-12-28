@@ -74,6 +74,7 @@ pub struct NumberField {
     min: f64,
     max: f64,
     step: f64,
+    step_from: f64,
     clearable: bool,
     step_buttons: bool,
     wheel: Option<Wheel>,
@@ -107,6 +108,7 @@ impl NumberField {
             min: f64::NEG_INFINITY,
             max: f64::INFINITY,
             step: 1.,
+            step_from: 0.,
             clearable: false,
             step_buttons: false,
             wheel: None,
@@ -155,6 +157,13 @@ impl NumberField {
     #[must_use]
     pub fn step(mut self, step: f64) -> Self {
         self.step = step;
+        self
+    }
+
+    /// Step an empty field from `value`. The default is 0.
+    #[must_use]
+    pub fn step_from(mut self, value: f64) -> Self {
+        self.step_from = value;
         self
     }
 
@@ -321,7 +330,7 @@ impl NumberField {
         let base = typed
             .filter(|number| self.normalize(*number).is_some())
             .or(self.value)
-            .unwrap_or(0.);
+            .unwrap_or(self.step_from);
         let stepped = round_like(base + direction * self.step, self.step);
         if let Some(number) = self.normalize(stepped.max(self.min)) {
             self.commit_value(Some(number), cx);

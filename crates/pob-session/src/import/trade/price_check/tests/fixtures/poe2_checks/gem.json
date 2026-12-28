@@ -1,9 +1,9 @@
 {
   "filters": [
-    "[x] Gem level | min 14",
-    "[ ] Quality | min 0",
-    "[x] Not corrupted",
-    "[ ] Sockets | min 4"
+    "[x] Gem level | min 14 | fact",
+    "[ ] Quality | min 0 | fact",
+    "[x] Not corrupted | fact",
+    "[ ] Sockets | min 4 | fact"
   ],
   "item": "Mirage Archer (Mirage Archer), Gem, Gem",
   "query": {
