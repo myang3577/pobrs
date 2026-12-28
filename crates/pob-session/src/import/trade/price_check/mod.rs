@@ -6,6 +6,7 @@
 mod category;
 mod facts;
 mod filter;
+mod icon;
 mod known;
 mod lower_is_better;
 mod mods;
@@ -21,6 +22,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use self::category::{category, is_searched_by_base};
 pub use self::filter::{PriceBound, PriceFilter};
+pub use self::icon::FactIcon;
 use self::mods::ItemMods;
 use self::query::ItemSearch;
 use super::matching::StatIndex;

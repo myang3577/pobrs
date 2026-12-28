@@ -8,7 +8,7 @@
     "[x] Added Small Passive Skills also grant: Regenerate 0.1% of Life per Second | min 0.09",
     "[x] Added Small Passive Skills also grant: 5% increased Mana Regeneration Rate | min 5",
     "[ ] Item level | min 74 | fact",
-    "[ ] Not corrupted | fact"
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Fulgent Scar (Medium Cluster Jewel), Gear, Rare",
   "query": {

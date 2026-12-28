@@ -1,8 +1,8 @@
 {
   "filters": [
     "[x] Gem level | min 20 | fact",
-    "[ ] Quality | min 0 | fact",
-    "[x] Not corrupted | fact"
+    "[ ] Quality | min 0 | fact | Currency(\"Gemcutter's Prism\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Arc of Surging (Arc of Surging), Gem, Gem",
   "query": {

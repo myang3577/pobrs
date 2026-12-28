@@ -8,7 +8,7 @@
     "[ ] +57 to Accuracy Rating | min 51",
     "[ ] 15% increased Light Radius | min 13",
     "[ ] Item level | min 80 | fact",
-    "[ ] Not corrupted | fact"
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Oblivion Strike (Rider Bow), Gear, Rare",
   "query": {

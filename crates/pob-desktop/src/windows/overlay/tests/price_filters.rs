@@ -157,3 +157,14 @@ fn a_click_on_a_fact_turns_its_filter_off(cx: &mut TestAppContext) {
     let second = corrupted(&site.searches()[1]);
     assert!(!second.contains("corrupted"), "{second}");
 }
+
+#[gpui::test]
+fn a_fact_has_the_icon_of_its_orb(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price("price_icon", Vec::new(), cx);
+    assert!(
+        popup.debug_bounds("price-fact-icon-3").is_some(),
+        "Vaal Orb"
+    );
+    let level = popup.debug_bounds("price-fact-icon-2");
+    assert!(level.is_none(), "an item level has no icon");
+}

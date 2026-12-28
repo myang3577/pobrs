@@ -6,7 +6,7 @@
     "[ ] +5% to Maximum Lightning Resistance | min 5",
     "[ ] 40% increased Mana Regeneration Rate | min 36",
     "[ ] Energy shield | min 47",
-    "[x] Not corrupted | fact"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "The Eternal Spark (Crystal Focus), Unique, Unique",
   "query": {

@@ -560,7 +560,8 @@ impl Sessions {
         self.currency_name_art(game, name)
     }
 
-    fn currency_name_art(&self, game: Game, name: &str) -> Option<String> {
+    /// The path of the art of the currency with `name` (under `assets/<game>/`).
+    pub(crate) fn currency_name_art(&self, game: Game, name: &str) -> Option<String> {
         let data_dir = self.assets().data_dir(game);
         let trade = self.game_data().trade(game, data_dir.as_deref()).ok()?;
         let manifest = self.assets().item_art_manifest(game).ok().flatten()?;

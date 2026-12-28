@@ -7,7 +7,7 @@
     "[x] Legacy of Quicksilver",
     "[x] Legacy of Jade",
     "[x] All Mage's Legacies have 39% increased effect per duplicate Mage's Legacy you have | min 35",
-    "[x] Not corrupted | fact"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Mageblood (Utility Belt), Unique, Unique",
   "query": {

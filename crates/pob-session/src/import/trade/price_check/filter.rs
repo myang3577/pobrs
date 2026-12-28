@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use super::icon::FactIcon;
+
 /// The values that the user can change in a filter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PriceBound {
@@ -26,6 +28,8 @@ pub struct PriceFilter {
     pub selected: bool,
     /// Whether the filter is a level, a count, or a state of the item, and not one of its stats.
     pub is_fact: bool,
+    /// The icon of a fact.
+    pub icon: Option<FactIcon>,
     /// The values that the filter has.
     pub bound: PriceBound,
     /// The lowest value.
@@ -119,6 +123,14 @@ impl PriceFilter {
         }
     }
 
+    /// The filter with `icon`.
+    pub(super) fn with_icon(self, icon: impl Into<Option<FactIcon>>) -> Self {
+        Self {
+            icon: icon.into(),
+            ..self
+        }
+    }
+
     /// A filter without a value.
     pub(super) fn fixed(text: impl Into<String>, on: bool, target: FilterTarget) -> Self {
         Self {
@@ -126,6 +138,7 @@ impl PriceFilter {
             on,
             selected: on,
             is_fact: false,
+            icon: None,
             bound: PriceBound::Fixed,
             min: None,
             max: None,

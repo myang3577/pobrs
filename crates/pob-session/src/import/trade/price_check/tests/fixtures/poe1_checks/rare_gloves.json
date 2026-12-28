@@ -8,7 +8,7 @@
     "[ ] Damage Penetrates 1% Cold Resistance | min 1",
     "[ ] 16% increased Attack Speed | min 14",
     "[ ] Item level | min 85 | fact",
-    "[ ] Not corrupted | fact"
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Dread Clutches (Slink Gloves), Gear, Rare",
   "query": {

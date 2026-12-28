@@ -447,7 +447,7 @@ impl PricePopup {
             return vec![self.exchange(exchange, window, cx).into_any_element()];
         }
         let ninja = self.ninja(window, cx).map(IntoElement::into_any_element);
-        let filters = self.filters(cx).into_any_element();
+        let filters = self.filters(window, cx).into_any_element();
         let listings = self.listings(window, cx).map(IntoElement::into_any_element);
         let build = self.build_effect(cx).map(IntoElement::into_any_element);
         ninja

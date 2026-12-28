@@ -1,8 +1,8 @@
 {
   "filters": [
     "[x] Gem level | min 4 | fact",
-    "[x] Quality | min 12 | fact",
-    "[x] Not corrupted | fact"
+    "[x] Quality | min 12 | fact | Currency(\"Gemcutter's Prism\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Awakened Enlighten Support (Awakened Enlighten Support), Gem, Gem",
   "query": {

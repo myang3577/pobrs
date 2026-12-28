@@ -97,6 +97,8 @@ pub(super) struct PricePopup {
     changed: bool,
     /// Whether the search waits for the list of the leagues.
     waits_for_league: bool,
+    /// The paths of the icons of the filters.
+    fact_icons: Vec<Option<SharedString>>,
     /// What the item changes in the open build.
     build_effect: Option<ItemComparison>,
     /// Whether the user opened **In your build**.
@@ -176,6 +178,12 @@ impl PricePopup {
                 max: has_max.then(|| field(false, cx)),
             });
         }
+        let filters = item.check.filters.iter();
+        let fact_icons = filters.map(|filter| {
+            let path = item.sessions.fact_icon_art(game, filter.icon?)?;
+            Some(asset_path(game, &path).into())
+        });
+        let fact_icons = fact_icons.collect();
         let item_is_searched = !item.check.unidentified;
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
@@ -189,6 +197,7 @@ impl PricePopup {
             listings: (!on_exchange && item_is_searched).then_some(Listings::Searching),
             changed: false,
             waits_for_league: false,
+            fact_icons,
             build_effect: None,
             shows_build: false,
             scroll: ScrollHandle::new(),

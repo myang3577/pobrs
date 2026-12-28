@@ -1,16 +1,19 @@
 //! The filters of a price check: the facts of the item as buttons, and its stats as rows.
 
-use gpui::{App, Context, Div, Entity, Role, Toggled, div, prelude::*, px};
-use pob_session::import::trade::price_check::PriceFilter;
+use gpui::{App, Context, Div, Entity, Role, Toggled, Window, div, prelude::*, px};
+use pob_session::import::trade::price_check::{FactIcon, PriceFilter};
 use rubigo::{Checkbox, FocusableRow, NumberField, Theme};
 
 use super::view::{section, warning};
 use super::{PricePopup, text};
+use crate::assets::item_art::render_art_icon;
 
 /// The smallest height of a stat.
 const STAT_HEIGHT: f32 = 32.;
 /// The width of the field of a value.
 const FIELD_WIDTH: f32 = 52.;
+/// The size of the icon of a fact.
+const ICON_SIZE: f32 = 18.;
 /// The width of the field in the button of a fact.
 const FACT_FIELD_WIDTH: f32 = 40.;
 
@@ -40,8 +43,17 @@ impl PricePopup {
     }
 
     /// A fact of the item, such as its item level. A click on the name turns its filter on or off.
-    fn fact(&self, index: usize, cx: &Context<Self>) -> Div {
+    fn fact(&self, index: usize, window: &Window, cx: &mut Context<Self>) -> Div {
         let filter = &self.item.check.filters[index];
+        let is_unused = matches!(filter.icon, Some(FactIcon::Unused(_)));
+        // The box keeps its place while the art loads, so that the buttons do not move.
+        let icon = self.fact_icons[index].as_ref().map(|path| {
+            div()
+                .debug_selector(move || format!("price-fact-icon-{index}"))
+                .flex_none()
+                .size(px(ICON_SIZE))
+                .children(render_art_icon(path, ICON_SIZE, is_unused, window, cx))
+        });
         let theme = Theme::get(cx);
         let on = filter.on;
         let name = div()
@@ -53,11 +65,13 @@ impl PricePopup {
             .focusable_row(theme)
             .flex()
             .items_center()
+            .gap(px(5.))
             .min_h(px(24.))
             .px(px(8.))
             .cursor_pointer()
             .hover(|name| name.text_color(theme.colors.text))
             .on_click(cx.listener(move |popup, _, _, cx| popup.switch_filter(index, !on, cx)))
+            .children(icon)
             .child(filter.text.clone());
         div()
             .flex()
@@ -111,7 +125,7 @@ impl PricePopup {
         Some(warning.debug_selector(|| "price-unknown".to_owned()))
     }
 
-    pub(super) fn filters(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn filters(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let filters = &self.item.check.filters;
         let (facts, stats): (Vec<usize>, Vec<usize>) =
             (0..filters.len()).partition(|index| filters[*index].is_fact);
@@ -121,7 +135,7 @@ impl PricePopup {
                 .flex_wrap()
                 .gap(px(6.))
                 .pb(px(4.))
-                .children(facts.into_iter().map(|index| self.fact(index, cx)))
+                .children(facts.into_iter().map(|index| self.fact(index, window, cx)))
         });
         section()
             .children(facts)

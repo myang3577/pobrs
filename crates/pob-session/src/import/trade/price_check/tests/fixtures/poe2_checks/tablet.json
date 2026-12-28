@@ -5,7 +5,7 @@
     "[ ] Map has 16% increased Magic Monsters | min 14",
     "[ ] 6% increased Stack size of Simulacrum Splinters found in Map | min 6",
     "[ ] Delirium Encounters in Map are 5% more likely to spawn Unique Bosses | min 5",
-    "[ ] Corrupted | fact"
+    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
   ],
   "item": "Planar Challenge (Delirium Precursor Tablet), Map, Rare",
   "query": {

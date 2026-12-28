@@ -60,6 +60,9 @@ fn summary(check: &PriceCheck) -> Value {
             if filter.is_fact {
                 text.push_str(" | fact");
             }
+            if let Some(icon) = filter.icon {
+                let _ = write!(text, " | {icon:?}");
+            }
             text
         })
         .collect();
@@ -124,7 +127,7 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
             "[x] +100 to Accuracy Rating + +20 to Accuracy Rating | min 108",
             "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 11",
             "[ ] Item level | min 80 | fact",
-            "[ ] Corrupted | fact",
+            "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
         ])
     );
     assert_eq!(check.unknown, ["Has a Strange Glow"]);

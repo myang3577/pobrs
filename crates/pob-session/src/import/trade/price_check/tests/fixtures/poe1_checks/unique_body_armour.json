@@ -7,8 +7,8 @@
     "[ ] Extra Gore",
     "[ ] Armour | min 1260",
     "[ ] Evasion rating | min 1260",
-    "[x] Corrupted | fact",
-    "[x] Linked sockets | min 6 | fact"
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")",
+    "[x] Linked sockets | min 6 | fact | Currency(\"Orb of Fusing\")"
   ],
   "item": "Foulborn Belly of the Beast (Full Wyrmscale), Unique, Unique",
   "query": {

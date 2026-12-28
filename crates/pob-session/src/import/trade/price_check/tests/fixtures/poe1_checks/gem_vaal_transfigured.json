@@ -1,8 +1,8 @@
 {
   "filters": [
     "[x] Gem level | min 21 | fact",
-    "[x] Quality | min 20 | fact",
-    "[x] Corrupted | fact"
+    "[x] Quality | min 20 | fact | Currency(\"Gemcutter's Prism\")",
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")"
   ],
   "item": "Vaal Arc of Surging (Vaal Arc of Surging), Gem, Gem",
   "query": {

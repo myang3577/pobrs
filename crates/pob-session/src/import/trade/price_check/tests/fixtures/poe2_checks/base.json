@@ -1,5 +1,5 @@
 {
-  "filters": ["[x] Item level | min 81 | fact", "[x] Not corrupted | fact"],
+  "filters": ["[x] Item level | min 81 | fact", "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"],
   "item": "Divine Crown (Divine Crown), Base, Normal",
   "query": {
     "filters": {
