@@ -230,8 +230,9 @@ pub(super) const CTRL_D: OverlayKey = OverlayKey {
 };
 
 /// The default key of the wiki.
-pub(super) const ALT_W: OverlayKey = OverlayKey {
+pub(super) const CTRL_ALT_W: OverlayKey = OverlayKey {
     modifiers: KeyModifiers {
+        ctrl: true,
         alt: true,
         ..NO_MODIFIERS
     },

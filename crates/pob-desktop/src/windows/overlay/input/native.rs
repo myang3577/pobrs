@@ -461,7 +461,7 @@ mod tests {
         }
         for (text, code) in [
             ("Ctrl+D", Code::KeyD),
-            ("Alt+W", Code::KeyW),
+            ("Ctrl+Alt+W", Code::KeyW),
             ("Ctrl+1", Code::Digit1),
             ("Ctrl+`", Code::Backquote),
             ("Shift+Space", Code::Space),

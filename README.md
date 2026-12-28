@@ -93,7 +93,7 @@ wheel.
 | --------------------------- | ------------------------------------------------ |
 | `Shift+Space`               | Opens the Overlay page over the game             |
 | `Ctrl+D`                    | Checks the price of the item under the cursor    |
-| `Alt+W`                     | Opens the wiki page of the item under the cursor |
+| `Ctrl+Alt+W`                | Opens the wiki page of the item under the cursor |
 | `Ctrl` and the mouse wheel  | Goes to the next or the previous stash tab       |
 | `F5`                        | `/hideout`                                       |
 | `F7`, `F8`                  | `/global 1`, `/global 820`                       |

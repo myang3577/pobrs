@@ -27,7 +27,7 @@ fn everyone_starts_with_the_same_keys() -> TestResult {
     assert!(!settings.enabled());
     assert_eq!(settings.league(Game::Poe1), None);
     let keys = OverlayAction::ALL.map(|action| settings.key(action).to_string());
-    assert_eq!(keys, ["Shift+Space", "Ctrl+D", "Alt+W"]);
+    assert_eq!(keys, ["Shift+Space", "Ctrl+D", "Ctrl+Alt+W"]);
     assert_eq!(
         settings.chat_keys(),
         [
@@ -134,8 +134,8 @@ fn an_action_does_not_get_a_key_that_is_in_use() -> TestResult {
         Some("Ctrl+D is the price check key. Pick another key.")
     );
     assert_eq!(
-        error("Alt+W", OverlayAction::CheckPrice)?.as_deref(),
-        Some("Alt+W opens the wiki. Pick another key.")
+        error("Ctrl+Alt+W", OverlayAction::CheckPrice)?.as_deref(),
+        Some("Ctrl+Alt+W opens the wiki. Pick another key.")
     );
     assert_eq!(
         error("Shift+Space", OverlayAction::CheckPrice)?.as_deref(),
@@ -272,8 +272,12 @@ fn two_actions_never_have_one_key() -> TestResult {
                 .map(|action| settings.key(action).to_string())
         })
     };
-    assert_eq!(read("Alt+W", "Ctrl+D")?, ["Alt+W", "Ctrl+D"], "a swap");
-    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "Alt+W"]);
+    assert_eq!(
+        read("Ctrl+Alt+W", "Ctrl+D")?,
+        ["Ctrl+Alt+W", "Ctrl+D"],
+        "a swap"
+    );
+    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "Ctrl+Alt+W"]);
     Ok(())
 }
 
