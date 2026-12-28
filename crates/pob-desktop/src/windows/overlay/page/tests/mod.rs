@@ -143,9 +143,9 @@ fn a_key_that_the_overlay_cannot_use_shows_why_and_changes_nothing(cx: &mut Test
 #[gpui::test]
 fn a_saved_key_that_the_system_refuses_shows_why(cx: &mut TestAppContext) {
     let mut page = TestPage::open("overlay_page_refused", cx);
-    let wiki = "Your system or another app uses Alt+W. Pick another key.";
+    let wiki = "Your system or another app uses Ctrl+Alt+W. Pick another key.";
     let chat = "Your system or another app uses F5. Pick another key.";
-    let refused = ["Alt+W", "F5"].map(overlay_key);
+    let refused = ["Ctrl+Alt+W", "F5"].map(overlay_key);
     page.overlay.input.refused_keys.borrow_mut().extend(refused);
     wait(SETTINGS_INTERVAL, page.cx);
     assert!(!page.shows(wiki), "the overlay did not try the key yet");
@@ -204,7 +204,11 @@ fn a_modifier_alone_does_not_end_the_recording(cx: &mut TestAppContext) {
     page.cx.simulate_modifiers_change(Modifiers::alt());
     page.cx.simulate_modifiers_change(Modifiers::default());
     page.cx.simulate_keystrokes("space alt-q");
-    assert_eq!(page.key(OverlayAction::OpenWiki), "Alt+W", "Space ended it");
+    assert_eq!(
+        page.key(OverlayAction::OpenWiki),
+        "Ctrl+Alt+W",
+        "Space ended it"
+    );
     page.click("overlay-key-wiki");
     page.cx.simulate_modifiers_change(Modifiers::alt());
     page.cx.simulate_keystrokes("alt-q");
@@ -226,7 +230,7 @@ fn a_failed_save_shows_the_error_and_a_later_save_works(cx: &mut TestAppContext)
     let mut page = TestPage::open("overlay_page_save_fails", cx);
     page.block_settings_file();
     page.record("overlay-key-wiki", "alt-q");
-    assert_eq!(page.key(OverlayAction::OpenWiki), "Alt+W");
+    assert_eq!(page.key(OverlayAction::OpenWiki), "Ctrl+Alt+W");
     let error = |page: &TestPage<'_>| {
         page.page
             .read_with(page.cx, |page, _| page.save_error.clone())

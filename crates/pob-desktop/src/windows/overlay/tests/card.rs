@@ -38,7 +38,7 @@ fn move_in_card(overlay: &TestOverlay, cursor: f64, card: &mut VisualTestContext
 fn a_key_on_no_item_shows_a_notice_that_goes_away(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_notice", cx);
     overlay.focus(Some(Game::Poe1), cx);
-    overlay.press("Alt+W", cx);
+    overlay.press("Ctrl+Alt+W", cx);
     wait_for_the_copy(cx);
     wait(FOCUS_INTERVAL, cx);
     let mut notice = card(cx).unwrap_or_else(|| unreachable!("the notice"));
@@ -155,7 +155,7 @@ fn the_card_closes_when_another_app_has_the_keyboard(cx: &mut TestAppContext) {
 fn a_notice_does_not_open_over_another_app(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_notice_left", cx);
     overlay.focus(Some(Game::Poe1), cx);
-    overlay.press("Alt+W", cx);
+    overlay.press("Ctrl+Alt+W", cx);
     overlay.input.game.set(None);
     wait_for_the_copy(cx);
     assert_eq!(cards(cx), 0);
@@ -165,6 +165,6 @@ fn a_notice_does_not_open_over_another_app(cx: &mut TestAppContext) {
 fn a_new_card_replaces_the_open_card(cx: &mut TestAppContext) {
     let (overlay, _card) = open_card("overlay_card_replaced", cx);
     overlay.press("F5", cx);
-    overlay.press("Alt+W", cx);
+    overlay.press("Ctrl+Alt+W", cx);
     assert_eq!(cards(cx), 1);
 }

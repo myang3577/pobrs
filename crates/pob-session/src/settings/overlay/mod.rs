@@ -32,7 +32,7 @@ impl OverlayAction {
     pub const fn default_key(self) -> OverlayKey {
         match self {
             Self::CheckPrice => key::CTRL_D,
-            Self::OpenWiki => key::ALT_W,
+            Self::OpenWiki => key::CTRL_ALT_W,
             Self::OpenSettings => key::SHIFT_SPACE,
         }
     }

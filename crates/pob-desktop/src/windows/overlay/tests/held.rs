@@ -17,7 +17,7 @@ pub(super) const INTERVAL: Duration = Duration::from_millis(50);
 fn each_key_is_released_in_the_game_at_once(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_release", cx);
     overlay.focus(Some(Game::Poe1), cx);
-    for key in ["Ctrl+D", "Alt+W", "F5"] {
+    for key in ["Ctrl+D", "Ctrl+Alt+W", "F5"] {
         // The overlay still does the work of the first key when the user presses the others.
         overlay.press(key, cx);
         assert_eq!(overlay.input.released.take(), [overlay_key(key)]);

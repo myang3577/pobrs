@@ -349,7 +349,7 @@ fn the_keys_are_global_only_while_their_game_has_the_keyboard(cx: &mut TestAppCo
         [
             "Shift+Space",
             "Ctrl+D",
-            "Alt+W",
+            "Ctrl+Alt+W",
             "F4",
             "F5",
             "F7",
@@ -362,7 +362,15 @@ fn the_keys_are_global_only_while_their_game_has_the_keyboard(cx: &mut TestAppCo
     overlay.focus(Some(Game::Poe2), cx);
     assert_eq!(
         overlay.keys(),
-        ["Shift+Space", "Ctrl+D", "Alt+W", "F5", "F7", "F8", "F9"]
+        [
+            "Shift+Space",
+            "Ctrl+D",
+            "Ctrl+Alt+W",
+            "F5",
+            "F7",
+            "F8",
+            "F9"
+        ]
     );
     overlay.focus(None, cx);
     assert_eq!(overlay.keys(), [""; 0]);
@@ -448,7 +456,10 @@ fn a_change_of_the_settings_applies_at_once(cx: &mut TestAppContext) {
     assert!(settings.set_chat_keys(thanks.into_iter().collect()).is_ok());
     assert!(overlay.sessions.set_overlay(settings.clone()).is_ok());
     wait(FOCUS_INTERVAL, cx);
-    assert_eq!(overlay.keys(), ["Shift+Space", "Ctrl+D", "Alt+W", "Ctrl+1"]);
+    assert_eq!(
+        overlay.keys(),
+        ["Shift+Space", "Ctrl+D", "Ctrl+Alt+W", "Ctrl+1"]
+    );
     overlay.press("Ctrl+1", cx);
     let strokes = vec![
         Stroke::Enter,
@@ -482,7 +493,7 @@ fn the_wiki_key_opens_the_page_of_the_item_and_restores_the_clipboard(cx: &mut T
     ] {
         input.copy("mine");
         overlay.focus(Some(game), cx);
-        overlay.press("Alt+W", cx);
+        overlay.press("Ctrl+Alt+W", cx);
         let sent = input.sent.take();
         assert_eq!(sent, [(String::new(), vec![Stroke::CopyItem])]);
 
@@ -506,14 +517,14 @@ fn the_wiki_key_does_not_use_an_item_from_before(cx: &mut TestAppContext) {
     overlay.input.copy(RING);
     overlay.focus(Some(Game::Poe1), cx);
     overlay.input.refused_writes.set(1);
-    overlay.press("Alt+W", cx);
+    overlay.press("Ctrl+Alt+W", cx);
     assert_eq!(
         overlay.sent(),
         [[]; 0],
         "the old item is still on the clipboard"
     );
 
-    overlay.press("Alt+W", cx);
+    overlay.press("Ctrl+Alt+W", cx);
     wait_for_the_copy(cx);
     assert_eq!(cx.opened_url(), None);
     assert_eq!(overlay.input.clipboard_text().as_deref(), Some(RING));
@@ -526,7 +537,7 @@ fn a_text_that_the_user_copies_during_the_read_stays(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_copy_during_read", cx);
     overlay.input.copy("mine");
     overlay.focus(Some(Game::Poe1), cx);
-    overlay.press("Alt+W", cx);
+    overlay.press("Ctrl+Alt+W", cx);
     overlay.input.copy("newer");
     wait_for_the_copy(cx);
     assert_eq!(overlay.input.clipboard_text().as_deref(), Some("newer"));
