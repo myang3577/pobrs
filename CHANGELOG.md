@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/myang3577/pobrs/compare/v0.21.0...v0.22.0) (2026-12-28)
+
+
+### Features
+
+* **desktop:** lay out the price check like Awakened PoE Trade, and redesign the overlay notice ([#813](https://github.com/myang3577/pobrs/issues/813)) ([5e3b005](https://github.com/myang3577/pobrs/commit/5e3b005311788dd37571be9ec98ef8dcc7995077))
+
 ## [0.21.0](https://github.com/myang3577/pobrs/compare/v0.20.0...v0.21.0) (2026-12-27)
 
 
