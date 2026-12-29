@@ -96,7 +96,7 @@ impl PricePopup {
     }
 
     /// Checks the price of the item as the unique item `index` of the list.
-    fn choose_unique(&self, index: usize, window: &Window, cx: &Context<Self>) {
+    fn choose_unique(&mut self, index: usize, window: &Window, cx: &Context<Self>) {
         let PricedItem {
             sessions,
             ninja,
@@ -111,14 +111,13 @@ impl PricePopup {
         let item = item.with_unique_name(choice.name);
         let priced =
             cx.background_spawn(async move { PricedItem::new(sessions, ninja, check.game, item) });
-        cx.spawn_in(window, async move |popup, cx| {
+        self.unique_task = Some(cx.spawn_in(window, async move |popup, cx| {
             if let Some(priced) = priced.await {
                 let _ = popup.update_in(cx, |popup, window, cx| {
                     *popup = Self::new(priced, window, cx);
                     cx.notify();
                 });
             }
-        })
-        .detach();
+        }));
     }
 }
