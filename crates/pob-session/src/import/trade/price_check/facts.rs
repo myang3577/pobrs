@@ -96,7 +96,11 @@ const fn highest_mod_level(game: Game) -> u32 {
 }
 
 fn state(text: &str, on: bool, key: &'static str, option: &'static str) -> PriceFilter {
-    PriceFilter::fixed(text, on, FilterTarget::Choice(FilterKey(MISC, key), option))
+    PriceFilter::fixed(
+        text,
+        on,
+        FilterTarget::Choice(FilterKey(MISC, key), option.into()),
+    )
 }
 
 fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
@@ -210,7 +214,9 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             filters.extend(influences(item, true));
             filters
         }
-        PriceItemKind::Unique | PriceItemKind::Gear | PriceItemKind::Map => Vec::new(),
+        PriceItemKind::Unique | PriceItemKind::Gear | PriceItemKind::Map | PriceItemKind::Area => {
+            Vec::new()
+        }
     }
 }
 
@@ -223,7 +229,7 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             filters.extend(item_level(game, item, false));
             filters.extend(influences(item, false));
         }
-        PriceItemKind::Unique | PriceItemKind::Base | PriceItemKind::Map => {}
+        PriceItemKind::Unique | PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::Area => {}
     }
     filters.extend(unidentified(game, item));
     filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
@@ -243,7 +249,7 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
     }
     filters.extend(sockets(game, item));
     if item.facts.has(GameItemState::Foil) {
-        let target = FilterTarget::Choice(FilterKey(TYPE, "rarity"), "uniquefoil");
+        let target = FilterTarget::Choice(FilterKey(TYPE, "rarity"), "uniquefoil".into());
         filters.push(PriceFilter::fixed("Foil", true, target));
     }
     filters.extend(

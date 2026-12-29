@@ -51,6 +51,8 @@ pub(crate) struct StatIndex {
     by_pattern: HashMap<String, Vec<SiteStat>>,
     /// The stats with each other text pattern of the game.
     by_wording: HashMap<String, Vec<Wording>>,
+    /// The ID of each pseudo stat by its text.
+    pseudo: HashMap<String, String>,
 }
 
 /// A text of a trade stat.
@@ -142,7 +144,17 @@ impl StatIndex {
                 .collect(),
             by_pattern,
             by_wording,
+            pseudo: trade
+                .pseudo_stats
+                .iter()
+                .map(|stat| (stat.text.clone(), stat.id.clone()))
+                .collect(),
         }
+    }
+
+    /// The ID of the pseudo stat with `text`, such as `Has Room: Apex of Atzoatl`.
+    pub(super) fn pseudo(&self, text: &str) -> Option<&str> {
+        self.pseudo.get(text).map(String::as_str)
     }
 
     fn has_type(&self, stat: &SiteStat, stat_type: &str) -> bool {

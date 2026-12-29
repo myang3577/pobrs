@@ -3,6 +3,7 @@
 //!
 //! The rules for the filters follow the price check of Awakened `PoE` Trade and Exiled Exchange 2.
 
+mod area;
 mod category;
 mod facts;
 mod filter;
@@ -46,6 +47,9 @@ pub enum PriceItemKind {
     Base,
     /// A map, a waystone, or a tablet: its type and tier.
     Map,
+    /// Each other item that opens an area, such as a contract: its area level, and what waits in
+    /// the area.
+    Area,
     /// Currency and each other item that has only a name.
     Named,
 }
@@ -56,6 +60,7 @@ impl PriceItemKind {
             (_, GameItemRarity::Gem) => Self::Gem,
             ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             (_, GameItemRarity::Unique) => Self::Unique,
+            _ if area::opens_area(game, item) => Self::Area,
             (_, GameItemRarity::Magic | GameItemRarity::Rare)
                 if item.facts.has(GameItemState::Unidentified) =>
             {
@@ -101,7 +106,7 @@ impl PriceCheck {
     ) -> Self {
         let kind = PriceItemKind::of(game, item);
         let mods = ItemMods::find(game, item, index, data);
-        let (filters, unknown) = first_filters(game, kind, item, mods);
+        let (filters, unknown) = first_filters(game, kind, item, mods, index);
         Self {
             game,
             kind,
@@ -121,6 +126,7 @@ fn first_filters(
     kind: PriceItemKind,
     item: &GameItem,
     mut mods: ItemMods,
+    index: &StatIndex,
 ) -> (Vec<PriceFilter>, Vec<String>) {
     let category = category(game, item);
     // The enchantments of a cluster jewel tell what the jewel is.
@@ -134,6 +140,11 @@ fn first_filters(
             filters
         }
         PriceItemKind::Map => properties::map_filters(game, item),
+        PriceItemKind::Area => {
+            mods.unknown
+                .retain(|line| !area::is_part_of_logbook(line, index));
+            area::area_filters(game, item, index)
+        }
         _ => {
             let facts = facts::first_filters(game, kind, item).into_iter();
             facts.map(PriceFilter::fact).collect()
@@ -146,6 +157,8 @@ fn first_filters(
             (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
             (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
             (PriceItemKind::Gear | PriceItemKind::Base, GameItemModKind::Enchant) => is_cluster,
+            // It tells the targets of a blueprint.
+            (PriceItemKind::Area, GameItemModKind::Enchant) => true,
             _ => false,
         };
         found.into_filter(on)

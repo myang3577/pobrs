@@ -1,0 +1,35 @@
+Item Class: Maps
+Rarity: Rare
+Spectre Nexus
+Valdo Map
+--------
+Map Area: Ancient City
+Reward: Foil Headhunter
+Atlas Drops: +112% (augmented)
+Monster Pack Size: +14% (augmented)
+--------
+Chance for dropped Maps to convert to:
+Shaper Map: 9% (augmented)
+Elder Map: 9% (augmented)
+Conqueror Map: 16% (augmented)
+Unique Map: 5% (augmented)
+Threads: 30% (augmented)
+--------
+Item Level: 100
+--------
+Monster Level: 84
+--------
+Monsters can only be Damaged while within 2 metres of a Player
+Players' modifiers to Light Radius also apply to this range
+Area contains Einhar, Exilehunter
+Area contains The Feared
+Players deal 10% less Damage per Equipped Item
+Players' Minions deal 10% less Damage per Item Equipped by their Master
+Players who Die in area are sent to the Void
+Players in Area are 100% Delirious
+--------
+Travel to this Map by using it in a personal Map Device. Maps can only be used once. Defeat 90% of all monsters in this Map, including all Rare and Unique enemies to obtain the Reward. The area created is not affected by your Atlas Passive Tree, and cannot be augmented via the Map Device.
+--------
+Unmodifiable
+--------
+Foil (Celestial Ruby)

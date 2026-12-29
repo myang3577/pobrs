@@ -44,10 +44,9 @@ impl ItemSearch {
                 // The data does not have a unique item with this base.
                 None => search.fix("type_filters", "rarity", "unique"),
             }
-        } else if matches!(
-            kind,
-            PriceItemKind::Gear | PriceItemKind::Base | PriceItemKind::Map
-        ) {
+        } else if !matches!(item.rarity, GameItemRarity::Gem | GameItemRarity::Other)
+            && kind != PriceItemKind::Named
+        {
             // A player cannot make a normal item from another item in `PoE` 2.
             let rarity = match (game, item.rarity) {
                 (Game::Poe2, GameItemRarity::Normal) if kind == PriceItemKind::Base => "normal",
@@ -158,7 +157,7 @@ impl PriceFilter {
     fn property_filter(&self) -> Option<(FilterKey, Value)> {
         match &self.target {
             FilterTarget::Property(key) => Some((*key, range_value(self.min, self.max, false)?)),
-            FilterTarget::Choice(key, option) => Some((*key, json!({ "option": option }))),
+            FilterTarget::Choice(key, option) => Some((*key, json!({ "option": option.as_ref() }))),
             FilterTarget::Stats { .. } | FilterTarget::StatValue { .. } => None,
         }
     }

@@ -1,0 +1,21 @@
+Item Class: Expedition Logbooks
+Rarity: Normal
+Expedition Logbook
+--------
+Area Level: 77
+--------
+Item Level: 77
+--------
+Dried Riverbed
+Druids of the Broken Circle
+Area contains 32% increased number of Runic Monster Markers (implicit)
+34% increased Explosive Radius (implicit)
+--------
+Rotting Temple
+Druids of the Broken Circle
++14% Surpassing Chance for Remnants in your Maps to have an additional Suffix Modifier (implicit)
+Area contains 10% increased number of Remnants (implicit)
+--------
+Take this item to Dannig in your Hideout to open portals to an expedition.
+--------
+Corrupted

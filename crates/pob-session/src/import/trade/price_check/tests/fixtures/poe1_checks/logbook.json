@@ -1,0 +1,45 @@
+{
+  "filters": [
+    "[x] Area level | min 73 | fact",
+    "[x] Druids of the Broken Circle",
+    "[ ] Area contains 32% increased number of Runic Monster Markers | min 28",
+    "[ ] 34% increased Explosive Radius | min 30",
+    "[ ] +14% Surpassing Chance for Remnants in your Maps to have an additional Suffix Modifier | min 12",
+    "[ ] Area contains 10% increased number of Remnants | min 9",
+    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+  ],
+  "item": "Expedition Logbook (Expedition Logbook), Area, Normal",
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "area_level": {
+            "min": 73
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_logbook_faction_druids"
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Expedition Logbook"
+  },
+  "unknown": []
+}
