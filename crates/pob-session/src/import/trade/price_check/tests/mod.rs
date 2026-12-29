@@ -2,6 +2,7 @@
 //! `fixtures/<game>` has its price check in `fixtures/<game>_checks`.
 
 mod area;
+mod beast;
 mod directions;
 mod gear;
 mod known;

@@ -1,9 +1,11 @@
 //! Tests for the layout and the parts of the price check.
 
+use std::sync::atomic::Ordering;
+
 use gpui::{KeyUpEvent, Keystroke, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use super::price::{
-    BELT, EFFECT, TestSite, check_price, check_price_of, check_price_on, click, open_build,
+    BELT, EFFECT, RING, TestSite, check_price, check_price_of, check_price_on, click, open_build,
 };
 use super::{GAME_LEFT, TestOverlay};
 
@@ -137,4 +139,21 @@ fn a_listing_shows_the_item_level_between_the_price_and_the_age(cx: &mut TestApp
     let second = bounds("price-listing-1-Item level");
     assert!(row.left() < first.left() && first.right() < row.right());
     assert_eq!(first.right(), second.right(), "one column");
+}
+
+#[gpui::test]
+fn the_same_listings_of_a_seller_are_one_row_with_their_number(cx: &mut TestAppContext) {
+    let site = TestSite::default();
+    site.has_a_copy.store(true, Ordering::SeqCst);
+    let overlay = TestOverlay::start("listing_copies", cx);
+    let (_site, mut popup) = check_price_on(site, RING, &overlay, cx);
+    let mut bounds = |id| popup.debug_bounds(id);
+    let row = bounds("price-listing-0").unwrap_or_else(|| unreachable!("a row"));
+    let badge = bounds("price-listing-0-count").unwrap_or_else(|| unreachable!("a badge"));
+    let level = bounds("price-listing-0-Item level").unwrap_or_else(|| unreachable!("a level"));
+    assert!(badge.right() <= level.left());
+    assert!(row.top() <= badge.top() && badge.bottom() <= row.bottom());
+    assert!(bounds("price-listing-1").is_some());
+    assert!(bounds("price-listing-1-count").is_none());
+    assert!(bounds("price-listing-2").is_none());
 }

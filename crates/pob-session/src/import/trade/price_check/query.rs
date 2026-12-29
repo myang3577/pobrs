@@ -37,6 +37,9 @@ impl ItemSearch {
             base_type: Some(base_type(game, kind, item, data)),
             ..Self::default()
         };
+        if kind == PriceItemKind::Beast {
+            return search;
+        }
         let category = category(game, item);
         if item.rarity == GameItemRarity::Unique {
             match &item.title {

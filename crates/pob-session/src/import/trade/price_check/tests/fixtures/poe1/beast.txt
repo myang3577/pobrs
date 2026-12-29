@@ -1,0 +1,24 @@
+Item Class: Stackable Currency
+Rarity: Rare
+Silverband the Drooling
+Vivid Vulture
+--------
+Genus: Vultures
+Group: Avians
+Family: The Sands
+--------
+Item Level: 83
+--------
+Raven Caller
+Crimson Flock
+Saqawine Presence
+Blood Geyser
+Spectral Stampede
+Crush on Hit
+Life Regen
+Increased Area of Effect
+Extra Chaos Damage
+Crit Resistant
+20% chance not to be consumed when sacrificed at the Blood Altar
+--------
+Right-click to add this to your bestiary.

@@ -11,6 +11,9 @@ use crate::views::items::BuildItemView;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 use crate::{BuildSession, Sessions};
 
+/// The orb that shows a captured beast.
+const BEAST_ID: &str = "Metadata/Items/Currency/CurrencyItemisedCapturedMonster";
+
 /// Item text and resolved fields used to look up item art.
 #[derive(Debug, Clone, Copy)]
 pub struct ItemArtSource<'a> {
@@ -541,6 +544,9 @@ impl Sessions {
             return Some(path);
         }
         let manifest = self.assets().item_art_manifest(game).ok().flatten()?;
+        if item.is_beast() {
+            return manifest.bases.get(BEAST_ID).cloned();
+        }
         let games = self.game_data().games();
         let data = games.iter().find(|loaded| loaded.game == game);
         let data = data.map(|loaded| &loaded.data);

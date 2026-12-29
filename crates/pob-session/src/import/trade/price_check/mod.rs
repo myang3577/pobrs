@@ -50,6 +50,8 @@ pub enum PriceItemKind {
     /// Each other item that opens an area, such as a contract: its area level, and what waits in
     /// the area.
     Area,
+    /// A captured beast: its species. Its mods and its level do not change its price.
+    Beast,
     /// Currency and each other item that has only a name.
     Named,
 }
@@ -58,6 +60,7 @@ impl PriceItemKind {
     fn of(game: Game, item: &GameItem) -> Self {
         match (item.class.as_str(), item.rarity) {
             (_, GameItemRarity::Gem) => Self::Gem,
+            _ if item.is_beast() => Self::Beast,
             ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             (_, GameItemRarity::Unique) => Self::Unique,
             _ if area::opens_area(game, item) => Self::Area,
@@ -81,7 +84,8 @@ pub struct PriceCheck {
     pub game: Game,
     /// The kind of the item.
     pub kind: PriceItemKind,
-    /// The name of an identified rare or unique item, else the base type.
+    /// The name of an identified rare or unique item, else the base type. A beast has its species
+    /// here.
     pub name: String,
     /// The base type, or the name of a gem or another item.
     pub base_type: String,
@@ -105,12 +109,14 @@ impl PriceCheck {
         data: Option<&GameDataBundle>,
     ) -> Self {
         let kind = PriceItemKind::of(game, item);
+        let title = item.title.as_ref();
+        let name = title.filter(|_| kind != PriceItemKind::Beast);
         let mods = ItemMods::find(game, item, index, data);
         let (filters, unknown) = first_filters(game, kind, item, mods, index);
         Self {
             game,
             kind,
-            name: item.title.as_ref().unwrap_or(&item.base_type).clone(),
+            name: name.unwrap_or(&item.base_type).clone(),
             base_type: item.base_type.clone(),
             rarity: item.rarity,
             filters,
@@ -128,6 +134,9 @@ fn first_filters(
     mut mods: ItemMods,
     index: &StatIndex,
 ) -> (Vec<PriceFilter>, Vec<String>) {
+    if kind == PriceItemKind::Beast {
+        return (Vec::new(), Vec::new());
+    }
     let category = category(game, item);
     // The enchantments of a cluster jewel tell what the jewel is.
     let is_cluster = category == Some("jewel.cluster");
