@@ -31,6 +31,9 @@ const ROOM_FOR_ONE: usize = 5;
 /// The pseudo stats for the room for a prefix or a suffix.
 const EMPTY_PREFIX: &str = "pseudo.pseudo_number_of_empty_prefix_mods";
 const EMPTY_SUFFIX: &str = "pseudo.pseudo_number_of_empty_suffix_mods";
+/// The pseudo stats for a mod of the crafting bench, which a player can remove.
+const CRAFTED_PREFIX: &str = "pseudo.pseudo_number_of_crafted_prefix_mods";
+const CRAFTED_SUFFIX: &str = "pseudo.pseudo_number_of_crafted_suffix_mods";
 
 /// Whether the owner of `item` can still choose one of its mods.
 pub(super) fn has_veiled(item: &GameItem) -> bool {
@@ -38,9 +41,9 @@ pub(super) fn has_veiled(item: &GameItem) -> bool {
     lines.any(|line| VEILED.contains(&line.text.as_str()))
 }
 
-/// The filter for a rare item with room for one more mod. A mod of the crafting bench leaves the
-/// room, because a player can remove it. Only the advanced format tells the prefixes.
-pub(super) fn room_for_mod(item: &GameItem) -> Option<PriceFilter> {
+/// The filter for a rare item with room for one more mod. A mod of the crafting bench of `PoE` 1
+/// leaves the room, because a player can remove it. Only the advanced format tells the prefixes.
+pub(super) fn room_for_mod(game: Game, item: &GameItem) -> Option<PriceFilter> {
     let cannot_change = [
         GameItemState::Corrupted,
         GameItemState::Mirrored,
@@ -51,10 +54,12 @@ pub(super) fn room_for_mod(item: &GameItem) -> Option<PriceFilter> {
     {
         return None;
     }
+    let has_bench = game == Game::Poe1;
     let count = |kind: &str| {
         let headers = item.text.lines().filter_map(|line| {
             let title = line.strip_prefix("{ ")?.split('"').next()?;
-            (title.contains(kind) && !title.contains("Crafted")).then_some(())
+            let is_removable = has_bench && title.contains("Crafted");
+            (title.contains(kind) && !is_removable).then_some(())
         });
         headers.count()
     };
@@ -62,13 +67,17 @@ pub(super) fn room_for_mod(item: &GameItem) -> Option<PriceFilter> {
     if prefixes + suffixes != ROOM_FOR_ONE {
         return None;
     }
-    let (text, id) = if prefixes < suffixes {
-        ("Room for a prefix", EMPTY_PREFIX)
+    let (text, empty, crafted) = if prefixes < suffixes {
+        ("Room for a prefix", EMPTY_PREFIX, CRAFTED_PREFIX)
     } else {
-        ("Room for a suffix", EMPTY_SUFFIX)
+        ("Room for a suffix", EMPTY_SUFFIX, CRAFTED_SUFFIX)
     };
+    let crafted = has_bench.then_some(crafted);
     let target = FilterTarget::Stats {
-        ids: vec![id.to_owned()],
+        ids: std::iter::once(empty)
+            .chain(crafted)
+            .map(str::to_owned)
+            .collect(),
         invert: false,
     };
     Some(PriceFilter {

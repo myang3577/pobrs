@@ -167,7 +167,14 @@ fn first_filters(
         filters.extend(properties::property_filters(game, item, false));
     }
     if kind == PriceItemKind::Gear {
-        filters.extend(mods::room_for_mod(item));
+        filters.extend(mods::room_for_mod(game, item));
+    }
+    if mods::has_veiled(item) {
+        // A buyer pays for the mod to choose, and not for the mods that the item has.
+        for filter in &mut filters {
+            filter.on = false;
+            filter.selected = false;
+        }
     }
     let facts = facts::last_filters(game, kind, item).into_iter();
     filters.extend(facts.map(PriceFilter::fact));

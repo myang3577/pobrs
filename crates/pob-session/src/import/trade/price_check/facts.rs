@@ -241,7 +241,7 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             .chain(
                 item.facts
                     .item_level
-                    .filter(|_| game == Game::Poe1)
+                    .filter(|_| game == Game::Poe1 && item.rarity == GameItemRarity::Other)
                     .map(|level| at_least_level(game, true, level)),
             )
             .collect(),
@@ -266,15 +266,14 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
         PriceItemKind::Gear => {
             filters.extend(base(game, item));
             // A player who reveals the mod wants the best ones.
-            let level_is_on = game == Game::Poe1 && mods::has_veiled(item);
-            filters.extend(item_level(game, item, level_is_on));
+            filters.extend(item_level(game, item, mods::has_veiled(item)));
             filters.extend(influences(item, false));
         }
         PriceItemKind::Unique => filters.extend(agnerod(game, item)),
         PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::Area => {}
     }
     filters.extend(veiled(game, item));
-    filters.extend(memory_strands(item));
+    filters.extend(memory_strands(kind, item));
     filters.extend(unidentified(game, item));
     filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
         (PriceItemKind::Unique, _) => Some(corruption(item)),
@@ -331,17 +330,18 @@ fn agnerod(game: Game, item: &GameItem) -> Option<PriceFilter> {
 
 /// The filter for an item with a mod that its owner can still choose.
 fn veiled(game: Game, item: &GameItem) -> Option<PriceFilter> {
-    let (text, on) = match game {
-        Game::Poe1 => ("Veiled", true),
-        Game::Poe2 => ("Unrevealed mod", item.rarity == GameItemRarity::Unique),
+    let text = match game {
+        Game::Poe1 => "Veiled",
+        Game::Poe2 => "Unrevealed mod",
     };
-    mods::has_veiled(item).then(|| state(text, on, "veiled", "true"))
+    mods::has_veiled(item).then(|| state(text, true, "veiled", "true"))
 }
 
-fn memory_strands(item: &GameItem) -> Option<PriceFilter> {
+/// The memory strands of an item. Only a player who crafts the item can use them.
+fn memory_strands(kind: PriceItemKind, item: &GameItem) -> Option<PriceFilter> {
     let strands: u32 = item.property("Memory Strands")?.parse().ok()?;
     let target = FilterTarget::Property(FilterKey(MISC, "memory_level"));
-    let on = strands >= MANY_STRANDS;
+    let on = kind == PriceItemKind::Base && strands >= MANY_STRANDS;
     Some(PriceFilter::near(
         "Memory strands",
         on,

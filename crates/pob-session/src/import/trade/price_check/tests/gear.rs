@@ -96,9 +96,19 @@ fn a_rare_item_with_five_mods_has_room_for_one_more() -> TestResult {
         filter.on = filter.text == "Room for a prefix";
     }
     assert_eq!(
-        check.query()["stats"][0]["filters"],
-        json!([{ "id": "pseudo.pseudo_number_of_empty_prefix_mods", "value": { "min": 1 } }])
+        check.query()["stats"][1],
+        json!({
+            "type": "count",
+            "value": { "min": 1 },
+            "filters": [
+                { "id": "pseudo.pseudo_number_of_empty_prefix_mods", "value": { "min": 1 } },
+                { "id": "pseudo.pseudo_number_of_crafted_prefix_mods", "value": { "min": 1 } },
+            ],
+        })
     );
+    // The crafted mods of `PoE` 2 do not come from a bench.
+    let full = filter(Game::Poe2, &mods(2, 3, crafted), "Room for")?;
+    assert_eq!(full, None);
     Ok(())
 }
 
@@ -106,14 +116,24 @@ fn a_rare_item_with_five_mods_has_room_for_one_more() -> TestResult {
 fn a_mod_to_choose_is_a_filter_and_not_an_unknown_mod() -> TestResult {
     let head = "Item Class: Rings\nRarity: Rare\nGale Loop\nRuby Ring";
     for (game, text, expected) in [
-        (Game::Poe1, "Veiled Suffix", "[x] Veiled | fact"),
-        (Game::Poe2, "Desecrated Prefix", "[ ] Unrevealed mod | fact"),
+        (Game::Poe1, "Veiled Prefix", "[x] Veiled | fact"),
+        (Game::Poe2, "Desecrated Prefix", "[x] Unrevealed mod | fact"),
     ] {
-        let mods = format!("{{ Prefix Modifier \"Chosen\" }}\n{text}");
+        let mods = format!(
+            "{{ Prefix Modifier \"Chosen\" }}\n{text}\n\
+             {{ Suffix Modifier \"of the Fox\" (Tier: 5) }}\n+31(28-32) to Dexterity"
+        );
         let text = item(head, 80, &mods);
         let name = &expected[4..10];
         assert_eq!(filter(game, &text, name)?.as_deref(), Some(expected));
-        assert_eq!(check_text(game, &text)?.unknown, [] as [String; 0]);
+        let check = check_text(game, &text)?;
+        assert_eq!(check.unknown, [] as [String; 0]);
+        let on = check.filters.iter().filter(|filter| filter.on);
+        let on: Vec<&str> = on.map(|filter| filter.text.as_str()).collect();
+        assert_eq!(
+            on,
+            ["Item level", expected[4..].trim_end_matches(" | fact")]
+        );
     }
     Ok(())
 }
@@ -156,5 +176,35 @@ fn the_item_level_of_agnerod_sets_its_value() -> TestResult {
         )?;
         assert_eq!(found.as_deref(), expected, "{level}");
     }
+    Ok(())
+}
+
+#[test]
+fn memory_strands_matter_only_for_an_item_to_craft() -> TestResult {
+    for (names, expected) in [
+        ("Normal\nRuby Ring", "[x] Memory strands | min 72 | fact"),
+        (
+            "Rare\nGale Loop\nRuby Ring",
+            "[ ] Memory strands | min 72 | fact",
+        ),
+        (
+            "Unique\nKaom's Sign\nCoral Ring",
+            "[ ] Memory strands | min 72 | fact",
+        ),
+    ] {
+        let head = format!("Item Class: Rings\nRarity: {names}\n--------\nMemory Strands: 80");
+        let found = filter(Game::Poe1, &item(&head, 80, "+31 to Dexterity"), "Memory")?;
+        assert_eq!(found.as_deref(), Some(expected));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_normal_item_without_a_category_has_no_item_level() -> TestResult {
+    let head = "Item Class: Misc Map Items\nRarity: Normal\nScreaming Invitation";
+    assert_eq!(
+        filter(Game::Poe1, &item(head, 85, "Open a portal"), "Item level")?,
+        None
+    );
     Ok(())
 }
