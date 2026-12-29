@@ -5,6 +5,7 @@ mod build;
 mod filters;
 mod search;
 mod text;
+mod uniques;
 mod view;
 
 use std::sync::Arc;
@@ -25,6 +26,7 @@ use pob_trade::{Realm, TradeClient};
 use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 
 use self::search::{Found, Search, SearchFailure};
+use self::uniques::UniqueChoice;
 use super::Overlay;
 use super::card::CardContent;
 use crate::assets::asset_path;
@@ -45,6 +47,9 @@ pub(super) struct PricedItem {
     fact_icons: Vec<Option<SharedString>>,
     /// The data of pobrs does not have the item.
     is_new: bool,
+    /// The unique items that an unidentified item can be, when there is more than one. The search
+    /// starts after the user chose one.
+    uniques: Vec<UniqueChoice>,
 }
 
 /// The user closed the price check.
@@ -93,7 +98,7 @@ pub(super) struct PricePopup {
     ninja: Option<Ninja>,
     /// `None` for an item that the exchange does not have.
     exchange: Option<Exchange>,
-    /// `None` for an item that is not identified.
+    /// `None` while the user must choose a unique item.
     listings: Option<Listings>,
     /// Whether the user changed a filter after the last search started.
     changed: bool,
@@ -112,6 +117,36 @@ pub(super) struct PricePopup {
 
 impl EventEmitter<PriceClosed> for PricePopup {}
 
+impl PricedItem {
+    /// The price check of `item`. `None` while the game data loads. The first icon can load the
+    /// list of all art, which takes too long for the UI thread.
+    fn new(
+        sessions: Sessions,
+        ninja: Arc<PoeNinjaPrices>,
+        game: Game,
+        item: GameItem,
+    ) -> Option<Self> {
+        let (item, uniques) = uniques::find(&sessions, game, item);
+        let check = sessions.price_check(game, &item).ok()?;
+        let is_new = sessions.lacks_game_item(game, &item);
+        let filters = check.filters.iter();
+        let fact_icons = filters.map(|filter| {
+            let path = sessions.fact_icon_art(game, filter.icon?)?;
+            Some(asset_path(game, &path).into())
+        });
+        let fact_icons = fact_icons.collect();
+        Some(Self {
+            sessions,
+            ninja,
+            item,
+            check,
+            fact_icons,
+            is_new,
+            uniques,
+        })
+    }
+}
+
 impl Overlay {
     /// Opens the price check of `item` over `game`.
     pub(super) fn check_price(
@@ -127,23 +162,7 @@ impl Overlay {
         let sessions = self.sessions.clone();
         let ninja = Arc::clone(&self.ninja);
         let check = cx.background_spawn(async move {
-            let check = sessions.price_check(game, &item).ok()?;
-            let is_new = sessions.lacks_game_item(game, &item);
-            // The first icon can load the list of all art, which takes too long for the UI thread.
-            let filters = check.filters.iter();
-            let fact_icons = filters.map(|filter| {
-                let path = sessions.fact_icon_art(game, filter.icon?)?;
-                Some(asset_path(game, &path).into())
-            });
-            let fact_icons = fact_icons.collect();
-            Some(Box::new(PricedItem {
-                sessions,
-                ninja,
-                item,
-                check,
-                fact_icons,
-                is_new,
-            }))
+            PricedItem::new(sessions, ninja, game, item).map(Box::new)
         });
         self.work = Some(cx.spawn(async move |overlay, cx| {
             let priced = check.await;
@@ -186,7 +205,7 @@ impl PricePopup {
                 max: has_max.then(|| field(false, cx)),
             });
         }
-        let item_is_searched = !item.check.unidentified;
+        let item_is_searched = item.uniques.is_empty();
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
         let mut popup = Self {

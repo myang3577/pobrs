@@ -39,14 +39,18 @@ impl ItemSearch {
         };
         let category = category(game, item);
         if item.rarity == GameItemRarity::Unique {
-            search.set_unique(game, kind, item);
+            match &item.title {
+                Some(title) => search.set_unique(game, kind, title),
+                // The data does not have a unique item with this base.
+                None => search.fix("type_filters", "rarity", "unique"),
+            }
         } else if matches!(
             kind,
             PriceItemKind::Gear | PriceItemKind::Base | PriceItemKind::Map
         ) {
             // A player cannot make a normal item from another item in `PoE` 2.
-            let rarity = match (game, kind) {
-                (Game::Poe2, PriceItemKind::Base) => "normal",
+            let rarity = match (game, item.rarity) {
+                (Game::Poe2, GameItemRarity::Normal) if kind == PriceItemKind::Base => "normal",
                 _ => "nonunique",
             };
             search.fix("type_filters", "rarity", rarity);
@@ -65,8 +69,7 @@ impl ItemSearch {
         search
     }
 
-    fn set_unique(&mut self, game: Game, kind: PriceItemKind, item: &GameItem) {
-        let title = item.title.as_deref().unwrap_or(&item.base_type);
+    fn set_unique(&mut self, game: Game, kind: PriceItemKind, title: &str) {
         let name = title.strip_prefix("Foulborn ");
         if game == Game::Poe1 {
             self.fix("misc_filters", "foulborn_item", yes_or_no(name.is_some()));

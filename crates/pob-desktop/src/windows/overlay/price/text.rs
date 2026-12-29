@@ -25,7 +25,9 @@ pub(super) fn subtitle(item: &GameItem) -> String {
         }
     };
     if item.facts.has(GameItemState::Unidentified) {
-        return format!("{rarity}, unidentified");
+        // An item with a name has its base here.
+        let text = item.title.as_ref().map_or(rarity, |_| &item.base_type);
+        return format!("{text}, unidentified");
     }
     let text = item.title.as_ref().map_or(rarity, |_| &item.base_type);
     text.to_owned()

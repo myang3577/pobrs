@@ -129,6 +129,17 @@ impl GameItem {
         })
     }
 
+    /// The unidentified unique item as the unique item `name`. Its mods stay hidden.
+    #[must_use]
+    pub fn with_unique_name(self, name: String) -> Self {
+        let rarity = "Rarity: Unique\n";
+        Self {
+            text: self.text.replacen(rarity, &format!("{rarity}{name}\n"), 1),
+            title: Some(name),
+            ..self
+        }
+    }
+
     /// The value of the line `label: value`, such as `3075 (augmented)` for `Armour`.
     #[must_use]
     pub fn property(&self, label: &str) -> Option<&str> {

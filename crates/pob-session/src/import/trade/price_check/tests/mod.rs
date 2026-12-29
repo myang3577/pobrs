@@ -3,6 +3,7 @@
 
 mod directions;
 mod known;
+mod unidentified;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -70,7 +71,6 @@ fn summary(check: &PriceCheck) -> Value {
         "item": format!("{} ({}), {:?}, {:?}", check.name, check.base_type, check.kind, check.rarity),
         "filters": filters,
         "unknown": check.unknown,
-        "unidentified": check.unidentified,
         "query": check.query(),
     })
 }
@@ -157,17 +157,6 @@ fn the_mods_of_a_relic_have_their_own_type() -> TestResult {
             filter.on = filter.text == line;
         }
         assert_eq!(check.query()["stats"][0]["filters"][0]["id"], id, "{game}");
-    }
-    Ok(())
-}
-
-#[test]
-fn an_unidentified_item_has_no_filters() -> TestResult {
-    for game in [Game::Poe1, Game::Poe2] {
-        let hidden = check(game, "unidentified")?;
-        assert!(hidden.unidentified, "{game}");
-        assert_eq!(hidden.filters, [], "{game}");
-        assert!(!check(game, "rare_ring")?.unidentified, "{game}");
     }
     Ok(())
 }

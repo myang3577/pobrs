@@ -18,6 +18,12 @@ const TYPE: &str = "type_filters";
 const NORMAL_QUALITY: u32 = 20;
 /// The categories of the `PoE` 2 weapons that have their own currency for quality.
 const POE2_CASTER_WEAPONS: [&str; 3] = ["weapon.wand", "weapon.staff", "weapon.sceptre"];
+/// The unidentified tier from which an item costs more than its base.
+const HIGH_TIER: u32 = 5;
+/// The unique item with a price that depends on its item level while it is not identified.
+const PRICED_BY_LEVEL: &str = "Watcher's Eye";
+/// The categories with mods that need no high item level.
+const LOW_MOD_LEVELS: [&str; 5] = ["jewel", "flask", "flask.charm", "tincture", "azmeri.charm"];
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
@@ -95,13 +101,40 @@ fn state(text: &str, on: bool, key: &'static str, option: &'static str) -> Price
 
 fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
     let level = item.facts.item_level?.min(highest_mod_level(game));
+    Some(at_least_level(game, on, level))
+}
+
+fn at_least_level(game: Game, on: bool, level: u32) -> PriceFilter {
     let key = FilterKey(type_group(game), "ilvl");
-    Some(PriceFilter::at_least(
-        "Item level",
-        on,
-        f64::from(level),
-        key,
-    ))
+    PriceFilter::at_least("Item level", on, f64::from(level), key)
+}
+
+/// The filters for an item with hidden mods.
+fn unidentified(game: Game, item: &GameItem) -> Vec<PriceFilter> {
+    let mut filters = Vec::new();
+    if !item.facts.has(GameItemState::Unidentified) {
+        return filters;
+    }
+    let is_unique = item.rarity == GameItemRarity::Unique;
+    if item.title.as_deref() == Some(PRICED_BY_LEVEL) {
+        let level = item.facts.item_level;
+        filters.extend(level.map(|level| at_least_level(game, true, level)));
+    }
+    if let Some(tier) = item.facts.unidentified_tier {
+        let key = FilterKey(MISC, "unidentified_tier");
+        let is_high = tier >= HIGH_TIER;
+        filters.push(PriceFilter::at_least(
+            "Unidentified tier",
+            is_high,
+            f64::from(tier),
+            key,
+        ));
+    }
+    if is_unique || item.facts.unidentified_tier.is_none() {
+        // Few players sell an item that is not unique without its mods.
+        filters.push(state("Unidentified", is_unique, "identified", "false"));
+    }
+    filters
 }
 
 fn quality(game: Game, item: &GameItem, on: bool) -> PriceFilter {
@@ -171,7 +204,9 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
         }
         PriceItemKind::Named => level.into_iter().collect(),
         PriceItemKind::Base => {
-            let mut filters: Vec<PriceFilter> = item_level(game, item, true).into_iter().collect();
+            let category = category(game, item);
+            let on = !category.is_some_and(|category| LOW_MOD_LEVELS.contains(&category));
+            let mut filters: Vec<PriceFilter> = item_level(game, item, on).into_iter().collect();
             filters.extend(influences(item, true));
             filters
         }
@@ -190,6 +225,7 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
         }
         PriceItemKind::Unique | PriceItemKind::Base | PriceItemKind::Map => {}
     }
+    filters.extend(unidentified(game, item));
     filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
         (PriceItemKind::Unique, _) => Some(corruption(item)),
         (_, true) => Some(corrupted(false)),

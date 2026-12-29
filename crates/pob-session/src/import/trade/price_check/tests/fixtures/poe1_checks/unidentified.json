@@ -1,8 +1,23 @@
 {
-  "filters": [],
-  "item": "Amethyst Ring (Amethyst Ring), Gear, Rare",
+  "filters": [
+    "[x] Item level | min 84 | fact",
+    "[ ] +20% to Chaos Resistance | min 18",
+    "[ ] Unidentified | fact",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
+  "item": "Amethyst Ring (Amethyst Ring), Base, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "ilvl": {
+            "min": 84
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {
@@ -22,8 +37,8 @@
     ],
     "status": {
       "option": "securable"
-    }
+    },
+    "type": "Amethyst Ring"
   },
-  "unidentified": true,
   "unknown": []
 }

@@ -438,9 +438,8 @@ impl PricePopup {
 impl PricePopup {
     /// The parts below the name of the item.
     fn body(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if self.item.check.unidentified {
-            let text = "Its price depends on the mods.";
-            return vec![message("Identify this item first", text, cx).into_any_element()];
+        if !self.item.uniques.is_empty() {
+            return vec![self.uniques(window, cx).into_any_element()];
         }
         if let Some(exchange) = &self.exchange {
             return vec![self.exchange(exchange, window, cx).into_any_element()];
