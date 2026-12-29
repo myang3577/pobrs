@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.24.0](https://github.com/myang3577/pobrs/compare/v0.23.0...v0.24.0) (2026-12-29)
+
+
+### Features
+
+* **desktop:** add more filters and columns to the price check ([#820](https://github.com/myang3577/pobrs/issues/820)) ([03e1cff](https://github.com/myang3577/pobrs/commit/03e1cfff39fdf60eb56aa75140fcbd09491c5222))
+* **desktop:** check contracts, logbooks, chronicles, and Valdo maps ([#819](https://github.com/myang3577/pobrs/issues/819)) ([1ca10a1](https://github.com/myang3577/pobrs/commit/1ca10a18b192aaf32343c5f551d2b5f1f22b7983))
+* **desktop:** check the price of beasts and group listings by seller ([#821](https://github.com/myang3577/pobrs/issues/821)) ([f68bb1d](https://github.com/myang3577/pobrs/commit/f68bb1d4fb0d612a5aea14e45f9ada0c9175b8d8))
+* **desktop:** check the price of unidentified items ([#818](https://github.com/myang3577/pobrs/issues/818)) ([6332829](https://github.com/myang3577/pobrs/commit/6332829244b31917d13f147a22f566cfa29914b9))
+
+
+### Bug Fixes
+
+* **desktop:** show the overlay notice at its final size ([#817](https://github.com/myang3577/pobrs/issues/817)) ([22ffd21](https://github.com/myang3577/pobrs/commit/22ffd21055c7f98c5c639c74477ef4359ddab904))
+
 ## [0.23.0](https://github.com/myang3577/pobrs/compare/v0.22.0...v0.23.0) (2026-12-28)
 
 
