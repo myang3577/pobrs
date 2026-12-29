@@ -1,5 +1,7 @@
 //! One filter of a price check, and the first value of its minimum or maximum.
 
+use std::borrow::Cow;
+
 use serde_json::Value;
 
 use super::icon::FactIcon;
@@ -51,7 +53,7 @@ pub(super) enum FilterTarget {
     /// The range of a property of the item.
     Property(FilterKey),
     /// The option of a property of the item, such as `true`.
-    Choice(FilterKey, &'static str),
+    Choice(FilterKey, Cow<'static, str>),
 }
 
 /// The group and the key of a filter of the trade site.
@@ -97,6 +99,15 @@ impl PriceFilter {
             bound: PriceBound::Min,
             min: Some(value),
             ..Self::fixed(text, on, FilterTarget::Property(key))
+        }
+    }
+
+    /// The filter with the highest value `max`.
+    pub(super) fn at_most(self, max: f64) -> Self {
+        Self {
+            bound: PriceBound::Both,
+            max: Some(max),
+            ..self
         }
     }
 

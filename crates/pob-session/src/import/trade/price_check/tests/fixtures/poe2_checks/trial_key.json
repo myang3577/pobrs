@@ -1,0 +1,26 @@
+{
+  "filters": ["[x] Area level | min 80 | fact"],
+  "item": "Djinn Barya (Djinn Barya), Area, Other",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "area_level": {
+            "min": 80
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Djinn Barya"
+  },
+  "unknown": []
+}

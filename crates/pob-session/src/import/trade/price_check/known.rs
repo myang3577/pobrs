@@ -11,7 +11,10 @@ use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 
 /// Whether the game data has each base of the trade category `category`.
 fn has_all_bases(category: &str) -> bool {
-    !matches!(category, "azmeri.charm" | "map.waystone")
+    !matches!(
+        category,
+        "azmeri.charm" | "map.waystone" | "heistmission.contract"
+    )
 }
 
 /// Whether `data` has the base `name`. It has more than one base for a name such as

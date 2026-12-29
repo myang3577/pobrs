@@ -1,0 +1,27 @@
+Item Class: Contracts
+Rarity: Rare
+Golem Oath
+Contract: Mansion
+--------
+Client: Marcine Clavus
+Heist Target: Enigmatic Assembly A4 (Moderate Value)
+Area Level: 83
+Requires Lockpicking (Level 5)
+Item Rarity: +70% (augmented)
+Alert Level Reduction: +23% (augmented)
+Time Before Lockdown: +23% (augmented)
+Maximum Alive Reinforcements: +23% (augmented)
+--------
+Item Level: 83
+--------
+Players are Cursed with Vulnerability
+Monsters Poison on Hit
+Guards deal 29% increased Damage
+Reinforcements have 17% increased Attack Speed
+Reinforcements have 16% increased Cast Speed
+Reinforcements have 13% increased Movement Speed
+--------
+"I currently possess four-hundred and forty-four pieces of this ancient
+and puzzling device. A few seem to be missing. This part is crucial."
+--------
+Give this Contract to Adiyah in the Rogue Harbour to embark on the Heist.

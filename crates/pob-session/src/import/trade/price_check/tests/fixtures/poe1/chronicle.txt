@@ -1,0 +1,25 @@
+Item Class: Misc Map Items
+Rarity: Currency
+Chronicle of Atzoatl
+--------
+Area Level: 83
+--------
+Open Rooms:
+Breach Containment Chamber (Tier 2)
+Treasury (Tier 2)
+Passageways
+Hall of Champions (Tier 3)
+Obstructed Rooms:
+Cloister
+Hall of Offerings (Tier 2)
+Sanctum of Unity (Tier 2)
+Crucible of Flame (Tier 3)
+Gemcutter's Workshop (Tier 1)
+Halls
+Chasm
+Apex of Atzoatl
+--------
+"Grand plans were laid for a place called Atzoatl, though fierce bickering between its Architects is said to have stifled its development." - Icius Perandus, Antiquities Collection, Research Report
+--------
+Right click this item to view the Temple of Atzoatl.
+Can be used in a personal Map Device to open portals to the Temple of Atzoatl in the present day.

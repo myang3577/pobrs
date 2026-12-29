@@ -1,0 +1,59 @@
+{
+  "filters": [
+    "[x] Area level | min 78 | fact",
+    "[x] Wings revealed | min 1 | fact",
+    "[x] Total wings | min 2 | fact",
+    "[x] Heist Targets are always Enchanted Armaments",
+    "[ ] Monsters gain a Power Charge on Hit | min 90",
+    "[ ] Players have 16% less Mana Recovery Rate per 25% Alert Level | max 18",
+    "[ ] Reinforcements have 15% increased Attack Speed | min 13",
+    "[ ] Reinforcements have 18% increased Cast Speed | min 16",
+    "[ ] Reinforcements have 15% increased Movement Speed | min 13",
+    "[ ] Monsters' Attacks have 60% chance to Impale on Hit | min 54",
+    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+  ],
+  "item": "Onslaught Deed (Blueprint: Bunker), Area, Rare",
+  "query": {
+    "filters": {
+      "heist_filters": {
+        "filters": {
+          "heist_max_wings": {
+            "min": 2
+          },
+          "heist_wings": {
+            "min": 1
+          }
+        }
+      },
+      "map_filters": {
+        "filters": {
+          "area_level": {
+            "min": 78
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "enchant.stat_3709545805"
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Blueprint: Bunker"
+  },
+  "unknown": []
+}

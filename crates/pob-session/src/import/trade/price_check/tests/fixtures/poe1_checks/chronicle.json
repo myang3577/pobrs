@@ -1,0 +1,26 @@
+{
+  "filters": ["[x] Area level | min 80 | fact", "[ ] Hall of Champions (Tier 3)"],
+  "item": "Chronicle of Atzoatl (Chronicle of Atzoatl), Area, Other",
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "area_level": {
+            "min": 80
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Chronicle of Atzoatl"
+  },
+  "unknown": []
+}

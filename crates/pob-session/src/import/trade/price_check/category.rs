@@ -58,6 +58,7 @@ fn poe1_category(class: &str) -> Option<&'static str> {
     Some(match class {
         "Abyss Jewels" => "jewel.abyss",
         "Charms" => "azmeri.charm",
+        "Contracts" => "heistmission.contract",
         "Hybrid Flasks" | "Utility Flasks" => "flask",
         "Rune Daggers" => "weapon.runedagger",
         "Thrusting One Hand Swords" => "weapon.onesword",

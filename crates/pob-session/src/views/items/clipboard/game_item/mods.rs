@@ -135,7 +135,8 @@ fn read_section(section: &[&str], can_be_unmarked: bool) -> Vec<GameItemMod> {
     mods
 }
 
-/// The lines of a section without the note, the states, and the help texts in parentheses.
+/// The lines of a section without the note, the level of a map, the states, and the help texts in
+/// parentheses.
 fn lines_of_mods<'a>(section: &'a [&str]) -> impl Iterator<Item = &'a str> {
     let mut help_goes_on = false;
     section.iter().map(|line| line.trim()).filter(move |line| {
@@ -143,6 +144,7 @@ fn lines_of_mods<'a>(section: &'a [&str]) -> impl Iterator<Item = &'a str> {
         help_goes_on = is_help && !line.contains(')');
         let is_mod = !line.is_empty()
             && !line.starts_with("Note: ")
+            && !line.starts_with("Monster Level: ")
             && GameItemState::of_line(line).is_none();
         is_mod && !is_help
     })

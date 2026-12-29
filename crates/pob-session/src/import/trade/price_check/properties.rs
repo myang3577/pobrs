@@ -201,7 +201,15 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
             FilterKey(group, key),
         ))
     });
-    tier.into_iter().chain(properties).collect()
+    // The reward of a Valdo map is a unique item with a foil look.
+    let reward = item.property("Reward");
+    let reward = reward.and_then(|reward| reward.strip_prefix("Foil "));
+    let reward = reward.map(|reward| {
+        let key = FilterKey(group, "map_completion_reward");
+        let target = FilterTarget::Choice(key, reward.to_owned().into());
+        PriceFilter::fixed(format!("Reward: {reward}"), true, target).fact()
+    });
+    tier.into_iter().chain(reward).chain(properties).collect()
 }
 
 fn near(text: &str, on: bool, value: f64, key: FilterKey) -> PriceFilter {

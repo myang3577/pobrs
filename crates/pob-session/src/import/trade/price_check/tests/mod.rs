@@ -1,6 +1,7 @@
 //! The price checks of whole items of both games, with the shipped data. Each item text in
 //! `fixtures/<game>` has its price check in `fixtures/<game>_checks`.
 
+mod area;
 mod directions;
 mod known;
 mod unidentified;

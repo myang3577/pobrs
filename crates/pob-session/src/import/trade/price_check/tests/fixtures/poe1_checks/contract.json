@@ -1,0 +1,51 @@
+{
+  "filters": [
+    "[x] Area level | min 83 | fact",
+    "[x] Lockpicking | min 5 | fact",
+    "[ ] Players are Cursed with Vulnerability",
+    "[ ] Monsters Poison on Hit",
+    "[ ] Guards deal 29% increased Damage | min 26",
+    "[ ] Reinforcements have 17% increased Attack Speed | min 15",
+    "[ ] Reinforcements have 16% increased Cast Speed | min 14",
+    "[ ] Reinforcements have 13% increased Movement Speed | min 11"
+  ],
+  "item": "Golem Oath (Contract: Mansion), Area, Rare",
+  "query": {
+    "filters": {
+      "heist_filters": {
+        "filters": {
+          "heist_lockpicking": {
+            "min": 5
+          }
+        }
+      },
+      "map_filters": {
+        "filters": {
+          "area_level": {
+            "min": 83
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "heistmission.contract"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}
