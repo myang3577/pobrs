@@ -12,6 +12,10 @@ use crate::views::items::clipboard::game_item::GameItem;
 const HEIST: &str = "heist_filters";
 const LOGBOOK: &str = "Expedition Logbook";
 const CHRONICLE: &str = "Chronicle of Atzoatl";
+const TOME: &str = "Forbidden Tome";
+
+/// The area level of the best tomes. A buyer of a tome with a lower level does not want these.
+const HIGHEST_TOME: u32 = 83;
 
 /// The levels from which a logbook or a chronicle gets better.
 const LOGBOOK_LEVELS: [u32; 6] = [1, 68, 73, 78, 81, 83];
@@ -39,6 +43,13 @@ const VALUABLE_ROOMS: [&str; 7] = [
     "Doryani's Institute (Tier 3)",
     "Locus of Corruption (Tier 3)",
     "Wealth of the Vaal (Tier 3)",
+];
+
+/// The rooms with the explosives that open an obstructed room.
+const EXPLOSIVES_ROOMS: [&str; 3] = [
+    "Explosives Room (Tier 1)",
+    "Demolition Lab (Tier 2)",
+    "Shrine of Unmaking (Tier 3)",
 ];
 
 /// Whether `item` opens an area. The exchange in the game has the logbooks of `PoE` 2.
@@ -72,9 +83,13 @@ fn area_level(game: Game, item: &GameItem) -> Option<PriceFilter> {
         Game::Poe1 => "map_filters",
         Game::Poe2 => "misc_filters",
     };
-    let level = f64::from(*step.unwrap_or(&level));
+    let lowest = f64::from(*step.unwrap_or(&level));
     let key = FilterKey(group, "area_level");
-    Some(PriceFilter::at_least("Area level", true, level, key).fact())
+    let filter = PriceFilter::at_least("Area level", true, lowest, key).fact();
+    if item.base_type == TOME && level < HIGHEST_TOME {
+        return Some(filter.at_most(lowest));
+    }
+    Some(filter)
 }
 
 fn heist(text: &str, value: u32, key: &'static str) -> PriceFilter {
@@ -147,22 +162,36 @@ fn logbook(item: &GameItem, index: &StatIndex) -> Vec<PriceFilter> {
     filters
 }
 
-/// The open rooms of a chronicle that are complete. A player cannot get to an obstructed room.
+/// The complete rooms of a chronicle that a player can get to: the open rooms, and with
+/// explosives also the obstructed ones.
 fn rooms(item: &GameItem, index: &StatIndex) -> Vec<PriceFilter> {
-    let lines = item.text.lines().skip_while(|line| *line != "Open Rooms:");
-    let rooms = lines
-        .skip(1)
-        .take_while(|line| *line != "Obstructed Rooms:" && !line.starts_with('-'));
-    let filters = rooms.filter_map(|room| {
-        let is_valuable = VALUABLE_ROOMS.contains(&room);
-        if !is_valuable && !room.ends_with("(Tier 3)") {
-            return None;
-        }
-        let id = index.pseudo(&format!("Has Room: {room}"))?.to_owned();
-        // The trade site also has the obstructed rooms, as option 2.
-        let value = json!({ "option": 1 });
-        let target = FilterTarget::StatValue { id, value };
-        Some(PriceFilter::fixed(room, is_valuable, target))
-    });
+    let below = |title: &'static str| {
+        let lines = item.text.lines().skip_while(move |line| *line != title);
+        let is_room = |line: &&str| !line.ends_with(" Rooms:") && !line.starts_with('-');
+        lines.skip(1).take_while(is_room)
+    };
+    let has_explosives = below("Open Rooms:").any(|room| EXPLOSIVES_ROOMS.contains(&room));
+    let open = below("Open Rooms:").map(|room| (room, true));
+    let obstructed = below("Obstructed Rooms:").map(|room| (room, false));
+    let filters = open
+        .chain(obstructed.filter(|_| has_explosives))
+        .filter_map(|(room, is_open)| {
+            let is_valuable = VALUABLE_ROOMS.contains(&room);
+            if !is_valuable && !room.ends_with("(Tier 3)") {
+                return None;
+            }
+            let id = index.pseudo(&format!("Has Room: {room}"))?.to_owned();
+            let target = if is_open {
+                // The trade site also has the obstructed rooms, as option 2.
+                let value = json!({ "option": 1 });
+                FilterTarget::StatValue { id, value }
+            } else {
+                FilterTarget::Stats {
+                    ids: vec![id],
+                    invert: false,
+                }
+            };
+            Some(PriceFilter::fixed(room, is_valuable, target))
+        });
     filters.collect()
 }

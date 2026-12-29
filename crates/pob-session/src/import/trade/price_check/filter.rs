@@ -102,6 +102,15 @@ impl PriceFilter {
         }
     }
 
+    /// The filter with the highest value `max`.
+    pub(super) fn at_most(self, max: f64) -> Self {
+        Self {
+            bound: PriceBound::Both,
+            max: Some(max),
+            ..self
+        }
+    }
+
     /// A filter for exactly `value`.
     pub(super) fn exactly(
         text: impl Into<String>,
