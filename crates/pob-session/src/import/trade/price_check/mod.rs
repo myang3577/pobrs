@@ -166,6 +166,9 @@ fn first_filters(
     if kind == PriceItemKind::Unique {
         filters.extend(properties::property_filters(game, item, false));
     }
+    if kind == PriceItemKind::Gear {
+        filters.extend(mods::room_for_mod(item));
+    }
     let facts = facts::last_filters(game, kind, item).into_iter();
     filters.extend(facts.map(PriceFilter::fact));
     (filters, mods.unknown)

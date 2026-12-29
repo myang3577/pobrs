@@ -97,3 +97,29 @@ fn reads_weighted_sums_from_current_and_legacy_pseudo_mods() {
     assert_eq!(weight_of(json!(["Sum: 42"])), Some(42.0));
     assert_eq!(weight_of(json!([])), Some(0.0));
 }
+
+#[test]
+fn reads_the_numbers_of_an_item() {
+    let gem = json!({
+        "frameType": 4,
+        "ilvl": 0,
+        "properties": [
+            { "name": "Aura, Spell", "values": [] },
+            { "name": "Level", "values": [["21 (Max)", 0]] },
+            { "name": "[Quality]", "values": [["+23%", 1]] },
+        ],
+    });
+    let expected = ListingNumbers {
+        gem_level: Some(21),
+        quality: Some(23),
+        ..ListingNumbers::default()
+    };
+    assert_eq!(numbers(&gem), expected);
+    let stack = json!({ "frameType": 5, "ilvl": 83, "stackSize": 12 });
+    let expected = ListingNumbers {
+        item_level: Some(83),
+        stack_size: Some(12),
+        ..ListingNumbers::default()
+    };
+    assert_eq!(numbers(&stack), expected);
+}

@@ -3,6 +3,7 @@
 
 mod area;
 mod directions;
+mod gear;
 mod known;
 mod unidentified;
 
@@ -127,6 +128,7 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
             "[ ] Total elemental resistance | min -22",
             "[x] +100 to Accuracy Rating + +20 to Accuracy Rating | min 108",
             "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 11",
+            "[ ] Base: Ruby Ring | fact",
             "[ ] Item level | min 80 | fact",
             "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
         ])

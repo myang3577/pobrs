@@ -2,10 +2,10 @@
 
 use pob_core::Game;
 
-use super::PriceItemKind;
-use super::category::category;
+use super::category::{category, is_searched_by_base};
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
 use super::icon::{FactIcon, VAAL_ORB};
+use super::{PriceItemKind, mods};
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The group of the filters that `PoE` 1 has for the item level and the quality.
@@ -23,7 +23,27 @@ const HIGH_TIER: u32 = 5;
 /// The unique item with a price that depends on its item level while it is not identified.
 const PRICED_BY_LEVEL: &str = "Watcher's Eye";
 /// The categories with mods that need no high item level.
-const LOW_MOD_LEVELS: [&str; 5] = ["jewel", "flask", "flask.charm", "tincture", "azmeri.charm"];
+const LOW_MOD_LEVELS: [&str; 6] = [
+    "jewel",
+    "flask",
+    "flask.charm",
+    "tincture",
+    "azmeri.charm",
+    "sanctum.relic",
+];
+/// The item levels from which a cluster jewel can have more passives, and the highest level with
+/// the passives of the levels below them.
+const CLUSTER_LEVELS: [(u32, Option<u32>); 5] = [
+    (84, None),
+    (75, None),
+    (68, Some(74)),
+    (50, Some(67)),
+    (1, Some(49)),
+];
+/// The item levels from which the unique item Agnerod makes a better one.
+const AGNEROD_LEVELS: [u32; 4] = [82, 80, 78, 75];
+/// The number of memory strands from which an item costs more.
+const MANY_STRANDS: u32 = 60;
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
@@ -104,7 +124,16 @@ fn state(text: &str, on: bool, key: &'static str, option: &'static str) -> Price
 }
 
 fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
-    let level = item.facts.item_level?.min(highest_mod_level(game));
+    let level = item.facts.item_level?;
+    if category(game, item) == Some("jewel.cluster") {
+        let (min, max) = CLUSTER_LEVELS.iter().find(|(min, _)| *min <= level)?;
+        let filter = at_least_level(game, on, *min);
+        return Some(match max {
+            Some(max) => filter.at_most(f64::from(*max)),
+            None => filter,
+        });
+    }
+    let level = level.min(highest_mod_level(game));
     Some(at_least_level(game, on, level))
 }
 
@@ -206,7 +235,16 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             }
             filters
         }
-        PriceItemKind::Named => level.into_iter().collect(),
+        // The level of an item such as a wombgift is the level of the items that it makes.
+        PriceItemKind::Named => level
+            .into_iter()
+            .chain(
+                item.facts
+                    .item_level
+                    .filter(|_| game == Game::Poe1)
+                    .map(|level| at_least_level(game, true, level)),
+            )
+            .collect(),
         PriceItemKind::Base => {
             let category = category(game, item);
             let on = !category.is_some_and(|category| LOW_MOD_LEVELS.contains(&category));
@@ -226,11 +264,17 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
     match kind {
         PriceItemKind::Gem | PriceItemKind::Named => return filters,
         PriceItemKind::Gear => {
-            filters.extend(item_level(game, item, false));
+            filters.extend(base(game, item));
+            // A player who reveals the mod wants the best ones.
+            let level_is_on = game == Game::Poe1 && mods::has_veiled(item);
+            filters.extend(item_level(game, item, level_is_on));
             filters.extend(influences(item, false));
         }
-        PriceItemKind::Unique | PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::Area => {}
+        PriceItemKind::Unique => filters.extend(agnerod(game, item)),
+        PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::Area => {}
     }
+    filters.extend(veiled(game, item));
+    filters.extend(memory_strands(item));
     filters.extend(unidentified(game, item));
     filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
         (PriceItemKind::Unique, _) => Some(corruption(item)),
@@ -261,6 +305,50 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             }),
     );
     filters
+}
+
+/// The base of an item that the search finds by its category. A player who wants to craft needs the
+/// same base.
+fn base(game: Game, item: &GameItem) -> Option<PriceFilter> {
+    category(game, item).filter(|category| !is_searched_by_base(category))?;
+    let target = FilterTarget::BaseType(item.base_type.clone());
+    Some(PriceFilter::fixed(
+        format!("Base: {}", item.base_type),
+        false,
+        target,
+    ))
+}
+
+/// The item level of one of the Agnerod staves: it sets the tier of the Vinktar Square.
+fn agnerod(game: Game, item: &GameItem) -> Option<PriceFilter> {
+    let title = item.title.as_deref()?;
+    let level = item.facts.item_level?;
+    let step = AGNEROD_LEVELS.iter().find(|step| **step <= level)?;
+    title
+        .starts_with("Agnerod")
+        .then(|| at_least_level(game, true, *step))
+}
+
+/// The filter for an item with a mod that its owner can still choose.
+fn veiled(game: Game, item: &GameItem) -> Option<PriceFilter> {
+    let (text, on) = match game {
+        Game::Poe1 => ("Veiled", true),
+        Game::Poe2 => ("Unrevealed mod", item.rarity == GameItemRarity::Unique),
+    };
+    mods::has_veiled(item).then(|| state(text, on, "veiled", "true"))
+}
+
+fn memory_strands(item: &GameItem) -> Option<PriceFilter> {
+    let strands: u32 = item.property("Memory Strands")?.parse().ok()?;
+    let target = FilterTarget::Property(FilterKey(MISC, "memory_level"));
+    let on = strands >= MANY_STRANDS;
+    Some(PriceFilter::near(
+        "Memory strands",
+        on,
+        f64::from(strands),
+        false,
+        target,
+    ))
 }
 
 fn influences(item: &GameItem, on: bool) -> impl Iterator<Item = PriceFilter> {

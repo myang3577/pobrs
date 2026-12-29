@@ -54,6 +54,8 @@ pub(super) enum FilterTarget {
     Property(FilterKey),
     /// The option of a property of the item, such as `true`.
     Choice(FilterKey, Cow<'static, str>),
+    /// The base type of the item.
+    BaseType(String),
 }
 
 /// The group and the key of a filter of the trade site.
@@ -99,6 +101,15 @@ impl PriceFilter {
             bound: PriceBound::Min,
             min: Some(value),
             ..Self::fixed(text, on, FilterTarget::Property(key))
+        }
+    }
+
+    /// The filter with the highest value `max`.
+    pub(super) fn at_most(self, max: f64) -> Self {
+        Self {
+            bound: PriceBound::Both,
+            max: Some(max),
+            ..self
         }
     }
 

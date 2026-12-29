@@ -124,3 +124,17 @@ fn an_item_that_the_data_does_not_have_gets_a_message_and_a_search(cx: &mut Test
     let (_overlay, _site, mut popup) = check_price_of(BELT, "price_known_item", Vec::new(), cx);
     assert!(popup.debug_bounds("price-new-item").is_none());
 }
+
+#[gpui::test]
+fn a_listing_shows_the_item_level_between_the_price_and_the_age(cx: &mut TestAppContext) {
+    let (_overlay, _, mut popup) = check_price("listing_columns", Vec::new(), cx);
+    let mut bounds = |id: &'static str| {
+        let bounds = popup.debug_bounds(id);
+        bounds.unwrap_or_else(|| unreachable!("{id}"))
+    };
+    let row = bounds("price-listing-0");
+    let first = bounds("price-listing-0-Item level");
+    let second = bounds("price-listing-1-Item level");
+    assert!(row.left() < first.left() && first.right() < row.right());
+    assert_eq!(first.right(), second.right(), "one column");
+}

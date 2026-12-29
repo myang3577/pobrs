@@ -81,11 +81,13 @@ pub fn sort_listings(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ListingNumbers;
 
     fn listing(amount: Option<f64>) -> TradeListing {
         TradeListing {
             id: String::new(),
             item_text: String::new(),
+            numbers: ListingNumbers::default(),
             price: amount.map(|amount| TradePrice {
                 amount,
                 currency: "divine".to_owned(),

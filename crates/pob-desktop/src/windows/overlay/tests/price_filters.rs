@@ -95,22 +95,22 @@ fn the_first_arrow_key_in_an_empty_field_copies_the_other_value(cx: &mut TestApp
 fn a_fact_without_a_value_is_off(cx: &mut TestAppContext) {
     let (_overlay, _site, mut popup) = check_price("price_empty_fact", Vec::new(), cx);
     popup.update(|window, _| window.activate_window());
-    let is_on = |popup: &mut VisualTestContext| popup.debug_bounds("price-fact-on-2").is_some();
-    click("price-min-2", &mut popup);
+    let is_on = |popup: &mut VisualTestContext| popup.debug_bounds("price-fact-on-3").is_some();
+    click("price-min-3", &mut popup);
     popup.simulate_input("8");
     assert!(is_on(&mut popup), "a new item level");
     popup.simulate_keystrokes("cmd-a ctrl-a backspace");
-    click("price-filter-2", &mut popup);
+    click("price-filter-3", &mut popup);
     assert!(!is_on(&mut popup), "a click after the value is gone");
-    click("price-min-2", &mut popup);
+    click("price-min-3", &mut popup);
     popup.simulate_input("8");
     popup.simulate_keystrokes("backspace");
     assert!(!is_on(&mut popup), "a digit that is gone again");
     popup.simulate_input("80");
     click("price-min-0", &mut popup);
-    click("price-filter-2", &mut popup);
+    click("price-filter-3", &mut popup);
     assert!(!is_on(&mut popup), "off by the user");
-    click("price-min-2", &mut popup);
+    click("price-min-3", &mut popup);
     popup.simulate_keystrokes("cmd-a ctrl-a backspace");
     assert!(!is_on(&mut popup), "a value that the user deletes");
 }
@@ -169,10 +169,10 @@ fn a_click_on_a_fact_turns_its_filter_off(cx: &mut TestAppContext) {
 fn a_fact_has_the_icon_of_its_orb(cx: &mut TestAppContext) {
     let (_overlay, _site, mut popup) = check_price("price_icon", Vec::new(), cx);
     assert!(
-        popup.debug_bounds("price-fact-icon-3").is_some(),
+        popup.debug_bounds("price-fact-icon-4").is_some(),
         "Vaal Orb"
     );
-    let level = popup.debug_bounds("price-fact-icon-2");
+    let level = popup.debug_bounds("price-fact-icon-3");
     assert!(level.is_none(), "an item level has no icon");
 }
 

@@ -20,6 +20,20 @@ pub struct TradePrice {
     pub kind: String,
 }
 
+/// The numbers of an item that are not in its mods. `None` for a number that the item does not
+/// have.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ListingNumbers {
+    /// The item level.
+    pub item_level: Option<u64>,
+    /// The level of a gem.
+    pub gem_level: Option<u64>,
+    /// The quality in percent.
+    pub quality: Option<u64>,
+    /// The number of items in the stack.
+    pub stack_size: Option<u64>,
+}
+
 /// One item that a player sells.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TradeListing {
@@ -27,6 +41,8 @@ pub struct TradeListing {
     pub id: String,
     /// The item as item text.
     pub item_text: String,
+    /// The levels, the quality, and the size of the stack of the item.
+    pub numbers: ListingNumbers,
     /// The asking price, if the seller set one.
     pub price: Option<TradePrice>,
     /// The time when the item was listed, such as `2026-12-08T22:31:05Z`.
@@ -51,6 +67,9 @@ impl TradeListing {
         self.whisper.as_deref().filter(|_| !buyout)
     }
 }
+
+/// The `frameType` of a gem. The trade site gives no rarity for it.
+const GEM_FRAME: u64 = 4;
 
 /// Trade API keys of the `PoE` 1 influences, in the order of `itemLib.influenceInfo.all`, with the
 /// line of the item text.
@@ -267,6 +286,32 @@ fn poe2_item_text(item: &Value) -> String {
     lines.join("\n")
 }
 
+/// The numbers of an item that a search can show next to its price.
+fn numbers(item: &Value) -> ListingNumbers {
+    let property = |wanted: &str| {
+        let mut properties = list(item, "properties").iter();
+        let property = properties.find(|property| {
+            escape_ggg_string(text(property, "name").unwrap_or_default()) == wanted
+        })?;
+        // A value such as `+20%` or `21 (Max)`.
+        let value = first_value(property)?;
+        let number = value.trim_start_matches('+');
+        let end = number.find(|c: char| !c.is_ascii_digit());
+        number[..end.unwrap_or(number.len())].parse().ok()
+    };
+    let is_gem = item.get("frameType").and_then(Value::as_u64) == Some(GEM_FRAME);
+    ListingNumbers {
+        // The trade site has 0 for an item without a level.
+        item_level: item
+            .get("ilvl")
+            .and_then(Value::as_u64)
+            .filter(|level| *level > 0),
+        gem_level: property("Level").filter(|_| is_gem),
+        quality: property("Quality"),
+        stack_size: item.get("stackSize").and_then(Value::as_u64),
+    }
+}
+
 /// The listing of one entry of the `result` list of a fetch answer. Entries of listings that the
 /// site no longer has are `null`.
 pub(super) fn parse_listing(game: Game, entry: &Value) -> Option<TradeListing> {
@@ -288,6 +333,7 @@ pub(super) fn parse_listing(game: Game, entry: &Value) -> Option<TradeListing> {
     Some(TradeListing {
         id: text(entry, "id")?.to_owned(),
         item_text,
+        numbers: numbers(item),
         price,
         listed_at: listing
             .and_then(|listing| text(listing, "indexed"))

@@ -1,0 +1,25 @@
+Item Class: Rings
+Rarity: Rare
+Golem Grip
+Unset Ring
+--------
+Requirements:
+Level: 29
+--------
+Sockets: B 
+--------
+Item Level: 74
+--------
+{ Implicit Modifier }
+Has 1 Socket
+--------
+{ Suffix Modifier "of the Fox" (Tier: 5) — Attribute }
++27(23-27) to Dexterity
+{ Prefix Modifier "Annealed" (Tier: 4) — Damage, Physical, Attack }
+Adds 6(5-7) to 12(11-12) Physical Damage to Attacks
+{ Prefix Modifier "Agile" (Tier: 4) — Defences, Evasion }
++60(36-60) to Evasion Rating
+{ Suffix Modifier "of the Squall" (Tier: 5) — Elemental, Lightning, Resistance }
++29(24-29)% to Lightning Resistance
+{ Prefix Modifier "Chosen" }
+Veiled Prefix

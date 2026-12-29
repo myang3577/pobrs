@@ -5,6 +5,7 @@
     "[x] Total chaos resistance | min 17",
     "[ ] Total mana | min 65",
     "[ ] Adds 3 to 5 Physical Damage to Attacks | min 4",
+    "[ ] Base: Amethyst Ring | fact",
     "[ ] Item level | min 85 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],

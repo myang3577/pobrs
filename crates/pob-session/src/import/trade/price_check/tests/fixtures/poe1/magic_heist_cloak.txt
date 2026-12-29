@@ -1,0 +1,18 @@
+Item Class: Heist Cloaks
+Rarity: Magic
+Practiced Torn Cloak
+--------
+Any Heist member can equip this item.
+--------
+Requirements:
+Level 2 in Any Job
+--------
+Item Level: 73
+--------
+{ Implicit Modifier }
+2% reduced raising of Alert Level
+--------
+{ Prefix Modifier "Practiced" (Tier: 1) }
+10(8-10)% increased Job speed
+--------
+Can only be equipped to Heist members.

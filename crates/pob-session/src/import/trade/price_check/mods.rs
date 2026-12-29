@@ -8,11 +8,74 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::super::matching::{StatIndex, StatMatch, pattern, stat_types};
 use super::filter::{FilterTarget, PriceFilter};
 use super::lower_is_better::lower_is_better;
-use crate::views::items::clipboard::game_item::{GameItem, GameItemModKind, GameItemModLine};
+use crate::views::items::clipboard::game_item::{
+    GameItem, GameItemModKind, GameItemModLine, GameItemRarity, GameItemState,
+};
 
 /// The number of passives that a cluster jewel adds. The buyer chooses this number: neither a
 /// higher one nor a lower one is better.
 const CLUSTER_SIZE: &str = "adds # passive skills";
+
+/// The lines of a mod that the owner of the item can still choose: `PoE` 1 has the first two, and
+/// `PoE` 2 has the others.
+const VEILED: [&str; 4] = [
+    "Veiled Prefix",
+    "Veiled Suffix",
+    "Desecrated Prefix",
+    "Desecrated Suffix",
+];
+
+/// The number of explicit mods of a rare item with room for one more.
+const ROOM_FOR_ONE: usize = 5;
+
+/// The pseudo stats for the room for a prefix or a suffix.
+const EMPTY_PREFIX: &str = "pseudo.pseudo_number_of_empty_prefix_mods";
+const EMPTY_SUFFIX: &str = "pseudo.pseudo_number_of_empty_suffix_mods";
+
+/// Whether the owner of `item` can still choose one of its mods.
+pub(super) fn has_veiled(item: &GameItem) -> bool {
+    let mut lines = item.mods.iter().flat_map(|found| &found.lines);
+    lines.any(|line| VEILED.contains(&line.text.as_str()))
+}
+
+/// The filter for a rare item with room for one more mod. A mod of the crafting bench leaves the
+/// room, because a player can remove it. Only the advanced format tells the prefixes.
+pub(super) fn room_for_mod(item: &GameItem) -> Option<PriceFilter> {
+    let cannot_change = [
+        GameItemState::Corrupted,
+        GameItemState::Mirrored,
+        GameItemState::Unmodifiable,
+    ];
+    if item.rarity != GameItemRarity::Rare
+        || cannot_change.iter().any(|state| item.facts.has(*state))
+    {
+        return None;
+    }
+    let count = |kind: &str| {
+        let headers = item.text.lines().filter_map(|line| {
+            let title = line.strip_prefix("{ ")?.split('"').next()?;
+            (title.contains(kind) && !title.contains("Crafted")).then_some(())
+        });
+        headers.count()
+    };
+    let (prefixes, suffixes) = (count("Prefix Modifier"), count("Suffix Modifier"));
+    if prefixes + suffixes != ROOM_FOR_ONE {
+        return None;
+    }
+    let (text, id) = if prefixes < suffixes {
+        ("Room for a prefix", EMPTY_PREFIX)
+    } else {
+        ("Room for a suffix", EMPTY_SUFFIX)
+    };
+    let target = FilterTarget::Stats {
+        ids: vec![id.to_owned()],
+        invert: false,
+    };
+    Some(PriceFilter {
+        min: Some(1.0),
+        ..PriceFilter::fixed(text, false, target)
+    })
+}
 
 /// A mod of the item with its trade stat, or the sum of its mods of one stat.
 #[derive(Debug)]
@@ -71,7 +134,9 @@ impl ItemMods {
                     Some((count, text, stat))
                 });
                 let Some((count, text, stat)) = run else {
-                    mods.unknown.push(first.text.clone());
+                    if !VEILED.contains(&first.text.as_str()) {
+                        mods.unknown.push(first.text.clone());
+                    }
                     lines = &lines[1..];
                     continue;
                 };

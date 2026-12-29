@@ -19,7 +19,7 @@ pub use client::{
     FALLBACK_LEAGUES, SearchResult, TradeClient, TradeWatch, cheapest_search_body, league_choices,
 };
 pub use currency::{CurrencyPrice, CurrencyRates, ExchangeHour, PriceCurrency};
-pub use listing::{TradeListing, TradePrice, TradeSortMode, sort_listings};
+pub use listing::{ListingNumbers, TradeListing, TradePrice, TradeSortMode, sort_listings};
 pub use timeless::{TimelessTradeSearch, timeless_query, timeless_seeds_per_search};
 pub use transport::{SystemClock, TradeAnswer, TradeClock, TradeRequest, TradeTransport};
 pub use urls::{Realm, listing_page_query, query_page_url, search_page_url};

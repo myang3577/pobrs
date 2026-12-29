@@ -102,7 +102,7 @@ impl TradeTransport for TestSite {
                         "account": { "name": "seller" },
                         "price": { "type": "~b/o", "amount": amount, "currency": "chaos" },
                     },
-                    "item": { "rarity": "Rare", "name": "Gale Loop", "typeLine": "Ruby Ring" },
+                    "item": { "rarity": "Rare", "name": "Gale Loop", "typeLine": "Ruby Ring", "ilvl": 84 },
                 })
             };
             let listings = [listing("a", 12), listing("b", 15)];

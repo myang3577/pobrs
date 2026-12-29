@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use super::super::similar::{range_value, stat_groups};
 use super::filter::{FilterKey, FilterTarget};
 use super::{PriceCheck, PriceFilter, PriceItemKind, category, is_searched_by_base};
-use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
+use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The ends of the ID of a transfigured gem, and what the trade site calls each one.
 const TRANSFIGURED: [(&str, &str); 3] = [("AltX", "alt_x"), ("AltY", "alt_y"), ("AltZ", "alt_z")];
@@ -40,19 +40,14 @@ impl ItemSearch {
         let category = category(game, item);
         if item.rarity == GameItemRarity::Unique {
             match &item.title {
-                Some(title) => search.set_unique(game, kind, title),
+                Some(title) => search.set_unique(game, kind, item, title),
                 // The data does not have a unique item with this base.
                 None => search.fix("type_filters", "rarity", "unique"),
             }
         } else if !matches!(item.rarity, GameItemRarity::Gem | GameItemRarity::Other)
             && kind != PriceItemKind::Named
         {
-            // A player cannot make a normal item from another item in `PoE` 2.
-            let rarity = match (game, item.rarity) {
-                (Game::Poe2, GameItemRarity::Normal) if kind == PriceItemKind::Base => "normal",
-                _ => "nonunique",
-            };
-            search.fix("type_filters", "rarity", rarity);
+            search.fix("type_filters", "rarity", rarity(game, kind, item));
             if let Some(category) = category {
                 search.fix("type_filters", "category", category);
                 if kind != PriceItemKind::Base && !is_searched_by_base(category) {
@@ -60,18 +55,35 @@ impl ItemSearch {
                 }
             }
         }
-        if game == Game::Poe1 && kind == PriceItemKind::Map {
-            let is = |name: &str| yes_or_no(item.base_type.contains(name));
-            search.fix("map_filters", "map_blighted", is("Blighted Map"));
-            search.fix("map_filters", "map_uberblighted", is("Blight-ravaged Map"));
+        if game == Game::Poe1 {
+            search.fix_variant(kind, item);
         }
         search
     }
 
-    fn set_unique(&mut self, game: Game, kind: PriceItemKind, title: &str) {
+    /// Leaves out the gems and the maps of `PoE` 1 that have the type of `item` but are different.
+    fn fix_variant(&mut self, kind: PriceItemKind, item: &GameItem) {
+        match kind {
+            // The corruption can add a support gem to a gem.
+            PriceItemKind::Gem if item.facts.has(GameItemState::Corrupted) => {
+                let is_imbued = has_line(item, "Supported by Level ");
+                self.fix("misc_filters", "gem_imbued", yes_or_no(is_imbued));
+            }
+            PriceItemKind::Map => {
+                let is = |name: &str| yes_or_no(item.base_type.contains(name));
+                self.fix("map_filters", "map_blighted", is("Blighted Map"));
+                self.fix("map_filters", "map_uberblighted", is("Blight-ravaged Map"));
+            }
+            _ => {}
+        }
+    }
+
+    fn set_unique(&mut self, game: Game, kind: PriceItemKind, item: &GameItem, title: &str) {
         let name = title.strip_prefix("Foulborn ");
         if game == Game::Poe1 {
             self.fix("misc_filters", "foulborn_item", yes_or_no(name.is_some()));
+            let is_vestigial = has_line(item, "Vestigial ");
+            self.fix("misc_filters", "vestigial", yes_or_no(is_vestigial));
         }
         let name = name.unwrap_or(title);
         self.name = Some(if game == Game::Poe1 && kind == PriceItemKind::Map {
@@ -84,6 +96,23 @@ impl ItemSearch {
     fn fix(&mut self, group: &'static str, key: &'static str, option: &'static str) {
         self.fixed.push((FilterKey(group, key), option));
     }
+}
+
+/// The rarity of the items that a player can buy in place of `item`, which is not unique.
+fn rarity(game: Game, kind: PriceItemKind, item: &GameItem) -> &'static str {
+    let is_jewel = matches!(category(game, item), Some("jewel" | "jewel.abyss"));
+    match (game, item.rarity) {
+        // A player cannot make a normal item from another item in `PoE` 2.
+        (Game::Poe2, GameItemRarity::Normal) if kind == PriceItemKind::Base => "normal",
+        // The Adorned improves only magic jewels.
+        (_, GameItemRarity::Magic) if is_jewel && kind == PriceItemKind::Gear => "magic",
+        _ => "nonunique",
+    }
+}
+
+/// Whether a line of the text of `item` starts with `start`.
+fn has_line(item: &GameItem, start: &str) -> bool {
+    item.text.lines().any(|line| line.starts_with(start))
 }
 
 /// The option of a filter of the trade site.
@@ -149,7 +178,9 @@ impl PriceFilter {
             FilterTarget::StatValue { id, value } => {
                 Some(vec![json!({ "id": id, "value": value })])
             }
-            FilterTarget::Property(_) | FilterTarget::Choice(..) => None,
+            FilterTarget::Property(_) | FilterTarget::Choice(..) | FilterTarget::BaseType(_) => {
+                None
+            }
         }
     }
 
@@ -158,7 +189,9 @@ impl PriceFilter {
         match &self.target {
             FilterTarget::Property(key) => Some((*key, range_value(self.min, self.max, false)?)),
             FilterTarget::Choice(key, option) => Some((*key, json!({ "option": option.as_ref() }))),
-            FilterTarget::Stats { .. } | FilterTarget::StatValue { .. } => None,
+            FilterTarget::Stats { .. }
+            | FilterTarget::StatValue { .. }
+            | FilterTarget::BaseType(_) => None,
         }
     }
 }
@@ -178,6 +211,11 @@ impl PriceCheck {
         ] {
             if let Some(value) = value {
                 query[key] = value.clone();
+            }
+        }
+        for filter in on() {
+            if let FilterTarget::BaseType(name) = &filter.target {
+                query["type"] = json!(name);
             }
         }
         let fixed = self.search.fixed.iter();

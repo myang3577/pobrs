@@ -1,0 +1,160 @@
+//! Tests for the filters that depend on the base, the levels, and the open affixes of an item.
+
+use pob_core::Game;
+use serde_json::{Value, json};
+
+use super::{TestResult, check, check_text, summary};
+
+/// An item with `mods` below its item level.
+fn item(head: &str, level: u32, mods: &str) -> String {
+    format!("{head}\n--------\nItem Level: {level}\n--------\n{mods}")
+}
+
+/// The text of the filter of the item `text` that starts with `start` after its box.
+fn filter(
+    game: Game,
+    text: &str,
+    start: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let filters = summary(&check_text(game, text)?)["filters"].clone();
+    let filters: Vec<String> = serde_json::from_value(filters)?;
+    let mut filters = filters.into_iter();
+    Ok(filters.find(|filter| filter[4..].starts_with(start)))
+}
+
+#[test]
+fn the_base_is_a_filter_of_gear() -> TestResult {
+    let mut gloves = check(Game::Poe1, "rare_gloves")?;
+    assert_eq!(gloves.query()["type"], Value::Null);
+    let base = gloves
+        .filters
+        .iter_mut()
+        .find(|filter| filter.text == "Base: Slink Gloves")
+        .ok_or("no base")?;
+    assert!(base.has_effect() && !base.on);
+    base.on = true;
+    assert_eq!(gloves.query()["type"], "Slink Gloves");
+    Ok(())
+}
+
+#[test]
+fn a_cluster_jewel_has_the_item_levels_with_the_same_passives() -> TestResult {
+    let head = "Item Class: Jewels\nRarity: Normal\nLarge Cluster Jewel";
+    for (level, expected) in [
+        (49, "[x] Item level | min 1 | max 49 | fact"),
+        (50, "[x] Item level | min 50 | max 67 | fact"),
+        (74, "[x] Item level | min 68 | max 74 | fact"),
+        (83, "[x] Item level | min 75 | fact"),
+        (84, "[x] Item level | min 84 | fact"),
+    ] {
+        let mods = "Adds 8 Passive Skills (enchant)";
+        let found = filter(Game::Poe1, &item(head, level, mods), "Item level")?;
+        assert_eq!(found.as_deref(), Some(expected), "{level}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_magic_jewel_is_compared_with_magic_jewels() -> TestResult {
+    for (game, rarity, expected) in [
+        (Game::Poe1, "Magic", "magic"),
+        (Game::Poe2, "Magic", "magic"),
+        (Game::Poe1, "Rare\nGale Shard", "nonunique"),
+    ] {
+        let head = format!("Item Class: Jewels\nRarity: {rarity}\nCobalt Jewel");
+        let text = item(&head, 80, "+12 to Intelligence");
+        let query = check_text(game, &text)?.query();
+        let rarity = &query["filters"]["type_filters"]["filters"]["rarity"]["option"];
+        assert_eq!(rarity, expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_rare_item_with_five_mods_has_room_for_one_more() -> TestResult {
+    let head = "Item Class: Rings\nRarity: Rare\nGale Loop\nRuby Ring";
+    let mods = |prefixes: usize, suffixes: usize, last: &str| {
+        let prefix = "{ Prefix Modifier \"Stout\" (Tier: 5) — Life }\n+63(60-69) to maximum Life\n";
+        let suffix = "{ Suffix Modifier \"of the Fox\" (Tier: 5) }\n+31(28-32) to Dexterity\n";
+        let mods = prefix.repeat(prefixes) + &suffix.repeat(suffixes) + last;
+        item(head, 80, &mods)
+    };
+    let crafted = "{ Master Crafted Prefix Modifier \"Upgraded\" }\n+20(15-25) to maximum Mana";
+    for (text, expected) in [
+        (mods(2, 3, ""), Some("[ ] Room for a prefix | min 1")),
+        (mods(3, 2, ""), Some("[ ] Room for a suffix | min 1")),
+        (mods(2, 3, crafted), Some("[ ] Room for a prefix | min 1")),
+        (mods(3, 3, ""), None),
+        (mods(2, 2, crafted), None),
+        (mods(2, 3, "--------\nCorrupted"), None),
+    ] {
+        let found = filter(Game::Poe1, &text, "Room for")?;
+        assert_eq!(found.as_deref(), expected, "{text}");
+    }
+    let mut check = check_text(Game::Poe1, &mods(2, 3, ""))?;
+    for filter in &mut check.filters {
+        filter.on = filter.text == "Room for a prefix";
+    }
+    assert_eq!(
+        check.query()["stats"][0]["filters"],
+        json!([{ "id": "pseudo.pseudo_number_of_empty_prefix_mods", "value": { "min": 1 } }])
+    );
+    Ok(())
+}
+
+#[test]
+fn a_mod_to_choose_is_a_filter_and_not_an_unknown_mod() -> TestResult {
+    let head = "Item Class: Rings\nRarity: Rare\nGale Loop\nRuby Ring";
+    for (game, text, expected) in [
+        (Game::Poe1, "Veiled Suffix", "[x] Veiled | fact"),
+        (Game::Poe2, "Desecrated Prefix", "[ ] Unrevealed mod | fact"),
+    ] {
+        let mods = format!("{{ Prefix Modifier \"Chosen\" }}\n{text}");
+        let text = item(head, 80, &mods);
+        let name = &expected[4..10];
+        assert_eq!(filter(game, &text, name)?.as_deref(), Some(expected));
+        assert_eq!(check_text(game, &text)?.unknown, [] as [String; 0]);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_corrupted_gem_is_compared_with_gems_that_have_the_same_support() -> TestResult {
+    let gem = |end: &str| {
+        format!(
+            "Item Class: Skill Gems\nRarity: Gem\nGrace\n--------\nAura, Spell\nLevel: 21 (Max)\n\
+             --------\n{end}"
+        )
+    };
+    for (end, expected) in [
+        ("Corrupted", json!({ "option": "false" })),
+        (
+            "Supported by Level 1 Added Cold Damage\n--------\nCorrupted",
+            json!({ "option": "true" }),
+        ),
+        ("A help text", Value::Null),
+    ] {
+        let query = check_text(Game::Poe1, &gem(end))?.query();
+        let filters = &query["filters"]["misc_filters"]["filters"];
+        assert_eq!(filters["gem_imbued"], expected, "{end}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_item_level_of_agnerod_sets_its_value() -> TestResult {
+    let head = "Item Class: Staves\nRarity: Unique\nAgnerod East\nImperial Staff";
+    for (level, expected) in [
+        (74, None),
+        (79, Some("[x] Item level | min 78 | fact")),
+        (90, Some("[x] Item level | min 82 | fact")),
+    ] {
+        let found = filter(
+            Game::Poe1,
+            &item(head, level, "+80 to Strength"),
+            "Item level",
+        )?;
+        assert_eq!(found.as_deref(), expected, "{level}");
+    }
+    Ok(())
+}

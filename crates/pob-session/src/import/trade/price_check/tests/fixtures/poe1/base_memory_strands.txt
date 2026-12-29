@@ -1,0 +1,12 @@
+Item Class: Rings
+Rarity: Normal
+Diamond Ring
+--------
+Memory Strands: 61
+--------
+Requirements:
+Level: 20
+--------
+Item Level: 84
+--------
+20% increased Global Critical Strike Chance

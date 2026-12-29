@@ -9,6 +9,7 @@ use pob_session::views::items::clipboard::game_item::GameItemRarity;
 use rubigo::{Button, FocusableRow, Icon, IconName, Scrollbar, Theme, scroll_y};
 
 use super::search::Found;
+use super::text::Column;
 use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, text};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
@@ -18,6 +19,9 @@ use crate::widgets::colors;
 const SIDE: f32 = 16.;
 /// The space on the left and the right side of a row of prices.
 const CELL_SIDE: f32 = 8.;
+/// The widths of a number and of the age of a listing.
+const NUMBER_WIDTH: f32 = 64.;
+const AGE_WIDTH: f32 = 80.;
 /// The height of a price.
 const ROW_HEIGHT: f32 = 24.;
 /// The height of a price that is the answer by itself.
@@ -258,18 +262,23 @@ impl PricePopup {
             .child(muted(currency.to_owned(), cx))
     }
 
-    /// The table of the prices, with `rows` below its titles.
-    fn table(rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
+    /// The table of the prices, with `rows` below its titles. `columns` has the titles between the
+    /// price and the age.
+    fn table(columns: &[Column], rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
         let theme = Theme::get(cx);
         let titles = div()
             .flex()
-            .justify_between()
             .px(px(CELL_SIDE))
             .pb(px(2.))
             .border_b(theme.border.width)
             .border_color(theme.colors.border_strong)
-            .child(muted("Price", cx))
-            .child(muted("Listed", cx));
+            .child(muted("Price", cx).flex_1())
+            .children(
+                columns
+                    .iter()
+                    .map(|(title, ..)| muted(*title, cx).w(px(NUMBER_WIDTH)).text_right()),
+            )
+            .child(muted("Listed", cx).w(px(AGE_WIDTH)).text_right());
         let stripe = theme.colors.background;
         let rows = rows.into_iter().enumerate();
         section()
@@ -280,29 +289,48 @@ impl PricePopup {
 
     fn found(&self, found: &Found, window: &Window, cx: &mut Context<Self>) -> Div {
         let now = Timestamp::now();
-        let priced = found.listings.iter().filter_map(|listing| {
-            let age = listing.listed_at.as_ref();
-            Some((
-                listing.price.as_ref()?,
-                age.and_then(|at| text::age(at, now)),
-            ))
-        });
+        let priced: Vec<_> = found
+            .listings
+            .iter()
+            .filter_map(|listing| Some((listing.price.as_ref()?, listing)))
+            .collect();
+        // A column without a number tells nothing.
+        let columns: Vec<Column> = text::columns(self.item.check.kind)
+            .iter()
+            .filter(|(_, number, _)| {
+                priced
+                    .iter()
+                    .any(|(_, listing)| number(&listing.numbers).is_some())
+            })
+            .copied()
+            .collect();
         let rows: Vec<Div> = priced
+            .iter()
             .enumerate()
-            .map(|(index, (price, age))| {
+            .map(|(index, (price, listing))| {
                 let price = (price.amount, price.currency.as_str());
+                let age = listing.listed_at.as_ref();
+                let age = age.and_then(|at| text::age(at, now)).unwrap_or_default();
+                let numbers = columns.iter().map(|(title, number, unit)| {
+                    let text = number(&listing.numbers).map(|number| format!("{number}{unit}"));
+                    muted(text.unwrap_or_default(), cx)
+                        .debug_selector(move || format!("price-listing-{index}-{title}"))
+                        .w(px(NUMBER_WIDTH))
+                        .text_right()
+                });
+                let numbers: Vec<Div> = numbers.collect();
                 div()
                     .debug_selector(move || format!("price-listing-{index}"))
                     .flex()
                     .items_center()
-                    .justify_between()
                     .px(px(CELL_SIDE))
                     .h(px(ROW_HEIGHT))
-                    .child(self.price(price, PriceSize::Row, window, cx))
-                    .children(age.map(|age| muted(age, cx)))
+                    .child(self.price(price, PriceSize::Row, window, cx).flex_1())
+                    .children(numbers)
+                    .child(muted(age, cx).w(px(AGE_WIDTH)).text_right())
             })
             .collect();
-        Self::table(rows, cx)
+        Self::table(&columns, rows, cx)
     }
 
     /// The prices of the exchange for one item and for the stack.
@@ -410,7 +438,7 @@ impl PricePopup {
 
     fn listings(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         Some(match self.listings.as_ref()? {
-            Listings::Searching => Self::table(bars(LOADING_ROWS, ROW_HEIGHT, cx), cx),
+            Listings::Searching => Self::table(&[], bars(LOADING_ROWS, ROW_HEIGHT, cx), cx),
             Listings::Waiting(seconds) => {
                 let (title, text) = text::wait(*seconds);
                 message(title, text, cx)

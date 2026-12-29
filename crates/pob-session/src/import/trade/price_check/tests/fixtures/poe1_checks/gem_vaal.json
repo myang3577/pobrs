@@ -12,6 +12,9 @@
           "corrupted": {
             "option": "true"
           },
+          "gem_imbued": {
+            "option": "false"
+          },
           "gem_level": {
             "min": 21
           },

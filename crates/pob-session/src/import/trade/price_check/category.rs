@@ -4,6 +4,9 @@ use pob_core::Game;
 
 use crate::views::items::clipboard::game_item::GameItem;
 
+/// The start of the categories of the items for the members of a heist.
+pub(super) const HEIST_EQUIPMENT: &str = "heistequipment.";
+
 /// The trade category of `item`. `None` for a class that the trade site finds by the base type.
 pub(super) fn category(game: Game, item: &GameItem) -> Option<&'static str> {
     if item.class == "Jewels" && item.base_type.ends_with("Cluster Jewel") {
@@ -18,10 +21,11 @@ pub(super) fn category(game: Game, item: &GameItem) -> Option<&'static str> {
 
 /// Whether the base of an item of `category` says more than its category.
 pub(super) fn is_searched_by_base(category: &str) -> bool {
-    matches!(
-        category,
-        "flask" | "flask.charm" | "tincture" | "jewel.cluster" | "azmeri.charm"
-    )
+    category.starts_with(HEIST_EQUIPMENT)
+        || matches!(
+            category,
+            "flask" | "flask.charm" | "tincture" | "jewel.cluster" | "azmeri.charm"
+        )
 }
 
 fn shared_category(class: &str) -> Option<&'static str> {
@@ -34,6 +38,7 @@ fn shared_category(class: &str) -> Option<&'static str> {
         "Gloves" => "armour.gloves",
         "Helmets" => "armour.helmet",
         "Quivers" => "armour.quiver",
+        "Relics" => "sanctum.relic",
         "Shields" => "armour.shield",
         "Jewels" => "jewel",
         "Life Flasks" | "Mana Flasks" => "flask",
@@ -59,10 +64,15 @@ fn poe1_category(class: &str) -> Option<&'static str> {
         "Abyss Jewels" => "jewel.abyss",
         "Charms" => "azmeri.charm",
         "Contracts" => "heistmission.contract",
+        "Heist Brooches" => "heistequipment.heistreward",
+        "Heist Cloaks" => "heistequipment.heistutility",
+        "Heist Gear" => "heistequipment.heistweapon",
+        "Heist Tools" => "heistequipment.heisttool",
         "Hybrid Flasks" | "Utility Flasks" => "flask",
         "Rune Daggers" => "weapon.runedagger",
         "Thrusting One Hand Swords" => "weapon.onesword",
         "Tinctures" => "tincture",
+        "Trinkets" => "accessory.trinket",
         "Warstaves" => "weapon.warstaff",
         _ => return None,
     })
