@@ -112,6 +112,8 @@ pub(super) struct PricePopup {
     task: Option<CancelableTask>,
     ninja_task: Option<Task<()>>,
     build_task: Option<CancelableTask>,
+    /// The check of the unique item that the user chose. A new choice stops it.
+    unique_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -224,6 +226,7 @@ impl PricePopup {
             task: None,
             ninja_task: None,
             build_task: None,
+            unique_task: None,
             _subscriptions: subscriptions,
         };
         popup.build_task = Some(popup.follow_build(cx));

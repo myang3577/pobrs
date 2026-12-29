@@ -64,6 +64,39 @@ fn a_chronicle_has_its_open_rooms() -> TestResult {
 }
 
 #[test]
+fn explosives_open_the_obstructed_rooms_of_a_chronicle() -> TestResult {
+    let text = "Item Class: Misc Map Items\nRarity: Currency\nChronicle of Atzoatl\n--------\n\
+                Area Level: 83\n--------\nOpen Rooms:\nDemolition Lab (Tier 2)\n\
+                Obstructed Rooms:\nHalls\nLocus of Corruption (Tier 3)\n--------\nRight click";
+    assert_eq!(
+        filters(Game::Poe1, text, 9)?,
+        [
+            "[x] Area level | min 80 | fact",
+            "[x] Locus of Corruption (Tier 3)",
+        ]
+    );
+    let query = check_text(Game::Poe1, text)?.query();
+    let room = json!({ "id": "pseudo.pseudo_temple_corruption_room_3" });
+    assert_eq!(query["stats"][0]["filters"][0], room, "open or obstructed");
+    Ok(())
+}
+
+#[test]
+fn a_tome_below_the_highest_level_is_compared_with_its_own_level() -> TestResult {
+    for (level, expected) in [
+        (75, "[x] Area level | min 75 | max 75 | fact"),
+        (83, "[x] Area level | min 83 | fact"),
+    ] {
+        let text = format!(
+            "Item Class: Misc Map Items\nRarity: Currency\nForbidden Tome\n--------\n\
+             Area Level: {level}\n--------\nItem Level: {level}"
+        );
+        assert_eq!(filters(Game::Poe1, &text, 9)?, [expected]);
+    }
+    Ok(())
+}
+
+#[test]
 fn a_logbook_with_two_factions_selects_none() -> TestResult {
     let text = "Item Class: Expedition Logbooks\nRarity: Rare\nExpedition Logbook\n--------\n\
                 Area Level: 84\n--------\nItem Level: 84\n--------\nBluffs\n\
