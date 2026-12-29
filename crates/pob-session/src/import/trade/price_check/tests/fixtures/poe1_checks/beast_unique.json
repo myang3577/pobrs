@@ -1,0 +1,17 @@
+{
+  "filters": [],
+  "item": "Black Mórrigan (Black Mórrigan), Beast, Unique",
+  "query": {
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Black Mórrigan"
+  },
+  "unknown": []
+}

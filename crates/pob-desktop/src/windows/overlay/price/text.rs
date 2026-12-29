@@ -2,9 +2,7 @@
 
 use jiff::Timestamp;
 use pob_format::localize_number;
-use pob_session::import::trade::price_check::PriceItemKind;
 use pob_session::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
-use pob_trade::ListingNumbers;
 
 use super::search::SearchFailure;
 
@@ -13,6 +11,9 @@ const LARGEST_TOTAL: u64 = 10_000;
 
 /// The line below the name of an item.
 pub(super) fn subtitle(item: &GameItem) -> String {
+    if item.is_beast() {
+        return "Beast".to_owned();
+    }
     let rarity = match item.rarity {
         GameItemRarity::Normal => "Normal",
         GameItemRarity::Magic => "Magic",
@@ -81,31 +82,6 @@ pub(super) fn change(percent: f64) -> Option<String> {
     let text = format!("{percent:+.0}");
     let is_same = matches!(text.as_str(), "+0" | "-0");
     (!is_same).then(|| format!("{}% in 7 days", localize_number(&text)))
-}
-
-/// A column of the listings with a number of the items: its title, the number, and its unit.
-pub(super) type Column = (
-    &'static str,
-    fn(&ListingNumbers) -> Option<u64>,
-    &'static str,
-);
-
-/// The columns that tell the listings of an item of `kind` apart.
-pub(super) fn columns(kind: PriceItemKind) -> &'static [Column] {
-    match kind {
-        PriceItemKind::Gem => &[
-            ("Level", |numbers| numbers.gem_level, ""),
-            ("Quality", |numbers| numbers.quality, "%"),
-        ],
-        PriceItemKind::Gear | PriceItemKind::Base => {
-            &[("Item level", |numbers| numbers.item_level, "")]
-        }
-        PriceItemKind::Named => &[
-            ("Item level", |numbers| numbers.item_level, ""),
-            ("Stack", |numbers| numbers.stack_size, ""),
-        ],
-        PriceItemKind::Unique | PriceItemKind::Map | PriceItemKind::Area => &[],
-    }
 }
 
 /// The time from `listed_at`, such as `2026-12-08T22:31:05Z`, until `now`.

@@ -1,0 +1,17 @@
+{
+  "filters": [],
+  "item": "Vivid Vulture (Vivid Vulture), Beast, Rare",
+  "query": {
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Vivid Vulture"
+  },
+  "unknown": []
+}

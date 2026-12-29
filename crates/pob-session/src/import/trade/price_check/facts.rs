@@ -252,9 +252,11 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             filters.extend(influences(item, true));
             filters
         }
-        PriceItemKind::Unique | PriceItemKind::Gear | PriceItemKind::Map | PriceItemKind::Area => {
-            Vec::new()
-        }
+        PriceItemKind::Unique
+        | PriceItemKind::Gear
+        | PriceItemKind::Map
+        | PriceItemKind::Area
+        | PriceItemKind::Beast => Vec::new(),
     }
 }
 
@@ -262,7 +264,7 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
 pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> Vec<PriceFilter> {
     let mut filters = Vec::new();
     match kind {
-        PriceItemKind::Gem | PriceItemKind::Named => return filters,
+        PriceItemKind::Gem | PriceItemKind::Named | PriceItemKind::Beast => return filters,
         PriceItemKind::Gear => {
             filters.extend(base(game, item));
             // A player who reveals the mod wants the best ones.

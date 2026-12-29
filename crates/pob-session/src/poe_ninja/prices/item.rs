@@ -96,6 +96,11 @@ pub enum NinjaItem<'a> {
         /// another price then.
         boss: Option<&'a str>,
     },
+    /// A captured beast of `PoE` 1.
+    Beast {
+        /// The species, such as `Vivid Vulture`.
+        species: &'a str,
+    },
     /// A precursor tablet of `PoE` 2 that is not unique.
     Tablet {
         /// The base type, such as `Delirium Tablet`.
@@ -133,6 +138,7 @@ impl<'a> NinjaItem<'a> {
         }
         let links = u32::try_from(facts.links).ok()?;
         let priced = match (item.rarity, item.class.as_str(), game) {
+            _ if item.is_beast() => Some(Self::Beast { species: base_type }),
             (GameItemRarity::Unique, item_class, _) => Some(Self::Unique {
                 item_class,
                 name: item
@@ -188,6 +194,7 @@ impl NinjaItem<'_> {
             (Self::Gem { .. }, Game::Poe1) => Some(file("SkillGem", "skill-gems")),
             (Self::Base { .. }, Game::Poe1) => Some(file("BaseType", "base-types")),
             (Self::Map { .. }, Game::Poe1) => Some(file("Map", "maps")),
+            (Self::Beast { .. }, Game::Poe1) => Some(file("Beast", "beasts")),
             (Self::Tablet { .. }, Game::Poe2) => {
                 Some(file("PrecursorTablets", "precursor-tablets"))
             }
@@ -244,6 +251,7 @@ impl NinjaItem<'_> {
                     && has_influences(variant, states)
                     && !corrupted
             }
+            Self::Beast { species } => line.name == species,
             Self::Map { base_type, boss } => match boss {
                 Some(boss) => {
                     line.name

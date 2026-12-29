@@ -48,6 +48,8 @@ pub(super) struct TestSite {
     no_exchange: AtomicBool,
     /// Whether the site refuses the list of the leagues.
     pub(super) has_no_leagues: AtomicBool,
+    /// Whether the seller of the first listing sells the same item one more time.
+    pub(super) has_a_copy: AtomicBool,
 }
 
 pub(super) fn answer(status: u16, body: &Value) -> TradeAnswer {
@@ -105,7 +107,12 @@ impl TradeTransport for TestSite {
                     "item": { "rarity": "Rare", "name": "Gale Loop", "typeLine": "Ruby Ring", "ilvl": 84 },
                 })
             };
-            let listings = [listing("a", 12), listing("b", 15)];
+            let copy = self.has_a_copy.load(Ordering::SeqCst);
+            let copy = copy.then(|| listing("c", 12));
+            let listings: Vec<Value> = [listing("a", 12), listing("b", 15)]
+                .into_iter()
+                .chain(copy)
+                .collect();
             return Ok(answer(200, &json!({ "result": listings })));
         }
         let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
@@ -315,6 +322,25 @@ fn an_item_that_the_exchange_does_not_have_gets_a_search(cx: &mut TestAppContext
     assert_eq!(site.searches().len(), 1);
     assert!(popup.debug_bounds("price-exchange-1").is_none());
     assert!(popup.debug_bounds("price-listing-0").is_some());
+}
+
+#[gpui::test]
+fn a_beast_gets_a_search_and_no_price_of_the_exchange(cx: &mut TestAppContext) {
+    let beast = "Item Class: Stackable Currency\r\nRarity: Rare\r\nSilverband the Drooling\r\n\
+        Vivid Vulture\r\n--------\r\nGenus: Vultures\r\n--------\r\nItem Level: 83\r\n--------\r\n\
+        Raven Caller\r\n--------\r\nRight-click to add this to your bestiary.\r\n";
+    let (_overlay, site, mut popup) = check_price_of(beast, "price_beast", Vec::new(), cx);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 1);
+    assert_eq!(searches[0]["query"]["type"], "Vivid Vulture");
+    let requests = site.requests.lock();
+    let requests = requests.unwrap_or_else(PoisonError::into_inner);
+    let mut urls = requests.iter().map(|request| &request.url);
+    assert!(!urls.any(|url| url.contains("currency-exchange")));
+    assert!(popup.debug_bounds("price-exchange-1").is_none());
+    for part in ["price-ninja", "price-listing-0"] {
+        assert!(popup.debug_bounds(part).is_some(), "{part}");
+    }
 }
 
 #[gpui::test]

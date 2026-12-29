@@ -276,6 +276,32 @@ fn a_map_with_a_boss_has_its_own_price() -> TestResult {
 }
 
 #[test]
+fn a_beast_has_the_price_of_its_species() -> TestResult {
+    let body = r#"{"lines": [
+        {"name": "Fenumal Plagued Arachnid", "baseType": "Spiders|Arachnids|The Caverns",
+         "chaosValue": 196.4, "divineValue": 1.0, "detailsId": "fenumal-plagued-arachnid"},
+        {"name": "Vivid Vulture", "baseType": "Vultures|Avians|The Sands",
+         "chaosValue": 89.7, "divineValue": 0.46, "detailsId": "vivid-vulture"}
+    ]}"#;
+    let text = saved_item!("poe1/beast.txt");
+    let beast = GameItem::read(text, None).ok_or("not an item")?;
+    let item = NinjaItem::of(Game::Poe1, &beast).ok_or("no price")?;
+    let found = price(Game::Poe1, "?league=Covens&type=Beast", body, &item)?;
+    let found = found.ok_or("no line")?;
+    assert_eq!(
+        found.page,
+        "https://poe.ninja/poe1/economy/covens/beasts/vivid-vulture"
+    );
+    assert_eq!(amount(Some(found)), Some((89.7, PriceCurrency::Chaos)));
+    assert!(item_of(
+        Game::Poe1,
+        saved_item!("poe1/beast_unique.txt"),
+        |item| item.is_some()
+    ));
+    Ok(())
+}
+
+#[test]
 fn a_tablet_needs_the_same_rarity() -> TestResult {
     let body = r#"{
         "core": {"primary": "divine", "rates": {"exalted": 400.0}},

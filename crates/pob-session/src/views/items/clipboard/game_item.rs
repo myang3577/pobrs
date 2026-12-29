@@ -15,6 +15,9 @@ use crate::Sessions;
 /// The line that the game puts between two sections of an item.
 const SEPARATOR: &str = "--------";
 
+/// The line that the game puts in the text of a captured beast.
+const BEAST: &str = "Right-click to add this to your bestiary.";
+
 /// The game puts these lines after the rarity of an item that the character cannot use.
 const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored\n--------\n";
 
@@ -138,6 +141,13 @@ impl GameItem {
             title: Some(name),
             ..self
         }
+    }
+
+    /// Whether the item is a captured beast (`PoE` 1). The game writes it as rare or unique
+    /// currency with its species as the base type.
+    #[must_use]
+    pub fn is_beast(&self) -> bool {
+        self.text.lines().any(|line| line.trim() == BEAST)
     }
 
     /// The value of the line `label: value`, such as `3075 (augmented)` for `Armour`.
