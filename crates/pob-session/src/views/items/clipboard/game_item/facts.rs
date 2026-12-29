@@ -85,6 +85,9 @@ pub struct GameItemFacts {
     pub gem_level: Option<u32>,
     /// The tier of a map or a waystone.
     pub map_tier: Option<u32>,
+    /// The tier in the state line of an item that is not identified (`PoE` 2). A higher tier has
+    /// better mods.
+    pub unidentified_tier: Option<u32>,
     /// The number of items in the stack.
     pub stack_size: Option<u32>,
     /// The number of sockets, also of a gem.
@@ -107,6 +110,9 @@ impl GameItemFacts {
             if let Some(state) = GameItemState::of_line(line) {
                 if state == GameItemState::TwiceCorrupted {
                     facts.states.push(GameItemState::Corrupted);
+                }
+                if state == GameItemState::Unidentified {
+                    facts.unidentified_tier = number_after(line, "(Tier ");
                 }
                 facts.states.push(state);
             } else if let Some((label, value)) = line.split_once(": ") {
@@ -174,7 +180,9 @@ mod tests {
         let stack = GameItemFacts::read("Stack Size: 2,448/40", "Chaos Orb", false);
         assert_eq!(stack.stack_size, Some(2448));
         let map = GameItemFacts::read("Item Level: 84", "Map (Tier 16)", false);
-        assert_eq!(map.map_tier, Some(16));
+        assert_eq!((map.map_tier, map.unidentified_tier), (Some(16), None));
+        let hidden = GameItemFacts::read("Unidentified (Tier 4)", "Sapphire Ring", false);
+        assert_eq!((hidden.map_tier, hidden.unidentified_tier), (None, Some(4)));
     }
 
     #[test]

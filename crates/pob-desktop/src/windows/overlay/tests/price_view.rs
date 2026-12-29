@@ -124,12 +124,3 @@ fn an_item_that_the_data_does_not_have_gets_a_message_and_a_search(cx: &mut Test
     let (_overlay, _site, mut popup) = check_price_of(BELT, "price_known_item", Vec::new(), cx);
     assert!(popup.debug_bounds("price-new-item").is_none());
 }
-
-#[gpui::test]
-fn an_unidentified_item_has_no_trade_site_and_no_search(cx: &mut TestAppContext) {
-    let item = "Item Class: Rings\r\nRarity: Rare\r\nRuby Ring\r\n--------\r\n\
-        Item Level: 84\r\n--------\r\nUnidentified\r\n";
-    let (_overlay, site, mut popup) = check_price_of(item, "price_unidentified", Vec::new(), cx);
-    assert!(popup.debug_bounds("price-trade-site").is_none());
-    assert_eq!(site.searches().len(), 0);
-}

@@ -17,11 +17,13 @@ fn has_all_bases(category: &str) -> bool {
 /// Whether `data` has the base `name`. It has more than one base for a name such as
 /// `Two-Toned Boots`, with the difference in parentheses.
 fn has_base(data: &GameDataBundle, name: &str) -> bool {
-    let is_base = |base: &str| {
-        let common = base.split_once(" (").map(|(common, _)| common);
-        is_same_name(base, name) || common.is_some_and(|common| is_same_name(common, name))
-    };
-    data.bases.iter().any(|base| is_base(&base.name))
+    data.bases.iter().any(|base| is_base(&base.name, name))
+}
+
+/// Whether the game writes `name` for the base `base` of the game data.
+pub(super) fn is_base(base: &str, name: &str) -> bool {
+    let common = base.split_once(" (").map(|(common, _)| common);
+    is_same_name(base, name) || common.is_some_and(|common| is_same_name(common, name))
 }
 
 /// Whether `data` has the gem `name`. It has a support gem without the last word of its name.

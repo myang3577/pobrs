@@ -10,7 +10,7 @@ use crate::Sessions;
 use crate::assets::AssetStore;
 
 /// Sessions with the shipped data.
-fn sessions(folder: &DesktopFixture) -> Sessions {
+pub(super) fn sessions(folder: &DesktopFixture) -> Sessions {
     let sessions = Sessions::new(folder.root(), AssetStore::default());
     for game in [Game::Poe1, Game::Poe2] {
         sessions.assets().set_data_dir(game, &workspace_data_dir());

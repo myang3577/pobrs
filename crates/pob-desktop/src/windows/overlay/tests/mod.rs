@@ -7,6 +7,7 @@ mod price;
 mod price_filters;
 mod price_view;
 mod recording_input;
+mod unidentified;
 
 use std::rc::Rc;
 use std::sync::Arc;

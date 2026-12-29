@@ -1,12 +1,27 @@
 {
-  "filters": [],
-  "item": "Sapphire Ring (Sapphire Ring), Gear, Magic",
+  "filters": [
+    "[x] Item level | min 54 | fact",
+    "[ ] +23% to Cold Resistance | min 20",
+    "[ ] Unidentified tier | min 4 | fact",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
+  "item": "Sapphire Ring (Sapphire Ring), Base, Magic",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {
             "option": "accessory.ring"
+          },
+          "ilvl": {
+            "min": 54
           },
           "rarity": {
             "option": "nonunique"
@@ -22,8 +37,8 @@
     ],
     "status": {
       "option": "securable"
-    }
+    },
+    "type": "Sapphire Ring"
   },
-  "unidentified": true,
   "unknown": []
 }

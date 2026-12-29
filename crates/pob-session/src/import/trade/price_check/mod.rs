@@ -15,6 +15,7 @@ mod query;
 #[cfg(test)]
 mod tests;
 mod totals;
+mod unidentified;
 
 use pob_build::BuildError;
 use pob_core::Game;
@@ -40,7 +41,8 @@ pub enum PriceItemKind {
     Unique,
     /// A gem: its name, level, quality, and corruption.
     Gem,
-    /// A normal item as a crafting base: its base, item level, and influence.
+    /// A normal item, or an unidentified item that is not unique: its base, item level, and
+    /// influence.
     Base,
     /// A map, a waystone, or a tablet: its type and tier.
     Map,
@@ -54,6 +56,11 @@ impl PriceItemKind {
             (_, GameItemRarity::Gem) => Self::Gem,
             ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             (_, GameItemRarity::Unique) => Self::Unique,
+            (_, GameItemRarity::Magic | GameItemRarity::Rare)
+                if item.facts.has(GameItemState::Unidentified) =>
+            {
+                Self::Base
+            }
             (_, GameItemRarity::Magic | GameItemRarity::Rare) => Self::Gear,
             (_, GameItemRarity::Normal) if category(game, item).is_some() => Self::Base,
             (_, GameItemRarity::Normal | GameItemRarity::Other) => Self::Named,
@@ -79,9 +86,6 @@ pub struct PriceCheck {
     pub filters: Vec<PriceFilter>,
     /// The mod lines that the trade data of pobrs does not have. The search leaves them out.
     pub unknown: Vec<String>,
-    /// The mods of the item are hidden, and its price depends on them. It has no filters then, and
-    /// needs no search.
-    pub unidentified: bool,
     search: ItemSearch,
 }
 
@@ -96,13 +100,8 @@ impl PriceCheck {
         data: Option<&GameDataBundle>,
     ) -> Self {
         let kind = PriceItemKind::of(game, item);
-        let unidentified = item.facts.has(GameItemState::Unidentified);
-        let (filters, unknown) = if unidentified {
-            Default::default()
-        } else {
-            let mods = ItemMods::find(game, item, index, data);
-            first_filters(game, kind, item, mods)
-        };
+        let mods = ItemMods::find(game, item, index, data);
+        let (filters, unknown) = first_filters(game, kind, item, mods);
         Self {
             game,
             kind,
@@ -111,7 +110,6 @@ impl PriceCheck {
             rarity: item.rarity,
             filters,
             unknown,
-            unidentified,
             search: ItemSearch::new(game, kind, item, data),
         }
     }

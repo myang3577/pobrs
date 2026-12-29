@@ -15,8 +15,7 @@ const LOWEST_ITEM_LEVEL: u32 = 82;
 const PRICED_BY_MOD: [&str; 2] = ["Forbidden Flame", "Forbidden Flesh"];
 
 /// The states that give an item another price than the one of poe.ninja.
-const UNPRICED_STATES: [GameItemState; 7] = [
-    GameItemState::Unidentified,
+const UNPRICED_STATES: [GameItemState; 6] = [
     GameItemState::TwiceCorrupted,
     GameItemState::Mirrored,
     GameItemState::Split,
@@ -53,7 +52,8 @@ const MAP_BOSSES: [(&str, &str); 8] = [
 /// What the price of an item depends on. Names are those of the item text of the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NinjaItem<'a> {
-    /// An identified unique item of both games.
+    /// A unique item of both games. The name of an unidentified one is known when its base has
+    /// one unique item, or after the user chose it.
     Unique {
         /// The item class, such as `Rings`.
         item_class: &'a str,
