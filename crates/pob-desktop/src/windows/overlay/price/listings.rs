@@ -33,9 +33,12 @@ const fn column(title: &'static str, number: fn(&ListingNumbers) -> Option<u64>)
 
 const ITEM_LEVEL: Column = column("Item level", |numbers| numbers.item_level);
 const GEM_LEVEL: Column = column("Level", |numbers| numbers.gem_level);
+/// The trade site does not give the quality of a gem that has none.
 const QUALITY: Column = Column {
     unit: "%",
-    ..column("Quality", |numbers| numbers.quality)
+    ..column("Quality", |numbers| {
+        numbers.quality.or(numbers.gem_level.map(|_| 0))
+    })
 };
 const STACK: Column = column("Stack", |numbers| numbers.stack_size);
 
@@ -133,13 +136,19 @@ fn table(columns: &[Column], rows: impl IntoIterator<Item = Div>, cx: &App) -> D
         .pb(px(2.))
         .border_b(theme.border.width)
         .border_color(theme.colors.border_strong)
-        .child(muted("Price", cx).flex_1())
-        .children(
-            columns
-                .iter()
-                .map(|column| muted(column.title, cx).w(px(NUMBER_WIDTH)).text_right()),
-        )
-        .child(muted("Listed", cx).w(px(AGE_WIDTH)).text_right());
+        .child(muted("Price", cx).flex_1().min_w_0())
+        .children(columns.iter().map(|column| {
+            muted(column.title, cx)
+                .flex_none()
+                .w(px(NUMBER_WIDTH))
+                .text_right()
+        }))
+        .child(
+            muted("Listed", cx)
+                .flex_none()
+                .w(px(AGE_WIDTH))
+                .text_right(),
+        );
     let stripe = theme.colors.background;
     let rows = rows.into_iter().enumerate();
     section()
@@ -182,6 +191,7 @@ impl PricePopup {
                     let title = column.title;
                     muted(offer.number(*column).unwrap_or_default(), cx)
                         .debug_selector(move || format!("price-listing-{index}-{title}"))
+                        .flex_none()
                         .w(px(NUMBER_WIDTH))
                         .text_right()
                 });
@@ -193,10 +203,11 @@ impl PricePopup {
                     .items_center()
                     .px(px(CELL_SIDE))
                     .h(px(ROW_HEIGHT))
-                    .child(price.flex_1().children(badge))
+                    .child(price.flex_1().min_w_0().children(badge))
                     .children(numbers)
                     .child(
                         muted(age.unwrap_or_default(), cx)
+                            .flex_none()
                             .w(px(AGE_WIDTH))
                             .text_right(),
                     )
@@ -281,6 +292,23 @@ mod tests {
         assert_eq!(offers[1].number(ITEM_LEVEL).as_deref(), Some("84"));
         assert_eq!(offers[0].number(QUALITY), None);
         assert_eq!(offers[0].listed_at(), Some("2026-12-05T22:31:05Z"));
+    }
+
+    #[test]
+    fn a_gem_without_quality_shows_in_a_row_with_one_that_has_it() {
+        let gem = |quality| ListingNumbers {
+            gem_level: Some(20),
+            quality,
+            ..ListingNumbers::default()
+        };
+        let listings = [
+            listing("a", 5.0, 3, gem(None)),
+            listing("a", 5.0, 3, gem(Some(20))),
+            listing("b", 5.0, 3, gem(None)),
+        ];
+        let offers = offers(&listings);
+        assert_eq!(offers[0].number(QUALITY).as_deref(), Some("0–20%"));
+        assert_eq!(offers[1].number(QUALITY).as_deref(), Some("0%"));
     }
 
     #[test]
