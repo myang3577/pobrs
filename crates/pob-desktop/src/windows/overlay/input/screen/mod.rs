@@ -8,9 +8,11 @@ mod windows;
 use gpui::{Bounds, DisplayId, Pixels, Point, point};
 
 #[cfg(target_os = "macos")]
-pub(super) use macos::{cursor, frontmost_window, move_window, pass_mouse, screen_at};
+pub(super) use macos::{cursor, frontmost_window, move_window, pass_mouse, screen_at, show_window};
 #[cfg(target_os = "windows")]
-pub(super) use windows::{cursor, frontmost_window, move_window, pass_mouse, screen_at};
+pub(super) use windows::{
+    cursor, frontmost_window, move_window, pass_mouse, screen_at, show_window,
+};
 
 /// A display. The system gives places on it in units: points on macOS, and pixels on Windows.
 #[derive(Debug, Clone, Copy, PartialEq)]

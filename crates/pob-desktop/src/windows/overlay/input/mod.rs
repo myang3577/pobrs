@@ -120,9 +120,15 @@ pub trait GameInput {
     /// click from the game. Do not call this during an update of the app.
     fn pass_mouse(&self, title: &str);
 
-    /// Moves the window of the overlay with the title `title` to `to`, in units of the [`Screen`].
-    /// The window can report its new size at once, so do not call this during an update of the app.
+    /// Moves the content of the window of the overlay with the title `title` to `to`, in units of
+    /// the [`Screen`]. The window can report its new size at once, so do not call this during an
+    /// update of the app.
     fn move_window(&self, title: &str, to: Bounds<f64>);
+
+    /// Shows the hidden window of the overlay with the title `title`, with no animation. The game
+    /// keeps the keyboard. The window can draw at once, so do not call this during an update of the
+    /// app.
+    fn show_window(&self, title: &str);
 
     /// Gives the keyboard to `window` of the overlay, which has the title `title`. The window can
     /// tell the app at once, so do not call this during an update of the app.

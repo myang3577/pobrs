@@ -114,7 +114,7 @@ ureq = { version = "3.5.2", default-features = false, features = [
 ] }
 webp = { version = "0.3.1", default-features = false }
 winreg = "0.56.0"
-winsafe = { version = "0.0.29", features = ["user"] }
+winsafe = { version = "0.0.29", features = ["dwm", "user"] }
 
 [workspace.lints.rust]
 missing_docs = "deny"
