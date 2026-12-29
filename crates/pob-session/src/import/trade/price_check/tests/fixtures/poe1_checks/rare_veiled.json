@@ -1,0 +1,49 @@
+{
+  "filters": [
+    "[ ] Total elemental resistance | min 26",
+    "[ ] Total dexterity | min 24",
+    "[ ] Has 1 Socket",
+    "[ ] Adds 6 to 12 Physical Damage to Attacks | min 9",
+    "[ ] +60 to Evasion Rating | min 54",
+    "[ ] Room for a suffix | min 1",
+    "[ ] Base: Unset Ring | fact",
+    "[x] Item level | min 74 | fact",
+    "[x] Veiled | fact",
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
+  "item": "Golem Grip (Unset Ring), Gear, Rare",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "ilvl": {
+            "min": 74
+          },
+          "veiled": {
+            "option": "true"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.ring"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

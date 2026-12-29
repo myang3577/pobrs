@@ -18,6 +18,9 @@
           },
           "foulborn_item": {
             "option": "false"
+          },
+          "vestigial": {
+            "option": "false"
           }
         }
       }

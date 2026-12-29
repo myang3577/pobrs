@@ -1,0 +1,41 @@
+{
+  "filters": [
+    "[ ] 2% reduced raising of Alert Level | max 2",
+    "[x] 10% increased Job speed | min 9",
+    "[ ] Item level | min 73 | fact",
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
+  "item": "Torn Cloak (Torn Cloak), Gear, Magic",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "heistequipment.heistutility"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_2978905446",
+            "value": {
+              "min": 9
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Torn Cloak"
+  },
+  "unknown": []
+}

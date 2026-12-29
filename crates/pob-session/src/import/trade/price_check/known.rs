@@ -4,17 +4,22 @@
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::category;
+use super::category::{HEIST_EQUIPMENT, category};
 use crate::Sessions;
 use crate::assets::item_art::is_same_name;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 
 /// Whether the game data has each base of the trade category `category`.
 fn has_all_bases(category: &str) -> bool {
-    !matches!(
-        category,
-        "azmeri.charm" | "map.waystone" | "heistmission.contract"
-    )
+    !category.starts_with(HEIST_EQUIPMENT)
+        && !matches!(
+            category,
+            "accessory.trinket"
+                | "azmeri.charm"
+                | "heistmission.contract"
+                | "map.waystone"
+                | "sanctum.relic"
+        )
 }
 
 /// Whether `data` has the base `name`. It has more than one base for a name such as

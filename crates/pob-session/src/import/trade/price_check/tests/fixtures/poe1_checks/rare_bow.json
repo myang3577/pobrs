@@ -6,6 +6,7 @@
     "[ ] Critical strike chance | min 6.57",
     "[ ] Attacks per second | min 1.62",
     "[ ] 46% increased Projectile Speed | min 41",
+    "[ ] Base: Thicket Bow | fact",
     "[ ] Item level | min 85 | fact",
     "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
     "[x] Linked sockets | min 6 | fact | Currency(\"Orb of Fusing\")"

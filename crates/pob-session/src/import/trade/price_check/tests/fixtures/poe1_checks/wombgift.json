@@ -1,0 +1,26 @@
+{
+  "filters": ["[x] Item level | min 83 | fact"],
+  "item": "Provisioning Wombgift (Provisioning Wombgift), Named, Other",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "ilvl": {
+            "min": 83
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Provisioning Wombgift"
+  },
+  "unknown": []
+}

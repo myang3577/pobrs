@@ -54,6 +54,8 @@ pub(super) enum FilterTarget {
     Property(FilterKey),
     /// The option of a property of the item, such as `true`.
     Choice(FilterKey, Cow<'static, str>),
+    /// The base type of the item.
+    BaseType(String),
 }
 
 /// The group and the key of a filter of the trade site.

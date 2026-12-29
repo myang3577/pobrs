@@ -1,0 +1,46 @@
+{
+  "filters": [
+    "[x] Item level | min 84 | fact",
+    "[x] Memory strands | min 54 | fact",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
+  "item": "Diamond Ring (Diamond Ring), Base, Normal",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "ilvl": {
+            "min": 84
+          },
+          "memory_level": {
+            "min": 54
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.ring"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Diamond Ring"
+  },
+  "unknown": []
+}

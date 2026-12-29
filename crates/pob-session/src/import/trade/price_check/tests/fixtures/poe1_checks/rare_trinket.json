@@ -1,0 +1,54 @@
+{
+  "filters": [
+    "[x] 3% chance to receive additional Essences when opening a Reward Chest in a Heist | min 3",
+    "[x] 8% chance in Heists for Orbs of Augmentation to drop as Orbs of Alchemy instead | min 8",
+    "[x] 4% chance in Heists for Orbs of Transmutation to drop as Orbs of Alchemy instead | min 4",
+    "[ ] Base: Thief's Trinket | fact",
+    "[ ] Item level | min 85 | fact",
+    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+  ],
+  "item": "Havoc Bauble (Thief's Trinket), Gear, Rare",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "accessory.trinket"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "explicit.stat_2454528473",
+            "value": {
+              "min": 3
+            }
+          },
+          {
+            "id": "explicit.stat_306037665",
+            "value": {
+              "min": 8
+            }
+          },
+          {
+            "id": "explicit.stat_2532905418",
+            "value": {
+              "min": 4
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

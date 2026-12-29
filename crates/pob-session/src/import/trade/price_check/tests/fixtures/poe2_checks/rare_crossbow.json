@@ -8,6 +8,7 @@
     "[ ] +175 to Accuracy Rating | min 157",
     "[ ] +7 to Level of all Projectile Skills | min 7",
     "[ ] Loads 2 additional bolts | min 2",
+    "[ ] Base: Siege Crossbow | fact",
     "[ ] Item level | min 82 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[ ] Quality | min 29 | fact | Currency(\"Blacksmith's Whetstone\")",

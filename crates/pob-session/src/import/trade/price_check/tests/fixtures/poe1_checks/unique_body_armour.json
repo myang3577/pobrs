@@ -20,6 +20,9 @@
           },
           "foulborn_item": {
             "option": "true"
+          },
+          "vestigial": {
+            "option": "false"
           }
         }
       },
