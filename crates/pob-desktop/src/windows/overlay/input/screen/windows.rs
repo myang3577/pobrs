@@ -1,7 +1,7 @@
 //! Places on the screen on Windows, in pixels from the top left of the main display.
 
 use gpui::{App, Bounds, DisplayId, Point, point, size};
-use winsafe::{GetCursorPos, HMONITOR, HWND, HwndPlace, POINT, RECT, SIZE, co};
+use winsafe::{DwmAttr, GetCursorPos, HMONITOR, HWND, HwndPlace, POINT, RECT, SIZE, SysResult, co};
 
 use super::Screen;
 
@@ -24,16 +24,39 @@ pub(in crate::windows::overlay::input) fn screen_at(at: Point<f64>, cx: &App) ->
     })
 }
 
-/// Moves the window of the app with the title `title` to `to`.
+/// Moves the window of the app with the title `title`, so that its content is at `to`.
 pub(in crate::windows::overlay::input) fn move_window(title: &str, to: Bounds<f64>) {
     if let Ok(Some(window)) = HWND::FindWindow(None, Some(title)) {
-        let corner = pixel(point(to.size.width, to.size.height));
-        let _ = window.SetWindowPos(
-            HwndPlace::None,
-            pixel(to.origin),
-            SIZE::with(corner.x, corner.y),
-            co::SWP::NOACTIVATE | co::SWP::NOZORDER,
-        );
+        // Windows changes the size of a window that comes to a display with another scale, so the
+        // second move sets the size again.
+        let _ = move_content(&window, to).and_then(|()| move_content(&window, to));
+    }
+}
+
+/// Moves `window` so that its content is at `to`. A window without a title bar still has a frame at
+/// its other edges, which the user does not see.
+fn move_content(window: &HWND, to: Bounds<f64>) -> SysResult<()> {
+    let outside = bounds_of(window.GetWindowRect()?);
+    let content = content_of(window)?;
+    let origin = to.origin + (outside.origin - content.origin);
+    let corner = pixel(point(
+        to.size.width + outside.size.width - content.size.width,
+        to.size.height + outside.size.height - content.size.height,
+    ));
+    window.SetWindowPos(
+        HwndPlace::None,
+        pixel(origin),
+        SIZE::with(corner.x, corner.y),
+        co::SWP::NOACTIVATE | co::SWP::NOZORDER,
+    )
+}
+
+/// Shows the hidden window of the app with the title `title`. It takes no keyboard, and Windows
+/// does not animate it.
+pub(in crate::windows::overlay::input) fn show_window(title: &str) {
+    if let Ok(Some(window)) = HWND::FindWindow(None, Some(title)) {
+        let _ = window.DwmSetWindowAttribute(DwmAttr::TransitionsForceDisabled(true));
+        window.ShowWindow(co::SW::SHOWNOACTIVATE);
     }
 }
 
@@ -49,8 +72,12 @@ pub(in crate::windows::overlay::input) fn pass_mouse(title: &str) {
 /// events have the same unit.
 pub(in crate::windows::overlay::input) fn frontmost_window() -> Option<Bounds<f64>> {
     let window = HWND::GetForegroundWindow()?;
-    let content = window.ClientToScreenRc(window.GetClientRect().ok()?).ok()?;
-    Some(bounds_of(content))
+    content_of(&window).ok()
+}
+
+/// The place on the screen of the content of `window`.
+fn content_of(window: &HWND) -> SysResult<Bounds<f64>> {
+    Ok(bounds_of(window.ClientToScreenRc(window.GetClientRect()?)?))
 }
 
 fn bounds_of(rect: RECT) -> Bounds<f64> {

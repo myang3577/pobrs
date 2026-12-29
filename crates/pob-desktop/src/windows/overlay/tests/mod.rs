@@ -6,16 +6,13 @@ mod live;
 mod price;
 mod price_filters;
 mod price_view;
+mod recording_input;
 
-use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{
-    AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point, TestAppContext,
-    VisualTestContext, point, size,
-};
+use gpui::{TestAppContext, VisualTestContext, point};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
@@ -25,169 +22,15 @@ use pob_session::poe_ninja::prices::{NinjaAnswer, PoeNinjaPrices, PoeNinjaSource
 use pob_session::settings::overlay::{ChatGames, ChatKey, ChatText, OverlayKey};
 use pob_trade::SystemClock;
 
+use self::recording_input::RecordingInput;
 use super::chat::PASTE_TIME;
 use super::clipboard::RESTORE_INTERVAL;
-use super::input::{GameInput, InputEvent, KeyRepeat, Screen, Stroke, WheelTurn};
+use super::input::{InputEvent, Stroke, WheelTurn};
 use super::item::{COPY_INTERVAL, COPY_LOOKS};
 use super::{FOCUS_INTERVAL, start_with};
 
-/// The strokes of one press, with the text of the clipboard at that time.
-type Sent = (String, Vec<Stroke>);
-
 /// The left edge of the window of the game, which is on the second screen.
 pub(in crate::windows::overlay) const GAME_LEFT: f64 = 2000.0;
-
-/// An input that records what the overlay does.
-pub(in crate::windows::overlay) struct RecordingInput {
-    game: Cell<Option<Game>>,
-    game_height: Cell<f64>,
-    /// The process of the game. Without one, the overlay does not tell that it is on.
-    process: Cell<Option<u32>>,
-    /// The keys that the overlay released since the last look.
-    released: RefCell<Vec<OverlayKey>>,
-    /// The titles of the windows that let the mouse through.
-    mouse_passes: RefCell<Vec<String>>,
-    pub(in crate::windows::overlay) permitted: Cell<bool>,
-    pub(in crate::windows::overlay) asked: Cell<u32>,
-    cursor: Cell<Point<f64>>,
-    /// The last place of a window of the overlay.
-    pub(in crate::windows::overlay) window_place: Cell<Option<Bounds<f64>>>,
-    watches_clicks: Cell<bool>,
-    /// The number of times that the overlay gave the keyboard back to the game.
-    pub(in crate::windows::overlay) focused_again: Cell<u32>,
-    keys: RefCell<Vec<OverlayKey>>,
-    /// The keys that the system refuses, for example because another app has them.
-    pub(in crate::windows::overlay) refused_keys: RefCell<Vec<OverlayKey>>,
-    sent: RefCell<Vec<Sent>>,
-    watches_mouse: Cell<bool>,
-    clipboard: RefCell<Option<ClipboardItem>>,
-    /// The number of writes that the system refuses, as when another app has the clipboard.
-    refused_writes: Cell<u32>,
-    /// The number of reads that the system refuses.
-    refused_reads: Cell<u32>,
-}
-
-impl GameInput for RecordingInput {
-    fn focused_game(&self) -> Option<Game> {
-        self.game.get()
-    }
-
-    fn focused_process(&self) -> Option<u32> {
-        self.process.get()
-    }
-
-    fn release(&self, key: OverlayKey) {
-        self.released.borrow_mut().push(key);
-    }
-
-    fn key_repeat(&self) -> KeyRepeat {
-        // No other test waits so long between two presses of a key.
-        KeyRepeat {
-            delay: held::DELAY,
-            interval: held::INTERVAL,
-        }
-    }
-
-    fn pass_mouse(&self, title: &str) {
-        self.mouse_passes.borrow_mut().push(title.to_owned());
-    }
-
-    fn register(&self, key: OverlayKey) -> bool {
-        let accepted = !self.refused_keys.borrow().contains(&key);
-        if accepted {
-            self.keys.borrow_mut().push(key);
-        }
-        accepted
-    }
-
-    fn unregister(&self, key: OverlayKey) {
-        self.keys.borrow_mut().retain(|entry| *entry != key);
-    }
-
-    fn may_send_keys(&self) -> bool {
-        self.permitted.get()
-    }
-
-    fn ask_to_send_keys(&self) {
-        self.asked.set(self.asked.get() + 1);
-    }
-
-    fn watch_mouse(&self, on: bool) -> bool {
-        self.watches_mouse.set(on);
-        on
-    }
-
-    fn game_window(&self) -> Option<Bounds<f64>> {
-        Some(Bounds {
-            origin: point(GAME_LEFT, 0.0),
-            size: size(1600.0, self.game_height.get()),
-        })
-    }
-
-    fn cursor(&self) -> Option<Point<f64>> {
-        Some(self.cursor.get())
-    }
-
-    fn screen_at(&self, _: Point<f64>, cx: &App) -> Option<Screen> {
-        Some(Screen {
-            display: cx.primary_display()?.id(),
-            origin: point(GAME_LEFT, 0.0),
-            scale: 1.0,
-        })
-    }
-
-    fn move_window(&self, _: &str, to: Bounds<f64>) {
-        self.window_place.set(Some(to));
-    }
-
-    fn watch_clicks(&self, on: bool) {
-        self.watches_clicks.set(on);
-    }
-
-    fn focus_window(&self, _: &str, window: AnyWindowHandle, cx: &mut AsyncApp) {
-        let _ = window.update(cx, |_, window, _| window.activate_window());
-    }
-
-    fn focus_game(&self) {
-        self.focused_again.set(self.focused_again.get() + 1);
-    }
-
-    fn send(&self, strokes: &[Stroke]) {
-        let clipboard = self.clipboard_text().unwrap_or_default();
-        self.sent.borrow_mut().push((clipboard, strokes.to_vec()));
-    }
-
-    fn read_clipboard(&self, _: &App) -> Option<ClipboardItem> {
-        let empty = || ClipboardItem::new_string(String::new());
-        match self.refused_reads.get() {
-            0 => Some(self.clipboard.borrow().clone().unwrap_or_else(empty)),
-            left => {
-                self.refused_reads.set(left - 1);
-                None
-            }
-        }
-    }
-
-    fn write_clipboard(&self, item: ClipboardItem, _: &App) {
-        match self.refused_writes.get() {
-            0 => _ = self.clipboard.replace(Some(item)),
-            left => self.refused_writes.set(left - 1),
-        }
-    }
-}
-
-impl RecordingInput {
-    fn clipboard_text(&self) -> Option<String> {
-        let clipboard = self.clipboard.borrow();
-        clipboard.as_ref().and_then(ClipboardItem::text)
-    }
-
-    /// Copies `text`, as the user or the game does.
-    fn copy(&self, text: &str) {
-        let item = ClipboardItem::new_string(text.to_owned());
-        self.clipboard.replace(Some(item));
-    }
-}
 
 /// The price of one belt on poe.ninja.
 const NINJA_BELTS: &str = r#"{"lines": [{"name": "Headhunter", "baseType": "Leather Belt",
@@ -233,26 +76,7 @@ impl TestOverlay {
         let dir = DesktopFixture::new(label).unwrap_or_else(|_| unreachable!("the user folder"));
         let sessions = Sessions::new(dir.root(), AssetStore::default());
         turn_on(&sessions);
-        let input = Rc::new(RecordingInput {
-            game: Cell::new(None),
-            game_height: Cell::new(900.0),
-            process: Cell::default(),
-            released: RefCell::default(),
-            mouse_passes: RefCell::default(),
-            permitted: Cell::new(true),
-            asked: Cell::default(),
-            cursor: Cell::new(point(GAME_LEFT + 300.0, 450.0)),
-            window_place: Cell::default(),
-            watches_clicks: Cell::default(),
-            focused_again: Cell::default(),
-            keys: RefCell::default(),
-            refused_keys: RefCell::default(),
-            sent: RefCell::default(),
-            watches_mouse: Cell::default(),
-            clipboard: RefCell::default(),
-            refused_writes: Cell::default(),
-            refused_reads: Cell::default(),
-        });
+        let input = Rc::new(RecordingInput::new());
         let (sender, events) = async_channel::unbounded();
         let ninja = PoeNinjaPrices::new(Arc::new(TestNinja), Arc::new(SystemClock), dir.root());
         cx.update(|cx| start_with(sessions.clone(), ninja, input.clone(), events, cx));

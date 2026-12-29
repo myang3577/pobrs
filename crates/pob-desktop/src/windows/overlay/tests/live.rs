@@ -60,6 +60,20 @@ fn the_live_notice_takes_no_key_and_no_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_live_notice_shows_only_at_its_last_place(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_live_place", cx);
+    overlay.input.process.set(Some(1));
+    overlay.focus(Some(Game::Poe2), cx);
+    let place = overlay.input.window_place.get();
+    assert_eq!(*overlay.input.shown_at.borrow(), [place]);
+    let low = overlay.input.game_height.get() / 4.0;
+    assert!(
+        place.is_some_and(|place| place.size.height < low),
+        "the window has the height of the notice: {place:?}"
+    );
+}
+
+#[gpui::test]
 fn a_game_that_loses_the_keyboard_shows_the_notice_again(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_live_left", cx);
     overlay.input.process.set(Some(1));

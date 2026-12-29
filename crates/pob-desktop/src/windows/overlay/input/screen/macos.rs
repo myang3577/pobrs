@@ -14,7 +14,7 @@ use core_graphics::window::{
 };
 use gpui::{App, Bounds, DisplayId, Point, point, size};
 use objc2::rc::Retained;
-use objc2_app_kit::{NSApplication, NSWindow, NSWorkspace};
+use objc2_app_kit::{NSApplication, NSWindow, NSWindowAnimationBehavior, NSWorkspace};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 
 use super::Screen;
@@ -46,6 +46,15 @@ pub(in crate::windows::overlay::input) fn move_window(title: &str, to: Bounds<f6
         let bottom = CGDisplay::main().bounds().size.height - to.bottom();
         let size = NSSize::new(to.size.width, to.size.height);
         window.setFrame_display(NSRect::new(NSPoint::new(to.left(), bottom), size), true);
+    }
+}
+
+/// Shows the hidden window of the app with the title `title`. It takes no keyboard, and macOS does
+/// not animate it.
+pub(in crate::windows::overlay::input) fn show_window(title: &str) {
+    if let Some(window) = own_window(title) {
+        window.setAnimationBehavior(NSWindowAnimationBehavior::None);
+        window.orderFrontRegardless();
     }
 }
 

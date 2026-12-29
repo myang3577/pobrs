@@ -110,14 +110,14 @@ impl Overlay {
             entered: false,
             left: false,
         };
-        // The window has the largest size and shows nothing around the card, until the card has its
-        // size.
+        // The window has the largest size until the card has its size, and it is hidden until then.
         let max_height = place.max_height();
         let largest = place.bounds(size(CARD_WIDTH, max_height), None);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
             titlebar: None,
             focus: false,
+            show: false,
             kind: WindowKind::PopUp,
             is_movable: false,
             is_resizable: false,
@@ -127,8 +127,6 @@ impl Overlay {
             ..WindowOptions::default()
         };
         let title = card.title();
-        let notice_title = title.clone();
-        let input = self.input.clone();
         let overlay = cx.weak_entity();
         self.card = Some(card);
         self.input.watch_clicks(kind == CardKind::Dialog);
@@ -154,7 +152,6 @@ impl Overlay {
                 // The card closed before its window opened.
                 let _ = window.update(cx, |_, window, _| window.remove_window());
             } else if kind == CardKind::Notice {
-                input.pass_mouse(&notice_title);
                 cx.background_executor().timer(NOTICE_TIME).await;
                 let _ = overlay.update(cx, |overlay, cx| {
                     if overlay.open_card_mut(number).is_some() {
@@ -245,7 +242,7 @@ impl Overlay {
         }
     }
 
-    /// Fits the window of the card `number` to the size of the card in it.
+    /// Fits the window of the card `number` to the size of the card in it, and then shows it.
     fn fit_card(&mut self, number: u64, size: Size<Pixels>, cx: &Context<Self>) {
         let input = self.input.clone();
         let Some(card) = self.open_card_mut(number) else {
@@ -254,13 +251,22 @@ impl Overlay {
         if card.size == Some(size) {
             return;
         }
-        card.size = Some(size);
+        let is_hidden = card.size.replace(size).is_none();
+        let is_notice = card.kind == CardKind::Notice;
         let title = card.title();
         let bounds = card.place.bounds(size, card.top);
         card.top.get_or_insert(bounds.origin.y);
         // The window reports its new size to the app at once, so the app cannot be busy.
-        cx.spawn(async move |_, _| input.move_window(&title, bounds))
-            .detach();
+        cx.spawn(async move |_, _| {
+            input.move_window(&title, bounds);
+            if is_hidden {
+                if is_notice {
+                    input.pass_mouse(&title);
+                }
+                input.show_window(&title);
+            }
+        })
+        .detach();
     }
 
     /// Gives the keyboard to the card `number` after the mouse moved into it. A card that opened
