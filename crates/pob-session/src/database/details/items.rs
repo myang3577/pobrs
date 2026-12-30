@@ -1,10 +1,10 @@
 //! The details of a unique item and of a base item: the item card, the modifiers that a base can
 //! have, and the uniques of a base.
 
-use pob_build::{CardCharacter, GameData, ItemReader, base_affixes};
+use pob_build::{CardCharacter, GameData, ItemReader};
 use pob_core::build_xml::RawItem;
 
-use super::modifiers::affix_sections;
+use super::modifiers::base_sections;
 use super::{DetailSection, EntryCard, EntryDetails, ItemText};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
@@ -124,7 +124,7 @@ pub(super) fn base(
         .iter()
         .find(|def| base_key(def.base_id.as_deref(), &def.name) == key);
     if let Some(def) = def {
-        sections.extend(affix_sections(base_affixes(game_data, def)));
+        sections.extend(base_sections(session, game_data, def)?);
     }
     let base_of_card = (option.name, option.base_id, Vec::new());
     Ok(Some(EntryDetails {

@@ -129,7 +129,18 @@ pub enum SectionBody {
         /// The lowest and the highest weight of each tier whose weight depends on the skill of the
         /// cluster jewel, by the ID of the tier. The lowest is 0 when a skill excludes the tier.
         weight_ranges: BTreeMap<String, (u32, u32)>,
+        /// The part of the random pool that the affixes are, when their odds are known.
+        pool: Option<PoolPart>,
     },
+}
+
+/// A part of the affixes that a random modifier comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PoolPart {
+    /// Every item has them in its pool.
+    Normal,
+    /// Only an item with the influence has them in its pool.
+    Influence,
 }
 
 /// The affixes of one kind.

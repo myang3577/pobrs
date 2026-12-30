@@ -1,11 +1,12 @@
 //! The modifiers of a base item and of a type of item, by origin.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use pob_build::{AffixGroupOption, AffixType, BaseAffixes, GameData};
-use pob_data_gen::game_data::AffixSource;
+use pob_build::{AffixGroupOption, AffixType, BaseAffixes, GameData, base_affixes};
+use pob_data_gen::game_data::{AffixSource, BaseItemDef};
 
-use super::{AffixList, DetailSection, EntryCard, EntryDetails, SectionBody};
+use super::{AffixList, DetailSection, EntryCard, EntryDetails, PoolPart, SectionBody};
 use crate::database::DatabaseCategory;
 use crate::database::entries::base_key;
 use crate::database::modifiers::pools;
@@ -13,7 +14,7 @@ use crate::views::items::crafting::affixes::is_base_pool;
 use crate::{BuildSession, SessionError};
 
 /// The title of the section with the modifiers that an item can drop with.
-const MAIN_TITLE: &str = "Modifiers";
+const MAIN_TITLE: &str = "Normal modifiers";
 
 /// The modifiers of the pool `key`, and its base items.
 pub(super) fn pool(
@@ -39,6 +40,29 @@ pub(super) fn pool(
         card: EntryCard::Text(Vec::new()),
         sections,
     }))
+}
+
+/// The modifiers of the base item `def`, with a link to their odds.
+pub(super) fn base_sections(
+    session: &BuildSession,
+    game_data: &GameData,
+    def: &BaseItemDef,
+) -> Result<Vec<DetailSection>, SessionError> {
+    let mut sections = affix_sections(base_affixes(game_data, def));
+    let has_odds = |section: &DetailSection| {
+        matches!(section.body, SectionBody::Affixes { pool: Some(_), .. })
+    };
+    if sections.iter().any(has_odds) {
+        let pools = pools(session, game_data)?;
+        let pool = pools.iter().find(|pool| {
+            let mut bases = pool.bases.iter();
+            bases.any(|base| base.base_id == def.base_id && base.name == def.name)
+        });
+        let link = pool.map(|pool| (pool.key(), pool.name.clone()));
+        let link = DetailSection::links("Odds of its modifiers", DatabaseCategory::Modifiers, link);
+        sections.splice(0..0, link);
+    }
+    Ok(sections)
 }
 
 /// The title of the section that shows the affix, as a player names its origin.
@@ -90,37 +114,55 @@ fn affix_lists(groups: Vec<AffixGroupOption>) -> Vec<AffixList> {
 
 fn affix_section(
     title: &str,
-    groups: Vec<AffixGroupOption>,
+    part: Option<PoolPart>,
+    mut groups: Vec<AffixGroupOption>,
     weight_ranges: &BTreeMap<String, (u32, u32)>,
 ) -> DetailSection {
+    // A modifier without weights has the weight 1.
+    let has_weights = groups
+        .iter()
+        .flat_map(|group| &group.tiers)
+        .any(|tier| tier.weight > 1);
+    if has_weights {
+        groups
+            .sort_by_key(|group| Reverse(group.tiers.iter().map(|tier| tier.weight).sum::<u32>()));
+    }
     DetailSection {
         title: title.to_owned(),
         body: SectionBody::Affixes {
-            // A modifier without weights has the weight 1.
-            has_weights: groups
-                .iter()
-                .flat_map(|group| &group.tiers)
-                .any(|tier| tier.weight > 1),
+            has_weights,
             lists: affix_lists(groups),
             weight_ranges: weight_ranges.clone(),
+            // Without the skill of a cluster jewel, the sum of the weights is not known.
+            pool: part.filter(|_| has_weights && weight_ranges.is_empty()),
         },
     }
 }
 
-/// The sections of `affixes`: the modifiers of a drop, the other origins, and the influences.
-pub(super) fn affix_sections(affixes: BaseAffixes) -> Vec<DetailSection> {
-    let mut titled: Vec<(&'static str, Vec<AffixGroupOption>)> = vec![(MAIN_TITLE, Vec::new())];
+/// The sections of `affixes`: the modifiers of a drop, the influences, and the other origins.
+fn affix_sections(affixes: BaseAffixes) -> Vec<DetailSection> {
+    let mut normal = Vec::new();
+    let mut others: Vec<(&'static str, Vec<AffixGroupOption>)> = Vec::new();
     for group in affixes.groups {
         let title = affix_title(group.source, group.affix_type);
-        match titled.iter_mut().find(|(known, _)| *known == title) {
+        if title == MAIN_TITLE {
+            normal.push(group);
+            continue;
+        }
+        match others.iter_mut().find(|(known, _)| *known == title) {
             Some((_, groups)) => groups.push(group),
-            None => titled.push((title, vec![group])),
+            None => others.push((title, vec![group])),
         }
     }
-    titled.extend(affixes.influences);
-    titled
+    let influences = affixes.influences.into_iter();
+    let influences = influences.map(|(name, groups)| (name, Some(PoolPart::Influence), groups));
+    let others = others
         .into_iter()
-        .filter(|(_, groups)| !groups.is_empty())
-        .map(|(title, groups)| affix_section(title, groups, &affixes.weight_ranges))
+        .map(|(title, groups)| (title, None, groups));
+    std::iter::once((MAIN_TITLE, Some(PoolPart::Normal), normal))
+        .chain(influences)
+        .chain(others)
+        .filter(|(.., groups)| !groups.is_empty())
+        .map(|(title, part, groups)| affix_section(title, part, groups, &affixes.weight_ranges))
         .collect()
 }

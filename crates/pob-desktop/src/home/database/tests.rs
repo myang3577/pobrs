@@ -17,11 +17,11 @@ use crate::atlas::tests::{click, settle};
 use crate::tabs::test_support::open_shell;
 use crate::{DesktopApp, SessionController};
 
-struct PageTest<'a> {
+pub(super) struct PageTest<'a> {
     _fixture: DesktopFixture,
     session: Entity<SessionController>,
-    page: Entity<DatabasePage>,
-    cx: &'a mut VisualTestContext,
+    pub(super) page: Entity<DatabasePage>,
+    pub(super) cx: &'a mut VisualTestContext,
 }
 
 impl PageTest<'_> {
@@ -72,7 +72,7 @@ fn open_page<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>
 }
 
 /// Opens the Database page, as in [`open_page`], with its overview.
-fn open_overview<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
+pub(super) fn open_overview<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
     let AppTest {
         fixture,
         app,
@@ -263,11 +263,11 @@ fn a_click_on_a_modifier_opens_and_closes_its_tiers(cx: &mut TestAppContext) {
     };
     test.search("leather");
     click(test.cx, "database-category-Bases");
-    // The first section lists the uniques with this base.
-    let affix = "database-affix-1-0";
+    // The uniques with this base and the link to the odds come first.
+    let affix = "database-affix-2-0";
     let top = |cx: &mut VisualTestContext, name| cx.debug_bounds(name).map(|bounds| bounds.top());
     let card = top(test.cx, "database-card");
-    assert!(card.is_some() && card < top(test.cx, "database-section-1"));
+    assert!(card.is_some() && card < top(test.cx, "database-section-2"));
     assert_eq!(test.open_affixes(), 0);
     click(test.cx, affix);
     assert_eq!(test.open_affixes(), 1);

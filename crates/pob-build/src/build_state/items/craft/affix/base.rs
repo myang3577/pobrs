@@ -7,6 +7,7 @@ use pob_data_gen::game_data::{AffixSource, BaseItemDef, ItemAffixDef};
 
 use super::pool::{
     AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes, insert_influence_tags,
+    is_elevated_affix,
 };
 use crate::GameData;
 use crate::build_state::items::craft::source::base_sources;
@@ -84,7 +85,9 @@ pub fn base_affixes(game_data: &GameData, base: &BaseItemDef) -> BaseAffixes {
                 .iter()
                 .filter(|affix| affix.source == AffixSource::Explicit)
                 .filter(|affix| !known.contains(affix.id.as_str()))
-                .filter_map(|affix| Some((affix, affix_spawn_weight(affix, Some(base), &tags)?)));
+                .filter_map(|affix| Some((affix, affix_spawn_weight(affix, Some(base), &tags)?)))
+                // Only a craft gives an elevated modifier, so the client has no weight for it.
+                .map(|(affix, weight)| (affix, if is_elevated_affix(affix) { 0 } else { weight }));
             let groups = group_affixes(game, added, data);
             (!groups.is_empty()).then_some((name, groups))
         })

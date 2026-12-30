@@ -749,6 +749,10 @@ flowchart TD
     Each game keeps its place.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
+    In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
+    blocks others, and sets the item level, the open slot and up to two influences. The chance is
+    the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
+    only a craft gives it. PoE 2 has no odds, because its data has no weights.
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.

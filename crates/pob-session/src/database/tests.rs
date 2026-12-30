@@ -1,5 +1,7 @@
 //! Tests for the database on the committed game data.
 
+mod odds;
+
 use std::collections::HashSet;
 
 use pob_build::{AffixTierOption, GameData, SkillQuality, base_affixes};
@@ -179,7 +181,7 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
     let belt = database.details(DatabaseCategory::Bases, "Leather Belt")?;
     assert!(link_names(&belt, "Uniques with this base").contains(&"Headhunter".to_owned()));
     let weighted = weighted(&belt);
-    assert!(weighted.contains(&"Modifiers") && weighted.contains(&"Hunter"));
+    assert!(weighted.contains(&"Normal modifiers") && weighted.contains(&"Hunter"));
     assert!(
         !weighted.contains(&"Essences"),
         "an essence always gives its modifier"
@@ -207,10 +209,10 @@ fn an_influence_adds_its_elevated_modifiers() -> TestResult {
         return Err("Astral Plate has no Crusader modifiers".into());
     };
     let mut tiers = tiers(lists);
-    assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 1000));
+    assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 0));
     for base in ["Cobalt Jewel", "Large Cluster Jewel", "Granite Flask"] {
         let details = database.details(DatabaseCategory::Bases, base)?;
-        assert!(section(&details, "Modifiers").is_some(), "{base}");
+        assert!(section(&details, "Normal modifiers").is_some(), "{base}");
         assert!(section(&details, "Crusader").is_none(), "{base}");
     }
     Ok(())
@@ -224,7 +226,7 @@ fn a_cluster_jewel_shows_the_range_of_a_weight_that_depends_on_its_skill() -> Te
         lists,
         weight_ranges: ranges,
         ..
-    }) = section(&jewel, "Modifiers")
+    }) = section(&jewel, "Normal modifiers")
     else {
         return Err("no modifiers".into());
     };
@@ -278,7 +280,7 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
 
     let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
     assert!(matches!(
-        section(&belt, "Modifiers"),
+        section(&belt, "Normal modifiers"),
         Some(SectionBody::Affixes { lists, .. })
             if lists.iter().map(|list| list.title).eq([Some("Prefixes"), Some("Suffixes")])
     ));
@@ -323,7 +325,7 @@ fn the_poe2_bases_of_a_pool_have_the_same_modifiers() -> TestResult {
 fn a_type_of_item_shows_its_modifiers_and_its_bases() -> TestResult {
     let database = Database::open(Game::Poe1)?;
     let boots = database.details(DatabaseCategory::Modifiers, "Boots (Armour)")?;
-    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Modifiers") else {
+    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Normal modifiers") else {
         return Err("no modifiers".into());
     };
     let titles: Vec<_> = lists.iter().map(|list| list.title).collect();

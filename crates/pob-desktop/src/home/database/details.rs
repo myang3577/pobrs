@@ -6,13 +6,16 @@ use gpui::{Context, ScrollHandle, Task, Window};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_session::assets::item_art::ItemArtSource;
-use pob_session::database::{DetailSection, EntryCard, EntryDetails, EntryId, SectionBody};
+use pob_session::database::{
+    DatabaseCategory, DetailSection, EntryCard, EntryDetails, EntryId, PoolPart, SectionBody,
+};
 use pob_session::{BuildSession, SessionError};
 use rustc_hash::FxHashSet;
 
 use super::DatabasePage;
 use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
+use super::modifiers::OddsView;
 use super::quality::EffectList;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
@@ -59,6 +62,8 @@ pub(super) struct EntryView {
     pub(super) open_affixes: FxHashSet<(usize, usize)>,
     /// The list of the additional quality effects of all gems.
     pub(super) effects: EffectList,
+    /// The odds of the modifiers of a type of item.
+    pub(super) odds: Option<OddsView>,
 }
 
 /// The icons of the ingredients of an anoint.
@@ -139,9 +144,10 @@ impl LoadedEntry {
         }))
     }
 
-    /// The view of the entry, whose row is `row`.
+    /// The view of the entry of `category`, whose row is `row`.
     fn into_view(
         mut self,
+        category: DatabaseCategory,
         row: Arc<Row>,
         effects: EffectList,
         game: Game,
@@ -159,6 +165,7 @@ impl LoadedEntry {
             EntryCard::Gem(gem) => Some(GemControls::new(gem, self.gem_art, game, window, cx)),
             _ => None,
         };
+        let odds = OddsView::new(category, &sections, window, cx);
         EntryView {
             row,
             open_sections: open_at_first(&sections),
@@ -170,6 +177,7 @@ impl LoadedEntry {
             gem,
             open_affixes: FxHashSet::default(),
             effects,
+            odds,
         }
     }
 }
@@ -193,6 +201,7 @@ impl DatabasePage {
         };
         self.details.requested = Some(id.clone());
         let game = self.shown.game;
+        let category = id.category;
         let art_cache = cx.default_global::<TreeArtCache>().clone();
         let request = self.session.read(cx).query(
             move |session| LoadedEntry::read(session, game, &id, &art_cache),
@@ -204,7 +213,7 @@ impl DatabasePage {
                 this.details.state = match result {
                     Ok(Some(entry)) => {
                         let effects = this.effect_list(&entry.details.sections);
-                        let view = entry.into_view(row, effects, game, window, cx);
+                        let view = entry.into_view(category, row, effects, game, window, cx);
                         DetailsState::Ready(Box::new(view))
                     }
                     Ok(None) => DetailsState::Empty,
@@ -249,11 +258,13 @@ pub(super) fn toggle<T: std::hash::Hash + Eq>(set: &mut FxHashSet<T>, value: T) 
 
 /// The sections that are open when the entry opens.
 fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
-    // The modifiers of a drop come first. The other origins are behind their titles.
+    // The normal modifiers come first. The other origins are behind their titles.
     let is_affixes = |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
     let first_affixes = sections.iter().position(is_affixes);
     let is_open = |index: usize, section: &DetailSection| match section.body {
-        SectionBody::Affixes { .. } => Some(index) == first_affixes,
+        SectionBody::Affixes { pool, .. } => {
+            Some(index) == first_affixes || pool == Some(PoolPart::Influence)
+        }
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
