@@ -757,7 +757,7 @@ flowchart TD
     prefixes beside the suffixes. Links go to related entries, and Back returns to the place before
     the link. Each game keeps its place.
   - The gem cards of the skills that an item or a passive grants show beside its card, or below it
-    on a narrow page (`skills.rs`).
+    on a narrow page (`skills.rs`). When a passive grants more than one skill, its lists come first.
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.
@@ -811,6 +811,16 @@ flowchart TD
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.
     `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
+  - A PoE 2 passive with options (`variants`) shows them on its card, as the tooltip of the Tree page
+    does (`variant_choice`), with the gem card of each skill that an option grants. A search finds
+    the passive by its options. `mechanics/unlocks.rs` lists other passives with their stats: the
+    options of a passive with a choice between passives (`multiple_choice`), the passives that each
+    option unlocks (`variant_requirement`), and those that the passive unlocks (`unlock_nodes`). A
+    passive that needs other passives links to them, unless the tree also has the same passive
+    without this condition.
+  - The passive that turns on the Bonded modifiers lists those of each rune and idol
+    (`mechanics/bonded.rs`). `GameData::turns_on` finds this passive, as it finds the one for the
+    quality effects.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the enchantment of a cluster

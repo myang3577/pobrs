@@ -7,7 +7,7 @@ use pob_data_gen::default_atlas_tree_version;
 use pob_data_gen::tree::TreeNode;
 use pob_data_gen::tree::atlas::{AtlasTreeData, AtlasVariant};
 
-use super::entries::{passive_kind, sorted};
+use super::entries::{lines_with_options, passive_kind, sorted};
 use super::{DatabaseEntry, EntryArt, EntryCard, EntryDetails, EntryFilter};
 use crate::SessionError;
 use crate::views::tree::atlas::{atlas_node_view, atlas_tree_name};
@@ -47,10 +47,7 @@ fn tree_of<'a>(tree: &'a AtlasTreeData, node: &TreeNode) -> Option<&'a str> {
 /// The stats of `node`, and the names and the stats of its options. The tree breaks long stats,
 /// and a search finds words on both sides of a break.
 fn lines_of(node: &TreeNode) -> Vec<String> {
-    let options = node.variants.iter();
-    let options = options.flat_map(|option| std::iter::once(&option.name).chain(&option.stats));
-    let lines = node.stats.iter().chain(options);
-    lines
+    lines_with_options(node)
         .filter(|line| !line.is_empty())
         .map(|line| line.replace('\n', " "))
         .collect()

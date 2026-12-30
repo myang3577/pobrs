@@ -48,10 +48,9 @@ pub use gems::{
     SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, SkillQuality,
     StatSetLevelStats, SupportGain, SupportGainSnapshot, gem_error, gem_is_support,
     gem_quality_effects, gem_ranking_workers, gem_skill, gem_spec_base_id, gem_spec_color,
-    gem_spec_uncut_support_level, gem_supports, gem_tooltip, grants_gemling_quality,
-    group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
-    optimize_sockets_states, shown_name, skill_cost, skill_level_stat_series, skill_reservation,
-    vaal_gem_skills,
+    gem_spec_uncut_support_level, gem_supports, gem_tooltip, group_active_skill_options,
+    group_display_label, group_sockets, group_source, is_granted_gem, optimize_sockets_states,
+    shown_name, skill_cost, skill_level_stat_series, skill_reservation, vaal_gem_skills,
 };
 pub(crate) use items::active_item_set_ref;
 pub use items::trade;
@@ -85,8 +84,8 @@ pub use open_build::{KeptBuild, SaveSnapshot};
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AscendancyOption,
     ClassChange, ClassOption, ClassPick, ClusterNotablePower, NodePowerEntry, NodePowerRequest,
-    NodePowerResult, NodePowerSnapshot, PassiveAttribute, PowerMetric, PowerStat, accepts_tattoos,
-    anoint_notable_matches, anoint_ranking_workers, anoint_search, class_options,
+    NodePowerResult, NodePowerSnapshot, PassiveAttribute, PassiveRule, PowerMetric, PowerStat,
+    accepts_tattoos, anoint_notable_matches, anoint_ranking_workers, anoint_search, class_options,
     cluster_subgraphs, drop_disconnected_nodes, find_class, is_attribute_node, node_power_workers,
     node_tattoos, rank_anoints, selected_class,
 };
