@@ -40,6 +40,17 @@ impl Node {
         }
     }
 
+    /// How far `subject` is from the tests. A negated node needs an exact match, so that a close
+    /// line excludes nothing.
+    pub(crate) fn distance<S: Subject + ?Sized>(&self, subject: &S) -> Option<u32> {
+        match self {
+            Self::Word(WordTest::Line(field, test)) => subject.line_distance(*field, test),
+            Self::Word(WordTest::Flag(_)) | Self::Not(_) => self.matches(subject).then_some(0),
+            Self::All(nodes) => nodes.iter().map(|node| node.distance(subject)).sum(),
+            Self::Any(nodes) => nodes.iter().filter_map(|node| node.distance(subject)).min(),
+        }
+    }
+
     /// The node that needs every node of `nodes`. `None` when `nodes` is empty.
     fn all(mut nodes: Vec<Self>) -> Option<Self> {
         match nodes.len() {
@@ -209,6 +220,6 @@ fn line_test(value: &str) -> Option<LineTest> {
     }
     Some(match regex_parts(value) {
         Some((pattern, flags)) => LineTest::pattern(pattern, flags),
-        None => LineTest::text(value),
+        None => LineTest::word(value),
     })
 }

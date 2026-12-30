@@ -4,6 +4,8 @@ use std::ops::ControlFlow;
 
 use fancy_regex::{Regex, RegexBuilder};
 
+use super::fuzzy;
+
 /// The longest pattern. A longer one matches as text, which keeps the compile of a query fast.
 const MAX_PATTERN_LENGTH: usize = 128;
 
@@ -19,6 +21,9 @@ pub struct LineTest(Test);
 enum Test {
     /// The line contains the text, which is in lower case.
     Text(String),
+    /// As [`Test::Text`], but the user typed the text as a plain word, so a close line can also
+    /// match.
+    Word(String),
     /// The pattern matches the line.
     Pattern(Regex),
 }
@@ -27,6 +32,12 @@ impl LineTest {
     /// The test that the line contains `text`, without regard to case.
     pub(crate) fn text(text: &str) -> Self {
         Self(Test::Text(text.to_lowercase()))
+    }
+
+    /// The test of a plain word: the line contains `word`, without regard to case, or is close to
+    /// it ([`LineTest::distance`]).
+    pub(crate) fn word(word: &str) -> Self {
+        Self(Test::Word(word.to_lowercase()))
     }
 
     /// The test of a `/pattern/flags` word. The pattern can look around and refer back to a
@@ -51,7 +62,7 @@ impl LineTest {
     #[must_use]
     pub fn matches(&self, line: &str) -> bool {
         match &self.0 {
-            Test::Text(text) => contains_ignoring_case(line, text),
+            Test::Text(text) | Test::Word(text) => contains_ignoring_case(line, text),
             Test::Pattern(regex) => regex.is_match(line).unwrap_or(false),
         }
     }
@@ -61,8 +72,21 @@ impl LineTest {
     #[must_use]
     pub fn matches_exact(&self, line: &str) -> bool {
         match &self.0 {
-            Test::Text(text) => line.eq_ignore_ascii_case(text),
+            Test::Text(text) | Test::Word(text) => line.eq_ignore_ascii_case(text),
             Test::Pattern(_) => false,
+        }
+    }
+
+    /// How far `line` is from the test: 0 when it passes, and more for a plain word with skipped
+    /// letters or typing errors. `None` when the line is not close.
+    #[must_use]
+    pub fn distance(&self, line: &str) -> Option<u32> {
+        if self.matches(line) {
+            return Some(0);
+        }
+        match &self.0 {
+            Test::Word(word) => fuzzy::distance(line, word),
+            Test::Text(_) | Test::Pattern(_) => None,
         }
     }
 }

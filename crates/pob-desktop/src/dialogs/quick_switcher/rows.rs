@@ -177,6 +177,16 @@ impl Subject for SwitcherRow {
         }
     }
 
+    /// Only the title can be close: a detail is a sentence, which is close to too many words.
+    fn line_distance(&self, field: Option<&'static str>, test: &LineTest) -> Option<u32> {
+        if self.any_line(field, test) {
+            return Some(0);
+        }
+        (field != Some("detail"))
+            .then(|| test.distance(&self.title))
+            .flatten()
+    }
+
     fn has_flag(&self, flag: &'static str) -> bool {
         self.group.flag() == flag
     }
@@ -207,26 +217,27 @@ impl RecentRows {
 }
 
 /// The indices of the rows that match `text`, the best first: a title that is the text, then a
-/// title that starts with it, then a title word that starts with it, then other matches. Recent
-/// rows come first within each rank, then the rows in their order.
+/// title that starts with it, then a title word that starts with it, then other matches. The rows
+/// whose title is only close to the text (skipped letters or typing errors) come after them, the
+/// closest first. Recent rows come first within each rank, then the rows in their order.
 #[must_use]
 pub(super) fn ranked(rows: &[SwitcherRow], text: &str, recent: &[SharedString]) -> Vec<usize> {
     let query = SearchQuery::parse_with(text, &SYNTAX);
     let needle = free_text(text);
-    let mut matches: Vec<(u8, usize, usize)> = rows
+    let mut matches: Vec<(u32, u8, usize, usize)> = rows
         .iter()
         .enumerate()
-        .filter(|(_, row)| query.matches(*row))
-        .map(|(index, row)| {
+        .filter_map(|(index, row)| {
+            let distance = query.distance(row)?;
             let recency = recent
                 .iter()
                 .position(|key| *key == row.key)
                 .unwrap_or(usize::MAX);
-            (title_rank(&row.title, &needle), recency, index)
+            Some((distance, title_rank(&row.title, &needle), recency, index))
         })
         .collect();
     matches.sort_unstable();
-    matches.into_iter().map(|(_, _, index)| index).collect()
+    matches.into_iter().map(|(.., index)| index).collect()
 }
 
 /// The words of `text` without fields, flags, and exclusions, which only filter.
@@ -334,6 +345,26 @@ mod tests {
             titles(&rows, &ranked(&rows, "-is:command c", &[])),
             ["Calcs"]
         );
+    }
+
+    #[test]
+    fn a_close_title_comes_after_the_matches() {
+        let rows = rows();
+        let shown = |text: &str| titles(&rows, &ranked(&rows, text, &[]));
+        assert_eq!(shown("clsbd"), ["Close Build"]);
+        assert_eq!(shown("clacs"), ["Calcs"]);
+        assert_eq!(shown("is:page clacs"), ["Calcs"]);
+        assert_eq!(shown("sa"), ["Save As", "Save"]);
+        // "active" is in the detail of the first two, and close to no title.
+        assert_eq!(shown("sabe active"), ["Save As", "Save"]);
+    }
+
+    #[test]
+    fn quotes_and_exclusions_need_the_exact_text() {
+        let rows = rows();
+        let shown = |text: &str| titles(&rows, &ranked(&rows, text, &[]));
+        assert_eq!(shown("\"clacs\""), Vec::<String>::new());
+        assert_eq!(shown("is:page -clacs"), ["Tree", "Calcs"]);
     }
 
     #[test]
