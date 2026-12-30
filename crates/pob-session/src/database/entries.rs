@@ -2,13 +2,15 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use pob_build::{AffixType, BaseItemOption, GameData, MonsterLibrary};
+use pob_build::{AffixType, BaseItemOption, GameData, MonsterLibrary, UniqueItemOption};
 use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::modifiers::pools;
-use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, viscera};
+use super::{
+    Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, charms, viscera,
+};
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
@@ -23,7 +25,11 @@ pub(super) fn entries(
         DatabaseCategory::Gems => gems(session, game_data)?,
         DatabaseCategory::Uniques => uniques(session, game_data)?,
         DatabaseCategory::Bases => bases(session, game_data)?,
-        DatabaseCategory::Modifiers => modifiers(session, game_data)?,
+        DatabaseCategory::Modifiers => {
+            let mut entries = modifiers(session, game_data)?;
+            entries.extend(affinities::entries(session, game_data)?);
+            entries
+        }
         DatabaseCategory::Passives => passives(game_data),
         DatabaseCategory::Keywords => game_data.keywords.all().into_iter().map(keyword).collect(),
         DatabaseCategory::Runes => sorted(game_data.data.runes.iter().map(rune).collect()),
@@ -93,6 +99,18 @@ pub(super) fn item_lines(raw: &str) -> Vec<String> {
         .collect()
 }
 
+/// The uniques of `uniques` with the modifier `line` in one of their variants.
+pub(super) fn uniques_with_line<'a>(
+    uniques: &'a [UniqueItemOption],
+    line: &'a str,
+) -> impl Iterator<Item = &'a UniqueItemOption> {
+    let has_line = move |unique: &&UniqueItemOption| {
+        let mut lines = unique.item.raw.lines();
+        lines.any(|known| known.ends_with(line))
+    };
+    uniques.iter().filter(has_line)
+}
+
 fn uniques(
     session: &BuildSession,
     game_data: &GameData,
@@ -104,8 +122,11 @@ fn uniques(
             let item = option.item;
             DatabaseEntry {
                 key: unique_key(&item.name, &item.base_name),
+                lines: item_lines(&item.raw)
+                    .into_iter()
+                    .chain(charms::empowerment(game_data, &item.name))
+                    .collect(),
                 name: item.name,
-                lines: item_lines(&item.raw),
                 detail: item.base_name,
                 filters: vec![EntryFilter::Kind(item.item_type)],
                 art: EntryArt::Unique {
@@ -132,21 +153,23 @@ fn bases(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEnt
                 let items = viscera.remove(&base.name)?;
                 return Some(viscera::entry(base, items));
             }
-            Some(base_entry(base))
+            Some(base_entry(game_data, base))
         })
         .collect())
 }
 
-fn base_entry(base: BaseItemOption) -> DatabaseEntry {
+fn base_entry(game_data: &GameData, base: BaseItemOption) -> DatabaseEntry {
     DatabaseEntry {
         key: base_key(base.base_id.as_deref(), &base.name),
         detail: match &base.sub_type {
             Some(sub_type) => format!("{sub_type}, level {}", base.req_level.max(1)),
             None => format!("Level {}", base.req_level.max(1)),
         },
+        lines: std::iter::once(base.search_text)
+            .chain(charms::empowerment(game_data, &base.name))
+            .collect(),
         name: base.label,
         filters: vec![EntryFilter::Kind(base.item_type)],
-        lines: vec![base.search_text],
         art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
     }
 }

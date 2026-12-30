@@ -80,7 +80,7 @@ fn on_button(color: Hsla) -> Hsla {
 }
 
 impl DatabasePage {
-    /// The item types, each with its uniques and its base items.
+    /// The item types, each with its uniques, its base items, and its modifiers.
     pub(super) fn render_gear(
         &self,
         window: &Window,
@@ -93,6 +93,7 @@ impl DatabasePage {
             .filters
             .iter()
             .chain(&uniques.filters)
+            .chain(&modifiers.filters)
             .map(|choice| choice.filter.label())
             .collect();
         types.sort_unstable();

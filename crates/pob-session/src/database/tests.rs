@@ -178,6 +178,17 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
     Ok(())
 }
 
+/// The headings of the text card of `details`.
+fn headings(details: &EntryDetails) -> Vec<Option<&str>> {
+    match &details.card {
+        EntryCard::Text(blocks) => blocks
+            .iter()
+            .map(|block| block.heading.as_deref())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// The lines of the text card of `details`.
 fn text_lines(details: &EntryDetails) -> Vec<&str> {
     match &details.card {
@@ -409,12 +420,8 @@ fn found<'a>(database: &'a Database, category: DatabaseCategory, search: &str) -
 fn a_viscera_shows_the_modifiers_of_its_items() -> TestResult {
     let database = Database::open(Game::Poe1)?;
     let arm = database.details(DatabaseCategory::Bases, "Scorched Arm")?;
-    let EntryCard::Text(blocks) = &arm.card else {
-        return Err("a viscera has a text card".into());
-    };
-    let headings = blocks.iter().map(|block| block.heading.as_deref());
     assert_eq!(
-        headings.collect::<Vec<_>>(),
+        headings(&arm),
         [
             Some("Lesser Scorched Arm"),
             Some("Scorched Arm"),
@@ -447,5 +454,79 @@ fn a_viscera_shows_the_modifiers_of_its_items() -> TestResult {
     assert!(viscera.all(|entry| entry.lines.len() > 1 && !entry.detail.is_empty()));
     let mut pools = database.entries(DatabaseCategory::Modifiers).iter();
     assert!(pools.all(|pool| pool.kind() != Some("Viscera")));
+    Ok(())
+}
+
+#[test]
+fn a_charm_shows_its_wildwood_empowerment() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let charms = [
+        (
+            DatabaseCategory::Bases,
+            "Ruby Charm",
+            "5% less Fire Damage taken",
+        ),
+        (
+            DatabaseCategory::Uniques,
+            "Valako's Roar",
+            "Gain a Frenzy Charge every 10 seconds",
+        ),
+    ];
+    for (category, name, line) in charms {
+        let charm = database.details(category, name)?;
+        let Some(SectionBody::Lines(lines)) = section(&charm, "Wildwood Empowerment") else {
+            return Err(format!("{name} has no empowerment").into());
+        };
+        assert!(lines.iter().any(|known| known == line), "{name}: {lines:?}");
+        let granting = link_names(&charm, "Uniques that grant Wildwood Empowerments");
+        assert_eq!(granting, ["Pragmatism"]);
+        assert!(found(&database, category, line).contains(&name));
+    }
+    let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
+    assert!(section(&belt, "Wildwood Empowerment").is_none());
+    Ok(())
+}
+
+#[test]
+fn an_affinity_shows_the_items_that_each_bonus_needs() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let entries = database.entries(DatabaseCategory::Modifiers);
+    let kind = EntryFilter::Kind("Affinity".to_owned());
+    let affinities = matching(entries, "", Some(&kind)).rows;
+    assert_eq!(affinities.len(), 97);
+    let name = |row: Option<&usize>| row.map(|&row| entries[row].name.as_str());
+    assert_eq!(name(affinities.first()), Some("Lesser Aegis Affinity"));
+    assert_eq!(name(affinities.last()), Some("Greater Wasting Affinity"));
+    assert!(
+        affinities
+            .iter()
+            .all(|&row| entries[row].art != EntryArt::None)
+    );
+
+    let aegis = database.details(DatabaseCategory::Modifiers, "Lesser Aegis Affinity")?;
+    assert_eq!(
+        headings(&aegis),
+        [Some("Equipped items with Energy Shield modifiers")]
+    );
+    assert_eq!(
+        text_lines(&aegis),
+        [
+            "1 item: 12% increased maximum Energy Shield",
+            "2 items: +50 to maximum Energy Shield",
+            "3 items: 8% faster start of Energy Shield Recharge"
+        ]
+    );
+    let uniques = link_names(&aegis, "Uniques with this affinity");
+    assert_eq!(uniques, ["Pale Sovereign's Demand"]);
+
+    // The third bonus has no description, and the next ones keep their number of items.
+    let monument = database.details(DatabaseCategory::Modifiers, "Moderate Monument Affinity")?;
+    let lines = text_lines(&monument);
+    assert_eq!(lines.len(), 4);
+    assert!(lines[2].starts_with("4 items: "));
+
+    let search = "\"maximum number of Summoned Totems which use Attacks\"";
+    let totems = found(&database, DatabaseCategory::Modifiers, search);
+    assert!(totems.contains(&"Moderate Monument Affinity"));
     Ok(())
 }

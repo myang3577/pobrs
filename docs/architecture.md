@@ -752,6 +752,9 @@ flowchart TD
     by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
+    The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
+    the bonus of each number of equipped items, and the uniques that can grant it.
+  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`).
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel

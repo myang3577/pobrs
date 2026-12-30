@@ -1,7 +1,9 @@
 //! The database of a game: the gems, items, passives, and other things of the game data, without a
 //! build. Each entry has a row in a list and its details.
 
+mod affinities;
 mod base_items;
+mod charms;
 mod details;
 mod entries;
 mod filters;

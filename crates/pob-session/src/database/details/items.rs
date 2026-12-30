@@ -8,7 +8,7 @@ use super::modifiers::affix_sections;
 use super::{DetailSection, EntryCard, EntryDetails, ItemText};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
-use crate::database::viscera;
+use crate::database::{charms, viscera};
 use crate::{BuildSession, SessionError};
 
 /// The card of the item text `raw`, without what a build changes on it.
@@ -69,19 +69,22 @@ pub(super) fn unique(
         option.base_id.clone(),
         option.base_lines.clone(),
     );
+    let links = [
+        DetailSection::links("Base item", DatabaseCategory::Bases, base),
+        DetailSection::links(
+            "Other uniques with this base",
+            DatabaseCategory::Uniques,
+            others,
+        ),
+    ]
+    .into_iter()
+    .flatten();
     Ok(Some(EntryDetails {
         card: item_text(game_data, item.raw.clone(), base_of_card, true),
-        sections: [
-            DetailSection::links("Base item", DatabaseCategory::Bases, base),
-            DetailSection::links(
-                "Other uniques with this base",
-                DatabaseCategory::Uniques,
-                others,
-            ),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(),
+        sections: charms::sections(game_data, &uniques, &item.name)
+            .into_iter()
+            .chain(links)
+            .collect(),
     }))
 }
 
@@ -111,6 +114,7 @@ pub(super) fn base(
         raw.push_str(line);
     }
     let uniques = session.list_uniques(game_data.game)?;
+    let mut sections = charms::sections(game_data, &uniques, &option.name);
     let uniques = uniques
         .into_iter()
         .filter(|unique| unique.item.base_name == option.name)
@@ -118,10 +122,11 @@ pub(super) fn base(
             let item = unique.item;
             (unique_key(&item.name, &item.base_name), item.name)
         });
-    let mut sections: Vec<DetailSection> =
-        DetailSection::links("Uniques with this base", DatabaseCategory::Uniques, uniques)
-            .into_iter()
-            .collect();
+    sections.extend(DetailSection::links(
+        "Uniques with this base",
+        DatabaseCategory::Uniques,
+        uniques,
+    ));
     let def = game_data
         .data
         .bases

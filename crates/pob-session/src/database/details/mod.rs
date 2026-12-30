@@ -11,7 +11,7 @@ use pob_build::{AffixGroupOption, GameData, GemTooltip};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
 
-use super::{DatabaseCategory, EntryId};
+use super::{DatabaseCategory, EntryId, affinities};
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
 
@@ -150,7 +150,7 @@ pub struct EntryLink {
 
 impl DetailSection {
     /// The section `title` with links to the entries of `category`. `None` without a link.
-    fn links(
+    pub(super) fn links(
         title: &str,
         category: DatabaseCategory,
         entries: impl IntoIterator<Item = (String, String)>,
@@ -169,7 +169,7 @@ impl DetailSection {
     }
 
     /// The section `title` with `lines`. `None` without a line.
-    fn lines(title: &str, lines: Vec<String>) -> Option<Self> {
+    pub(super) fn lines(title: &str, lines: Vec<String>) -> Option<Self> {
         (!lines.is_empty()).then(|| Self {
             title: title.to_owned(),
             body: SectionBody::Lines(lines),
@@ -188,7 +188,10 @@ pub(super) fn details(
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key)?,
         DatabaseCategory::Bases => items::base(session, game_data, key)?,
-        DatabaseCategory::Modifiers => modifiers::pool(session, game_data, key)?,
+        DatabaseCategory::Modifiers => match affinities::details(session, game_data, key)? {
+            None => modifiers::pool(session, game_data, key)?,
+            affinity => affinity,
+        },
         DatabaseCategory::Passives => cards::passive(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),
