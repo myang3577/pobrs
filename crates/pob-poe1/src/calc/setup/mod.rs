@@ -60,8 +60,8 @@ pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
     jewel_radii, node_granted_skills, passive_tree_annotations, rolled_legion_lines,
-    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
-    unconnected_nodes, unsupported_stat_lines,
+    timeless_conqueror, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
+    timeless_radius_nodes_with, unconnected_nodes, unsupported_stat_lines,
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;

@@ -6,15 +6,15 @@ use std::collections::HashMap;
 use pob_build::BaseItemOption;
 use pob_core::Game;
 
-use super::entries::{base_key, item_lines};
-use super::{DatabaseEntry, EntryArt, EntryCard, EntryDetails, EntryFilter, TextBlock};
+use crate::database::entries::{base_key, item_lines};
+use crate::database::{DatabaseEntry, EntryArt, EntryCard, EntryDetails, EntryFilter, TextBlock};
 use crate::{BuildSession, SessionError};
 
 /// The item type of the Viscera.
-pub(super) const ITEM_TYPE: &str = "Viscera";
+pub(in crate::database) const ITEM_TYPE: &str = "Viscera";
 
 /// The items of each base, by the name of the base, with their modifiers.
-pub(super) fn items_by_base(
+pub(in crate::database) fn items_by_base(
     session: &BuildSession,
     game: Game,
 ) -> Result<HashMap<String, Vec<TextBlock>>, SessionError> {
@@ -34,7 +34,7 @@ pub(super) fn items_by_base(
 }
 
 /// The entry of `base` with the items `items`.
-pub(super) fn entry(base: BaseItemOption, items: Vec<TextBlock>) -> DatabaseEntry {
+pub(in crate::database) fn entry(base: BaseItemOption, items: Vec<TextBlock>) -> DatabaseEntry {
     DatabaseEntry {
         key: base_key(base.base_id.as_deref(), &base.name),
         name: base.label,
@@ -50,7 +50,7 @@ pub(super) fn entry(base: BaseItemOption, items: Vec<TextBlock>) -> DatabaseEntr
 }
 
 /// The details of `base`. `None` when the game data has no items of it.
-pub(super) fn details(
+pub(in crate::database) fn details(
     session: &BuildSession,
     game: Game,
     base: &BaseItemOption,

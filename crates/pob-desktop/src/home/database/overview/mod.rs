@@ -88,6 +88,7 @@ pub(super) const fn category_icon(category: DatabaseCategory) -> (IconName, &'st
             (IconName::Shirt, "unique")
         }
         DatabaseCategory::Passives => (IconName::Waypoints, "rare"),
+        DatabaseCategory::Atlas => (IconName::Map, "unique"),
         DatabaseCategory::Keywords => (IconName::BookOpen, "currency"),
         DatabaseCategory::Runes => (IconName::Zap, "es"),
         DatabaseCategory::Tattoos => (IconName::Brush, "custom"),
@@ -179,6 +180,7 @@ impl DatabasePage {
         let viewed = self.render_viewed(window, cx);
         let gems = self.render_gems(window, cx);
         let passives = self.render_passives(window, cx);
+        let atlas = self.render_small_category(DatabaseCategory::Atlas, window, cx);
         let gear = self.render_gear(window, cx);
         let others: Vec<AnyElement> = [
             DatabaseCategory::Runes,
@@ -197,6 +199,7 @@ impl DatabasePage {
             .gap(px(GAP_PX))
             .children(viewed)
             .child(row().children(gems).children(passives))
+            .children(atlas.map(|atlas| row().child(atlas)))
             .children(gear)
             .child(row().children(others))
             .into_any_element()
@@ -294,7 +297,7 @@ impl DatabasePage {
                 EntryFilter::Tag(_) => {
                     tags.push(Self::render_filter(gems.category, choice, window, cx));
                 }
-                EntryFilter::Kind(_) | EntryFilter::Class(_) => {
+                EntryFilter::Kind(_) | EntryFilter::Class(_) | EntryFilter::Tree(_) => {
                     kinds.push(Self::render_filter(gems.category, choice, window, cx));
                 }
             }

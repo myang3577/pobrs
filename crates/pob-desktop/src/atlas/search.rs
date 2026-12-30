@@ -1,10 +1,13 @@
 //! The node search of the atlas tree window, in the search syntax of the passive tree.
 
+use gpui::Context;
 use pob_format::search::SearchQuery;
 use pob_tree_model::layout::TreeGraph;
 use pob_tree_model::scene::NodeSet;
 use pob_tree_model::search::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
 use rustc_hash::FxHashMap;
+
+use super::workspace::AtlasWorkspace;
 
 /// The search text, its matches, and the match that the last step centered.
 #[derive(Debug, Default)]
@@ -50,5 +53,40 @@ impl AtlasSearch {
         self.matches.clear();
         self.current = None;
         had
+    }
+}
+
+impl AtlasWorkspace {
+    /// Searches for the passive `node` by its name and shows it in the middle of the view, as soon
+    /// as the tree is loaded.
+    pub(crate) fn show_passive(&mut self, node: u32, cx: &mut Context<Self>) {
+        self.awaited_passive = Some(node);
+        self.show_awaited_passive(cx);
+    }
+
+    pub(super) fn show_awaited_passive(&mut self, cx: &mut Context<Self>) {
+        // The canvas can still have the tree before this one.
+        if self.loading.is_some() || self.shown.is_none() {
+            return;
+        }
+        let Some(id) = self.awaited_passive.take() else {
+            return;
+        };
+        // Another version or variant of the tree can be without the passive.
+        let name = self
+            .open_tree(cx)
+            .and_then(|(_, tree)| Some(tree.tree.node(id)?.name.clone()));
+        let (Some(canvas), Some(name)) = (self.canvas.clone(), name) else {
+            return;
+        };
+        let query = format!("name:\"{name}\"");
+        self.search_input
+            .update(cx, |input, cx| input.set_text(query.clone(), cx));
+        self.set_search(query, cx);
+        self.search.current = Some(id);
+        if let Some(snapshot) = self.controller.read(cx).snapshot().cloned() {
+            self.update_marks(&snapshot, cx);
+        }
+        canvas.update(cx, |canvas, cx| canvas.focus_on(id, cx));
     }
 }

@@ -7,12 +7,11 @@ use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
-use super::details::foulborn;
+use super::details::{enchantments, foulborn};
+use super::mechanics::{affinities, charms, timeless, viscera};
 use super::modifiers::pools;
 use super::special::{self, synthesis};
-use super::{
-    Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, charms, viscera,
-};
+use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
@@ -34,6 +33,7 @@ pub(super) fn entries(
             entries
         }
         DatabaseCategory::Passives => passives(game_data),
+        DatabaseCategory::Atlas => atlas::entries(game_data)?,
         DatabaseCategory::Keywords => game_data.keywords.all().into_iter().map(keyword).collect(),
         DatabaseCategory::Runes => sorted(game_data.data.runes.iter().map(rune).collect()),
         DatabaseCategory::Tattoos => sorted(game_data.data.tattoos.iter().map(tattoo).collect()),
@@ -42,7 +42,7 @@ pub(super) fn entries(
     })
 }
 
-fn sorted(mut entries: Vec<DatabaseEntry>) -> Vec<DatabaseEntry> {
+pub(super) fn sorted(mut entries: Vec<DatabaseEntry>) -> Vec<DatabaseEntry> {
     entries.sort_by(|a, b| (&a.name, &a.key).cmp(&(&b.name, &b.key)));
     entries
 }
@@ -132,6 +132,7 @@ fn uniques(
                     .into_iter()
                     .chain(charms::empowerment(game_data, &item.name))
                     .chain(foulborn::search_lines(game_data, &item.name))
+                    .chain(timeless::search_lines(game_data, &item.raw))
                     .collect(),
                 name: item.name,
                 detail: item.base_name,
@@ -175,6 +176,7 @@ fn base_entry(game_data: &GameData, base: BaseItemOption) -> DatabaseEntry {
         },
         lines: std::iter::once(base.search_text)
             .chain(charms::empowerment(game_data, &base.name))
+            .chain(enchantments::search_lines(game_data, &base.name))
             .collect(),
         name: base.label,
         filters: vec![EntryFilter::Kind(base.item_type)],
@@ -194,7 +196,7 @@ fn modifiers(
         if first.item_type == viscera::ITEM_TYPE {
             return None;
         }
-        let affixes = pool.affixes(game_data);
+        let affixes = pool.affixes(game_data, None);
         let influences = affixes
             .influences
             .into_iter()
@@ -222,6 +224,7 @@ fn modifiers(
             lines: labels
                 .into_iter()
                 .chain(pool.bases.iter().map(|base| base.label.clone()))
+                .chain(enchantments::search_lines(game_data, &first.name))
                 .chain(special.current)
                 .collect(),
             legacy_lines: special.legacy,
@@ -233,7 +236,7 @@ fn modifiers(
 }
 
 /// The type of a passive.
-fn passive_kind(node: &TreeNode) -> &'static str {
+pub(super) fn passive_kind(node: &TreeNode) -> &'static str {
     match node.kind {
         _ if node.ascendancy_name.is_some() => "Ascendancy passive",
         NodeKind::Keystone => "Keystone",

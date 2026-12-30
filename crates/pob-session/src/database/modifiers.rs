@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use pob_build::{BaseAffixes, BaseItemOption, GameData, base_affixes};
-use pob_data_gen::game_data::BaseItemDef;
+use pob_data_gen::game_data::{BaseItemDef, ClusterJewelSkillDef};
 
 use super::entries::base_key;
 use crate::{BuildSession, SessionError};
@@ -24,8 +24,13 @@ impl ModifierPool<'_> {
         base_key(self.def.base_id.as_deref(), &self.def.name)
     }
 
-    pub(super) fn affixes(&self, game_data: &GameData) -> BaseAffixes {
-        base_affixes(game_data, self.def)
+    /// The modifiers of the bases, for a cluster jewel those of `skill`.
+    pub(super) fn affixes(
+        &self,
+        game_data: &GameData,
+        skill: Option<&ClusterJewelSkillDef>,
+    ) -> BaseAffixes {
+        base_affixes(game_data, self.def, skill)
     }
 }
 

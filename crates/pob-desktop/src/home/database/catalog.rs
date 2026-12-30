@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui::{Hsla, RenderImage, SharedString};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_data_gen::default_tree_version;
+use pob_data_gen::{default_atlas_tree_version, default_tree_version};
 use pob_session::assets::item_art::ItemArtSource;
 use pob_session::database::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, filters};
 use pob_session::{BuildSession, SessionError};
@@ -86,7 +86,7 @@ fn name_color(entry: &DatabaseEntry) -> Option<Hsla> {
             Some(colors::gem_color(Some(color), plain)).filter(|color| *color != plain)
         }
         EntryArt::Unique { raw, .. } => Some(item_name_color(raw)),
-        EntryArt::Base(_) | EntryArt::TreeIcon(_) | EntryArt::None => None,
+        EntryArt::Base(_) | EntryArt::TreeIcon(_) | EntryArt::AtlasIcon(_) | EntryArt::None => None,
     }
 }
 
@@ -102,6 +102,13 @@ pub(super) fn tree_art(
 ) -> Option<PageTreeArt> {
     let version = default_tree_version(game);
     let VersionArt { art, pixmaps } = cache.art(session.assets(), game, version).ok()?;
+    Some((art?, pixmaps))
+}
+
+/// The art of the Atlas tree that has the Atlas passives of the database.
+fn atlas_art(session: &BuildSession, game: Game, cache: &TreeArtCache) -> Option<PageTreeArt> {
+    let version = default_atlas_tree_version(game)?;
+    let VersionArt { art, pixmaps } = cache.atlas_art(session.assets(), game, version).ok()?;
     Some((art?, pixmaps))
 }
 
@@ -122,7 +129,12 @@ pub(super) fn load(
             .map_or(RowIcon::None, RowIcon::Item)
     };
     let tree_art = tree_art(session, game, art_cache);
-    let mut tree_icons = SpriteIcons::default();
+    let atlas_art = atlas_art(session, game, art_cache);
+    let (mut tree_icons, mut atlas_icons) = (SpriteIcons::default(), SpriteIcons::default());
+    let sprite = |icons: &mut SpriteIcons, art: Option<&PageTreeArt>, key: &str| {
+        art.and_then(|(art, pixmaps)| icons.passive_or_tattoo((art, pixmaps), key))
+            .map_or(RowIcon::None, RowIcon::Tree)
+    };
     let mut icon = |entry: &DatabaseEntry| match &entry.art {
         EntryArt::Gem { base_id, .. } | EntryArt::Base(base_id) => base_icon(base_id),
         EntryArt::Unique { raw, base_id } => {
@@ -134,10 +146,8 @@ pub(super) fn load(
             item_art_asset(session, game, source)
                 .map_or(RowIcon::None, |art| RowIcon::Item(art.path))
         }
-        EntryArt::TreeIcon(key) => tree_art
-            .as_ref()
-            .and_then(|(art, pixmaps)| tree_icons.passive_or_tattoo((art, pixmaps), key))
-            .map_or(RowIcon::None, RowIcon::Tree),
+        EntryArt::TreeIcon(key) => sprite(&mut tree_icons, tree_art.as_ref(), key),
+        EntryArt::AtlasIcon(key) => sprite(&mut atlas_icons, atlas_art.as_ref(), key),
         EntryArt::None => RowIcon::None,
     };
     let portraits = session.assets().game_asset_manifest(game).ok().flatten();
@@ -191,7 +201,7 @@ fn filter_rows(
         }
         // A tag has no picture of its own, and gems of all colors have it.
         EntryFilter::Tag(_) => RowIcon::None,
-        EntryFilter::Kind(_) | EntryFilter::Attribute(_) => {
+        EntryFilter::Kind(_) | EntryFilter::Attribute(_) | EntryFilter::Tree(_) => {
             example.map_or(RowIcon::None, |row| row.icon.clone())
         }
     };

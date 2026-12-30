@@ -1,6 +1,8 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
+mod added_passives;
 mod cards;
+pub(super) mod enchantments;
 pub(super) mod foulborn;
 mod gem_levels;
 mod gems;
@@ -20,8 +22,9 @@ use pob_data_gen::game_data::FoulbornModDef;
 pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
+use super::mechanics::affinities;
 use super::special::{ModifierList, synthesis};
-use super::{DatabaseCategory, EntryId, affinities};
+use super::{ConqueredPassive, DatabaseCategory, EntryId, atlas};
 use crate::views::items::crafting::controls::VariantSelector;
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
@@ -44,6 +47,8 @@ pub enum EntryCard {
     Item(Box<ItemText>),
     /// A passive.
     Passive(Box<PassiveCard>),
+    /// A passive of the Atlas tree.
+    AtlasPassive(Box<TreeNodeView>),
     /// A keyword.
     Keyword(Box<Keyword>),
     /// Another thing, as text.
@@ -81,7 +86,8 @@ pub struct PassiveCard {
 pub struct ItemText {
     /// The item text.
     pub raw: String,
-    /// The selectors of the variant and of the version, with the shown one.
+    /// The selectors of the variant and of the version, or of the enchantment of a cluster jewel,
+    /// with the shown one.
     pub variants: Vec<VariantSelector>,
     /// The base item ID, when the game data has the base.
     pub base_id: Option<String>,
@@ -142,6 +148,8 @@ pub enum SectionBody {
     },
     /// The modifiers of a unique item that have a Foulborn form.
     Foulborn(Vec<FoulbornModDef>),
+    /// What the passives that a Timeless Jewel conquers become or get.
+    Conquered(Vec<ConqueredPassive>),
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
@@ -153,6 +161,8 @@ pub enum SectionBody {
         weight_ranges: BTreeMap<String, (u32, u32)>,
         /// The part of the random pool that the affixes are, when their odds are known.
         pool: Option<PoolPart>,
+        /// The passive that an affix adds to the tree, by the ID of its first tier.
+        passives: BTreeMap<String, EntryEffect>,
     },
     /// Modifiers that are not in the affix pools, such as enchantments.
     Modifiers {
@@ -248,7 +258,7 @@ impl DetailSection {
     }
 }
 
-/// The details of the entry `id`, a unique item at the variant of `choice`. `None` when
+/// The details of the entry `id`, an item with variants at the one of `choice`. `None` when
 /// `game_data` does not have it.
 pub(super) fn details(
     session: &BuildSession,
@@ -260,15 +270,16 @@ pub(super) fn details(
     Ok(match id.category {
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
-        DatabaseCategory::Bases => items::base(session, game_data, key)?,
+        DatabaseCategory::Bases => items::base(session, game_data, key, choice)?,
         DatabaseCategory::Modifiers => {
             let listed = affinities::details(session, game_data, key)?;
             match listed.or_else(|| synthesis::details(game_data, key)) {
-                None => modifiers::pool(session, game_data, key)?,
+                None => modifiers::pool(session, game_data, key, choice)?,
                 listed => listed,
             }
         }
         DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
+        DatabaseCategory::Atlas => atlas::details(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key),

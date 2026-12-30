@@ -5,8 +5,8 @@ use gpui::Entity;
 use gpui::{AppContext, Context, Window};
 
 use super::DesktopApp;
-use crate::home::database::DatabasePage;
-use crate::rail::View;
+use crate::home::database::{DatabaseEvent, DatabasePage};
+use crate::rail::{ToolId, View};
 
 impl DesktopApp {
     /// The Database page, after the user opened it.
@@ -31,10 +31,24 @@ impl DesktopApp {
     pub(super) fn show_database_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.database_page.is_none() {
             let session = self.session.clone();
-            self.database_page = Some(cx.new(|cx| DatabasePage::new(session, window, cx)));
+            let page = cx.new(|cx| DatabasePage::new(session, window, cx));
+            cx.subscribe_in(&page, window, |this, _, event, window, cx| match *event {
+                DatabaseEvent::ShowOnAtlas(node) => this.show_on_atlas(node, window, cx),
+            })
+            .detach();
+            self.database_page = Some(page);
         }
         self.set_view(View::Database, cx);
         self.focus_shown_page(window, cx);
+    }
+
+    /// Shows the passive `node` on the open atlas tree. The tree stays as it is.
+    fn show_on_atlas(&mut self, node: u32, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_atlas_home(cx);
+        self.select_tool(ToolId::Atlas, window, cx);
+        self.atlas
+            .workspace
+            .update(cx, |workspace, cx| workspace.show_passive(node, cx));
     }
 }
 

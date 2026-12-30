@@ -18,6 +18,7 @@ use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
 use super::modifiers::{OddsView, SectionSearches};
 use super::quality::EffectList;
+use super::unique::MAX_OPEN_ROWS;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::items::controls::variants::VariantControls;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
@@ -142,9 +143,10 @@ impl LoadedEntry {
                 recipe_icons.ingredients(&passive.node.recipe, manifest.as_deref());
                 (manifest, None)
             }
-            EntryCard::Passive(_) | EntryCard::Keyword(_) | EntryCard::Text(_) => {
-                (manifest(), None)
-            }
+            EntryCard::Passive(_)
+            | EntryCard::AtlasPassive(_)
+            | EntryCard::Keyword(_)
+            | EntryCard::Text(_) => (manifest(), None),
         };
         Ok(Some(Self {
             details,
@@ -210,13 +212,12 @@ impl LoadedEntry {
 
 impl DatabasePage {
     /// Loads the details of the selected entry, unless they show or load now. Another search can
-    /// find another variant of the same unique item.
+    /// find another variant of the same item.
     pub(super) fn load_details(&mut self, window: &Window, cx: &mut Context<Self>) {
         let requested = self.selected_id();
         let search = self.variant_search().trim().to_owned();
-        let is_unique = matches!(&requested, Some(id) if id.category == DatabaseCategory::Uniques);
-        let is_new_search = is_unique && !search.is_empty() && search != self.details.search;
-        if requested == self.details.requested && !is_new_search {
+        let is_new_search = !search.is_empty() && search != self.details.search;
+        if requested == self.details.requested && !(is_new_search && self.can_have_variants()) {
             return;
         }
         let Some((id, row)) = requested.and_then(|id| {
@@ -284,6 +285,17 @@ impl DatabasePage {
         self.details.scroll.set_offset(gpui::Point::default());
     }
 
+    /// Whether the selected entry has variants, or still loads.
+    fn can_have_variants(&self) -> bool {
+        let shown = self.entry().filter(|view| {
+            let selected = self.shown.place.selected.as_ref();
+            selected == Some(&view.row.entry.key)
+        });
+        shown.is_none_or(
+            |view| matches!(&view.card, EntryCard::Item(item) if !item.variants.is_empty()),
+        )
+    }
+
     /// The entry that shows.
     pub(super) fn entry(&self) -> Option<&EntryView> {
         match &self.details.state {
@@ -343,6 +355,7 @@ pub(super) fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
         }
         SectionBody::Modifiers { .. } => Some(index) == first,
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
+        SectionBody::Conquered(ref passives) => passives.len() <= MAX_OPEN_ROWS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
         | SectionBody::GemLevels(_)

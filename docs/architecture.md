@@ -337,7 +337,8 @@ flowchart TD
     permission.
     The overlay is off until the user turns it on. When a game gets the keyboard for the first time
     after it started, a notice near the bottom of its window tells that the overlay is on
-    (`live.rs`). The process of the game shows if it started again. The mouse goes through a
+    (`live.rs`). It names the keys that the system refused, because another app has them, and then
+    stays longer. The process of the game shows if it started again. The mouse goes through a
     notice to the game.
   - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It has the
     full height of the game and stands directly beside the stash or the inventory, so that it does
@@ -727,10 +728,10 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  modifiers, passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also
-  has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
-  (`database_entries`), which the page keeps for each game, and the details of an entry when it
-  opens (`database_details`), so the page needs no data files of its own.
+  modifiers, passives, Atlas passives, and keywords, and the monsters that a build can raise as
+  Spectres. PoE 1 also has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries
+  of all categories (`database_entries`), which the page keeps for each game, and the details of an
+  entry when it opens (`database_details`), so the page needs no data files of its own.
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the
@@ -759,19 +760,39 @@ flowchart TD
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.
+  - A cluster jewel (PoE 1), in the base items and in the modifiers, has the drop-down "Enchantment"
+    (`details/enchantments.rs`). The enchantments are the variants of its item text, so the card,
+    the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all
+    enchantments. One enchantment shows only its modifiers with their exact weights. A link between
+    the two entries of a jewel, and Back, keep the enchantment.
+  - A modifier that adds a notable to the tree shows the stats of the notable, and its tiers have a
+    link to it (`added_passives.rs`).
   - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
     search finds the unique by them (`unique/foulborn.rs`).
+  - A Timeless Jewel shows what it does to the passives that it conquers (`mechanics/timeless.rs`,
+    `unique/conquered.rs`): the keystone of each conqueror, the new notables and small passives, and
+    the bonuses. A search finds the jewel by them. The conquerors come from the engines
+    (`timeless_conqueror`), and the ids of the Legion passives give their jewel type and the
+    passives that they change (`has_passive`, `LegionTarget`). Long lists start closed. The page
+    does not list seeds, because the finder of the Tree page searches them.
+  - The Atlas passives (`atlas.rs`) are those of the default Atlas tree, with the options of the
+    choice nodes. Passives of the same tree with the same name and text are one entry, and masteries
+    are not there, because they have no text. "Show on the Atlas" opens the Atlas page with the
+    passive in the middle of the view, as the current match of the search
+    (`AtlasWorkspace::show_passive`). The atlas tree of the user does not change.
   - A base item of the type Viscera (PoE 1) has no modifiers of its own. Its card shows the lesser,
-    normal, and greater item of the base with their modifiers (`viscera.rs`), and a search finds it
-    by them. A base without such an item has no entry.
+    normal, and greater item of the base with their modifiers (`mechanics/viscera.rs`), and a search
+    finds it by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
     In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
     blocks others, and sets the item level, the open slot and up to two influences. The chance is
     the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
-    only a craft gives it. PoE 2 has no odds, because its data has no weights.
-    The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
-    the bonus of each number of equipped items, and the uniques that can grant it.
+    only a craft gives it. PoE 2 has no odds, because its data has no weights. A cluster jewel has
+    odds only for one enchantment, and another enchantment starts them again with the same item
+    level and open slot.
+    The affinities (PoE 2) are modifiers too, with the type Affinity (`mechanics/affinities.rs`).
+    Each shows the bonus of each number of equipped items, and the uniques that can grant it.
   - The PoE 1 modifiers that are not in the affix pools have their own sections
     (`SectionBody::Modifiers`, `special/`), on the entry of the modifiers and on the base item.
     `base_enchantments` and `base_crucible_mods` of `pob-build` select them, with the code of the
@@ -782,17 +803,18 @@ flowchart TD
     does not mark legacy modifiers: the page names the helmet enchantments and Crucible as legacy.
     The Synthesis implicits are one entry, because the data does not have their item types. A section
     with 50 or more modifiers has its own search (`modifiers/special.rs`).
-  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that
-    grants the empowerments or the affinities lists all of them (`SectionBody::Effects`).
+  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`mechanics/charms.rs`). A
+    unique that grants the empowerments or the affinities lists all of them
+    (`SectionBody::Effects`).
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.
     `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
-  - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel
-    shows as a range, from 0 when a skill excludes the modifier. The PoE 2 client has only 0 or 1 as
-    weights, so the page shows none for PoE 2.
+  - PoE 1 modifiers show their spawn weights. A weight that depends on the enchantment of a cluster
+    jewel shows as a range for "Any", from 0 when an enchantment excludes the modifier. The PoE 2
+    client has only 0 or 1 as weights, so the page shows none for PoE 2.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a

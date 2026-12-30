@@ -7,6 +7,7 @@ mod tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_data_gen::game_data::TimelessConquerorDef;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 pub use timeless_finder::{
@@ -21,6 +22,16 @@ use super::BuildState;
 use super::edit::{active_spec_mut, not_found};
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec};
 use crate::{BuildError, item_craft_state_with_data};
+
+/// The conqueror that the seed line `line` of a timeless jewel of `game` names. The seed can be a
+/// range, as in the text of the unique item.
+#[must_use]
+pub fn timeless_conqueror(game: Game, line: &str) -> Option<&'static TimelessConquerorDef> {
+    match game {
+        Game::Poe1 => pob_poe1::calc::timeless_conqueror(line),
+        Game::Poe2 => pob_poe2::calc::timeless_conqueror(line),
+    }
+}
 
 /// Jewel base types whose name does not end with `Jewel`.
 const PLAIN_JEWEL_BASES: [&str; 4] = ["Ruby", "Emerald", "Sapphire", "Diamond"];

@@ -1,15 +1,18 @@
 //! The details of a unique item and of a base item: the item card, the modifiers that a base can
 //! have, and the uniques of a base.
 
-use pob_build::{CardCharacter, GameData, ItemReader};
+use pob_build::{BaseItemOption, CardCharacter, GameData, ItemReader};
 use pob_core::build_xml::RawItem;
 
 use super::modifiers::base_sections;
 use super::skills::granted_skills;
 use super::variants::chosen_item;
-use super::{DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice, foulborn};
+use super::{
+    DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice, enchantments, foulborn,
+};
+use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
-use crate::database::{DatabaseCategory, affinities, charms, viscera};
+use crate::database::mechanics::{affinities, charms, timeless, viscera};
 use crate::views::items::crafting::controls::variant_selectors;
 use crate::{BuildSession, SessionError};
 
@@ -29,6 +32,13 @@ fn item_text(
     };
     let card = reader.card(&item, game_data, character);
     let skills = card.as_ref().map_or(&[][..], |card| &card.granted_skills);
+    let mut variants = variant_selectors(&reader.controls(&item));
+    if !is_unique {
+        // Only a cluster jewel has variants without being unique.
+        for selector in &mut variants {
+            enchantments::LABEL.clone_into(&mut selector.label);
+        }
+    }
     let (base_name, base_id) = if base_lines.is_empty() {
         (base_name, base_id)
     } else {
@@ -37,7 +47,7 @@ fn item_text(
     };
     Ok(ItemText {
         skills: granted_skills(game_data, skills)?,
-        variants: variant_selectors(&reader.controls(&item)),
+        variants,
         card,
         raw: item.text,
         base_id,
@@ -108,16 +118,41 @@ pub(super) fn unique(
         sections: foulborn::section(game_data, &item.name)
             .into_iter()
             .chain(charms::sections(game_data, &uniques, &item.name))
+            .chain(timeless::sections(game_data, &item.raw))
             .chain(granted)
             .chain(links)
             .collect(),
     }))
 }
 
+/// The card of the base `option`, a cluster jewel at the enchantment of `choice`. `names` are the
+/// texts that a search finds in the entry whatever the enchantment is.
+pub(super) fn base_card(
+    game_data: &GameData,
+    option: &BaseItemOption,
+    names: &[&str],
+    choice: &VariantChoice,
+) -> Result<ItemText, SessionError> {
+    let mut lines = vec!["Rarity: NORMAL".to_owned(), option.name.clone()];
+    let enchantments = enchantments::variant_lines(game_data, &option.name);
+    if enchantments.is_empty() {
+        // The card shows the base as it drops, and a new item of the build has 20% quality.
+        let own = option.lines.iter();
+        lines.extend(own.filter(|line| !line.starts_with("Quality: ")).cloned());
+    } else {
+        lines.extend(enchantments);
+    }
+    let reader = ItemReader::new(game_data.game, Some(game_data));
+    let item = chosen_item(&reader, &lines.join("\n"), names, choice)?;
+    let base = (option.name.clone(), option.base_id.clone(), Vec::new());
+    item_text(game_data, &reader, item, base, false)
+}
+
 pub(super) fn base(
     session: &BuildSession,
     game_data: &GameData,
     key: &str,
+    choice: &VariantChoice,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let options = session.list_base_items(game_data.game)?;
     let Some(option) = options
@@ -129,16 +164,8 @@ pub(super) fn base(
     if option.item_type == viscera::ITEM_TYPE {
         return viscera::details(session, game_data.game, &option);
     }
-    let mut raw = format!("Rarity: NORMAL\n{}", option.name);
-    // The card shows the base as it drops, and a new item of the build has 20% quality.
-    for line in option
-        .lines
-        .iter()
-        .filter(|line| !line.starts_with("Quality: "))
-    {
-        raw.push('\n');
-        raw.push_str(line);
-    }
+    let names = [&option.label, &option.item_type, &option.search_text];
+    let card = base_card(game_data, &option, &names.map(String::as_str), choice)?;
     let uniques = session.list_uniques(game_data.game)?;
     let mut sections = charms::sections(game_data, &uniques, &option.name);
     let uniques = uniques
@@ -159,15 +186,9 @@ pub(super) fn base(
         .iter()
         .find(|def| base_key(def.base_id.as_deref(), &def.name) == key);
     if let Some(def) = def {
-        sections.extend(base_sections(session, game_data, def)?);
+        let skill = enchantments::chosen(game_data, &option.name, &card);
+        sections.extend(base_sections(session, game_data, def, skill)?);
     }
-    let base_of_card = (option.name, option.base_id, Vec::new());
-    let item = RawItem {
-        text: raw,
-        ..RawItem::default()
-    };
-    let reader = ItemReader::new(game_data.game, Some(game_data));
-    let card = item_text(game_data, &reader, item, base_of_card, false)?;
     Ok(Some(EntryDetails {
         card: EntryCard::Item(Box::new(card)),
         sections,

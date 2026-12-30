@@ -3,12 +3,12 @@
 use std::collections::{BTreeSet, HashSet};
 
 use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, TimelessConquerorDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::ANY_ATTRIBUTE;
 use super::geometry::{TreeGeometry, resolve_time_lost_radius_index};
-use super::timeless::{Conquered, Conqueror, conquered};
+use super::timeless::{Conquered, conquered, timeless_conqueror};
 use crate::calc::items::{enabled_lines, find_base, jewel_radius_label};
 use crate::item::{Item, Rarity};
 
@@ -50,7 +50,7 @@ pub(in crate::calc) enum RadiusLine {
     Effect(NodeClass, f64),
     /// `Glorifying the defilement of N souls in tribute to <conqueror>` (Abyss) or
     /// `Remembrancing N songworthy deeds by the line of <conqueror>` (Kalguur).
-    Conquered(Conqueror),
+    Conquered(&'static TimelessConquerorDef),
     /// `Upgrades Radius to <size>`, with the lowercase size.
     UpgradeRadius(String),
     /// `Only affects Passives in <size> Ring`, with the lowercase size.
@@ -85,7 +85,7 @@ impl RadiusLine {
         {
             return Some(Self::Ring(size.to_owned()));
         }
-        if let Some(conqueror) = Conqueror::parse(&lower) {
+        if let Some(conqueror) = timeless_conqueror(&lower) {
             return Some(Self::Conquered(conqueror));
         }
         if let Some((name, rest)) = lower.split_once(" passive skills in radius also grant ") {
@@ -122,9 +122,9 @@ impl RadiusLine {
     }
 
     /// Returns the conqueror of a timeless jewel line.
-    pub(super) fn conqueror(&self) -> Option<Conqueror> {
+    pub(super) fn conqueror(&self) -> Option<&'static TimelessConquerorDef> {
         match self {
-            Self::Conquered(conqueror) => Some(*conqueror),
+            Self::Conquered(conqueror) => Some(conqueror),
             _ => None,
         }
     }
@@ -274,7 +274,7 @@ pub(super) struct NodeEffects {
 struct Conquest {
     socket: u32,
     nodes: HashSet<u32>,
-    conqueror: Conqueror,
+    conqueror: &'static TimelessConquerorDef,
 }
 
 /// Radius jewels of the allocated sockets.

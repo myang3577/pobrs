@@ -22,8 +22,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, KeyBinding, Pixels, Point, ScrollHandle,
-    ScrollStrategy, Subscription, Task, Window, actions, prelude::*, px,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Pixels, Point,
+    ScrollHandle, ScrollStrategy, Subscription, Task, Window, actions, prelude::*, px,
 };
 use pob_core::Game;
 use pob_format::localize_number;
@@ -72,7 +72,8 @@ struct Place {
     filter: Option<EntryFilter>,
     /// The key of the selected entry.
     selected: Option<String>,
-    /// The search of the overview that found the selected entry.
+    /// The search of the overview that found the selected entry, or the one for the enchantment of
+    /// the entry that has the link to it.
     found_by: String,
 }
 
@@ -162,6 +163,15 @@ pub struct DatabasePage {
     overview_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
+
+/// What the page asks of its window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DatabaseEvent {
+    /// Show the passive with this node ID on the Atlas page.
+    ShowOnAtlas(u32),
+}
+
+impl EventEmitter<DatabaseEvent> for DatabasePage {}
 
 impl Focusable for DatabasePage {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
@@ -536,11 +546,20 @@ impl DatabasePage {
     /// Opens the entry `id` from a link or from the quick switcher. Back returns to the place that
     /// shows now.
     pub(crate) fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
-        let from = self.shown.place.clone();
+        let mut from = self.shown.place.clone();
+        let found_by = if from.category.is_none() {
+            from.search.clone()
+        } else if let Some(search) = self.enchantment_search() {
+            // Back returns to the enchantment too.
+            from.found_by.clone_from(&search);
+            search
+        } else {
+            String::new()
+        };
         self.shown.place = Place {
             category: Some(id.category),
             selected: Some(id.key),
-            found_by: from.category.map_or(from.search.clone(), |_| String::new()),
+            found_by,
             ..Place::overview()
         };
         self.shown.back.push(from);

@@ -1,4 +1,4 @@
-//! Tests for the effects of quality on gems.
+//! Tests for the effects of quality on gems, and for the passive that gives the additional ones.
 
 use super::*;
 

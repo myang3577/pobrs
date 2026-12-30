@@ -41,13 +41,14 @@ const TATTOO_SPRITES: [&str; 4] = [
 ];
 
 /// The sprites of the icons of the passives, as an allocated passive shows them. `PoE` 2 has one
-/// for all kinds.
-const NODE_SPRITES: [&str; 5] = [
+/// for all kinds. The gateways of the `PoE` 1 Atlas have their own.
+const NODE_SPRITES: [&str; 6] = [
     "normalActive",
     "notableActive",
     "keystoneActive",
     "masteryActiveSelected",
     "skills",
+    "wormholeActive",
 ];
 
 /// Icons that are cut from the sprites of the tree art once, by sprite key.

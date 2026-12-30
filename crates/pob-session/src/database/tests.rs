@@ -1,13 +1,17 @@
 //! Tests for the database on the committed game data.
 
+mod atlas;
 mod cards;
+mod enchantments;
 mod gem_levels;
 mod items;
 mod odds;
 mod quality;
 mod special_modifiers;
+mod timeless;
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use pob_build::{AffixTierOption, GameData, base_affixes};
 use pob_core::Game;
@@ -38,6 +42,11 @@ impl Database {
             game,
             categories,
         })
+    }
+
+    fn game_data(&self) -> Result<Arc<GameData>, Box<dyn std::error::Error>> {
+        let game_data = self.session.lock()?.game_data_shared(self.game);
+        Ok(game_data.ok_or("no game data")?)
     }
 
     fn entries(&self, category: DatabaseCategory) -> &[DatabaseEntry] {
@@ -335,8 +344,7 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
 /// Checks that each base is in one pool, and that its modifiers are those of its pool.
 fn check_pools(game: Game) -> TestResult {
     let database = Database::open(game)?;
-    let game_data = database.session.lock()?.game_data_shared(game);
-    let game_data = game_data.ok_or("no game data")?;
+    let game_data = database.game_data()?;
     let bases = database.session.list_base_items(game)?;
     let pools = pools(&database.session, &game_data)?;
     let pooled: usize = pools.iter().map(|pool| pool.bases.len()).sum();
@@ -344,13 +352,13 @@ fn check_pools(game: Game) -> TestResult {
     let names: HashSet<&str> = pools.iter().map(|pool| pool.name.as_str()).collect();
     assert_eq!(names.len(), pools.len(), "each pool has its own name");
     for pool in &pools {
-        let affixes = pool.affixes(&game_data);
+        let affixes = pool.affixes(&game_data, None);
         // One base of each pool, because all of them take minutes.
         let base = pool.bases.last().ok_or("no bases")?;
         let mut defs = game_data.data.bases.iter();
         let def = defs.find(|def| def.base_id == base.base_id && def.name == base.name);
         let def = def.ok_or("no base")?;
-        let own = base_affixes(&game_data, def);
+        let own = base_affixes(&game_data, def, None);
         assert!(own == affixes, "{} is in {}", base.name, pool.name);
         let special = |def| special::sections(&game_data, def);
         assert_eq!(special(def), special(pool.def), "{}", pool.name);

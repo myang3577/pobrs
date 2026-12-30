@@ -8,12 +8,11 @@ use gpui::{
     ParentElement, Styled, StyledText, div, prelude::*, px,
 };
 use pob_build::atlas::planner::{AtlasPoints, AtlasStatLine, AtlasStatTotals, AtlasTreePoints};
+use pob_session::views::tree::atlas::atlas_tree_name;
 use rubigo::{Tab, Tabs, Theme};
 
 use super::ToggleAtlasPanel;
-use super::labels::{
-    atlas_tree_color, atlas_tree_name, atlas_tree_slug, number_ranges, points_label,
-};
+use super::labels::{atlas_tree_color, atlas_tree_slug, number_ranges, points_label};
 use super::workspace::AtlasWorkspace;
 use crate::rail::{Page, ToolId};
 use crate::tabs::tree::interaction::keys::{ClearPointer, PANEL_CONTEXT};
