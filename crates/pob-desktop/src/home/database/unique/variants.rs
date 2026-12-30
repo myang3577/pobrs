@@ -42,37 +42,30 @@ static OWNER: VariantOwner<DatabasePage> = VariantOwner {
 };
 
 impl EntryView {
+    /// The item text holds all the selections, including the other slots of a jewel.
+    pub(in crate::home::database) fn chosen_variant(&self) -> Option<VariantChoice> {
+        let EntryCard::Item(item) = &self.card else {
+            return None;
+        };
+        if !item.is_unique {
+            return None;
+        }
+        let selector = item
+            .variants
+            .iter()
+            .find(|selector| selector.selected.is_some())?;
+        Some(VariantChoice::Selected {
+            raw: item.raw.clone(),
+            slot: selector.slot,
+            variant: selector.selected?,
+        })
+    }
+
     /// Puts the variants of the item in the drop-downs.
     pub(in crate::home::database) fn sync_variants(&mut self, cx: &mut Context<DatabasePage>) {
         if let EntryCard::Item(item) = &self.card {
             self.variants.sync(item.variants.clone(), false, &OWNER, cx);
         }
-    }
-
-    /// Shows another variant of the same item. The drop-downs and the open sections stay.
-    pub(in crate::home::database) fn show_variant(
-        &mut self,
-        entry: LoadedEntry,
-        cx: &mut Context<DatabasePage>,
-    ) {
-        let titles = |sections: &[DetailSection]| -> Vec<String> {
-            let sections = sections.iter();
-            sections.map(|section| section.title.clone()).collect()
-        };
-        if titles(&self.sections) != titles(&entry.details.sections) {
-            self.open_sections = open_at_first(&entry.details.sections);
-        }
-        if self.sections != entry.details.sections {
-            // The positions of the modifiers are other ones.
-            self.open_affixes.clear();
-            if let Some(odds) = &mut self.odds {
-                odds.restart(&entry.details.sections);
-            }
-        }
-        self.card = entry.details.card;
-        self.sections = entry.details.sections;
-        self.item_art = entry.item_art;
-        self.sync_variants(cx);
     }
 
     /// The drop-downs above `card`, as wide as the card.
@@ -146,6 +139,37 @@ impl DatabasePage {
         }
     }
 
+    /// Shows another variant of the same item. The drop-downs and the open sections stay.
+    pub(in crate::home::database) fn show_variant(
+        &mut self,
+        entry: LoadedEntry,
+        cx: &mut Context<Self>,
+    ) {
+        let effects = self.effect_list(&entry.details.sections);
+        let Some(view) = self.entry_mut() else {
+            return;
+        };
+        let titles = |sections: &[DetailSection]| -> Vec<String> {
+            let sections = sections.iter();
+            sections.map(|section| section.title.clone()).collect()
+        };
+        if titles(&view.sections) != titles(&entry.details.sections) {
+            view.open_sections = open_at_first(&entry.details.sections);
+        }
+        if view.sections != entry.details.sections {
+            // The positions of the modifiers are other ones.
+            view.open_affixes.clear();
+            view.effects = effects;
+            if let Some(odds) = &mut view.odds {
+                odds.restart(&entry.details.sections);
+            }
+        }
+        view.card = entry.details.card;
+        view.sections = entry.details.sections;
+        view.item_art = entry.item_art;
+        view.sync_variants(cx);
+    }
+
     fn choose_variant(&mut self, slot: VariantSlot, variant: u32, cx: &mut Context<Self>) {
         let Some(view) = self.entry() else {
             return;
@@ -165,10 +189,10 @@ impl DatabasePage {
         self.details.task = Some(cx.spawn(async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
-                match (result, this.entry_mut()) {
-                    (Ok(Some(entry)), Some(view)) => view.show_variant(entry, cx),
-                    (Err(error), _) => this.details.state = DetailsState::Failed(error.to_string()),
-                    (Ok(_), _) => {}
+                match result {
+                    Ok(Some(entry)) => this.show_variant(entry, cx),
+                    Err(error) => this.details.state = DetailsState::Failed(error.to_string()),
+                    Ok(None) => {}
                 }
                 cx.notify();
             });

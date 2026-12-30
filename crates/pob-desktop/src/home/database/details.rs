@@ -234,7 +234,13 @@ impl DatabasePage {
         self.details.search.clone_from(&search);
         let game = self.shown.game;
         let category = id.category;
-        let request = self.query_entry(id, VariantChoice::Found(search), cx);
+        let choice = self
+            .shown
+            .place
+            .variant
+            .take()
+            .unwrap_or(VariantChoice::Found(search));
+        let request = self.query_entry(id, choice, cx);
         self.details.task = Some(cx.spawn_in(window, async move |this, cx| {
             let result = request.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -268,10 +274,10 @@ impl DatabasePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let shown = self.entry_mut();
+        let shown = self.entry();
         self.details.state = match (result, shown) {
             (Ok(Some(entry)), Some(view)) if Arc::ptr_eq(&view.row, &row) => {
-                view.show_variant(entry, cx);
+                self.show_variant(entry, cx);
                 return;
             }
             (Ok(Some(entry)), _) => {

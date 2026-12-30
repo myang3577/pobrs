@@ -27,14 +27,16 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_format::localize_number;
-use pob_session::database::{DatabaseCategory, EntryFilter, EntryId, Matches, matching};
+use pob_session::database::{
+    DatabaseCategory, EntryFilter, EntryId, Matches, VariantChoice, matching,
+};
 use rubigo::{
     List, ListEvent, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement, TextInput,
     TextInputEvent,
 };
 
 use self::catalog::{CategoryRows, Row};
-use self::details::Details;
+use self::details::{Details, EntryView};
 use crate::session::SessionController;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
@@ -75,6 +77,8 @@ struct Place {
     /// The search of the overview that found the selected entry, or the one for the enchantment of
     /// the entry that has the link to it.
     found_by: String,
+    /// The chosen variant to restore when Back returns to this unique.
+    variant: Option<VariantChoice>,
 }
 
 impl Place {
@@ -86,6 +90,7 @@ impl Place {
             filter: None,
             selected: None,
             found_by: String::new(),
+            variant: None,
         }
     }
 }
@@ -547,6 +552,7 @@ impl DatabasePage {
     /// shows now.
     pub(crate) fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
         let mut from = self.shown.place.clone();
+        from.variant = self.entry().and_then(EntryView::chosen_variant);
         let found_by = if from.category.is_none() {
             from.search.clone()
         } else if let Some(search) = self.enchantment_search() {

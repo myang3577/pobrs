@@ -5,6 +5,7 @@
 mod enchantments;
 mod items;
 mod levels;
+mod named_effects;
 mod overview;
 mod passives;
 mod quality;
@@ -149,6 +150,8 @@ fn try_open_app<'a>(
             unique("Headhunter", "Leather Belt", "--------\n+50 to maximum Life"),
             unique("Twin Buckle", "Linen Belt", "Variant: Winter\nVariant: Summer\nImplicits: 0\n\
                 {variant:1}+30 to maximum Mana\n{variant:2}Grants Level 20 Zap Skill"),
+            unique("Named Belt", "Linen Belt", "Variant: First\nVariant: Second\nImplicits: 0\n\
+                {variant:1}Allocates Vigilance\n{variant:2}Melee Hits Fortify"),
             unique("Glorious Vanity", "Linen Belt", timeless::VANITY),
         ],
         "foulborn": [{"unique": "Headhunter", "original": ["+50 to maximum Life"],
@@ -157,6 +160,7 @@ fn try_open_app<'a>(
             affix("Life2", "Healthy", "+(20-29) to maximum Life", 11),
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1), speed, brute],
     })))?;
+    named_effects::add_reminders(&mut data)?;
     data.skills = synthetic_skill_bundle(Game::Poe1, "Zap", "Zap", &[])?.skills;
     special_modifiers::add_to(&mut data)?;
     data.legion = timeless::legion();
@@ -170,6 +174,7 @@ fn try_open_app<'a>(
             node.group_id = None;
         }
     }
+    named_effects::add_passive(&mut tree)?;
     fixture.write_game_data_with_tree("data", &tree, &data)?;
     let mut poe2 = quality::poe2_data()?;
     runes::add_to(&mut poe2)?;

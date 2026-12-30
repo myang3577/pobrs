@@ -123,12 +123,13 @@ pub(super) fn render_effect_list(
     cx: &Context<DatabasePage>,
 ) -> AnyElement {
     let groups = groups.iter().enumerate().map(|(index, group)| {
-        let is_open = !list.closed.contains(&index);
+        let has_title = !group.title.is_empty();
+        let is_open = !has_title || !list.closed.contains(&index);
         div()
             .id(("database-effects", index))
             .flex()
             .flex_col()
-            .child(render_group_title(index, group, is_open, cx))
+            .children(has_title.then(|| render_group_title(index, group, is_open, cx)))
             .when(is_open, |body| {
                 let rows = group.rows.iter().enumerate();
                 body.children(rows.map(|(row, effect)| render_row((index, row), effect, list, cx)))

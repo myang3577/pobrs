@@ -766,6 +766,17 @@ flowchart TD
     the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all
     enchantments. One enchantment shows only its modifiers with their exact weights. A link between
     the two entries of a jewel, and Back, keep the enchantment.
+  - A unique, a base item, or a rune that names a passive shows its stats and a link to it
+    (`mechanics/passives.rs`). The page reads the modifiers of the shown variant. It matches
+    allocation lines and keystone names in the forms that items use. A search finds the item by
+    the name in its text, without adding the stats of all its variants to the search.
+  - In PoE 1 the cards show reminder texts without Alt. Tattoos and Pantheon souls use the
+    reminder matcher of the item card. The item cards on other pages show reminders with Alt.
+    A unique that upgrades to another has a link in each direction, and a search finds each by
+    the other's name (`mechanics/upgrades.rs`).
+  - The PoE 1 configuration gives the effects of Rampage and of shrine buffs
+    (`mechanics/buffs.rs`). A random shrine line shows the shrine buffs in the game. The data
+    does not say which of them the item or passive can give.
   - A modifier that adds a notable to the tree shows the stats of the notable, and its tiers have a
     link to it (`added_passives.rs`).
   - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a

@@ -181,6 +181,7 @@ impl DatabasePage {
             .child(
                 div()
                     .flex_none()
+                    .max_w_full()
                     .debug_selector(|| "database-card".to_owned())
                     .child(card),
             )
