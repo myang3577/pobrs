@@ -1,35 +1,94 @@
 //! The minions or granted skills beside the card.
 
-use gpui::{App, Div, FontWeight, div, prelude::*, px};
-use pob_build::GemTextColor;
-use pob_session::database::EntryCard;
+use gpui::{Context, Div, FontWeight, div, prelude::*, px};
+use pob_session::database::{EntryCard, MinionStats};
 use rubigo::Theme;
 
+use super::DatabasePage;
 use super::details::EntryView;
-use super::quality::render_effects;
+use super::sections::section_title;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 
 /// The least width of the skills. A narrow page puts them below the card.
 const SKILLS_MIN_PX: f32 = 300.;
 
+/// The width of the names of the stats of a minion.
+const STAT_NAME_PX: f32 = 160.;
+
 /// The minions of a gem go above its other sections.
-pub(super) fn render_minions(view: &EntryView, cx: &App) -> Option<Div> {
-    let minions = &view.gem.as_ref()?.minions;
+pub(super) fn render_minions(view: &EntryView, cx: &Context<DatabasePage>) -> Option<Div> {
+    let gem = view.gem.as_ref()?;
     let theme = Theme::get(cx);
-    (!minions.is_empty()).then(|| {
+    let title = section_title(
+        "Minions",
+        gem.shows_minions,
+        None,
+        Some(gem.minions.len()),
+        cx,
+    )
+    .debug_selector(|| "database-minions-title".to_owned())
+    .on_click(cx.listener(|this, _, _, cx| {
+        if let Some(gem) = this.entry_mut().and_then(|view| view.gem.as_mut()) {
+            gem.shows_minions = !gem.shows_minions;
+            cx.notify();
+        }
+    }));
+    let minions = gem.shows_minions.then(|| {
+        let minions = gem.minions.iter();
+        minions.map(|minion| render_minion(minion, theme))
+    });
+    (!gem.minions.is_empty()).then(|| {
         div()
             .flex()
             .flex_col()
             .gap(px(8.))
             .debug_selector(|| "database-minions".to_owned())
-            .child(
-                div()
-                    .text_size(theme.text.section)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Minions"),
-            )
-            .child(render_effects(minions, GemTextColor::Normal, cx))
+            .child(title)
+            .children(minions.into_iter().flatten())
     })
+}
+
+fn render_minion(minion: &MinionStats, theme: &Theme) -> Div {
+    let muted = theme.colors.text_muted;
+    let rows = minion.rows.iter().enumerate();
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .px(px(8.))
+                .py(px(4.))
+                .border_b_1()
+                .border_color(theme.colors.hairline)
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(minion.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_color(muted)
+                        .child(format!("Level {}", minion.level)),
+                ),
+        )
+        .children(rows.map(|(index, (name, value))| {
+            div()
+                .flex()
+                .gap(px(8.))
+                .px(px(8.))
+                .py(px(3.))
+                .when(index % 2 == 1, |row| row.bg(theme.colors.surface))
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(STAT_NAME_PX))
+                        .text_color(muted)
+                        .child(*name),
+                )
+                .child(div().flex_1().min_w_0().child(value.clone()))
+        }))
 }
 
 /// The cards of the skills that an entry grants.

@@ -29,7 +29,7 @@ use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-pub use skill::minions::stats::{minion_base_damage, minion_base_life, summoned_minion_level};
+pub use skill::minions::stats::gem_minion_stats;
 
 use crate::mod_parser::ModParser;
 

@@ -3,7 +3,7 @@
 use gpui::{AnyElement, App, Context, Entity, Subscription, Task, Window, div, prelude::*, px};
 use pob_build::GemPick;
 use pob_core::Game;
-use pob_session::database::{GemCard, TextBlock};
+use pob_session::database::{GemCard, MinionStats};
 use rubigo::{NumberField, NumberFieldEvent};
 
 use super::DatabasePage;
@@ -21,7 +21,8 @@ pub(super) struct GemControls {
     level: Entity<NumberField>,
     quality: Entity<NumberField>,
     tooltip: GemTooltipState,
-    pub(super) minions: Vec<TextBlock>,
+    pub(super) minions: Vec<MinionStats>,
+    pub(super) shows_minions: bool,
     task: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
@@ -66,6 +67,7 @@ impl GemControls {
             game,
             tooltip: GemTooltipState::Ready(gem.preview.tooltip.clone()),
             minions: gem.preview.minions.clone(),
+            shows_minions: true,
             gem: gem.clone(),
             art,
             level,

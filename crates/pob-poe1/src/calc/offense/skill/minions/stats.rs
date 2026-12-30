@@ -6,6 +6,7 @@ use pob_data_gen::game_data::{MinionDef, SkillDef};
 
 use super::buffs::listed_mods;
 use crate::calc::buffs::gems::{level_def, stat_map_mods};
+use crate::calc::buffs::stat_map::convert_static_mods;
 use crate::calc::modlib::{modifier, round, skill_data_num};
 
 /// The life table of the minion. A hostile minion has the life of a monster
@@ -27,7 +28,8 @@ pub(super) fn life_table<'c>(
     }
 }
 
-/// The minion level, life with the gem's modifiers, and base weapon damage.
+/// The level, the life with the gem's modifiers, and the weapon damage of the minion `id`. The life
+/// is `None` for a minion with a fixed life, which enemies cannot damage.
 #[must_use]
 #[expect(
     clippy::cast_possible_truncation,
@@ -40,7 +42,7 @@ pub fn gem_minion_stats(
     id: &str,
     def: &MinionDef,
     constants: &Poe1Constants,
-) -> (u32, f64, (f64, f64)) {
+) -> (u32, Option<f64>, (f64, f64)) {
     let stats = crate::calc::gem_instance_stats(skill, gem_level, quality, constants);
     let mut summon = ModDB::default();
     summon.add_list(&stat_map_mods(skill, &stats, constants, &skill.name));
@@ -50,9 +52,11 @@ pub fn gem_minion_stats(
         .unwrap_or_else(|| f64::from(requirement))
         .clamp(1.0, 100.0) as u32;
     let mut minion = ModDB::default();
+    minion.add_list(&convert_static_mods(&def.mod_list, "Base"));
     minion.add_list(&listed_mods(&summon, &cfg, Some(id)));
+    let is_fixed = minion.override_val(&["Life"], &cfg).is_some();
     let base = minion_base_life(def, level, false, constants).floor();
-    let life = round(base * modifier(&minion, &cfg, &["Life"]));
+    let life = (!is_fixed).then(|| round(base * modifier(&minion, &cfg, &["Life"])));
     (
         level,
         life,

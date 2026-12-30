@@ -20,8 +20,8 @@ use serde::{Deserialize, Serialize};
 
 pub use self::details::{
     AdditionalQuality, AffixList, ColumnGroup, DetailSection, EffectGroup, EntryCard, EntryDetails,
-    EntryEffect, EntryLink, GemCard, GemPreview, ItemText, LevelTable, PassiveCard, PoolPart,
-    SectionBody, Table, TextBlock, VariantChoice,
+    EntryEffect, EntryLink, GemCard, GemPreview, ItemText, LevelTable, MinionStats, PassiveCard,
+    PoolPart, SectionBody, Table, TextBlock, VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::mechanics::timeless::ConqueredPassive;

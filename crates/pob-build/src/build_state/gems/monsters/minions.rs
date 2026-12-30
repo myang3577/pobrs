@@ -14,8 +14,8 @@ pub struct GemMinion<'a> {
     pub def: &'a MinionDef,
     /// Its level at the selected gem level.
     pub level: u32,
-    /// Life with the gem’s modifiers, before other bonuses.
-    pub life: f64,
+    /// Life with the modifiers of the gem. `None` for a minion that enemies cannot damage.
+    pub life: Option<f64>,
     /// Minimum and maximum physical damage of its own weapon.
     pub damage: (f64, f64),
     /// The names of its skills.
@@ -35,7 +35,7 @@ impl GameData {
                 if let Some(def) = self.data.minions.get(id)
                     && seen.insert(id)
                 {
-                    minions.push(self.gem_minion(skill, id, def, (level, quality)));
+                    minions.extend(self.gem_minion(skill, id, def, (level, quality)));
                 }
             }
         }
@@ -48,25 +48,22 @@ impl GameData {
         id: &str,
         def: &'a MinionDef,
         (level, quality): (u32, u32),
-    ) -> GemMinion<'a> {
+    ) -> Option<GemMinion<'a>> {
+        let gem = (level, quality);
         let (level, life, damage) = match &self.constants {
             GameConstants::Poe1(constants) => {
-                pob_poe1::calc::gem_minion_stats(skill, (level, quality), id, def, constants)
+                pob_poe1::calc::gem_minion_stats(skill, gem, id, def, constants)
             }
             GameConstants::Poe2(constants) => {
-                let level = pob_poe2::calc::summoned_minion_level(level, constants);
-                let life = pob_poe2::calc::minion_base_life(def, level, constants).floor();
-                let damage = pob_poe2::calc::minion_base_damage(def, level, false, constants);
-                let life = life * (1.0 - def.energy_shield.unwrap_or_default());
-                (level, life.round(), damage)
+                pob_poe2::calc::gem_minion_stats(skill, gem, id, &self.data, constants)?
             }
         };
-        GemMinion {
+        Some(GemMinion {
             def,
             level,
             life,
             damage,
             skills: skill_names(&self.data, def),
-        }
+        })
     }
 }

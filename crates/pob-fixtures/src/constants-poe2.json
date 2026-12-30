@@ -176,7 +176,7 @@
   ],
   "inevitable_crit_damage_bonus_per_reroll": -50,
   "monster_tables": {
-    "minionLevelTable": [1],
+    "minionLevelTable": [1, 2],
     "monsterDamageTable": [353.67],
     "monsterArmourTable": [0],
     "monsterEvasionTable": [0],

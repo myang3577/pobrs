@@ -7,7 +7,6 @@ use pob_data_gen::game_data::SkillDef;
 
 use super::super::SkillSetup;
 use super::kind::{MinionKind, Origin};
-use super::stats::{minion_base_damage, minion_base_life, summoned_minion_level};
 use crate::calc::items::{WEAPON_DAMAGE, Weapon};
 use crate::calc::setup::{Env, SPELL_DODGE_CHANCE_MAX, actor_base_mods};
 use crate::calc::stat_map;
@@ -26,7 +25,7 @@ pub(in crate::calc) fn minion_level(
 ) -> u32 {
     let data = |key: &str| setup.data.get(key).copied();
     let set = |key: &str| data(key).filter(|value| *value != 0.0);
-    let by_skill_level = || f64::from(summoned_minion_level(skill_level, constants));
+    let by_skill_level = || constants.monster_tables.minion_level.at_level(skill_level);
     let level = if set("minionLevelIsEnemyLevel").is_some() {
         f64::from(env.enemy_level)
     } else if set("minionLevelIsTriggeredSkillLevel").is_some() {
@@ -51,9 +50,20 @@ pub(super) fn minion_weapon(
     constants: &Poe2Constants,
 ) -> Weapon {
     let def = kind.def;
-    let damage = minion_base_damage(def, level, kind.origin.is_monster(), constants);
+    let table = if kind.origin.is_monster() {
+        &constants.monster_tables.damage
+    } else {
+        &constants.monster_tables.ally_damage
+    };
+    let mut damage = table.at_level(level).floor() * def.damage;
+    if !def.base_damage_ignores_attack_speed {
+        damage *= def.attack_time;
+    }
     let mut damages = vec![(0.0, 0.0); WEAPON_DAMAGE.len()];
-    damages[0] = damage;
+    damages[0] = (
+        (damage * (1.0 - def.damage_spread)).floor(),
+        (damage * (1.0 + def.damage_spread)).floor(),
+    );
     Weapon {
         kind: def.weapon_type.clone().unwrap_or_else(|| "None".to_owned()),
         type_info: kind.weapon_type.cloned(),
@@ -89,7 +99,10 @@ pub(super) fn base_mods(
     let mut mods = actor_base_mods(env, constants);
     mods.extend([
         base("SpellDodgeChanceMax", SPELL_DODGE_CHANCE_MAX),
-        base("Life", minion_base_life(def, level, constants).floor()),
+        base(
+            "Life",
+            (tables.ally_life.at_level(level) * def.life).floor(),
+        ),
         base(
             "Armour",
             (tables.armor.at_level(level) * def.armor.unwrap_or(1.0)).round(),

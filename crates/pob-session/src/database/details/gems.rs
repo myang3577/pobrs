@@ -4,7 +4,7 @@ use pob_build::{GameData, GemPick, GemTooltip, gem_supports, gem_tooltip};
 use pob_format::localize_number;
 
 use super::{
-    DetailSection, EntryCard, EntryDetails, GemCard, TextBlock, gem_levels, minions, quality,
+    DetailSection, EntryCard, EntryDetails, GemCard, MinionStats, gem_levels, minions, quality,
 };
 use crate::SessionError;
 use crate::database::DatabaseCategory;
@@ -16,7 +16,7 @@ pub struct GemPreview {
     /// The gem at the selected level and quality.
     pub tooltip: GemTooltip,
     /// The base stats and skills of each minion.
-    pub minions: Vec<TextBlock>,
+    pub minions: Vec<MinionStats>,
 }
 
 impl GemPreview {

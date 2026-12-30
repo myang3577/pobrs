@@ -2,50 +2,51 @@
 
 use pob_build::{GameData, GemMinion};
 
-use super::TextBlock;
 use super::gems::number;
 
-pub(super) fn describe(data: &GameData, id: &str, level: u32, quality: u32) -> Vec<TextBlock> {
-    data.gem_minions(id, level, quality)
-        .into_iter()
-        .map(|minion| describe_minion(minion, level))
-        .collect()
+/// A minion that a gem summons, at a level and a quality of the gem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MinionStats {
+    /// The name of the minion.
+    pub name: String,
+    /// The level of the minion.
+    pub level: u32,
+    /// The name and the value of each stat.
+    pub rows: Vec<(&'static str, String)>,
 }
 
-fn describe_minion(mut minion: GemMinion<'_>, gem_level: u32) -> TextBlock {
+pub(super) fn describe(data: &GameData, id: &str, level: u32, quality: u32) -> Vec<MinionStats> {
+    let minions = data.gem_minions(id, level, quality);
+    minions.into_iter().map(describe_minion).collect()
+}
+
+fn describe_minion(mut minion: GemMinion<'_>) -> MinionStats {
     let def = minion.def;
-    let heading = format!("{} · Level {}", def.name, minion.level);
     let (min, max) = minion.damage;
     let damage = if def.damage == 0.0 {
-        "Weapon damage depends on the equipped item".to_owned()
+        "That of its weapon".to_owned()
     } else {
-        format!("Base physical damage: {}–{}", number(min), number(max))
+        format!("{}–{}", number(min), number(max))
     };
-    let mut lines = vec![
-        format!("Gem level {gem_level} · Life: {}", number(minion.life)),
-        damage,
-    ];
-    if def.attack_time > 0.0 {
-        lines.push(format!("Attack time: {} s", number(def.attack_time)));
-    }
-    lines.extend([
-        format!(
-            "Fire resistance: {}% · Cold: {}%",
-            number(def.fire_resist),
-            number(def.cold_resist)
-        ),
-        format!(
-            "Lightning resistance: {}% · Chaos: {}%",
-            number(def.lightning_resist),
-            number(def.chaos_resist)
-        ),
-    ]);
+    let resistances = [
+        ("Fire", def.fire_resist),
+        ("Cold", def.cold_resist),
+        ("Lightning", def.lightning_resist),
+        ("Chaos", def.chaos_resist),
+    ]
+    .map(|(kind, value)| format!("{kind} {}%", number(value)));
     minion.skills.dedup();
-    if !minion.skills.is_empty() {
-        lines.push(format!("Skills: {}", minion.skills.join(", ")));
-    }
-    TextBlock {
-        heading: Some(heading),
-        lines,
+    let rows = [
+        minion.life.map(|life| ("Life", number(life))),
+        Some(("Base physical damage", damage)),
+        (def.attack_time > 0.0).then(|| ("Attack time", format!("{} s", number(def.attack_time)))),
+        Some(("Resistances", resistances.join(", "))),
+        (!minion.skills.is_empty()).then(|| ("Skills", minion.skills.join(", "))),
+    ];
+    MinionStats {
+        // The mark of a name that the game does not translate.
+        name: def.name.trim_start_matches("[DNT] ").to_owned(),
+        level: minion.level,
+        rows: rows.into_iter().flatten().collect(),
     }
 }

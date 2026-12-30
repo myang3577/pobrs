@@ -26,19 +26,13 @@ fn the_minion_panel_follows_the_level_field(cx: &mut TestAppContext) {
     let page = test
         .app
         .read_with(cx, |app, _| app.database_page().cloned());
-    let life = |cx: &mut VisualTestContext| {
+    let level = |cx: &mut VisualTestContext| {
         page.as_ref()?.read_with(cx, |page, _| {
-            page.entry()?
-                .gem
-                .as_ref()?
-                .minions
-                .first()?
-                .lines
-                .first()
-                .cloned()
+            let gem = page.entry()?.gem.as_ref()?;
+            Some(gem.minions.first()?.level)
         })
     };
-    assert_eq!(life(cx).as_deref(), Some("Gem level 2 · Life: 0"));
+    assert_eq!(level(cx), Some(2));
     let field = cx.debug_bounds("database-gem-level");
     assert!(field.is_some());
     if let Some(field) = field {
@@ -49,11 +43,18 @@ fn the_minion_panel_follows_the_level_field(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("down");
         settle(cx);
     }
-    assert_eq!(life(cx).as_deref(), Some("Gem level 1 · Life: 0"));
+    assert_eq!(level(cx), Some(1));
     for width in [1440., 1000.] {
         cx.simulate_resize(size(px(width), px(900.)));
         settle(cx);
         let panel = cx.debug_bounds("database-minions");
         assert!(panel.is_some_and(|bounds| bounds.right() <= px(width)));
     }
+    click(cx, "database-minions-title");
+    let is_open = page.as_ref().and_then(|page| {
+        page.read_with(cx, |page, _| {
+            Some(page.entry()?.gem.as_ref()?.shows_minions)
+        })
+    });
+    assert_eq!(is_open, Some(false));
 }

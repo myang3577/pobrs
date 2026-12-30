@@ -22,6 +22,7 @@ use pob_data_gen::game_data::FoulbornModDef;
 
 pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::gems::GemPreview;
+pub use self::minions::MinionStats;
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
 use super::mechanics::affinities;

@@ -1,6 +1,6 @@
 //! The sections of an entry: their titles, the tables, and the links.
 
-use gpui::{AnyElement, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px};
 use pob_format::localize_number;
 use pob_session::database::{DetailSection, EntryLink, SectionBody, Table};
 use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
@@ -24,10 +24,6 @@ impl DatabasePage {
     ) -> Stateful<Div> {
         let is_open = view.open_sections.contains(&index);
         let theme = Theme::get(cx);
-        let title = div()
-            .text_size(theme.text.section)
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(section.title.clone());
         let count = match &section.body {
             SectionBody::Links(links) => Some(links.len()),
             SectionBody::Foulborn(mods) => Some(mods.len()),
@@ -46,24 +42,9 @@ impl DatabasePage {
             | SectionBody::GemLevels(_)
             | SectionBody::Quality { .. } => None,
         };
-        let count = count.map(|count| muted(localize_number(&count.to_string()), cx));
-        let header = div()
-            .id("title")
+        let symbol = symbol(view.manifest.as_deref(), section);
+        let header = section_title(&section.title, is_open, symbol, count, cx)
             .debug_selector(move || format!("database-section-{index}"))
-            .role(Role::Button)
-            .aria_label(section.title.clone())
-            .aria_expanded(is_open)
-            .focusable_row(theme)
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .rounded(theme.border.radius)
-            .cursor_pointer()
-            .hover(|style| style.bg(theme.colors.raised))
-            .child(chevron(is_open, theme))
-            .children(symbol(view.manifest.as_deref(), section))
-            .child(title)
-            .children(count)
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_section(index, cx)));
         let body = is_open.then(|| match &section.body {
             SectionBody::Lines(lines) => render_lines(lines),
@@ -114,6 +95,38 @@ impl DatabasePage {
             )
             .children(body)
     }
+}
+
+/// The title that opens and closes a section.
+pub(super) fn section_title(
+    title: &str,
+    is_open: bool,
+    symbol: Option<AnyElement>,
+    count: Option<usize>,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = Theme::get(cx);
+    div()
+        .id("title")
+        .role(Role::Button)
+        .aria_label(title.to_owned())
+        .aria_expanded(is_open)
+        .focusable_row(theme)
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .rounded(theme.border.radius)
+        .cursor_pointer()
+        .hover(|style| style.bg(theme.colors.raised))
+        .child(chevron(is_open, theme))
+        .children(symbol)
+        .child(
+            div()
+                .text_size(theme.text.section)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title.to_owned()),
+        )
+        .children(count.map(|count| muted(localize_number(&count.to_string()), cx)))
 }
 
 pub(super) fn chevron(is_open: bool, theme: &Theme) -> Icon {
