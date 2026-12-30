@@ -48,7 +48,7 @@ use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
 pub use setup::weapon_sets::{
     FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
 };
-pub use setup::{gem_stat_requirement, has_gemling_quality};
+pub use setup::{GEMLING_QUALITY, gem_stat_requirement, has_gemling_quality};
 use skill::{GemLimits, with_changed_gems};
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,

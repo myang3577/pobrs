@@ -7,7 +7,9 @@ use pob_data_gen::game_data::MonsterCategory;
 
 use super::gems::number;
 use super::skills::granted_skills;
-use super::{DetailSection, EntryCard, EntryDetails, PassiveCard, SectionBody, Table, TextBlock};
+use super::{
+    DetailSection, EntryCard, EntryDetails, PassiveCard, SectionBody, Table, TextBlock, quality,
+};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{tattoo_target, title_case};
 use crate::views::skill_views::monsters::compute_monster_stats;
@@ -26,19 +28,21 @@ const fn text(blocks: Vec<TextBlock>) -> EntryDetails {
 }
 
 pub(super) fn passive(
+    session: &BuildSession,
     game_data: &GameData,
     key: &str,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let Some(node) = key.parse().ok().and_then(|id| game_data.tree.node(id)) else {
         return Ok(None);
     };
+    let sections = quality::passive_section(session, game_data, node)?;
     let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
     add_text_tooltips(&mut views, game_data);
     let [node] = views;
     let skills = granted_skills(game_data, &node.granted_skills)?;
     Ok(Some(EntryDetails {
         card: EntryCard::Passive(Box::new(PassiveCard { node, skills })),
-        sections: Vec::new(),
+        sections: sections.into_iter().collect(),
     }))
 }
 

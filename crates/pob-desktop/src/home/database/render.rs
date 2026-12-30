@@ -205,32 +205,41 @@ impl DatabasePage {
                     .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
             )
         });
+        // The odds stay in view while the player goes through the modifiers.
+        let odds = match &self.details.state {
+            DetailsState::Ready(view) => {
+                let odds = view.odds.as_ref();
+                odds.map(|odds| odds.render(&view.sections, cx))
+            }
+            _ => None,
+        };
         let scroll = &self.details.scroll;
-        div()
+        let entry = div()
             .relative()
             .flex_1()
-            .min_w_0()
             .min_h_0()
             .child(
                 div()
                     .scroll_area("database-details", ScrollAxes::Vertical, scroll)
                     .debug_selector(|| "database-details".to_owned())
                     .size_full()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.))
-                            .pr(px(12.))
-                            .children(back)
-                            .child(body),
-                    ),
+                    .child(div().flex().flex_col().gap(px(12.)).pr(px(12.)).child(body)),
             )
             .child(
                 Scrollbar::vertical("database-details-y", scroll)
                     .overlay()
                     .auto_hide(),
-            )
+            );
+        div()
+            .flex()
+            .flex_1()
+            .flex_col()
+            .gap(px(12.))
+            .min_w_0()
+            .min_h_0()
+            .children(back)
+            .children(odds)
+            .child(entry)
             .into_any_element()
     }
 

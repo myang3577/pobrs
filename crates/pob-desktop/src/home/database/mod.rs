@@ -5,17 +5,16 @@
 mod card;
 mod catalog;
 mod details;
-mod gear;
 mod gem;
+mod modifiers;
 mod overview;
+mod quality;
 mod render;
-mod results;
 mod sections;
 mod skills;
 #[cfg(test)]
 mod tests;
 mod unique;
-mod viewed;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

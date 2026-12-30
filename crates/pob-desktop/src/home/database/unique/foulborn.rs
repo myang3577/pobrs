@@ -4,7 +4,7 @@ use gpui::{AnyElement, Div, Hsla, SharedString, div, prelude::*, px, rgb};
 use pob_data_gen::game_data::FoulbornModDef;
 use rubigo::Theme;
 
-use crate::home::database::sections::MODIFIER_COLOR;
+use crate::home::database::modifiers::MODIFIER_COLOR;
 use crate::widgets::keywords::KeywordText;
 
 /// A row with the original modifier on the left and its Foulborn form on the right.

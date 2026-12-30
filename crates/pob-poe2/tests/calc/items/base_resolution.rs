@@ -1,8 +1,9 @@
 //! Bases that share a name (`ResolveBaseCandidate`).
 
-use crate::parse_item;
+use crate::{parse_item, shipped_parser};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::find_base;
+use pob_poe2::item::parse_item_with_data;
 use serde_json::{Value, json};
 
 use super::augments::charms_and_runes::{plain_base, rune_data};
@@ -63,7 +64,8 @@ fn data() -> Result<GameDataBundle, String> {
 
 fn assert_base(text: &str, id: &str) -> Result<(), String> {
     let data = data()?;
-    let found = find_base(&data, &parse_item(text)).and_then(|base| base.base_id.as_deref());
+    let item = parse_item_with_data(text, &data, shipped_parser());
+    let found = find_base(&data, &item).and_then(|base| base.base_id.as_deref());
     assert_eq!(found, Some(id), "{text}");
     Ok(())
 }
@@ -138,7 +140,10 @@ fn variant_selects_the_base() -> Result<(), String> {
         )
     };
     assert_base(&text(1), "Hammer/Crit")?;
-    assert_base(&text(2), "Sceptre/Fire")
+    assert_base(&text(2), "Sceptre/Fire")?;
+    let item = parse_item_with_data(&text(1), &data()?, shipped_parser());
+    assert_eq!(item.explicit_lines, [], "a base is not a modifier");
+    Ok(())
 }
 
 #[test]

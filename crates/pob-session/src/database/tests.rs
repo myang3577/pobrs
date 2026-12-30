@@ -1,5 +1,9 @@
 //! Tests for the database on the committed game data.
 
+mod cards;
+mod items;
+mod odds;
+
 use std::collections::HashSet;
 
 use pob_build::{AffixTierOption, GameData, base_affixes};
@@ -9,8 +13,6 @@ use super::modifiers::pools;
 use super::*;
 use crate::settings::bundled_data::development_data_dir;
 use crate::tests::test_state;
-
-mod items;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -111,8 +113,17 @@ const fn newest() -> VariantChoice {
 fn links(details: &EntryDetails) -> impl Iterator<Item = &EntryLink> {
     let sections = details.sections.iter();
     sections.flat_map(|section| match &section.body {
-        SectionBody::Links(links) => links.as_slice(),
-        _ => &[],
+        SectionBody::Links(links) => links.iter().collect(),
+        SectionBody::Effects { groups, .. } => groups
+            .iter()
+            .flat_map(|group| &group.rows)
+            .map(|effect| &effect.entry)
+            .collect(),
+        SectionBody::Quality {
+            additional: Some(additional),
+            ..
+        } => vec![&additional.passive],
+        _ => Vec::new(),
     })
 }
 
@@ -187,7 +198,7 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
     let belt = database.details(DatabaseCategory::Bases, "Leather Belt")?;
     assert!(link_names(&belt, "Uniques with this base").contains(&"Headhunter".to_owned()));
     let weighted = weighted(&belt);
-    assert!(weighted.contains(&"Modifiers") && weighted.contains(&"Hunter"));
+    assert!(weighted.contains(&"Normal modifiers") && weighted.contains(&"Hunter"));
     assert!(
         !weighted.contains(&"Essences"),
         "an essence always gives its modifier"
@@ -215,10 +226,10 @@ fn an_influence_adds_its_elevated_modifiers() -> TestResult {
         return Err("Astral Plate has no Crusader modifiers".into());
     };
     let mut tiers = tiers(lists);
-    assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 1000));
+    assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 0));
     for base in ["Cobalt Jewel", "Large Cluster Jewel", "Granite Flask"] {
         let details = database.details(DatabaseCategory::Bases, base)?;
-        assert!(section(&details, "Modifiers").is_some(), "{base}");
+        assert!(section(&details, "Normal modifiers").is_some(), "{base}");
         assert!(section(&details, "Crusader").is_none(), "{base}");
     }
     Ok(())
@@ -232,7 +243,7 @@ fn a_cluster_jewel_shows_the_range_of_a_weight_that_depends_on_its_skill() -> Te
         lists,
         weight_ranges: ranges,
         ..
-    }) = section(&jewel, "Modifiers")
+    }) = section(&jewel, "Normal modifiers")
     else {
         return Err("no modifiers".into());
     };
@@ -286,7 +297,7 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
 
     let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
     assert!(matches!(
-        section(&belt, "Modifiers"),
+        section(&belt, "Normal modifiers"),
         Some(SectionBody::Affixes { lists, .. })
             if lists.iter().map(|list| list.title).eq([Some("Prefixes"), Some("Suffixes")])
     ));
@@ -331,7 +342,7 @@ fn the_poe2_bases_of_a_pool_have_the_same_modifiers() -> TestResult {
 fn a_type_of_item_shows_its_modifiers_and_its_bases() -> TestResult {
     let database = Database::open(Game::Poe1)?;
     let boots = database.details(DatabaseCategory::Modifiers, "Boots (Armour)")?;
-    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Modifiers") else {
+    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Normal modifiers") else {
         return Err("no modifiers".into());
     };
     let titles: Vec<_> = lists.iter().map(|list| list.title).collect();
@@ -410,5 +421,122 @@ fn gems_and_ascendancy_passives_have_their_filters() -> TestResult {
         &EntryFilter::Class("Templar".to_owned()),
     );
     assert!(templar.contains(&"Augury of Penitence") && !templar.contains(&"Resolute Technique"));
+    Ok(())
+}
+
+/// The effects of quality on the gem `name`, and its additional effects with their passive.
+fn quality(
+    database: &Database,
+    name: &str,
+) -> Result<(Vec<TextBlock>, Option<AdditionalQuality>), Box<dyn std::error::Error>> {
+    let details = database.details(DatabaseCategory::Gems, name)?;
+    match section(&details, "Quality") {
+        Some(SectionBody::Quality { normal, additional }) => {
+            Ok((normal.clone(), additional.clone()))
+        }
+        _ => Err(format!("{name} has no quality").into()),
+    }
+}
+
+#[test]
+fn the_passive_for_additional_quality_effects_lists_each_gem_once() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let details = database.details(DatabaseCategory::Passives, "Advanced Thaumaturgy")?;
+    let [
+        DetailSection {
+            body: SectionBody::Effects { groups, .. },
+            ..
+        },
+    ] = details.sections.as_slice()
+    else {
+        return Err("no list of effects".into());
+    };
+    let labels: Vec<&str> = groups.iter().map(|group| group.title.as_str()).collect();
+    let expected = [
+        "Strength",
+        "Dexterity",
+        "Intelligence",
+        "Strength and Dexterity",
+        "Strength and Intelligence",
+        "Dexterity and Intelligence",
+        "No attribute",
+    ];
+    assert_eq!(labels, expected);
+    let mut shown: Vec<&str> = links(&details).map(|link| link.id.key.as_str()).collect();
+    shown.sort_unstable();
+    assert!(links(&details).all(|link| database.has(&link.id)));
+
+    let game_data = database.session.lock()?.game_data_shared(Game::Poe2);
+    let data = &game_data.as_ref().ok_or("no game data")?.data;
+    let has_effect = |key: &str| {
+        data.gem_by_id(key).is_some_and(|gem| {
+            let granted = std::iter::once(&gem.granted_effect_id);
+            let mut skills = granted.chain(&gem.additional_granted_effect_ids);
+            skills.any(|id| {
+                let skill = data.skill_by_id(id);
+                skill.is_some_and(|skill| !skill.alt_quality_stats.is_empty())
+            })
+        })
+    };
+    let gems = database.entries(DatabaseCategory::Gems).iter();
+    let mut keys: Vec<&str> = gems
+        .map(|gem| gem.key.as_str())
+        .filter(|key| has_effect(key))
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(shown, keys);
+
+    let blue = groups
+        .iter()
+        .find(|group| group.title == "Intelligence")
+        .ok_or("no blue gems")?;
+    let spark = blue.rows.iter().find(|effect| effect.entry.name == "Spark");
+    let spark = spark.ok_or("no Spark")?;
+    assert_eq!(spark.effects[0].lines, ["Fires +3 Projectiles"]);
+    Ok(())
+}
+
+#[test]
+fn other_passives_do_not_list_the_quality_effects() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let details = database.details(DatabaseCategory::Passives, "Resolute Technique")?;
+    assert_eq!(details.sections, []);
+    Ok(())
+}
+
+#[test]
+fn a_poe2_gem_shows_its_quality_effects_and_the_passive_for_the_additional_one() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let effect = |skill: Option<&str>, lines: &[&str]| TextBlock {
+        heading: skill.map(str::to_owned),
+        lines: lines.iter().map(|&line| line.to_owned()).collect(),
+    };
+    let (normal, additional) = quality(&database, "Arc")?;
+    assert_eq!(normal, [effect(None, &["Chains +2 times"])]);
+    let additional = additional.ok_or("Arc has no additional effect")?;
+    let chain = "Projectiles deal 2% more Damage with Hits for each remaining Chain";
+    assert_eq!(additional.effects, [effect(None, &[chain])]);
+    assert_eq!(additional.passive.name, "Advanced Thaumaturgy");
+    assert!(database.has(&additional.passive.id));
+
+    let additional = |name: &str| -> Result<Vec<TextBlock>, Box<dyn std::error::Error>> {
+        let (_, additional) = quality(&database, name)?;
+        Ok(additional.ok_or("no additional effect")?.effects)
+    };
+    // The effect belongs to another skill of the gem.
+    let darkness = "+2 seconds to Engulfed in Darkness duration";
+    assert_eq!(
+        additional("Blade of Night")?,
+        [effect(Some("Grasp of Darkness"), &[darkness])]
+    );
+    // One description has both stats.
+    let eclipse = [
+        "+2 seconds to Darkness loss grace period",
+        "+2 Darkness lost per second",
+    ];
+    assert_eq!(additional("Eclipse")?, [effect(None, &eclipse)]);
+    // The scopes of the skill do not describe the stat.
+    let fire = "Gains 20% of Physical damage as Fire damage";
+    assert_eq!(additional("Seismic Cry")?, [effect(None, &[fire])]);
     Ok(())
 }

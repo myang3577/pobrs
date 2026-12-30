@@ -1,15 +1,15 @@
 //! The details of a unique item and of a base item: the item card, the modifiers that a base can
 //! have, and the uniques of a base.
 
-use pob_build::{CardCharacter, GameData, ItemReader, base_affixes};
+use pob_build::{CardCharacter, GameData, ItemReader};
 use pob_core::build_xml::RawItem;
 
-use super::modifiers::affix_sections;
+use super::modifiers::base_sections;
 use super::skills::granted_skills;
 use super::variants::chosen_item;
 use super::{DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice, foulborn};
-use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
+use crate::database::{DatabaseCategory, affinities, charms, viscera};
 use crate::views::items::crafting::controls::variant_selectors;
 use crate::{BuildSession, SessionError};
 
@@ -75,9 +75,14 @@ pub(super) fn unique(
     let shown = item_text(game_data, &reader, shown, base_of_card, true)?;
     let bases = session.list_base_items(game_data.game)?;
     let base = bases
-        .into_iter()
+        .iter()
         .filter(|base| base.base_id == shown.base_id && base.name == shown.base_name)
-        .map(|base| (base_key(base.base_id.as_deref(), &base.name), base.label));
+        .map(|base| {
+            (
+                base_key(base.base_id.as_deref(), &base.name),
+                base.label.clone(),
+            )
+        });
     let others = uniques
         .iter()
         .filter(|other| other.item.base_name == shown.base_name && other.item.name != item.name)
@@ -85,18 +90,27 @@ pub(super) fn unique(
             let item = &other.item;
             (key_of(&item.name, &item.base_name), item.name.clone())
         });
-    let sections = [
-        foulborn::section(game_data, &item.name),
+    let granted = affinities::granted(game_data, &item.raw)
+        .into_iter()
+        .chain(charms::granted(game_data, &uniques, &bases, &item.raw));
+    let links = [
         DetailSection::links("Base item", DatabaseCategory::Bases, base),
         DetailSection::links(
             "Other uniques with this base",
             DatabaseCategory::Uniques,
             others,
         ),
-    ];
+    ]
+    .into_iter()
+    .flatten();
     Ok(Some(EntryDetails {
-        sections: sections.into_iter().flatten().collect(),
         card: EntryCard::Item(Box::new(shown)),
+        sections: foulborn::section(game_data, &item.name)
+            .into_iter()
+            .chain(charms::sections(game_data, &uniques, &item.name))
+            .chain(granted)
+            .chain(links)
+            .collect(),
     }))
 }
 
@@ -112,6 +126,9 @@ pub(super) fn base(
     else {
         return Ok(None);
     };
+    if option.item_type == viscera::ITEM_TYPE {
+        return viscera::details(session, game_data.game, &option);
+    }
     let mut raw = format!("Rarity: NORMAL\n{}", option.name);
     // The card shows the base as it drops, and a new item of the build has 20% quality.
     for line in option
@@ -123,6 +140,7 @@ pub(super) fn base(
         raw.push_str(line);
     }
     let uniques = session.list_uniques(game_data.game)?;
+    let mut sections = charms::sections(game_data, &uniques, &option.name);
     let uniques = uniques
         .into_iter()
         .filter(|unique| unique.item.base_name == option.name)
@@ -130,17 +148,18 @@ pub(super) fn base(
             let item = unique.item;
             (unique_key(&item.name, &item.base_name), item.name)
         });
-    let mut sections: Vec<DetailSection> =
-        DetailSection::links("Uniques with this base", DatabaseCategory::Uniques, uniques)
-            .into_iter()
-            .collect();
+    sections.extend(DetailSection::links(
+        "Uniques with this base",
+        DatabaseCategory::Uniques,
+        uniques,
+    ));
     let def = game_data
         .data
         .bases
         .iter()
         .find(|def| base_key(def.base_id.as_deref(), &def.name) == key);
     if let Some(def) = def {
-        sections.extend(affix_sections(base_affixes(game_data, def)));
+        sections.extend(base_sections(session, game_data, def)?);
     }
     let base_of_card = (option.name, option.base_id, Vec::new());
     let item = RawItem {
