@@ -99,16 +99,18 @@ pub(super) fn item_lines(raw: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether the item text `raw` has the modifier `line` in one of its variants.
+pub(super) fn has_line(raw: &str, line: &str) -> bool {
+    raw.lines().any(|known| known.ends_with(line))
+}
+
 /// The uniques of `uniques` with the modifier `line` in one of their variants.
 pub(super) fn uniques_with_line<'a>(
     uniques: &'a [UniqueItemOption],
     line: &'a str,
 ) -> impl Iterator<Item = &'a UniqueItemOption> {
-    let has_line = move |unique: &&UniqueItemOption| {
-        let mut lines = unique.item.raw.lines();
-        lines.any(|known| known.ends_with(line))
-    };
-    uniques.iter().filter(has_line)
+    let uniques = uniques.iter();
+    uniques.filter(move |unique| has_line(&unique.item.raw, line))
 }
 
 fn uniques(

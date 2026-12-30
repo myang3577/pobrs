@@ -1,12 +1,13 @@
 //! Tests for the Database page: a unique belt, its base with a prefix and a suffix, a notable,
-//! and a small passive.
+//! and a small passive. The `PoE` 2 data has a gem and the passive for its additional quality
+//! effect.
+
+mod quality;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
 use pob_data_gen::game_data::AffinityDef;
-use pob_fixtures::{
-    DesktopFixture, complete_game_data, desktop_game_data, desktop_tree, item_base,
-};
+use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, item_base};
 use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
 use serde_json::json;
 
@@ -129,14 +130,20 @@ fn try_open_app<'a>(
         }
     }
     fixture.write_game_data_with_tree("data", &tree, &data)?;
-    let mut poe2 = desktop_game_data(Game::Poe2)?;
+    let mut poe2 = quality::poe2_data()?;
     let affinity = AffinityDef {
         tag: "energy_shield".to_owned(),
         lines: vec!["+50 to maximum Energy Shield".to_owned()],
     };
     let affinities = &mut poe2.affinities;
     affinities.insert("lesser aegis affinity".to_owned(), affinity);
-    let dir = fixture.write_game_data_with_tree("data", &desktop_tree(Game::Poe2)?, &poe2)?;
+    let mut tree = desktop_tree(Game::Poe2)?;
+    for node in &mut tree.nodes {
+        if node.name == "Proxy" {
+            node.stats = vec!["Gem Quality grants Socketed Skills an additional effect".to_owned()];
+        }
+    }
+    let dir = fixture.write_game_data_with_tree("data", &tree, &poe2)?;
     let (app, session, cx) = open_shell(&fixture, dir, cx);
     cx.simulate_resize(size(px(1280.), px(900.)));
     session.update(cx, |session, cx| session.new_build(Game::Poe1, cx));

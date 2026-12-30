@@ -754,7 +754,12 @@ flowchart TD
     example the body armours of one attribute. A search finds it by the text of its modifiers.
     The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
     the bonus of each number of equipped items, and the uniques that can grant it.
-  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`).
+  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that
+    grants the empowerments or the affinities lists all of them (`SectionBody::Effects`).
+  - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
+    grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
+    attribute. The page finds this passive with the modifier parser, as the calculation does.
+    `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel

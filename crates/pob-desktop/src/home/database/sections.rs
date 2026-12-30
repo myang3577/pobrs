@@ -10,6 +10,7 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
 use super::DatabasePage;
 use super::details::EntryView;
+use super::quality::{render_effect_list, render_quality};
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
@@ -42,7 +43,10 @@ impl DatabasePage {
             SectionBody::Affixes { lists, .. } => {
                 Some(lists.iter().map(|list| list.groups.len()).sum::<usize>())
             }
-            SectionBody::Lines(_) | SectionBody::Table(_) => None,
+            SectionBody::Effects { groups, .. } => {
+                Some(groups.iter().map(|group| group.rows.len()).sum())
+            }
+            SectionBody::Lines(_) | SectionBody::Table(_) | SectionBody::Quality { .. } => None,
         };
         let count = count.map(|count| muted(localize_number(&count.to_string()), cx));
         let header = div()
@@ -66,6 +70,12 @@ impl DatabasePage {
             SectionBody::Lines(lines) => render_lines(lines),
             SectionBody::Table(table) => render_table(table, theme),
             SectionBody::Links(links) => render_links(links, cx),
+            SectionBody::Quality { normal, additional } => {
+                render_quality(normal, additional.as_ref(), cx)
+            }
+            SectionBody::Effects { note, groups } => {
+                render_effect_list(&view.effects, note.as_deref(), groups, cx)
+            }
             SectionBody::Affixes {
                 lists,
                 has_weights,
@@ -85,7 +95,7 @@ impl DatabasePage {
     }
 }
 
-fn chevron(is_open: bool, theme: &Theme) -> Icon {
+pub(super) fn chevron(is_open: bool, theme: &Theme) -> Icon {
     let icon = if is_open {
         IconName::ChevronDown
     } else {

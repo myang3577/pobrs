@@ -4,6 +4,7 @@ mod cards;
 mod gems;
 mod items;
 mod modifiers;
+mod quality;
 
 use std::collections::BTreeMap;
 
@@ -11,6 +12,7 @@ use pob_build::{AffixGroupOption, GameData, GemTooltip};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
 
+pub use self::quality::AdditionalQuality;
 use super::{DatabaseCategory, EntryId, affinities};
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
@@ -109,6 +111,20 @@ pub enum SectionBody {
     Table(Table),
     /// Other entries.
     Links(Vec<EntryLink>),
+    /// What quality does for a gem.
+    Quality {
+        /// The effects that each gem has.
+        normal: Vec<TextBlock>,
+        /// The effects that need a passive.
+        additional: Option<AdditionalQuality>,
+    },
+    /// The effect of each entry of a list, in groups.
+    Effects {
+        /// What the player needs to know to read the effects.
+        note: Option<String>,
+        /// The groups.
+        groups: Vec<EffectGroup>,
+    },
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
@@ -119,6 +135,24 @@ pub enum SectionBody {
         /// cluster jewel, by the ID of the tier. The lowest is 0 when a skill excludes the tier.
         weight_ranges: BTreeMap<String, (u32, u32)>,
     },
+}
+
+/// Entries of the same kind with their effects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EffectGroup {
+    /// The kind.
+    pub title: String,
+    /// The entries.
+    pub rows: Vec<EntryEffect>,
+}
+
+/// What an entry does for the item or the passive that lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryEffect {
+    /// The entry.
+    pub entry: EntryLink,
+    /// The effects.
+    pub effects: Vec<TextBlock>,
 }
 
 /// The affixes of one kind.
@@ -192,7 +226,7 @@ pub(super) fn details(
             None => modifiers::pool(session, game_data, key)?,
             affinity => affinity,
         },
-        DatabaseCategory::Passives => cards::passive(game_data, key)?,
+        DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key),

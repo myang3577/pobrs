@@ -8,7 +8,7 @@ use super::modifiers::affix_sections;
 use super::{DetailSection, EntryCard, EntryDetails, ItemText};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
-use crate::database::{charms, viscera};
+use crate::database::{affinities, charms, viscera};
 use crate::{BuildSession, SessionError};
 
 /// The card of the item text `raw`, without what a build changes on it.
@@ -53,10 +53,18 @@ pub(super) fn unique(
     };
     let item = &option.item;
     let bases = session.list_base_items(game_data.game)?;
-    let base = bases
+    let granted = affinities::granted(game_data, &item.raw)
         .into_iter()
+        .chain(charms::granted(game_data, &uniques, &bases, &item.raw));
+    let base = bases
+        .iter()
         .filter(|base| base.base_id == option.base_id && base.name == item.base_name)
-        .map(|base| (base_key(base.base_id.as_deref(), &base.name), base.label));
+        .map(|base| {
+            (
+                base_key(base.base_id.as_deref(), &base.name),
+                base.label.clone(),
+            )
+        });
     let others = uniques
         .iter()
         .filter(|other| other.item.base_name == item.base_name && other.item.name != item.name)
@@ -83,6 +91,7 @@ pub(super) fn unique(
         card: item_text(game_data, item.raw.clone(), base_of_card, true),
         sections: charms::sections(game_data, &uniques, &item.name)
             .into_iter()
+            .chain(granted)
             .chain(links)
             .collect(),
     }))

@@ -13,6 +13,7 @@ use rustc_hash::FxHashSet;
 use super::DatabasePage;
 use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
+use super::quality::EffectList;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 use crate::tabs::tree::recipe::SpriteIcons;
@@ -20,7 +21,7 @@ use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
 use crate::widgets::passive_tooltip::RecipeIngredient;
 
 /// A section with more links opens only on a click, because each frame draws all of them.
-const MAX_OPEN_LINKS: usize = 200;
+pub(super) const MAX_OPEN_LINKS: usize = 200;
 
 /// What the right side of the page shows.
 #[derive(Default)]
@@ -56,6 +57,8 @@ pub(super) struct EntryView {
     pub(super) open_sections: FxHashSet<usize>,
     /// The affixes whose tiers show, by section and position.
     pub(super) open_affixes: FxHashSet<(usize, usize)>,
+    /// The list of the effects of other entries.
+    pub(super) effects: EffectList,
 }
 
 /// The icons of the ingredients of an anoint.
@@ -140,6 +143,7 @@ impl LoadedEntry {
     fn into_view(
         mut self,
         row: Arc<Row>,
+        effects: EffectList,
         game: Game,
         window: &mut Window,
         cx: &mut Context<DatabasePage>,
@@ -165,6 +169,7 @@ impl LoadedEntry {
             recipe,
             gem,
             open_affixes: FxHashSet::default(),
+            effects,
         }
     }
 }
@@ -198,7 +203,9 @@ impl DatabasePage {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.details.state = match result {
                     Ok(Some(entry)) => {
-                        DetailsState::Ready(Box::new(entry.into_view(row, game, window, cx)))
+                        let effects = this.effect_list(&entry.details.sections);
+                        let view = entry.into_view(row, effects, game, window, cx);
+                        DetailsState::Ready(Box::new(view))
                     }
                     Ok(None) => DetailsState::Empty,
                     Err(error) => DetailsState::Failed(error.to_string()),
@@ -234,7 +241,7 @@ impl DatabasePage {
     }
 }
 
-fn toggle<T: std::hash::Hash + Eq>(set: &mut FxHashSet<T>, value: T) {
+pub(super) fn toggle<T: std::hash::Hash + Eq>(set: &mut FxHashSet<T>, value: T) {
     if !set.remove(&value) {
         set.insert(value);
     }
@@ -248,7 +255,10 @@ fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
     let is_open = |index: usize, section: &DetailSection| match section.body {
         SectionBody::Affixes { .. } => Some(index) == first_affixes,
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
-        SectionBody::Lines(_) | SectionBody::Table(_) => true,
+        SectionBody::Lines(_)
+        | SectionBody::Table(_)
+        | SectionBody::Quality { .. }
+        | SectionBody::Effects { .. } => true,
     };
     let open = sections.iter().enumerate();
     open.filter(|(index, section)| is_open(*index, section))
