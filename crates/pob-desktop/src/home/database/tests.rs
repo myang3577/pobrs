@@ -132,6 +132,28 @@ fn a_search_shows_the_first_category_with_a_match(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_search_selects_its_first_match_and_keeps_it_afterwards(cx: &mut TestAppContext) {
+    let Some(mut test) = open_page("database_first", cx) else {
+        return;
+    };
+    let name = |test: &PageTest<'_>| {
+        test.page.read_with(test.cx, |page, _| {
+            let row = page.selected_id().and_then(|id| page.row(&id));
+            row.map(|row| row.entry.name.clone())
+        })
+    };
+    click(test.cx, "database-category-Passives");
+    click(test.cx, "database-row-1");
+    assert_eq!(name(&test).as_deref(), Some("Proxy"));
+    // Both have the letter in their text, and only the notable has it in its name.
+    test.search("t");
+    assert_eq!(name(&test).as_deref(), Some("Brute"));
+    test.search("maximum");
+    test.search("");
+    assert_eq!(name(&test).as_deref(), Some("Proxy"));
+}
+
+#[gpui::test]
 fn a_type_filter_does_not_send_the_search_to_another_category(cx: &mut TestAppContext) {
     let Some(mut test) = open_page("database_filter", cx) else {
         return;

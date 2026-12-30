@@ -723,9 +723,9 @@ flowchart TD
   tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories one
   time for each game (`database_entries`) and the details of an entry when it opens
   (`database_details`), so the page needs no data files of its own.
-  - The search looks in the names and the text of the entries. A name that matches comes first.
-    Each category shows its number of matches, and a search without a match in the open category
-    goes to the first category that has one.
+  - The search looks in the names and the text of the entries, and selects the first match. An exact
+    name comes first, then the other names that match. Each category shows its number of matches,
+    and a search without a match in the open category goes to the first category that has one.
   - The cards are the tooltips of the app. A gem card has a level and a quality, and a table of its
     levels. A base item shows the modifiers that it can have, by origin, with their tiers. Synthesis
     implicits are not there, because the data does not have their item types. Links go to related

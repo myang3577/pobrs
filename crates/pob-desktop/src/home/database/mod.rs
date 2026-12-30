@@ -252,10 +252,15 @@ impl DatabasePage {
         cx.notify();
     }
 
-    /// Searches for `text`. When the category has no match, the first one with a match shows.
+    /// Searches for `text` and selects the first match. When the category has no match, the first
+    /// one with a match shows.
     fn search_for(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.shown.place.search == text {
             return;
+        }
+        // The end of a search keeps the entry that it found.
+        if !text.trim().is_empty() {
+            self.shown.place.selected = None;
         }
         self.shown.place.search = text;
         self.refilter(window, cx);

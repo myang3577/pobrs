@@ -279,6 +279,11 @@ fn a_search_puts_the_matching_names_first() {
         lines: vec![line.to_owned()],
         art: EntryArt::None,
     };
+    let sparks = [
+        entry("Charged Sparks", "Support", ""),
+        entry("Spark", "Spell", ""),
+    ];
+    assert_eq!(matching(&sparks, "spark", None), [1, 0]);
     let entries = [
         entry("Arc", "Spell", "Chains to ignited enemies"),
         entry("Ignite Mastery", "Mastery", "More damage"),
