@@ -60,7 +60,7 @@ impl Global for QuitRequest {}
 
 /// Registers the [`Quit`] action, so that `Cmd-Q`, `Ctrl-Q`, and the Quit menu item ask every
 /// window regardless of the keyboard focus.
-pub(super) fn register(cx: &mut App) {
+pub(in crate::windows) fn register(cx: &mut App) {
     // The window that dispatches the action is busy until the dispatch ends, and the quit
     // updates every window.
     cx.on_action(|_: &Quit, cx| cx.defer(|cx| request(QuitPurpose::Quit, cx)));
@@ -140,7 +140,7 @@ fn ask_next(mut agreed: Agreed, purpose: QuitPurpose, cx: &mut App) {
     }
     // A failed install keeps the app running, and the dropped prompts ask again at the next
     // close.
-    if purpose == QuitPurpose::RestartToUpdate && super::updates::install(cx).is_err() {
+    if purpose == QuitPurpose::RestartToUpdate && crate::windows::updates::install(cx).is_err() {
         return;
     }
     for (_, prompt) in agreed.into_values() {
@@ -150,11 +150,11 @@ fn ask_next(mut agreed: Agreed, purpose: QuitPurpose, cx: &mut App) {
 }
 
 /// Starts app shutdown after the last window closes or every window agrees to quit.
-pub(super) fn commit(cx: &mut App) {
+pub(in crate::windows) fn commit(cx: &mut App) {
     if is_quitting(cx) {
         return;
     }
-    super::stop_launches(cx);
+    crate::windows::stop_launches(cx);
     cx.set_global(QuitRequest::Quitting);
     cx.quit();
 }

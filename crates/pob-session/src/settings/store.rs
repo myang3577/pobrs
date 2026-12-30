@@ -54,6 +54,24 @@ impl BuildSort {
     }
 }
 
+/// The place of a window on the displays, in the units that the system gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowPlace {
+    /// The UUID of the display.
+    pub display: String,
+    /// The left edge.
+    pub x: i32,
+    /// The top edge.
+    pub y: i32,
+    /// The width of the content.
+    pub width: u32,
+    /// The height of the content.
+    pub height: u32,
+    /// Whether the window fills the display. The other values are then its place after the user
+    /// restores it.
+    pub is_maximized: bool,
+}
+
 /// Values that the app remembers between launches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -70,6 +88,8 @@ pub(crate) struct Settings {
     rail_expanded: bool,
     /// Zoom of the app in percent.
     zoom_percent: u16,
+    /// The place of the window that the user moved or resized last.
+    window: Option<WindowPlace>,
     /// The folder of the build planner of the game that the user chose. `None` for the default.
     planner_folder: Option<PathBuf>,
     /// The settings of the in-game overlay.
@@ -87,6 +107,7 @@ impl Default for Settings {
             atlas_panel_open: true,
             rail_expanded: true,
             zoom_percent: 100,
+            window: None,
             planner_folder: None,
             overlay: OverlaySettings::default(),
             database_viewed: BTreeMap::new(),
@@ -254,6 +275,16 @@ impl SettingsStore {
     /// Remembers the zoom of the app in percent.
     pub(crate) fn remember_zoom_percent(&self, percent: u16) -> io::Result<()> {
         self.update(|settings| settings.zoom_percent = percent)
+    }
+
+    /// The place of the window that the user moved or resized last.
+    pub(crate) fn window_place(&self) -> Option<WindowPlace> {
+        self.lock().settings.window.clone()
+    }
+
+    /// Remembers the place of a window.
+    pub(crate) fn remember_window_place(&self, place: WindowPlace) -> io::Result<()> {
+        self.update(|settings| settings.window = Some(place))
     }
 
     /// The settings of the in-game overlay.

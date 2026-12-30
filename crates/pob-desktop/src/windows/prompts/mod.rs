@@ -1,4 +1,7 @@
-//! The file and folder prompts of the system. `Ok(None)` when the user cancels one.
+//! The file and folder prompts of the system, `Ok(None)` when the user cancels one, and the
+//! prompts of a quit ([`quit`]).
+
+pub(crate) mod quit;
 
 use std::future::Future;
 use std::path::{Path, PathBuf};

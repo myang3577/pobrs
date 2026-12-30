@@ -4,7 +4,7 @@ use pob_build::{OldVersion, SavedKind};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
-use super::{BuildSort, Settings, SettingsStore};
+use super::{BuildSort, Settings, SettingsStore, WindowPlace};
 use crate::assets::AssetStore;
 use crate::database::{DatabaseCategory, EntryId};
 use crate::{BuildSession, Sessions};
@@ -44,6 +44,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "atlas_panel_open": true,
             "rail_expanded": true,
             "zoom_percent": 100,
+            "window": null,
             "planner_folder": null,
             "overlay": {
                 "enabled": false,
@@ -193,6 +194,25 @@ fn the_zoom_stays_for_the_next_launch() -> TestResult {
     assert_eq!(app.zoom_percent(), 100);
     app.set_zoom_percent(125)?;
     assert_eq!(sessions(&dir).zoom_percent(), 125);
+    Ok(())
+}
+
+#[test]
+fn the_place_of_the_window_stays_for_the_next_launch() -> TestResult {
+    let dir = DesktopFixture::new("window_place")?;
+    let app = sessions(&dir);
+    assert_eq!(app.window_place(), None);
+    let place = WindowPlace {
+        display: "display".to_owned(),
+        // A display at the left of the main one has negative places.
+        x: -1200,
+        y: 40,
+        width: 1100,
+        height: 800,
+        is_maximized: true,
+    };
+    app.set_window_place(place.clone())?;
+    assert_eq!(sessions(&dir).window_place(), Some(place));
     Ok(())
 }
 
