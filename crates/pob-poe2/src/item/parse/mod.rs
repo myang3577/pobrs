@@ -267,6 +267,10 @@ impl<'a> Parser<'a, '_> {
         {
             return;
         }
+        if self.is_variant_base(&line) {
+            self.item.base_lines.push(line);
+            return;
+        }
         let start = self.pos - 1;
         line.source = self.line_numbers.get(start).copied();
         if !tag_only {
@@ -284,6 +288,14 @@ impl<'a> Parser<'a, '_> {
             });
         }
         self.push_mod_line(section, line);
+    }
+
+    /// Whether the line is the base of some variants or versions (`baseLines` upstream).
+    fn is_variant_base(&self, line: &ModLine) -> bool {
+        (line.variants.is_some() || line.versions.is_some())
+            && self
+                .data
+                .is_some_and(|data| data.base_by_name(&line.line).is_some())
     }
 
     fn push_mod_line(&mut self, section: ModSection, line: ModLine) {
