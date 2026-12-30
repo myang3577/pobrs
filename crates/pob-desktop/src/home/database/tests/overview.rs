@@ -151,3 +151,19 @@ fn the_overview_shows_the_entries_that_the_user_viewed(cx: &mut TestAppContext) 
         Some(DatabaseCategory::Uniques)
     );
 }
+
+/// The overview has a button for each type of item. A league is a filter of the list only.
+#[gpui::test]
+fn the_league_of_a_unique_is_a_filter_of_the_list(cx: &mut TestAppContext) {
+    let Some(test) = open_overview("database_league", cx) else {
+        return;
+    };
+    let belt = test.cx.debug_bounds("database-filter-Uniques-Belt");
+    let league = test.cx.debug_bounds("database-filter-Uniques-Anarchy");
+    assert!(belt.is_some() && league.is_none());
+    click(test.cx, "database-all-Uniques");
+    let league = Some(EntryFilter::League("Anarchy".to_owned()));
+    test.page.read_with(test.cx, |page, _| {
+        assert!(page.filter_choices.contains(&league));
+    });
+}

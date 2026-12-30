@@ -199,8 +199,11 @@ fn filter_rows(
                 .and_then(|manifest| Portrait::of(names, manifest))
                 .map_or(RowIcon::None, RowIcon::Portrait)
         }
-        // A tag has no picture of its own, and gems of all colors have it.
-        EntryFilter::Tag(_) => RowIcon::None,
+        // These have no picture of their own, and different entries have them.
+        EntryFilter::Tag(_)
+        | EntryFilter::Ascendancy(_)
+        | EntryFilter::League(_)
+        | EntryFilter::GemTier { .. } => RowIcon::None,
         EntryFilter::Kind(_) | EntryFilter::Attribute(_) | EntryFilter::Tree(_) => {
             example.map_or(RowIcon::None, |row| row.icon.clone())
         }

@@ -329,6 +329,14 @@ fn picked_tooltip(
     Ok(tooltip(game_data, &instance, rules.ruthless))
 }
 
+/// The name of a gem or a skill without the placeholder for a monster that nobody chose, for
+/// example `Spectre` for `Spectre: {0}`.
+#[must_use]
+pub fn shown_name(name: &str) -> &str {
+    let without = name.trim_end().strip_suffix(": {0}");
+    without.unwrap_or(name)
+}
+
 /// Whether the passive `node` turns on the additional quality effects of gems, as
 /// [`pob_poe2::calc::has_gemling_quality`] reads it from the allocated passives. No `PoE` 1 passive
 /// does.
@@ -533,9 +541,7 @@ fn tooltip(game_data: &GameData, instance: &GemInstance<'_>, ruthless: bool) -> 
         ),
     };
     GemTooltip {
-        name: instance
-            .gem
-            .map_or_else(|| instance.skill.name.clone(), |gem| gem.name.clone()),
+        name: shown_name(instance.gem.map_or(&instance.skill.name, |gem| &gem.name)).to_owned(),
         gem_id: instance.gem.map(|gem| gem.id.clone()),
         skill_id: instance.skill.id.clone(),
         color: instance

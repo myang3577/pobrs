@@ -40,7 +40,7 @@ pub use support_fit::gem_supports;
 pub use tooltip::{
     GemLineStyle, GemQualityEffects, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine,
     PREVIEW_QUALITY, SkillQuality, StatSetLevelStats, gem_quality_effects, gem_tooltip,
-    grants_gemling_quality, skill_cost, skill_level_stat_series, skill_reservation,
+    grants_gemling_quality, shown_name, skill_cost, skill_level_stat_series, skill_reservation,
 };
 
 use pob_core::Game;

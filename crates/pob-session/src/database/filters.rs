@@ -1,5 +1,6 @@
 //! The filters of the lists of the database.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use super::DatabaseEntry;
@@ -48,6 +49,17 @@ pub enum EntryFilter {
     Tag(String),
     /// The class whose ascendancies have the passive.
     Class(String),
+    /// The ascendancy that has the passive.
+    Ascendancy(String),
+    /// The league that added the unique item.
+    League(String),
+    /// The tier of the uncut gem that makes the gem (`PoE` 2).
+    GemTier {
+        /// Whether the gem is a support gem, whose tiers are not those of the skill gems.
+        is_support: bool,
+        /// The tier.
+        tier: u32,
+    },
     /// The tree of the Atlas that has the passive, for example `Breach`.
     Tree(String),
 }
@@ -55,10 +67,16 @@ pub enum EntryFilter {
 impl EntryFilter {
     /// The name of the choice.
     #[must_use]
-    pub fn label(&self) -> &str {
+    pub fn label(&self) -> Cow<'_, str> {
         match self {
-            Self::Kind(label) | Self::Tag(label) | Self::Class(label) | Self::Tree(label) => label,
-            Self::Attribute(attribute) => attribute.label(),
+            Self::Kind(label)
+            | Self::Tag(label)
+            | Self::Class(label)
+            | Self::Ascendancy(label)
+            | Self::League(label)
+            | Self::Tree(label) => label.into(),
+            Self::Attribute(attribute) => attribute.label().into(),
+            Self::GemTier { tier, .. } => format!("Tier {tier}").into(),
         }
     }
 
@@ -70,6 +88,14 @@ impl EntryFilter {
             Self::Attribute(_) => "Attribute",
             Self::Tag(_) => "Tag",
             Self::Class(_) => "Class",
+            Self::Ascendancy(_) => "Ascendancy",
+            Self::League(_) => "League",
+            Self::GemTier {
+                is_support: false, ..
+            } => "Skill gem tier",
+            Self::GemTier {
+                is_support: true, ..
+            } => "Support gem tier",
             Self::Tree(_) => "Tree",
         }
     }

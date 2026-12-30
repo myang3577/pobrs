@@ -134,7 +134,7 @@ fn try_open_app<'a>(
     let unique = |name: &str, base: &str, lines: &str| {
         json!({"name": name, "base_name": base, "item_type": "Belt",
             "raw": format!("Rarity: UNIQUE\n{name}\n{base}\n{lines}"),
-            "league": null, "source": null,
+            "league": "Anarchy", "source": null,
             "req_level": 40, "req_str": 0, "req_dex": 0, "req_int": 0})
     };
     let mut data: GameDataBundle = serde_json::from_value(complete_game_data(json!({

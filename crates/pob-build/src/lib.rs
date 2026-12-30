@@ -58,8 +58,9 @@ pub use build_state::{
     is_attribute_node, is_bandit, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
     item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
     named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimize_sockets_states,
-    rank_anoints, selected_class, set_display_title, skill_cost, skill_level_stat_series,
-    skill_reservation, source_affixes, timeless_conqueror, tree_versions, vaal_gem_skills,
+    rank_anoints, selected_class, set_display_title, shown_name, skill_cost,
+    skill_level_stat_series, skill_reservation, source_affixes, timeless_conqueror, tree_versions,
+    vaal_gem_skills,
 };
 pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,

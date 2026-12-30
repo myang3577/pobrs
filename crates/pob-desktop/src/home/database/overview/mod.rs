@@ -253,7 +253,7 @@ impl DatabasePage {
     ) -> Stateful<Div> {
         let icon = render_icon(&choice.icon, 20., window, cx);
         let theme = Theme::get(cx);
-        let label = choice.filter.label();
+        let label = choice.filter.label().into_owned();
         let count = localize_number(&choice.count.to_string());
         Self::filter_tile(category, &choice.filter, cx)
             .flex()
@@ -262,7 +262,7 @@ impl DatabasePage {
             .px(theme.space.md)
             .py(theme.space.xs)
             .children(icon)
-            .child(label.to_owned())
+            .child(label)
             .child(muted(count, cx).text_size(theme.text.small))
     }
 
@@ -272,7 +272,7 @@ impl DatabasePage {
         filter: &EntryFilter,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let label = filter.label().to_owned();
+        let label = filter.label().into_owned();
         let filter = filter.clone();
         tile(
             format!("database-filter-{category:?}-{label}"),
@@ -294,10 +294,11 @@ impl DatabasePage {
                     attributes.push(Self::render_attribute(choice, window, cx));
                 }
                 EntryFilter::Tag(tag) if !TAGS.contains(&tag.as_str()) => {}
+                EntryFilter::GemTier { .. } => {}
                 EntryFilter::Tag(_) => {
                     tags.push(Self::render_filter(gems.category, choice, window, cx));
                 }
-                EntryFilter::Kind(_) | EntryFilter::Class(_) | EntryFilter::Tree(_) => {
+                _ => {
                     kinds.push(Self::render_filter(gems.category, choice, window, cx));
                 }
             }
@@ -338,7 +339,7 @@ impl DatabasePage {
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(choice.color.unwrap_or(theme.colors.text))
-                            .child(choice.filter.label().to_owned()),
+                            .child(choice.filter.label().into_owned()),
                     )
                     .child(muted(counted(choice.count, "gem"), cx).text_size(theme.text.small)),
             )
@@ -349,10 +350,11 @@ impl DatabasePage {
         let passives = self.shown.rows_of(DatabaseCategory::Passives)?;
         let (mut classes, mut kinds) = (Vec::new(), Vec::new());
         for choice in &passives.filters {
-            if matches!(choice.filter, EntryFilter::Class(_)) {
-                classes.push(Self::render_class(choice, window, cx));
-            } else {
-                kinds.push(Self::render_filter(passives.category, choice, window, cx));
+            match choice.filter {
+                EntryFilter::Class(_) => classes.push(Self::render_class(choice, window, cx)),
+                // The class of an ascendancy leads to it.
+                EntryFilter::Ascendancy(_) => {}
+                _ => kinds.push(Self::render_filter(passives.category, choice, window, cx)),
             }
         }
         Some(
@@ -382,7 +384,7 @@ impl DatabasePage {
             .child(
                 div()
                     .text_size(theme.text.small)
-                    .child(choice.filter.label().to_owned()),
+                    .child(choice.filter.label().into_owned()),
             )
     }
 

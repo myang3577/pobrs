@@ -94,7 +94,10 @@ impl DatabasePage {
             .iter()
             .chain(&uniques.filters)
             .chain(&modifiers.filters)
-            .map(|choice| choice.filter.label())
+            .filter_map(|choice| match &choice.filter {
+                EntryFilter::Kind(name) => Some(name.as_str()),
+                _ => None,
+            })
             .collect();
         types.sort_unstable();
         types.dedup();
