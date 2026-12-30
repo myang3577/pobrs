@@ -2,6 +2,7 @@
 //! upstream `Modules/StatDescriber.lua`. Each game gives its own value functions.
 
 mod reminders;
+mod series;
 mod text;
 mod transforms;
 
@@ -10,6 +11,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub use self::reminders::{ReminderText, StatReminder};
+pub use self::series::StatSeries;
 pub use self::transforms::{apply_common_transform, floor_places, round_places};
 
 /// The stat description scopes that skills use, with their parent scopes.
@@ -155,15 +157,15 @@ pub struct StatLine {
 }
 
 /// A description that describes stats, with its position for the sort.
-struct Found<'a> {
+pub(super) struct Found<'a> {
     depth: usize,
     order: usize,
-    description: &'a StatDescription,
+    pub(super) description: &'a StatDescription,
 }
 
 impl StatDescriptions {
     /// The scope `name` and its parents, the scope first.
-    fn scope_list(&self, name: &str) -> Vec<&StatDescriptionScope> {
+    pub(super) fn scope_list(&self, name: &str) -> Vec<&StatDescriptionScope> {
         let mut list = Vec::new();
         let mut next = Some(name);
         while let Some(scope) = next.and_then(|name| self.scopes.get(name)) {
@@ -171,6 +173,47 @@ impl StatDescriptions {
             next = scope.parent.as_deref();
         }
         list
+    }
+
+    /// Finds the description of `stat` in `list`, in the most specific scope that defines it.
+    pub(super) fn find_in_scopes<'a>(
+        list: &[&'a StatDescriptionScope],
+        stat: &str,
+    ) -> Option<Found<'a>> {
+        let (depth, scope, order) = list
+            .iter()
+            .enumerate()
+            .find_map(|(depth, scope)| Some((depth, scope, *scope.stat_index.get(stat)?)))?;
+        let description = scope.descriptions.get(order)?;
+        (!description.variants.is_empty()).then_some(Found {
+            depth,
+            order,
+            description,
+        })
+    }
+
+    /// Sorts `found` into the display order of [`Self::describe`]: parent scopes first, then
+    /// declaration order within each scope.
+    pub(super) fn sort_found<'a>(found: BTreeMap<&str, Found<'a>>) -> Vec<Found<'a>> {
+        let mut ordered: Vec<Found<'a>> = found.into_values().collect();
+        ordered.sort_by(|a, b| b.depth.cmp(&a.depth).then(a.order.cmp(&b.order)));
+        ordered
+    }
+
+    /// Inserts descriptions of all non-zero stats in `stats` into `found`, keyed by each
+    /// description's first stat.
+    pub(super) fn collect_found<'a>(
+        list: &[&'a StatDescriptionScope],
+        stats: &BTreeMap<String, f64>,
+        found: &mut BTreeMap<&'a str, Found<'a>>,
+    ) {
+        for (stat, _) in stats.iter().filter(|(_, value)| **value != 0.0) {
+            if let Some(entry) = Self::find_in_scopes(list, stat)
+                && let Some(first) = entry.description.stats.first()
+            {
+                found.insert(first, entry);
+            }
+        }
     }
 
     /// Describes `stats` with the scope `scope` (upstream `describeStats`). `options` controls
@@ -185,37 +228,46 @@ impl StatDescriptions {
     ) -> Vec<StatLine> {
         let list = self.scope_list(scope);
         let mut found: BTreeMap<&str, Found<'_>> = BTreeMap::new();
-        for (stat, _) in stats.iter().filter(|(_, value)| **value != 0.0) {
-            let Some((depth, scope, order)) = list
-                .iter()
-                .enumerate()
-                .find_map(|(depth, scope)| Some((depth, scope, *scope.stat_index.get(stat)?)))
-            else {
-                continue;
-            };
-            let Some(description) = scope.descriptions.get(order) else {
-                continue;
-            };
-            if let Some(first) = description.stats.first()
-                && !description.variants.is_empty()
-            {
-                found.insert(
-                    first,
-                    Found {
-                        depth,
-                        order,
-                        description,
-                    },
-                );
-            }
-        }
-        let mut ordered: Vec<Found<'_>> = found.into_values().collect();
-        ordered.sort_by(|a, b| b.depth.cmp(&a.depth).then(a.order.cmp(&b.order)));
-        ordered
+        Self::collect_found(&list, stats, &mut found);
+        Self::sort_found(found)
             .into_iter()
             .flat_map(|found| describe_one(self, found.description, stats, options, &transform))
             .collect()
     }
+}
+
+/// The first variant of `description` whose limits match `numbers`.
+pub(super) fn matched_variant<'a>(
+    description: &'a StatDescription,
+    numbers: &[f64],
+    options: DescribeOptions,
+) -> Option<&'a StatDescriptionVariant> {
+    description.variants.iter().find(|variant| {
+        (options.quality || !variant.gem_quality)
+            && variant
+                .limits
+                .iter()
+                .enumerate()
+                .all(|(index, limit)| limit.matches(numbers.get(index).copied().unwrap_or(0.0)))
+    })
+}
+
+/// Applies `variant.transforms` to `numbers` using the game's `transform` function.
+pub(super) fn transformed_values(
+    variant: &StatDescriptionVariant,
+    numbers: &[f64],
+    transform: &impl Fn(&str, &mut StatValue),
+) -> Vec<StatValue> {
+    let mut values: Vec<StatValue> = numbers
+        .iter()
+        .map(|&value| StatValue::Number(value, NumberFormat::Integer))
+        .collect();
+    for step in &variant.transforms {
+        if let Some(value) = values.get_mut(step.stat) {
+            transform(&step.name, value);
+        }
+    }
+    values
 }
 
 /// The lines of one description, or none when no variant matches.
@@ -241,26 +293,10 @@ fn describe_one(
     let Some(stat) = stat else {
         return Vec::new();
     };
-    let variant = description.variants.iter().find(|variant| {
-        (options.quality || !variant.gem_quality)
-            && variant
-                .limits
-                .iter()
-                .enumerate()
-                .all(|(index, limit)| limit.matches(numbers.get(index).copied().unwrap_or(0.0)))
-    });
-    let Some(variant) = variant else {
+    let Some(variant) = matched_variant(description, &numbers, options) else {
         return Vec::new();
     };
-    let mut values: Vec<StatValue> = numbers
-        .into_iter()
-        .map(|value| StatValue::Number(value, NumberFormat::Integer))
-        .collect();
-    for step in &variant.transforms {
-        if let Some(value) = values.get_mut(step.stat) {
-            transform(&step.name, value);
-        }
-    }
+    let values = transformed_values(variant, &numbers, transform);
     let reminders: Vec<StatReminder> = descriptions
         .reminders(variant, options.ruthless)
         .map(|(id, text)| StatReminder {

@@ -19,9 +19,9 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use self::details::{
-    AdditionalQuality, AffixList, DetailSection, EffectGroup, EntryCard, EntryDetails, EntryEffect,
-    EntryLink, GemCard, ItemText, PassiveCard, PoolPart, SectionBody, Table, TextBlock,
-    VariantChoice,
+    AdditionalQuality, AffixList, ColumnGroup, DetailSection, EffectGroup, EntryCard, EntryDetails,
+    EntryEffect, EntryLink, GemCard, ItemText, LevelTable, PassiveCard, PoolPart, SectionBody,
+    Table, TextBlock, VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};

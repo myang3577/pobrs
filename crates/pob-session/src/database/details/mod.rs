@@ -2,6 +2,7 @@
 
 mod cards;
 pub(super) mod foulborn;
+mod gem_levels;
 mod gems;
 mod items;
 mod modifiers;
@@ -16,6 +17,7 @@ use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
 use pob_data_gen::game_data::FoulbornModDef;
 
+pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
 use super::{DatabaseCategory, EntryId, affinities};
@@ -119,6 +121,8 @@ pub enum SectionBody {
     Lines(Vec<String>),
     /// A table of values.
     Table(Table),
+    /// The level-by-level numbers of the skills of a gem.
+    GemLevels(Vec<LevelTable>),
     /// Other entries.
     Links(Vec<EntryLink>),
     /// What quality does for a gem.

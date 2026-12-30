@@ -3,6 +3,7 @@
 //! quality effect.
 
 mod items;
+mod levels;
 mod overview;
 mod quality;
 

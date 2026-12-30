@@ -743,8 +743,15 @@ flowchart TD
   - The search of a list looks in the names and the text of the entries, and selects the first match.
     An exact name comes first, then the other names that match. Each category shows its number of matches,
     and a search without a match in the open category goes to the first category that has one.
-  - The cards are the tooltips of the app. A gem card has a level and a quality, and a table of its
-    levels. A base item shows the modifiers that it can have, by origin, with their tiers, the
+  - The cards are the tooltips of the app. A gem card has a level and a quality, and a "Levels"
+    table (`details/gem_levels.rs`, `levels.rs`) of the level fields and stat descriptions that
+    change with the level; constant lines stay in the card. `skill_level_stat_series` of
+    `pob-build` evaluates each stat set with the instance stats and stat describer of the gem
+    tooltip (`StatDescriptions::describe_series`), putting `#` in the column title and the numbers
+    in the cells. Skills with several stat sets group their columns under each set label, and gems
+    with more than one skill with levels (such as Vaal gems) show one table per skill. Wide tables
+    take the full width below the card and scroll horizontally in their own area. A base item shows
+    the modifiers that it can have, by origin, with their tiers, the
     prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
     their item types. Links go to related entries, and Back returns to the place before the link.
     Each game keeps its place.

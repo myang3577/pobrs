@@ -4,6 +4,7 @@
 mod costs;
 #[cfg(test)]
 mod gemling_tests;
+mod levels;
 mod lines;
 mod poe1;
 mod poe2;
@@ -23,10 +24,11 @@ use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::game_data::{
     CostDef, GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef,
 };
-use pob_data_gen::stat_descriptions::{DescribeOptions, StatLine};
+use pob_data_gen::stat_descriptions::{DescribeOptions, StatLine, StatSeries};
 use pob_data_gen::tree::TreeNode;
 use pob_poe2::calc::GEMLING_QUALITY;
 
+pub use self::levels::{StatSetLevelStats, skill_level_stat_series};
 pub use self::lines::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltipLine};
 use self::lines::{Lines, span};
 pub use self::quality::{GemQualityEffects, PREVIEW_QUALITY, SkillQuality, gem_quality_effects};
@@ -124,6 +126,16 @@ pub fn skill_cost(data: &GameDataBundle, row: &SkillLevelDef) -> Option<String> 
     costs::cost_text(&data.costs, row)
 }
 
+/// The reservation of a skill at the level `row`, for example `50% Mana` or `30 Spirit`. `None`
+/// without a reservation.
+#[must_use]
+pub fn skill_reservation(data: &GameDataBundle, row: &SkillLevelDef) -> Option<String> {
+    match data.game {
+        Game::Poe1 => costs::poe1_reservation_text(&data.costs, row),
+        Game::Poe2 => costs::poe2_reservation_text(row),
+    }
+}
+
 /// The game data that a tooltip reads.
 struct TooltipData<'a> {
     game_data: &'a GameData,
@@ -163,6 +175,25 @@ impl<'a> TooltipData<'a> {
                 },
             ),
             Game::Poe2 => pob_poe2::stat_describer::describe_stats(data, stats, scope, quality),
+        }
+    }
+
+    /// Varying stat descriptions across a sequence of levels in `scope`.
+    fn describe_series(&self, levels: &[BTreeMap<String, f64>], scope: &str) -> Vec<StatSeries> {
+        let data = &self.game_data.data;
+        match self.game_data.game {
+            Game::Poe1 => pob_poe1::stat_describer::describe_stat_series(
+                data,
+                levels,
+                scope,
+                DescribeOptions {
+                    quality: false,
+                    ruthless: self.ruthless,
+                },
+            ),
+            Game::Poe2 => {
+                pob_poe2::stat_describer::describe_stat_series(data, levels, scope, false)
+            }
         }
     }
 

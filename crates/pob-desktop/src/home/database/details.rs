@@ -68,6 +68,8 @@ pub(super) struct EntryView {
     pub(super) open_affixes: FxHashSet<(usize, usize)>,
     /// The list of the effects of other entries.
     pub(super) effects: EffectList,
+    /// Horizontal scroll handles for each gem level table.
+    pub(super) level_scrolls: Vec<ScrollHandle>,
     /// The odds of the modifiers of a type of item.
     pub(super) odds: Option<OddsView>,
 }
@@ -172,6 +174,15 @@ impl LoadedEntry {
             EntryCard::Gem(gem) => Some(GemControls::new(gem, self.gem_art, game, window, cx)),
             _ => None,
         };
+        let level_scrolls = sections
+            .iter()
+            .find_map(|section| match &section.body {
+                SectionBody::GemLevels(tables) => Some(tables.len()),
+                _ => None,
+            })
+            .map_or_else(Vec::new, |count| {
+                (0..count).map(|_| ScrollHandle::new()).collect()
+            });
         let odds = OddsView::new(category, &sections, window, cx);
         let mut view = EntryView {
             row,
@@ -185,6 +196,7 @@ impl LoadedEntry {
             variants: VariantControls::default(),
             open_affixes: FxHashSet::default(),
             effects,
+            level_scrolls,
             odds,
         };
         view.sync_variants(cx);
@@ -319,6 +331,7 @@ pub(super) fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
+        | SectionBody::GemLevels(_)
         | SectionBody::Quality { .. }
         | SectionBody::Effects { .. }
         | SectionBody::Foulborn(_) => true,

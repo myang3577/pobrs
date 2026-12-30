@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use pob_core::breakdown::lua_format;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::stat_descriptions::{
-    DescribeOptions, NumberFormat::General, StatLine, StatValue, apply_common_transform,
-    round_places,
+    DescribeOptions, NumberFormat::General, StatLine, StatSeries, StatValue,
+    apply_common_transform, round_places,
 };
 
 /// The name of a value of a value name list, which starts at 1.
@@ -70,6 +70,21 @@ pub fn describe_stats(
 ) -> Vec<StatLine> {
     let descriptions = &data.stat_descriptions;
     descriptions.describe(stats, scope, options, |name, value| {
+        transform(&descriptions.value_names, name, value);
+    })
+}
+
+/// Describes the stats that vary across `levels` in `scope`, using the same value transforms as
+/// [`describe_stats`].
+#[must_use]
+pub fn describe_stat_series(
+    data: &GameDataBundle,
+    levels: &[BTreeMap<String, f64>],
+    scope: &str,
+    options: DescribeOptions,
+) -> Vec<StatSeries> {
+    let descriptions = &data.stat_descriptions;
+    descriptions.describe_series(levels, scope, options, |name, value| {
         transform(&descriptions.value_names, name, value);
     })
 }

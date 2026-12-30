@@ -1,6 +1,7 @@
 //! Tests for the database on the committed game data.
 
 mod cards;
+mod gem_levels;
 mod items;
 mod odds;
 
@@ -178,11 +179,26 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
     database.check_entries()?;
 
     let fireball = database.details(DatabaseCategory::Gems, "Fireball")?;
-    let Some(SectionBody::Table(levels)) = section(&fireball, "Levels") else {
+    let Some(SectionBody::GemLevels(tables)) = section(&fireball, "Levels") else {
         return Err("Fireball has no levels".into());
     };
-    assert_eq!(levels.columns.first(), Some(&"Level"));
-    assert!(levels.columns.contains(&"Critical strike chance"));
+    let [levels] = tables.as_slice() else {
+        return Err("Fireball should have one level table".into());
+    };
+    assert_eq!(levels.columns.first().map(String::as_str), Some("Level"));
+    assert!(
+        levels
+            .columns
+            .iter()
+            .any(|column| column == "Deals # Fire Damage")
+    );
+    assert!(
+        !levels
+            .columns
+            .iter()
+            .any(|column| column == "Critical strike chance"),
+        "constant critical strike chance stays in the card"
+    );
     assert!(
         levels
             .rows

@@ -6,6 +6,7 @@ mod card;
 mod catalog;
 mod details;
 mod gem;
+mod levels;
 mod modifiers;
 mod overview;
 mod quality;

@@ -185,3 +185,177 @@ fn attaches_reminders_from_winning_variant_respecting_ruthless_and_dnt() -> Test
     );
     Ok(())
 }
+
+fn series_fixture() -> Result<StatDescriptions, serde_json::Error> {
+    serde_json::from_value(json!({
+        "value_names": {},
+        "scopes": {
+            "skill": {
+                "parent": null,
+                "stat_index": {
+                    "min_fire": 0, "max_fire": 0,
+                    "const_stat": 1,
+                    "projectiles": 2,
+                    "more_dmg": 3,
+                    "cwdt_chance": 4, "cwdt_threshold": 4,
+                    "dual_a": 5, "dual_b": 5,
+                    "paired_a": 6, "paired_b": 6
+                },
+                "descriptions": [
+                    {
+                        "stats": ["min_fire", "max_fire"],
+                        "variants": [{
+                            "limits": [[1, null], [1, null]],
+                            "text": "Deals {0} to {1} Fire Damage",
+                            "transforms": [],
+                            "gem_quality": false
+                        }]
+                    },
+                    {
+                        "stats": ["const_stat"],
+                        "variants": [{
+                            "limits": [[1, null]],
+                            "text": "{0}% chance to Ignite",
+                            "transforms": [],
+                            "gem_quality": false
+                        }]
+                    },
+                    {
+                        "stats": ["projectiles"],
+                        "variants": [
+                            {"limits": [[1, 1]], "text": "Fires 1 Projectile", "transforms": [], "gem_quality": false},
+                            {"limits": [[2, null]], "text": "Fires {0} Projectiles", "transforms": [], "gem_quality": false}
+                        ]
+                    },
+                    {
+                        "stats": ["more_dmg"],
+                        "variants": [
+                            {"limits": [[1, null]], "text": "Deals {0}% more Damage", "transforms": [], "gem_quality": false},
+                            {"limits": [[null, -1]], "text": "Deals {0}% less Damage", "transforms": [{"name": "negate", "stat": 0}], "gem_quality": false}
+                        ]
+                    },
+                    {
+                        "stats": ["cwdt_chance", "cwdt_threshold"],
+                        "variants": [{
+                            "limits": [[1, null], [1, null]],
+                            "text": "{0}% chance to Trigger on {1} total Damage",
+                            "transforms": [],
+                            "gem_quality": false
+                        }]
+                    },
+                    {
+                        "stats": ["dual_a", "dual_b"],
+                        "variants": [{
+                            "limits": [[1, null], [1, null]],
+                            "text": "{0}% for Normal\n{1}% for Rare\nConstant trailing note",
+                            "transforms": [],
+                            "gem_quality": false
+                        }]
+                    },
+                    {
+                        "stats": ["paired_a", "paired_b"],
+                        "variants": [{
+                            "limits": [[1, null], [1, null]],
+                            "text": "Gains {0}% per second, up to {1}%",
+                            "transforms": [],
+                            "gem_quality": false
+                        }]
+                    }
+                ]
+            }
+        }
+    }))
+}
+
+#[test]
+fn describe_series_extracts_only_varying_stats_and_handles_variant_switches()
+-> Result<(), serde_json::Error> {
+    let descriptions = series_fixture()?;
+    let level = |pairs: &[(&str, f64)]| -> BTreeMap<String, f64> {
+        pairs.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect()
+    };
+    let levels = vec![
+        level(&[
+            ("min_fire", 9.0),
+            ("max_fire", 14.0),
+            ("const_stat", 25.0),
+            ("projectiles", 1.0),
+            ("more_dmg", -15.0),
+            ("cwdt_chance", 100.0),
+            ("cwdt_threshold", 528.0),
+            ("dual_a", 15.0),
+            ("dual_b", 80.0),
+            ("paired_a", 20.0),
+            ("paired_b", 80.0),
+        ]),
+        level(&[
+            ("min_fire", 1883.0),
+            ("max_fire", 2825.0),
+            ("const_stat", 25.0),
+            ("projectiles", 3.0),
+            ("more_dmg", 0.0),
+            ("cwdt_chance", 100.0),
+            ("cwdt_threshold", 3272.0),
+            ("dual_a", 19.0),
+            ("dual_b", 99.0),
+            ("paired_a", 35.0),
+            ("paired_b", 140.0),
+        ]),
+        level(&[
+            ("min_fire", 2500.0),
+            ("max_fire", 3500.0),
+            ("const_stat", 25.0),
+            ("projectiles", 4.0),
+            ("more_dmg", 5.0),
+            ("cwdt_chance", 100.0),
+            ("cwdt_threshold", 4000.0),
+            ("dual_a", 20.0),
+            ("dual_b", 100.0),
+            ("paired_a", 40.0),
+            ("paired_b", 160.0),
+        ]),
+    ];
+    let series =
+        descriptions.describe_series(&levels, "skill", DescribeOptions::default(), transform);
+    let headers: Vec<&str> = series.iter().map(|s| s.header.as_str()).collect();
+    assert_eq!(
+        headers,
+        [
+            "Deals # Fire Damage",
+            "Fires # Projectiles",
+            "Deals #% more Damage",
+            "100% chance to Trigger on # total Damage",
+            "#% for Normal",
+            "#% for Rare",
+            "Gains #% per second, up to #%",
+        ]
+    );
+    let opt = |v: &[Option<&str>]| v.iter().map(|s| s.map(str::to_owned)).collect::<Vec<_>>();
+    assert_eq!(
+        series[0].values,
+        opt(&[
+            Some("9\u{2013}14"),
+            Some("1,883\u{2013}2,825"),
+            Some("2,500\u{2013}3,500")
+        ])
+    );
+    assert_eq!(series[1].values, opt(&[Some("1"), Some("3"), Some("4")]));
+    assert_eq!(series[2].values, opt(&[Some("-15%"), None, Some("+5%")]));
+    assert_eq!(
+        series[3].values,
+        opt(&[Some("528"), Some("3,272"), Some("4,000")])
+    );
+    assert_eq!(
+        series[4].values,
+        opt(&[Some("15%"), Some("19%"), Some("20%")])
+    );
+    assert_eq!(
+        series[5].values,
+        opt(&[Some("80%"), Some("99%"), Some("100%")])
+    );
+    assert_eq!(
+        series[6].values,
+        opt(&[Some("20% / 80%"), Some("35% / 140%"), Some("40% / 160%")])
+    );
+    Ok(())
+}
