@@ -395,3 +395,57 @@ fn gems_and_ascendancy_passives_have_their_filters() -> TestResult {
     assert!(templar.contains(&"Augury of Penitence") && !templar.contains(&"Resolute Technique"));
     Ok(())
 }
+
+/// The names of the entries of `category` that `search` finds.
+fn found<'a>(database: &'a Database, category: DatabaseCategory, search: &str) -> Vec<&'a str> {
+    let entries = database.entries(category);
+    let rows = matching(entries, search, None).rows;
+    rows.into_iter()
+        .map(|row| entries[row].name.as_str())
+        .collect()
+}
+
+#[test]
+fn a_viscera_shows_the_modifiers_of_its_items() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let arm = database.details(DatabaseCategory::Bases, "Scorched Arm")?;
+    let EntryCard::Text(blocks) = &arm.card else {
+        return Err("a viscera has a text card".into());
+    };
+    let headings = blocks.iter().map(|block| block.heading.as_deref());
+    assert_eq!(
+        headings.collect::<Vec<_>>(),
+        [
+            Some("Lesser Scorched Arm"),
+            Some("Scorched Arm"),
+            Some("Greater Scorched Arm"),
+            None
+        ]
+    );
+    assert_eq!(
+        text_lines(&arm),
+        [
+            "(10-15)% chance to Ignite",
+            "(20-30)% chance to Ignite",
+            "Ignites you inflict deal Damage (10-15)% Faster",
+            "Wickerman slot: Arm"
+        ]
+    );
+    // The data has the greater modifier again under the name of the normal item.
+    let arm = database.details(DatabaseCategory::Bases, "Warden's Arm")?;
+    let more_life = |line: &&&str| line.contains("more Maximum Life");
+    assert_eq!(text_lines(&arm).iter().filter(more_life).count(), 1);
+
+    let ignite = found(
+        &database,
+        DatabaseCategory::Bases,
+        "\"Ignites you inflict\"",
+    );
+    assert!(ignite.contains(&"Scorched Arm"));
+    let viscera = database.entries(DatabaseCategory::Bases).iter();
+    let mut viscera = viscera.filter(|entry| entry.kind() == Some("Viscera"));
+    assert!(viscera.all(|entry| entry.lines.len() > 1 && !entry.detail.is_empty()));
+    let mut pools = database.entries(DatabaseCategory::Modifiers).iter();
+    assert!(pools.all(|pool| pool.kind() != Some("Viscera")));
+    Ok(())
+}

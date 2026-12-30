@@ -8,6 +8,7 @@ use super::modifiers::affix_sections;
 use super::{DetailSection, EntryCard, EntryDetails, ItemText};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
+use crate::database::viscera;
 use crate::{BuildSession, SessionError};
 
 /// The card of the item text `raw`, without what a build changes on it.
@@ -96,6 +97,9 @@ pub(super) fn base(
     else {
         return Ok(None);
     };
+    if option.item_type == viscera::ITEM_TYPE {
+        return viscera::details(session, game_data.game, &option);
+    }
     let mut raw = format!("Rarity: NORMAL\n{}", option.name);
     // The card shows the base as it drops, and a new item of the build has 20% quality.
     for line in option

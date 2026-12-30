@@ -747,6 +747,9 @@ flowchart TD
     prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
     their item types. Links go to related entries, and Back returns to the place before the link.
     Each game keeps its place.
+  - A base item of the type Viscera (PoE 1) has no modifiers of its own. Its card shows the lesser,
+    normal, and greater item of the base with their modifiers (`viscera.rs`), and a search finds it
+    by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
   - The page does not read the open build: the cards are for a new character, and the icons of the

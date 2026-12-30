@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use pob_build::{AffixType, GameData, MonsterLibrary};
+use pob_build::{AffixType, BaseItemOption, GameData, MonsterLibrary};
 use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::modifiers::pools;
-use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter};
+use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, viscera};
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
@@ -85,7 +85,7 @@ pub(super) fn unique_key(name: &str, base_name: &str) -> String {
 }
 
 /// The modifier lines of the item text `raw`, without the tags in braces.
-fn item_lines(raw: &str) -> Vec<String> {
+pub(super) fn item_lines(raw: &str) -> Vec<String> {
     raw.lines()
         .skip(3)
         .map(|line| line.rsplit_once('}').map_or(line, |(_, text)| text))
@@ -124,20 +124,31 @@ pub(super) fn base_key(base_id: Option<&str>, name: &str) -> String {
 
 fn bases(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEntry>, SessionError> {
     let bases = session.list_base_items(game_data.game)?;
+    let mut viscera = viscera::items_by_base(session, game_data.game)?;
     Ok(bases
         .into_iter()
-        .map(|base| DatabaseEntry {
-            key: base_key(base.base_id.as_deref(), &base.name),
-            detail: match &base.sub_type {
-                Some(sub_type) => format!("{sub_type}, level {}", base.req_level.max(1)),
-                None => format!("Level {}", base.req_level.max(1)),
-            },
-            name: base.label,
-            filters: vec![EntryFilter::Kind(base.item_type)],
-            lines: vec![base.search_text],
-            art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
+        .filter_map(|base| {
+            if base.item_type == viscera::ITEM_TYPE {
+                let items = viscera.remove(&base.name)?;
+                return Some(viscera::entry(base, items));
+            }
+            Some(base_entry(base))
         })
         .collect())
+}
+
+fn base_entry(base: BaseItemOption) -> DatabaseEntry {
+    DatabaseEntry {
+        key: base_key(base.base_id.as_deref(), &base.name),
+        detail: match &base.sub_type {
+            Some(sub_type) => format!("{sub_type}, level {}", base.req_level.max(1)),
+            None => format!("Level {}", base.req_level.max(1)),
+        },
+        name: base.label,
+        filters: vec![EntryFilter::Kind(base.item_type)],
+        lines: vec![base.search_text],
+        art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
+    }
 }
 
 /// The pools of modifiers. A search finds a pool by its modifiers and by its bases.
@@ -146,6 +157,11 @@ fn modifiers(
     game_data: &GameData,
 ) -> Result<Vec<DatabaseEntry>, SessionError> {
     let entries = pools(session, game_data)?.into_iter().filter_map(|pool| {
+        let first = pool.bases.first()?;
+        // The modifiers for any item have a weight for a Viscera, but a Viscera is always normal.
+        if first.item_type == viscera::ITEM_TYPE {
+            return None;
+        }
         let affixes = pool.affixes(game_data);
         let influences = affixes
             .influences
@@ -164,7 +180,6 @@ fn modifiers(
             return None;
         }
         let key = pool.key();
-        let first = pool.bases.first()?;
         let groups = affixes.groups.into_iter().chain(influences);
         let labels: BTreeSet<String> = groups.map(|group| group.display_label).collect();
         Some(DatabaseEntry {

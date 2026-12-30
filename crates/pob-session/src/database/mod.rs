@@ -9,6 +9,7 @@ mod modifiers;
 mod search;
 #[cfg(test)]
 mod tests;
+mod viscera;
 
 use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
 use pob_core::Game;
