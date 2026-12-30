@@ -752,6 +752,10 @@ flowchart TD
     by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
+    In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
+    blocks others, and sets the item level, the open slot and up to two influences. The chance is
+    the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
+    only a craft gives it. PoE 2 has no odds, because its data has no weights.
     The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
     the bonus of each number of equipped items, and the uniques that can grant it.
   - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that

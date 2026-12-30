@@ -7,6 +7,7 @@ mod catalog;
 mod details;
 mod gear;
 mod gem;
+mod modifiers;
 mod overview;
 mod quality;
 mod render;

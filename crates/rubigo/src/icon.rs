@@ -40,6 +40,7 @@ icons! {
     AppWindow => "app-window",
     ArrowLeft => "arrow-left",
     ArrowRight => "arrow-right",
+    Ban => "ban",
     BatteryCharging => "battery-charging",
     BicepsFlexed => "biceps-flexed",
     Bomb => "bomb",
