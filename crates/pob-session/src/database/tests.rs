@@ -251,7 +251,7 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
 /// The lines of the text card of `details`.
 fn text_lines(details: &EntryDetails) -> Vec<&str> {
     match &details.card {
-        EntryCard::Text(blocks) => blocks
+        EntryCard::Text(blocks) | EntryCard::Tattoo { blocks, .. } => blocks
             .iter()
             .flat_map(|block| &block.lines)
             .map(String::as_str)
