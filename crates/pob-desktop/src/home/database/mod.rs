@@ -5,17 +5,16 @@
 mod card;
 mod catalog;
 mod details;
-mod gear;
 mod gem;
 mod modifiers;
 mod overview;
 mod quality;
 mod render;
-mod results;
 mod sections;
+mod skills;
 #[cfg(test)]
 mod tests;
-mod viewed;
+mod unique;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -72,6 +71,8 @@ struct Place {
     filter: Option<EntryFilter>,
     /// The key of the selected entry.
     selected: Option<String>,
+    /// The search of the overview that found the selected entry.
+    found_by: String,
 }
 
 impl Place {
@@ -82,6 +83,7 @@ impl Place {
             search: String::new(),
             filter: None,
             selected: None,
+            found_by: String::new(),
         }
     }
 }
@@ -533,12 +535,14 @@ impl DatabasePage {
     /// Opens the entry `id` from a link or from the quick switcher. Back returns to the place that
     /// shows now.
     pub(crate) fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
-        self.shown.back.push(self.shown.place.clone());
+        let from = self.shown.place.clone();
         self.shown.place = Place {
             category: Some(id.category),
             selected: Some(id.key),
+            found_by: from.category.map_or(from.search.clone(), |_| String::new()),
             ..Place::overview()
         };
+        self.shown.back.push(from);
         self.show_place(window, cx);
         self.view_selected(cx);
         self.focus_search(window, cx);

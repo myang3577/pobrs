@@ -7,12 +7,12 @@ use gpui::{AnyElement, App, Context, IntoElement, Window, div, prelude::*, px};
 use pob_session::database::EntryId;
 use rubigo::{IconName, Panel, Theme};
 
-use super::DatabasePage;
-use super::catalog::Row;
-use super::overview::{BUTTON_GAP_PX, columns};
+use super::{BUTTON_GAP_PX, columns};
+use crate::home::database::DatabasePage;
+use crate::home::database::catalog::Row;
 
 /// How long an entry shows before the user viewed it. The keys of the list go past many entries.
-pub(super) const VIEW_TIME: Duration = Duration::from_secs(1);
+pub(in crate::home::database) const VIEW_TIME: Duration = Duration::from_secs(1);
 /// The least width of an entry.
 const ENTRY_MIN_PX: f32 = 230.;
 
@@ -23,14 +23,14 @@ impl DatabasePage {
     }
 
     /// Stops the time of a view when its entry no longer shows.
-    pub(super) fn check_viewing(&mut self) {
+    pub(in crate::home::database) fn check_viewing(&mut self) {
         let selected = self.selected_id();
         self.viewing
             .take_if(|(id, _)| selected.as_ref() != Some(&*id));
     }
 
     /// Counts the selected entry as viewed after [`VIEW_TIME`], unless another one shows then.
-    pub(super) fn view_selected(&mut self, cx: &Context<Self>) {
+    pub(in crate::home::database) fn view_selected(&mut self, cx: &Context<Self>) {
         self.viewing = self.selected_id().map(|id| {
             let viewed = id.clone();
             let task = cx.spawn(async move |this, cx| {
@@ -45,7 +45,7 @@ impl DatabasePage {
     }
 
     /// Puts the entry `id` of the active game first in the viewed entries.
-    pub(super) fn record_view(&self, id: EntryId, cx: &Context<Self>) {
+    pub(in crate::home::database) fn record_view(&self, id: EntryId, cx: &Context<Self>) {
         let game = self.shown.game;
         let session = self.session.read(cx);
         let written = session.query(
@@ -63,13 +63,13 @@ impl DatabasePage {
         .detach();
     }
 
-    pub(super) fn load_viewed(&mut self, cx: &App) {
+    pub(in crate::home::database) fn load_viewed(&mut self, cx: &App) {
         let session = self.session.read(cx).build_session();
         self.viewed = session.database_viewed(self.shown.game);
     }
 
     /// The entries that the user viewed last, in one row.
-    pub(super) fn render_viewed(
+    pub(in crate::home::database) fn render_viewed(
         &self,
         window: &Window,
         cx: &mut Context<Self>,

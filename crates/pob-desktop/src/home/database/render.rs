@@ -10,6 +10,7 @@ use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
 use super::overview::{PAGE_WIDTH_PX, monster_note};
+use super::skills::render_skills;
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::item_art::render_item_art_thumb;
 use crate::header::game_metadata::game_label;
@@ -150,6 +151,7 @@ impl DatabasePage {
     /// The selected entry.
     fn render_details(view: &EntryView, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let card = Self::render_card(view, window, cx);
+        let skills = render_skills(&view.card, Theme::get(cx));
         // The affixes have two columns, which need the whole width.
         let is_affixes =
             |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
@@ -173,6 +175,7 @@ impl DatabasePage {
                     .debug_selector(|| "database-card".to_owned())
                     .child(card),
             )
+            .children(skills)
             .when(beside > 0, |row| {
                 row.child(column(0..beside).flex_1().min_w(px(SECTIONS_MIN_PX)))
             });

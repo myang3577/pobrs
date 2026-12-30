@@ -10,25 +10,28 @@ mod ranges;
 mod roll;
 mod runes;
 mod sockets;
-mod variants;
+pub(crate) mod variants;
 
 use gpui::{
     App, Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
-    Styled, Subscription, Task, Window, div, px,
+    Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
 };
+use pob_build::VariantSlot;
 use pob_core::Game;
 use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::controls::variant_selectors;
 use pob_session::views::items::mod_dialogs::ItemDialogButton;
 use pob_session::{BuildSession, BuildView, SessionError};
 use rubigo::Theme;
 
 use self::affixes::AffixControls;
 use self::custom::CustomControls;
+use self::layout::section;
 use self::properties::PropertyControls;
 use self::ranges::RangeControls;
 use self::runes::RuneControls;
 use self::sockets::SocketControls;
-use self::variants::VariantControls;
+use self::variants::{VariantControls, VariantOwner};
 use super::dialogs::run_item_edit;
 use crate::session::{EditOutcome, SessionController};
 
@@ -60,6 +63,12 @@ pub(super) struct ItemControls {
     _runes: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
+
+static VARIANT_OWNER: VariantOwner<ItemControls> = VariantOwner {
+    controls: |controls| Some(&controls.variants),
+    choose: ItemControls::choose_variant,
+    max_width: layout::SELECT_MAX_WIDTH,
+};
 
 impl EventEmitter<ItemControlsEvent> for ItemControls {}
 
@@ -148,7 +157,8 @@ impl ItemControls {
             return;
         };
         let busy = self.busy(cx);
-        VariantControls::sync(self, &item, busy, cx);
+        let selectors = variant_selectors(&item.controls);
+        self.variants.sync(selectors, busy, &VARIANT_OWNER, cx);
         SocketControls::sync(self, &item, busy, cx);
         PropertyControls::sync(self, &item, busy, cx);
         RuneControls::sync(self, &item, busy, cx);
@@ -177,6 +187,14 @@ impl ItemControls {
         );
     }
 
+    fn choose_variant(&mut self, slot: VariantSlot, variant: u32, cx: &mut Context<Self>) {
+        let item_id = self.item_id;
+        self.edit(
+            move |session| session.set_item_variant_slot(item_id, slot, variant),
+            cx,
+        );
+    }
+
     /// Applies crafting `patch` to the item.
     fn patch(&mut self, patch: pob_build::ItemCraftPatch, cx: &mut Context<Self>) {
         let item_id = self.item_id;
@@ -191,6 +209,7 @@ impl Render for ItemControls {
         };
         let busy = self.busy(cx);
         let loaded = self.loaded(cx);
+        let variants = self.variants.drop_downs(cx);
         let theme = Theme::get(cx);
         div()
             .id("item-controls")
@@ -199,7 +218,9 @@ impl Render for ItemControls {
             .flex_col()
             .gap(px(10.))
             .text_size(theme.text.compact)
-            .children(self.variants.render(cx))
+            .when(!variants.is_empty(), |controls| {
+                controls.child(section().children(variants.into_iter().map(|(_, row)| row)))
+            })
             .children(self.sockets.render(self.game, &item, busy, cx))
             .children(Self::render_dialog_row(&item, busy, loaded, cx))
             .children(self.properties.render(&item, cx))

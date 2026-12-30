@@ -92,38 +92,19 @@ pub(super) fn rewrite_item_runes(
     updated
 }
 
-/// Updates any overriding `Selected Variant:` text lines while leaving other variant lines intact.
-pub(in crate::build_state::items) fn rewrite_selected_variant_lines(
-    text: &str,
-    variant: u32,
-) -> String {
-    let mut changed = false;
-    let lines: Vec<String> = text
-        .lines()
-        .map(|line| {
-            if line.trim().starts_with("Selected Variant:") {
-                changed = true;
-                format!("Selected Variant: {variant}")
-            } else {
-                line.to_owned()
-            }
-        })
-        .collect();
-    if changed {
-        lines.join("\n")
-    } else {
-        text.to_owned()
-    }
-}
-
-/// Updates one selector, inserting a selection next to the variant declarations if needed.
-pub(in crate::build_state::items) fn rewrite_alt_selection(
+/// Updates one selector, inserting a selection next to the variant declarations if needed. The
+/// primary variant changes only the selection that the text has, because the item saves it.
+pub(in crate::build_state::items) fn rewrite_selection(
     item: &mut RawItem,
     slot: VariantSlot,
     id: u32,
     group: bool,
 ) {
     let (key, declaration, number) = match slot {
+        VariantSlot::Primary => {
+            item.variant = Some(id);
+            ("Selected Variant", "Variant:", 0)
+        }
         VariantSlot::Base => ("Selected Base Variant", "Base Variant:", 0),
         VariantSlot::Version => ("Selected Version", "Version:", 0),
         VariantSlot::Alt(number) => {
@@ -145,7 +126,6 @@ pub(in crate::build_state::items) fn rewrite_alt_selection(
             }
             (key, "Variant:", number)
         }
-        VariantSlot::Primary => return,
     };
     let (key, value) = if group {
         ("Selected Variant Group", format!("{number} = {id}"))
@@ -160,7 +140,7 @@ pub(in crate::build_state::items) fn rewrite_alt_selection(
             replaced = true;
         }
     }
-    if !replaced {
+    if !replaced && slot != VariantSlot::Primary {
         let position = lines
             .iter()
             .rposition(|line| line.trim().starts_with(declaration))

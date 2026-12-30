@@ -5,9 +5,9 @@ use pob_format::localize_number;
 use pob_session::database::EntryId;
 use rubigo::{Button, Panel, Theme};
 
-use super::DatabasePage;
-use super::catalog::CategoryRows;
-use super::overview::{GAP_PX, category_icon, columns};
+use super::{GAP_PX, category_icon, columns};
+use crate::home::database::DatabasePage;
+use crate::home::database::catalog::CategoryRows;
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
 
@@ -18,7 +18,7 @@ const RESULTS_LIMIT: usize = 6;
 
 impl DatabasePage {
     /// The categories with a match and the positions of their matches, the best match first.
-    pub(super) fn results(&self) -> Vec<(&CategoryRows, &[usize])> {
+    pub(in crate::home::database) fn results(&self) -> Vec<(&CategoryRows, &[usize])> {
         let mut results: Vec<_> = self
             .matches
             .iter()
@@ -35,7 +35,11 @@ impl DatabasePage {
     }
 
     /// Opens the best result of the overview.
-    pub(super) fn open_best_result(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::home::database) fn open_best_result(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.shown.place.category.is_some() {
             return;
         }
@@ -51,7 +55,11 @@ impl DatabasePage {
     }
 
     /// The best matches of each category, the category with the best match first.
-    pub(super) fn render_results(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::home::database) fn render_results(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let results = self.results();
         if results.is_empty() {
             return muted("Nothing matches your search.", cx).into_any_element();

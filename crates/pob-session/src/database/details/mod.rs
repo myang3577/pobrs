@@ -1,19 +1,25 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
 mod cards;
+pub(super) mod foulborn;
 mod gems;
 mod items;
 mod modifiers;
 mod quality;
+mod skills;
+mod variants;
 
 use std::collections::BTreeMap;
 
 use pob_build::{AffixGroupOption, GameData, GemTooltip};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
+use pob_data_gen::game_data::FoulbornModDef;
 
 pub use self::quality::AdditionalQuality;
+pub use self::variants::VariantChoice;
 use super::{DatabaseCategory, EntryId, affinities};
+use crate::views::items::crafting::controls::VariantSelector;
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
 
@@ -72,14 +78,18 @@ pub struct PassiveCard {
 pub struct ItemText {
     /// The item text.
     pub raw: String,
+    /// The selectors of the variant and of the version, with the shown one.
+    pub variants: Vec<VariantSelector>,
     /// The base item ID, when the game data has the base.
     pub base_id: Option<String>,
-    /// The name of the base.
+    /// The name of the base of the shown variant.
     pub base_name: String,
     /// The lines of the text that give the base of each variant.
     pub base_lines: Vec<String>,
     /// The values that the calculation gives the card.
     pub card: Option<ItemCard>,
+    /// The tooltip of each skill that the item grants, by the ID of the skill.
+    pub skills: Vec<(String, GemTooltip)>,
     /// Whether the item is unique.
     pub is_unique: bool,
 }
@@ -125,6 +135,8 @@ pub enum SectionBody {
         /// The groups.
         groups: Vec<EffectGroup>,
     },
+    /// The modifiers of a unique item that have a Foulborn form.
+    Foulborn(Vec<FoulbornModDef>),
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
@@ -222,16 +234,18 @@ impl DetailSection {
     }
 }
 
-/// The details of the entry `id`. `None` when `game_data` does not have it.
+/// The details of the entry `id`, a unique item at the variant of `choice`. `None` when
+/// `game_data` does not have it.
 pub(super) fn details(
     session: &BuildSession,
     game_data: &GameData,
     id: &EntryId,
+    choice: &VariantChoice,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let key = id.key.as_str();
     Ok(match id.category {
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
-        DatabaseCategory::Uniques => items::unique(session, game_data, key)?,
+        DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
         DatabaseCategory::Bases => items::base(session, game_data, key)?,
         DatabaseCategory::Modifiers => match affinities::details(session, game_data, key)? {
             None => modifiers::pool(session, game_data, key)?,

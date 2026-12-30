@@ -52,7 +52,8 @@ use crate::widgets::passive_tooltip::columns::{
 const CARD_TEXT: f32 = 13.;
 /// Minimum and maximum card widths.
 const MIN_WIDTH: f32 = 260.;
-const MAX_WIDTH: f32 = 360.;
+/// The widest a column of the card grows.
+pub(crate) const MAX_WIDTH: f32 = 360.;
 /// Size of a rune or catalyst icon, which fits in a text line of the card.
 const LINE_ICON_PX: f32 = 16.;
 /// Card background.

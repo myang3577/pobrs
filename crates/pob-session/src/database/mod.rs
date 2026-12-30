@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 pub use self::details::{
     AdditionalQuality, AffixList, DetailSection, EffectGroup, EntryCard, EntryDetails, EntryEffect,
     EntryLink, GemCard, ItemText, PassiveCard, PoolPart, SectionBody, Table, TextBlock,
+    VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
@@ -197,20 +198,22 @@ impl BuildSession {
             .map(Some)
     }
 
-    /// The details of the entry `id` of `game`. `None` when the game data does not have it.
+    /// The details of the entry `id` of `game`, a unique item at the variant of `choice`. `None`
+    /// when the game data does not have it.
     ///
     /// # Errors
     ///
-    /// Returns an error if the session is unavailable.
+    /// Returns an error if the session is unavailable or the item does not have the variant.
     pub fn database_details(
         &self,
         game: Game,
         id: &EntryId,
+        choice: &VariantChoice,
     ) -> Result<Option<EntryDetails>, SessionError> {
         let Some(game_data) = self.lock()?.game_data_shared(game) else {
             return Ok(None);
         };
-        details::details(self, &game_data, id)
+        details::details(self, &game_data, id, choice)
     }
 
     /// The tooltip of `gem` at `level` and `quality`, without what a build changes on it.

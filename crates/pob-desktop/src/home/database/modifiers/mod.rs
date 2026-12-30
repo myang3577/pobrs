@@ -28,7 +28,7 @@ use crate::widgets::form::muted;
 use crate::widgets::slot_icon::render_ui_icon;
 
 /// The color of a modifier line, as on an item.
-const MODIFIER_COLOR: u32 = 0x0088_88ff;
+pub(super) const MODIFIER_COLOR: u32 = 0x0088_88ff;
 /// The width of the weights, which fits a total.
 const WEIGHT_PX: f32 = 52.;
 /// The width of the weights when they are ranges.

@@ -7,6 +7,7 @@ use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::details::foulborn;
 use super::modifiers::pools;
 use super::{
     Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, charms, viscera,
@@ -127,6 +128,7 @@ fn uniques(
                 lines: item_lines(&item.raw)
                     .into_iter()
                     .chain(charms::empowerment(game_data, &item.name))
+                    .chain(foulborn::search_lines(game_data, &item.name))
                     .collect(),
                 name: item.name,
                 detail: item.base_name,
