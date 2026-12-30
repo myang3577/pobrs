@@ -749,6 +749,10 @@ flowchart TD
     Each game keeps its place.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
+  - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
+    grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
+    attribute. The page finds this passive with the modifier parser, as the calculation does.
+    `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel

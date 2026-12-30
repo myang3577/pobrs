@@ -24,9 +24,12 @@ use pob_data_gen::game_data::{
     CostDef, GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef,
 };
 use pob_data_gen::stat_descriptions::{DescribeOptions, StatLine};
+use pob_data_gen::tree::TreeNode;
+use pob_poe2::calc::GEMLING_QUALITY;
 
 pub use self::lines::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltipLine};
 use self::lines::{Lines, span};
+pub use self::quality::{GemQualityEffects, PREVIEW_QUALITY, SkillQuality, gem_quality_effects};
 use super::{GemPick, MAX_FORM_LEVEL, gem_color, picked_gem};
 use crate::build_state::BuildState;
 use crate::build_state::edit::{active_skill_set_ref, not_found};
@@ -293,6 +296,28 @@ fn picked_tooltip(
         note: None,
     };
     Ok(tooltip(game_data, &instance, rules.ruthless))
+}
+
+/// Whether the passive `node` turns on the additional quality effects of gems, as
+/// [`pob_poe2::calc::has_gemling_quality`] reads it from the allocated passives. No `PoE` 1 passive
+/// does.
+///
+/// # Errors
+///
+/// Returns an error if the modifier parser is not available.
+pub fn grants_gemling_quality(game_data: &GameData, node: &TreeNode) -> Result<bool, BuildError> {
+    if game_data.game != Game::Poe2 {
+        return Ok(false);
+    }
+    let parser = game_data.poe2_parser()?;
+    Ok(node.stats.iter().any(|line| {
+        let parsed = parser.parse_shared(line);
+        parsed.is_complete()
+            && parsed
+                .mods
+                .iter()
+                .any(|modifier| modifier.name == GEMLING_QUALITY)
+    }))
 }
 
 /// The gem of `pick` and the skill that it grants, or the skill of `pick` without a gem.

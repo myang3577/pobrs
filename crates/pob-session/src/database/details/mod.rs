@@ -4,13 +4,15 @@ mod cards;
 mod gems;
 mod items;
 mod modifiers;
+mod quality;
 
 use std::collections::BTreeMap;
 
-use pob_build::{AffixGroupOption, GameData, GemTooltip};
+use pob_build::{AffixGroupOption, GameData, GemTooltip, SkillQuality};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
 
+pub use self::quality::{AdditionalQuality, GemEffect, GemEffectGroup};
 use super::{DatabaseCategory, EntryId};
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
@@ -109,6 +111,15 @@ pub enum SectionBody {
     Table(Table),
     /// Other entries.
     Links(Vec<EntryLink>),
+    /// What quality does for a gem.
+    Quality {
+        /// The effects that each gem has.
+        normal: Vec<SkillQuality>,
+        /// The effects that need a passive.
+        additional: Option<AdditionalQuality>,
+    },
+    /// The additional quality effect of each gem.
+    GemEffects(Vec<GemEffectGroup>),
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
@@ -189,7 +200,7 @@ pub(super) fn details(
         DatabaseCategory::Uniques => items::unique(session, game_data, key)?,
         DatabaseCategory::Bases => items::base(session, game_data, key)?,
         DatabaseCategory::Modifiers => modifiers::pool(session, game_data, key)?,
-        DatabaseCategory::Passives => cards::passive(game_data, key)?,
+        DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key),

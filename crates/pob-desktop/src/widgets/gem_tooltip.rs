@@ -178,7 +178,8 @@ fn crop_sprite(session: &BuildSession, game: Game, rect: &SpriteRect) -> Option<
     sprite_image(&sheet, rect)
 }
 
-fn span_color(color: GemTextColor, line_color: Hsla, theme: &Theme) -> Hsla {
+/// The color of the text `color` in a line of the color `line_color`.
+pub(crate) fn span_color(color: GemTextColor, line_color: Hsla, theme: &Theme) -> Hsla {
     match color {
         GemTextColor::Normal | GemTextColor::Gem => line_color,
         GemTextColor::Label => theme.colors.text_muted,

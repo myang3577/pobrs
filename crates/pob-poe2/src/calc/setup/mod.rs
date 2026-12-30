@@ -257,7 +257,7 @@ impl Env<'_> {
     /// Whether the alternate gem quality stats apply. Only allocated passives enable them
     /// (`CalcSetup.lua:1142`).
     pub(super) fn gemling_quality(&self) -> bool {
-        self.tree_flag("GemlingQuality")
+        self.tree_flag(GEMLING_QUALITY)
     }
 
     /// Whether allocated passives give the flag `name`.
@@ -294,7 +294,10 @@ fn resolved_config(doc: &BuildDocument, data: &GameDataBundle) -> Arc<ResolvedCo
     })
 }
 
-/// Whether allocated passives grant alternate gem quality stats (`GemlingQuality`).
+/// The flag of the passives that grant alternate gem quality stats.
+pub const GEMLING_QUALITY: &str = "GemlingQuality";
+
+/// Whether allocated passives grant alternate gem quality stats ([`GEMLING_QUALITY`]).
 #[must_use]
 pub fn has_gemling_quality(doc: &BuildDocument, game: Poe2GameData<'_>) -> bool {
     let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
