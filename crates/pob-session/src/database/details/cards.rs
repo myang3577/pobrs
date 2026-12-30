@@ -3,6 +3,7 @@
 use pob_build::{GameData, MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_core::keywords::Segment;
+use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::game_data::MonsterCategory;
 
 use super::gems::number;
@@ -12,9 +13,10 @@ use super::{
 };
 use crate::database::DatabaseCategory;
 use crate::database::entries::{tattoo_target, title_case};
-use crate::database::mechanics::runes;
+use crate::database::mechanics::{bonded, runes, unlocks};
 use crate::views::skill_views::monsters::compute_monster_stats;
-use crate::views::tree::nodes::{add_text_tooltips, tree_node_view};
+use crate::views::tree::node_choices::variant_choice;
+use crate::views::tree::nodes::{NodeChoice, TreeNodeView, add_text_tooltips, tree_node_view};
 use crate::{BuildSession, SessionError};
 
 fn block(heading: Option<String>, lines: Vec<String>) -> TextBlock {
@@ -28,6 +30,21 @@ const fn text(blocks: Vec<TextBlock>) -> EntryDetails {
     }
 }
 
+/// The skills that `node` grants, and those of each of its options.
+fn skills_with_options(game_data: &GameData, node: &TreeNodeView) -> Vec<NodeGrantedSkill> {
+    let mut skills = node.granted_skills.clone();
+    if let Some(NodeChoice::Variant { variants }) = &node.choice {
+        for variant in variants {
+            let lines: Vec<String> = variant
+                .extra_stats(&node.stats)
+                .map(|(_, line)| line.clone())
+                .collect();
+            skills.extend(game_data.node_granted_skills(&lines));
+        }
+    }
+    skills
+}
+
 pub(super) fn passive(
     session: &BuildSession,
     game_data: &GameData,
@@ -36,14 +53,20 @@ pub(super) fn passive(
     let Some(node) = key.parse().ok().and_then(|id| game_data.tree.node(id)) else {
         return Ok(None);
     };
-    let sections = quality::passive_section(session, game_data, node)?;
+    let sections = quality::passive_section(session, game_data, node)?
+        .into_iter()
+        .chain(bonded::granted(game_data, node))
+        .chain(unlocks::sections(&game_data.tree, node))
+        .collect();
+    let choice = variant_choice(node, game_data);
     let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
     add_text_tooltips(&mut views, game_data);
-    let [node] = views;
-    let skills = granted_skills(game_data, &node.granted_skills)?;
+    let [mut node] = views;
+    node.choice = choice;
+    let skills = granted_skills(game_data, &skills_with_options(game_data, &node))?;
     Ok(Some(EntryDetails {
         card: EntryCard::Passive(Box::new(PassiveCard { node, skills })),
-        sections: sections.into_iter().collect(),
+        sections,
     }))
 }
 

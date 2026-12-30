@@ -26,7 +26,7 @@ fn has_line(rune: &RuneDef, line: &str) -> bool {
 }
 
 /// The name of the unique item that becomes `rune`. `None` for a rune that is not a legacy rune.
-fn legacy_of(rune: &RuneDef) -> Option<&str> {
+pub(super) fn legacy_of(rune: &RuneDef) -> Option<&str> {
     rune.name.strip_prefix("Legacy of ")
 }
 

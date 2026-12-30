@@ -6,6 +6,7 @@ mod enchantments;
 mod items;
 mod levels;
 mod overview;
+mod passives;
 mod quality;
 mod runes;
 mod special_modifiers;
@@ -184,6 +185,7 @@ fn try_open_app<'a>(
             node.stats = vec!["Gem Quality grants Socketed Skills an additional effect".to_owned()];
         }
     }
+    passives::add_warband(&mut tree);
     let dir = fixture.write_game_data_with_tree("data", &tree, &poe2)?;
     let (app, session, cx) = open_shell(&fixture, dir, cx);
     cx.simulate_resize(size(px(1280.), px(900.)));

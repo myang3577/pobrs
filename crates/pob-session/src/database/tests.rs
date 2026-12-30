@@ -7,6 +7,7 @@ mod filters;
 mod gem_levels;
 mod items;
 mod odds;
+mod passives;
 mod quality;
 mod runes;
 mod special_modifiers;
@@ -22,6 +23,7 @@ use super::modifiers::pools;
 use super::*;
 use crate::settings::bundled_data::development_data_dir;
 use crate::tests::test_state;
+use crate::views::tree::nodes::NodeChoice;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
