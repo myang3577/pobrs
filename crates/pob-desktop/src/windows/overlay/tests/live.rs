@@ -6,7 +6,7 @@ use pob_session::settings::overlay::OverlayAction;
 
 use super::{TestOverlay, turn_on, wait};
 use crate::windows::overlay::FOCUS_INTERVAL;
-use crate::windows::overlay::card::NOTICE_TIME;
+use crate::windows::overlay::card::{NOTICE_TIME, REFUSED_NOTICE_TIME};
 
 /// Whether a card is open.
 fn is_shown(cx: &TestAppContext) -> bool {
@@ -22,6 +22,16 @@ fn start_game(overlay: &TestOverlay, process: u32, cx: &mut TestAppContext) -> b
     wait(NOTICE_TIME, cx);
     assert!(!is_shown(cx));
     shown
+}
+
+/// Starts a game, and returns the window of its notice.
+fn open_notice(overlay: &TestOverlay, cx: &mut TestAppContext) -> VisualTestContext {
+    overlay.input.process.set(Some(1));
+    overlay.focus(Some(Game::Poe2), cx);
+    let Some(window) = cx.windows().first().copied() else {
+        unreachable!("the notice");
+    };
+    VisualTestContext::from_window(window, cx)
 }
 
 #[gpui::test]
@@ -45,13 +55,8 @@ fn each_start_of_a_game_tells_one_time_that_the_overlay_is_on(cx: &mut TestAppCo
 #[gpui::test]
 fn the_live_notice_takes_no_key_and_no_keyboard(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_live_keys", cx);
-    overlay.input.process.set(Some(1));
-    overlay.focus(Some(Game::Poe2), cx);
+    let mut notice = open_notice(&overlay, cx);
     assert!(!overlay.keys().contains(&"Esc".to_owned()));
-    let Some(window) = cx.windows().first().copied() else {
-        unreachable!("the notice");
-    };
-    let mut notice = VisualTestContext::from_window(window, cx);
     assert!(!notice.update(|window, _| window.is_window_active()));
     overlay.press("F5", cx);
     assert_eq!(overlay.sent(), [super::CHAT_COMMAND]);
@@ -86,16 +91,24 @@ fn a_game_that_loses_the_keyboard_shows_the_notice_again(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn the_live_notice_shows_only_the_keys_that_work(cx: &mut TestAppContext) {
+fn the_live_notice_tells_which_keys_do_not_work(cx: &mut TestAppContext) {
     let overlay = TestOverlay::start("overlay_live_refused", cx);
     let price = overlay.sessions.overlay().key(OverlayAction::CheckPrice);
     overlay.input.refused_keys.borrow_mut().push(price);
-    overlay.input.process.set(Some(1));
-    overlay.focus(Some(Game::Poe2), cx);
-    let Some(window) = cx.windows().first().copied() else {
-        unreachable!("the notice");
-    };
-    let mut notice = VisualTestContext::from_window(window, cx);
+    let mut notice = open_notice(&overlay, cx);
     assert!(notice.debug_bounds("live-key: Ctrl+D").is_none());
     assert!(notice.debug_bounds("live-key: Shift+Space").is_some());
+    assert!(notice.debug_bounds("live-refused").is_some());
+    wait(NOTICE_TIME, cx);
+    assert!(is_shown(cx), "there is more to read");
+    wait(REFUSED_NOTICE_TIME, cx);
+    assert!(!is_shown(cx));
+}
+
+#[gpui::test]
+fn the_live_notice_has_no_warning_when_all_keys_work(cx: &mut TestAppContext) {
+    let overlay = TestOverlay::start("overlay_live_accepted", cx);
+    let mut notice = open_notice(&overlay, cx);
+    assert!(notice.debug_bounds("live-key: Ctrl+D").is_some());
+    assert!(notice.debug_bounds("live-refused").is_none());
 }
