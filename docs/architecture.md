@@ -733,7 +733,8 @@ flowchart TD
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel
-    shows as a range. The PoE 2 client has only 0 or 1 as weights, so the page shows none for PoE 2.
+    shows as a range, from 0 when a skill excludes the modifier. The PoE 2 client has only 0 or 1 as
+    weights, so the page shows none for PoE 2.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a

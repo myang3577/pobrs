@@ -24,7 +24,8 @@ pub struct BaseAffixes {
     /// The affixes that each influence adds (`PoE` 1), by the name of the influence.
     pub influences: Vec<(&'static str, Vec<AffixGroupOption>)>,
     /// The lowest and the highest weight of each affix of a cluster jewel whose weight depends on
-    /// the skill of the jewel, by the ID of the affix. The tier has the lowest weight.
+    /// the skill of the jewel, by the ID of the affix. The lowest is 0 when a skill excludes the
+    /// affix. The tier has the highest weight.
     pub weight_ranges: BTreeMap<String, (u32, u32)>,
 }
 
@@ -59,22 +60,21 @@ pub fn base_affixes(game_data: &GameData, base: &BaseItemDef) -> BaseAffixes {
         }
         let weights = variants
             .iter()
-            .filter_map(|tags| affix_spawn_weight(affix, Some(base), tags));
-        let range = weights.fold(None, |range: Option<(u32, u32)>, weight| {
-            let (low, high) = range.unwrap_or((weight, weight));
-            Some((low.min(weight), high.max(weight)))
+            .map(|tags| affix_spawn_weight(affix, Some(base), tags).unwrap_or(0));
+        let (low, high) = weights.fold((u32::MAX, 0), |(low, high), weight| {
+            (low.min(weight), high.max(weight))
         });
-        let Some((low, high)) = range else {
+        if high == 0 {
             continue;
-        };
-        plain.push((affix, low));
+        }
+        plain.push((affix, high));
         if low != high {
             weight_ranges.insert(affix.id.clone(), (low, high));
         }
     }
     let influences = INFLUENCES
         .into_iter()
-        .filter(|_| game == Game::Poe1)
+        .filter(|_| game == Game::Poe1 && sources.contains(&AffixSource::Explicit))
         .filter_map(|name| {
             let mut tags = EffectiveItemTags::from_tags(tags.clone());
             insert_influence_tags(base, &[name], &mut tags);

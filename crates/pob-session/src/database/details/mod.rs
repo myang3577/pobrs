@@ -115,7 +115,7 @@ pub enum SectionBody {
         /// Whether the weights of the tiers are known. The `PoE` 2 client has only 0 and 1.
         has_weights: bool,
         /// The lowest and the highest weight of each tier whose weight depends on the skill of the
-        /// cluster jewel, by the ID of the tier.
+        /// cluster jewel, by the ID of the tier. The lowest is 0 when a skill excludes the tier.
         weight_ranges: BTreeMap<String, (u32, u32)>,
     },
 }

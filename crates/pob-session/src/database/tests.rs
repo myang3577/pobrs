@@ -192,6 +192,11 @@ fn an_influence_adds_its_elevated_modifiers() -> TestResult {
     };
     let mut tiers = groups.iter().flat_map(|group| &group.tiers);
     assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 1000));
+    for base in ["Cobalt Jewel", "Large Cluster Jewel", "Granite Flask"] {
+        let details = database.details(DatabaseCategory::Bases, base)?;
+        assert!(section(&details, "Prefixes").is_some(), "{base}");
+        assert!(section(&details, "Crusader").is_none(), "{base}");
+    }
     Ok(())
 }
 
@@ -199,16 +204,21 @@ fn an_influence_adds_its_elevated_modifiers() -> TestResult {
 fn a_cluster_jewel_shows_the_range_of_a_weight_that_depends_on_its_skill() -> TestResult {
     let database = Database::open(Game::Poe1)?;
     let jewel = database.details(DatabaseCategory::Bases, "Large Cluster Jewel")?;
-    let mut ranges = jewel
-        .sections
-        .iter()
-        .filter_map(|section| match &section.body {
-            SectionBody::Affixes { weight_ranges, .. } => Some(weight_ranges),
-            _ => None,
-        });
-    let ranges = ranges.next().ok_or("no modifiers")?;
-    assert!(!ranges.is_empty());
+    let Some(SectionBody::Affixes {
+        groups,
+        weight_ranges: ranges,
+        ..
+    }) = section(&jewel, "Suffixes")
+    else {
+        return Err("no suffixes".into());
+    };
     assert!(ranges.values().all(|(low, high)| low < high));
+    // The jewels with a skill for one kind of damage exclude it.
+    let speed = "Added Small Passive Skills also grant: 3% increased Attack Speed";
+    let mut tiers = groups.iter().flat_map(|group| &group.tiers);
+    let tier = tiers.find(|tier| tier.lines == [speed]);
+    let tier = tier.ok_or("no attack speed")?;
+    assert_eq!((ranges.get(&tier.id), tier.weight), (Some(&(0, 250)), 250));
     Ok(())
 }
 
