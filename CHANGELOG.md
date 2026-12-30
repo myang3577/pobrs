@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.26.0](https://github.com/myang3577/pobrs/compare/v0.25.0...v0.26.0) (2026-12-30)
+
+
+### Features
+
+* **desktop:** add the Atlas passives and the Timeless Jewels to the database ([#841](https://github.com/myang3577/pobrs/issues/841)) ([cc30e0d](https://github.com/myang3577/pobrs/commit/cc30e0d5d41b0f5f35df9aa9779d74eba4e6fca4))
+* **desktop:** filter the database by ascendancy, league, and gem tier ([#843](https://github.com/myang3577/pobrs/issues/843)) ([1a2b073](https://github.com/myang3577/pobrs/commit/1a2b073569cb9293e14b059dbdf39a4f90d04de5))
+* **desktop:** find modifiers by item type, prefixes beside suffixes ([#832](https://github.com/myang3577/pobrs/issues/832)) ([c97f039](https://github.com/myang3577/pobrs/commit/c97f0391e065a539562f8040e8025ce6317bbb1c))
+* **desktop:** name the keys that another app uses in the overlay notice ([#839](https://github.com/myang3577/pobrs/issues/839)) ([301b3a4](https://github.com/myang3577/pobrs/commit/301b3a4e50e59eb31b17cece497232e61188bb5b))
+* **desktop:** open the window where the user left it ([#831](https://github.com/myang3577/pobrs/issues/831)) ([79f088b](https://github.com/myang3577/pobrs/commit/79f088b4b7212be56234f8fa86b44801c8099e7f))
+* **desktop:** show enchantments, Crucible and Synthesis modifiers in the database ([#842](https://github.com/myang3577/pobrs/issues/842)) ([fc8fafb](https://github.com/myang3577/pobrs/commit/fc8fafb67953913c7985e01b4cd9903a0df0ee97))
+* **desktop:** show the choices and unlocks of passives in the database ([#845](https://github.com/myang3577/pobrs/issues/845)) ([e968a74](https://github.com/myang3577/pobrs/commit/e968a74fc76f5b011eb1bd68340597a4a410b86c))
+* **desktop:** show the effects that a unique names in the database ([#846](https://github.com/myang3577/pobrs/issues/846)) ([851144c](https://github.com/myang3577/pobrs/commit/851144cad206efe1ead9e9d711c9bd0f7c131d5a))
+* **desktop:** show the minions of a gem in the database ([#847](https://github.com/myang3577/pobrs/issues/847)) ([2033447](https://github.com/myang3577/pobrs/commit/203344774f9c8dda90792bdaaf414082a5d58076))
+* **desktop:** show the modifiers of a cluster jewel by its enchantment ([#840](https://github.com/myang3577/pobrs/issues/840)) ([1b580b8](https://github.com/myang3577/pobrs/commit/1b580b8b219e6640f1bd92164be57b8e0d10bdd9))
+* **desktop:** show the numbers of a gem at each level ([#838](https://github.com/myang3577/pobrs/issues/838)) ([c465aa6](https://github.com/myang3577/pobrs/commit/c465aa6fc0a3d20182cc64b9f38184ad1c49e933))
+* **desktop:** show the odds of the modifiers of an item type ([#835](https://github.com/myang3577/pobrs/issues/835)) ([53be58d](https://github.com/myang3577/pobrs/commit/53be58da757646b3e92179a2f59a50c79caaf2af))
+* **desktop:** show the runes of Aldur's Legacy and the modifiers that a rune unlocks ([#844](https://github.com/myang3577/pobrs/issues/844)) ([bd2bd8a](https://github.com/myang3577/pobrs/commit/bd2bd8aa4e6419c8f213d9787a7b3d049c3dcfd3))
+* **desktop:** show the skills, variants and Foulborn modifiers of items in the database ([#837](https://github.com/myang3577/pobrs/issues/837)) ([d173a9d](https://github.com/myang3577/pobrs/commit/d173a9dae38f6ad57982ee00a4da450db69bee2b))
+* **desktop:** show Viscera, charm and affinity effects in the database ([#834](https://github.com/myang3577/pobrs/issues/834)) ([8c34f18](https://github.com/myang3577/pobrs/commit/8c34f18abb245baddd0e90d2d68732b54fd95725))
+* **desktop:** show what quality does for each gem in the database ([#833](https://github.com/myang3577/pobrs/issues/833)) ([62b64f5](https://github.com/myang3577/pobrs/commit/62b64f595cab1c4920e3c63e3245cfa60c7fd514))
+
+
+### Bug Fixes
+
+* **desktop:** keep the proportions of the PoE 1 portraits and color the rail tools ([#829](https://github.com/myang3577/pobrs/issues/829)) ([36c78cb](https://github.com/myang3577/pobrs/commit/36c78cbaa00626065658b3caa899ef560c94da6e))
+* **poe2:** do not read the base of a version as a modifier ([#836](https://github.com/myang3577/pobrs/issues/836)) ([ca09981](https://github.com/myang3577/pobrs/commit/ca09981b7aade8b827fb6a7ce7d421ee29eea86a))
+
 ## [0.25.0](https://github.com/myang3577/pobrs/compare/v0.24.0...v0.25.0) (2026-12-30)
 
 
