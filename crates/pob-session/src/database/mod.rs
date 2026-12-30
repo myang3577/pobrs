@@ -5,6 +5,7 @@ mod base_items;
 mod details;
 mod entries;
 mod filters;
+mod modifiers;
 mod search;
 #[cfg(test)]
 mod tests;
@@ -14,8 +15,8 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use self::details::{
-    AdditionalQuality, DetailSection, EntryCard, EntryDetails, EntryLink, GemCard, GemEffect,
-    GemEffectGroup, ItemText, PassiveCard, SectionBody, Table, TextBlock,
+    AdditionalQuality, AffixList, DetailSection, EntryCard, EntryDetails, EntryLink, GemCard,
+    GemEffect, GemEffectGroup, ItemText, PassiveCard, SectionBody, Table, TextBlock,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::search::{MatchRank, Matches, matching};
@@ -31,6 +32,8 @@ pub enum DatabaseCategory {
     Uniques,
     /// Base items.
     Bases,
+    /// The modifiers of each type of item.
+    Modifiers,
     /// The passives of the passive tree.
     Passives,
     /// The keywords that the game explains.
@@ -54,6 +57,7 @@ impl DatabaseCategory {
                 Self::Gems,
                 Self::Uniques,
                 Self::Bases,
+                Self::Modifiers,
                 Self::Passives,
                 Self::Tattoos,
                 Self::Pantheon,
@@ -64,6 +68,7 @@ impl DatabaseCategory {
                 Self::Gems,
                 Self::Uniques,
                 Self::Bases,
+                Self::Modifiers,
                 Self::Passives,
                 Self::Runes,
                 Self::Monsters,
@@ -79,6 +84,7 @@ impl DatabaseCategory {
             Self::Gems => "Gems",
             Self::Uniques => "Uniques",
             Self::Bases => "Base items",
+            Self::Modifiers => "Modifiers",
             Self::Passives => "Passives",
             Self::Keywords => "Keywords",
             Self::Runes => "Runes",

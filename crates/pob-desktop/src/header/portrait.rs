@@ -61,14 +61,15 @@ impl Portrait {
         })
     }
 
-    /// The decoded image of the file `bytes`, cut to the figure.
+    /// The decoded image of the file `bytes`, cut to the figure. The portraits of the `PoE` 1
+    /// classes are wider than high, so the square is their middle.
     fn decode(&self, bytes: &[u8]) -> Option<Arc<RenderImage>> {
         let mut art = image::load_from_memory(bytes).ok()?;
         if self.is_full_figure {
             art = cut_figure(&art);
         }
         let mut art = art
-            .resize_exact(DECODED_SIZE, DECODED_SIZE, FilterType::Triangle)
+            .resize_to_fill(DECODED_SIZE, DECODED_SIZE, FilterType::Triangle)
             .into_rgba8();
         // GPUI expects BGRA pixels.
         for pixel in art.pixels_mut() {
@@ -129,4 +130,33 @@ pub(crate) fn render_portrait(portrait: Option<&Portrait>, size: f32, theme: &Th
         .rounded(radius)
         .bg(theme.colors.raised)
         .children(art)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use image::{ImageFormat, Rgb, RgbImage};
+
+    use super::{DECODED_SIZE, Portrait};
+
+    #[test]
+    fn a_wide_portrait_keeps_its_proportions() {
+        // The red sides are outside the square in the middle.
+        let art = RgbImage::from_fn(136, 108, |x, _| {
+            let is_side = !(10..126).contains(&x);
+            Rgb(if is_side { [255, 0, 0] } else { [255; 3] })
+        });
+        let mut file = Cursor::new(Vec::new());
+        assert!(art.write_to(&mut file, ImageFormat::Png).is_ok());
+        let portrait = Portrait {
+            path: "scion.png".into(),
+            is_full_figure: false,
+        };
+        let image = portrait.decode(file.get_ref());
+        let size = image.as_ref().map(|image| image.size(0).map(u32::from));
+        assert_eq!(size, Some(gpui::size(DECODED_SIZE, DECODED_SIZE)));
+        let pixels = image.as_ref().and_then(|image| image.as_bytes(0));
+        assert!(pixels.is_some_and(|pixels| pixels.iter().all(|value| *value == 255)));
+    }
 }

@@ -14,8 +14,9 @@ use crate::widgets::form::muted;
 
 /// The width of the name of a row of item types.
 const GEAR_LABEL_PX: f32 = 84.;
-/// The least width of an item type, which has the counts of its uniques and its bases.
-const GEAR_MIN_PX: f32 = 214.;
+/// The least width of an item type, which has the counts of its uniques and its bases, and the
+/// button for its modifiers.
+const GEAR_MIN_PX: f32 = 284.;
 const GEAR_ICON_PX: f32 = 44.;
 
 /// The item types in rows, as a player looks for them. Other types go at the end.
@@ -87,6 +88,7 @@ impl DatabasePage {
     ) -> Option<AnyElement> {
         let uniques = self.shown.rows_of(DatabaseCategory::Uniques)?;
         let bases = self.shown.rows_of(DatabaseCategory::Bases)?;
+        let modifiers = self.shown.rows_of(DatabaseCategory::Modifiers)?;
         let mut types: Vec<&str> = bases
             .filters
             .iter()
@@ -107,7 +109,7 @@ impl DatabasePage {
             let rest = if index == last { other.as_slice() } else { &[] };
             let names = names.iter().filter(|name| known.contains(name)).chain(rest);
             let tiles: Vec<Div> = names
-                .map(|name| Self::render_item_type(name, [uniques, bases], window, cx))
+                .map(|name| Self::render_item_type(name, [uniques, bases, modifiers], window, cx))
                 .collect();
             if tiles.is_empty() {
                 continue;
@@ -135,13 +137,17 @@ impl DatabasePage {
         }
         let color = tone_color(Some("unique"), Theme::get(cx).colors.accent);
         let mut panel = Panel::new("Gear").icon(IconName::Shirt, color);
-        for list in [uniques, bases] {
+        for list in [uniques, bases, modifiers] {
             let category = list.category;
-            let label = format!(
-                "All {} {}",
-                localize_number(&list.rows.len().to_string()),
-                category.label().to_lowercase()
-            );
+            let label = if category == DatabaseCategory::Modifiers {
+                "All modifiers".to_owned()
+            } else {
+                format!(
+                    "All {} {}",
+                    localize_number(&list.rows.len().to_string()),
+                    category.label().to_lowercase()
+                )
+            };
             panel = panel.action(
                 Button::new(format!("database-all-{category:?}"), label)
                     .compact()
@@ -156,7 +162,7 @@ impl DatabasePage {
     /// The item type `name` with a button for each of `lists` that has it.
     fn render_item_type(
         name: &str,
-        lists: [&CategoryRows; 2],
+        lists: [&CategoryRows; 3],
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -171,18 +177,21 @@ impl DatabasePage {
             .and_then(|icon| render_icon(icon, GEAR_ICON_PX, window, cx));
         let theme = Theme::get(cx);
         let counts = choices.into_iter().filter_map(|(category, choice)| {
-            let (noun, color) = match category {
-                DatabaseCategory::Uniques => ("unique", choice?.color.map(on_button)),
-                _ => ("base", None),
-            };
             let (choice, filter) = (choice?, filter.clone());
+            let (label, color) = match category {
+                DatabaseCategory::Uniques => {
+                    (counted(choice.count, "unique"), choice.color.map(on_button))
+                }
+                DatabaseCategory::Modifiers => ("Modifiers".to_owned(), None),
+                _ => (counted(choice.count, "base"), None),
+            };
             Some(
                 Button::new(
                     format!("database-filter-{category:?}-{name}"),
-                    counted(choice.count, noun),
+                    label.clone(),
                 )
                 .compact()
-                .aria_label(format!("{name}, {}", counted(choice.count, noun)))
+                .aria_label(format!("{name}, {label}"))
                 .px(theme.space.sm)
                 .py(px(1.))
                 .text_size(theme.text.small)
@@ -216,7 +225,13 @@ impl DatabasePage {
                     .gap(theme.space.xxs)
                     .min_w_0()
                     .child(name.to_owned())
-                    .child(div().flex().gap(theme.space.xs).children(counts)),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(theme.space.xs)
+                            .children(counts),
+                    ),
             )
     }
 }

@@ -2,9 +2,10 @@
 
 use std::collections::HashSet;
 
-use pob_build::{GameData, SkillQuality};
+use pob_build::{AffixTierOption, GameData, SkillQuality, base_affixes};
 use pob_core::Game;
 
+use super::modifiers::pools;
 use super::*;
 use crate::settings::bundled_data::development_data_dir;
 use crate::tests::test_state;
@@ -122,6 +123,12 @@ fn link_names(details: &EntryDetails, title: &str) -> Vec<String> {
     }
 }
 
+/// The tiers of all affixes of `lists`.
+fn tiers(lists: &[AffixList]) -> impl Iterator<Item = &AffixTierOption> {
+    let groups = lists.iter().flat_map(|list| &list.groups);
+    groups.flat_map(|group| &group.tiers)
+}
+
 /// The titles of the sections with affixes whose tiers have weights.
 fn weighted(details: &EntryDetails) -> Vec<&str> {
     let sections = details.sections.iter();
@@ -172,7 +179,7 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
     let belt = database.details(DatabaseCategory::Bases, "Leather Belt")?;
     assert!(link_names(&belt, "Uniques with this base").contains(&"Headhunter".to_owned()));
     let weighted = weighted(&belt);
-    assert!(weighted.contains(&"Prefixes") && weighted.contains(&"Hunter"));
+    assert!(weighted.contains(&"Modifiers") && weighted.contains(&"Hunter"));
     assert!(
         !weighted.contains(&"Essences"),
         "an essence always gives its modifier"
@@ -196,14 +203,14 @@ fn text_lines(details: &EntryDetails) -> Vec<&str> {
 fn an_influence_adds_its_elevated_modifiers() -> TestResult {
     let database = Database::open(Game::Poe1)?;
     let plate = database.details(DatabaseCategory::Bases, "Astral Plate")?;
-    let Some(SectionBody::Affixes { groups, .. }) = section(&plate, "Crusader") else {
+    let Some(SectionBody::Affixes { lists, .. }) = section(&plate, "Crusader") else {
         return Err("Astral Plate has no Crusader modifiers".into());
     };
-    let mut tiers = groups.iter().flat_map(|group| &group.tiers);
+    let mut tiers = tiers(lists);
     assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 1000));
     for base in ["Cobalt Jewel", "Large Cluster Jewel", "Granite Flask"] {
         let details = database.details(DatabaseCategory::Bases, base)?;
-        assert!(section(&details, "Prefixes").is_some(), "{base}");
+        assert!(section(&details, "Modifiers").is_some(), "{base}");
         assert!(section(&details, "Crusader").is_none(), "{base}");
     }
     Ok(())
@@ -214,17 +221,17 @@ fn a_cluster_jewel_shows_the_range_of_a_weight_that_depends_on_its_skill() -> Te
     let database = Database::open(Game::Poe1)?;
     let jewel = database.details(DatabaseCategory::Bases, "Large Cluster Jewel")?;
     let Some(SectionBody::Affixes {
-        groups,
+        lists,
         weight_ranges: ranges,
         ..
-    }) = section(&jewel, "Suffixes")
+    }) = section(&jewel, "Modifiers")
     else {
-        return Err("no suffixes".into());
+        return Err("no modifiers".into());
     };
     assert!(ranges.values().all(|(low, high)| low < high));
     // The jewels with a skill for one kind of damage exclude it.
     let speed = "Added Small Passive Skills also grant: 3% increased Attack Speed";
-    let mut tiers = groups.iter().flat_map(|group| &group.tiers);
+    let mut tiers = tiers(lists);
     let tier = tiers.find(|tier| tier.lines == [speed]);
     let tier = tier.ok_or("no attack speed")?;
     assert_eq!((ranges.get(&tier.id), tier.weight), (Some(&(0, 250)), 250));
@@ -271,10 +278,67 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
 
     let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
     assert!(matches!(
-        section(&belt, "Prefixes"),
-        Some(SectionBody::Affixes { groups, .. }) if !groups.is_empty()
+        section(&belt, "Modifiers"),
+        Some(SectionBody::Affixes { lists, .. })
+            if lists.iter().map(|list| list.title).eq([Some("Prefixes"), Some("Suffixes")])
     ));
     assert_eq!(weighted(&belt), [] as [&str; 0]);
+    Ok(())
+}
+
+/// Checks that each base is in one pool, and that its modifiers are those of its pool.
+fn check_pools(game: Game) -> TestResult {
+    let database = Database::open(game)?;
+    let game_data = database.session.lock()?.game_data_shared(game);
+    let game_data = game_data.ok_or("no game data")?;
+    let bases = database.session.list_base_items(game)?;
+    let pools = pools(&database.session, &game_data)?;
+    let pooled: usize = pools.iter().map(|pool| pool.bases.len()).sum();
+    assert_eq!(pooled, bases.len());
+    let names: HashSet<&str> = pools.iter().map(|pool| pool.name.as_str()).collect();
+    assert_eq!(names.len(), pools.len(), "each pool has its own name");
+    for pool in &pools {
+        let affixes = pool.affixes(&game_data);
+        // One base of each pool, because all of them take minutes.
+        let base = pool.bases.last().ok_or("no bases")?;
+        let mut defs = game_data.data.bases.iter();
+        let def = defs.find(|def| def.base_id == base.base_id && def.name == base.name);
+        let own = base_affixes(&game_data, def.ok_or("no base")?);
+        assert!(own == affixes, "{} is in {}", base.name, pool.name);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_poe1_bases_of_a_pool_have_the_same_modifiers() -> TestResult {
+    check_pools(Game::Poe1)
+}
+
+#[test]
+fn the_poe2_bases_of_a_pool_have_the_same_modifiers() -> TestResult {
+    check_pools(Game::Poe2)
+}
+
+#[test]
+fn a_type_of_item_shows_its_modifiers_and_its_bases() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let boots = database.details(DatabaseCategory::Modifiers, "Boots (Armour)")?;
+    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Modifiers") else {
+        return Err("no modifiers".into());
+    };
+    let titles: Vec<_> = lists.iter().map(|list| list.title).collect();
+    assert_eq!(titles, [Some("Prefixes"), Some("Suffixes")]);
+    let has_speed = |list: &AffixList| {
+        let mut groups = list.groups.iter();
+        groups.any(|group| group.display_label.contains("increased Movement Speed"))
+    };
+    assert_eq!(
+        lists.iter().map(has_speed).collect::<Vec<_>>(),
+        [true, false]
+    );
+    let bases = link_names(&boots, "Base items with these modifiers");
+    assert!(bases.contains(&"Titan Greaves".to_owned()));
+    assert!(!bases.contains(&"Sorcerer Boots".to_owned()));
     Ok(())
 }
 

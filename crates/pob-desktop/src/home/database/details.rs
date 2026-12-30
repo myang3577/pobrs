@@ -20,8 +20,6 @@ use crate::tabs::tree::recipe::SpriteIcons;
 use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
 use crate::widgets::passive_tooltip::RecipeIngredient;
 
-/// The sections that are open when an entry opens. The other affixes are behind their titles.
-const OPEN_AFFIXES: [&str; 2] = ["Prefixes", "Suffixes"];
 /// A section with more links opens only on a click, because each frame draws all of them.
 pub(super) const MAX_OPEN_LINKS: usize = 200;
 
@@ -251,8 +249,11 @@ pub(super) fn toggle<T: std::hash::Hash + Eq>(set: &mut FxHashSet<T>, value: T) 
 
 /// The sections that are open when the entry opens.
 fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
-    let is_open = |section: &DetailSection| match section.body {
-        SectionBody::Affixes { .. } => OPEN_AFFIXES.contains(&section.title.as_str()),
+    // The modifiers of a drop come first. The other origins are behind their titles.
+    let is_affixes = |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
+    let first_affixes = sections.iter().position(is_affixes);
+    let is_open = |index: usize, section: &DetailSection| match section.body {
+        SectionBody::Affixes { .. } => Some(index) == first_affixes,
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
@@ -260,7 +261,7 @@ fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
         | SectionBody::GemEffects(_) => true,
     };
     let open = sections.iter().enumerate();
-    open.filter(|(_, section)| is_open(section))
+    open.filter(|(index, section)| is_open(*index, section))
         .map(|(index, _)| index)
         .collect()
 }

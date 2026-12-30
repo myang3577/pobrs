@@ -80,7 +80,9 @@ pub(super) fn columns(width: f32, min: f32, gap: f32) -> u16 {
 pub(super) const fn category_icon(category: DatabaseCategory) -> (IconName, &'static str) {
     match category {
         DatabaseCategory::Gems => (IconName::Gem, "gem"),
-        DatabaseCategory::Uniques | DatabaseCategory::Bases => (IconName::Shirt, "unique"),
+        DatabaseCategory::Uniques | DatabaseCategory::Bases | DatabaseCategory::Modifiers => {
+            (IconName::Shirt, "unique")
+        }
         DatabaseCategory::Passives => (IconName::Waypoints, "rare"),
         DatabaseCategory::Keywords => (IconName::BookOpen, "currency"),
         DatabaseCategory::Runes => (IconName::Zap, "es"),

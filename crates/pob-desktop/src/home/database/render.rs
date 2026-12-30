@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, App, Context, Div, IntoElement, Render, Window, div, img, prelude::*, px};
 use pob_format::localize_number;
-use pob_session::database::DatabaseCategory;
+use pob_session::database::{DatabaseCategory, DetailSection, SectionBody};
 use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::{Row, RowIcon};
@@ -150,23 +150,38 @@ impl DatabasePage {
     /// The selected entry.
     fn render_details(view: &EntryView, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let card = Self::render_card(view, window, cx);
-        let sections = view.sections.iter().enumerate();
-        let sections = div()
-            .flex()
-            .flex_1()
-            .flex_col()
-            .gap(px(20.))
-            .min_w(px(SECTIONS_MIN_PX))
-            .children(
+        // The affixes have two columns, which need the whole width.
+        let is_affixes =
+            |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
+        let beside = view.sections.iter().position(is_affixes);
+        let beside = beside.unwrap_or(view.sections.len());
+        let column = |indexes: std::ops::Range<usize>| {
+            let sections = view.sections.iter().enumerate();
+            let sections = sections.skip(indexes.start).take(indexes.len());
+            div().flex().flex_col().gap(px(20.)).children(
                 sections.map(|(index, section)| Self::render_section(view, index, section, cx)),
-            );
-        div()
+            )
+        };
+        let row = div()
             .flex()
             .flex_wrap()
             .items_start()
             .gap(px(24.))
-            .child(div().flex_none().child(card))
-            .when(!view.sections.is_empty(), |row| row.child(sections))
+            .child(
+                div()
+                    .flex_none()
+                    .debug_selector(|| "database-card".to_owned())
+                    .child(card),
+            )
+            .when(beside > 0, |row| {
+                row.child(column(0..beside).flex_1().min_w(px(SECTIONS_MIN_PX)))
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(20.))
+            .child(row)
+            .child(column(beside..view.sections.len()))
             .into_any_element()
     }
 

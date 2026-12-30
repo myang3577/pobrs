@@ -145,14 +145,15 @@ flowchart TD
     default. The welcome window asks for it (and can import upstream builds) until `location.json`
     in the app data directory names a usable folder. The folder has `builds/` (both games, in
     folders), `atlas/` (atlas passive trees, in folders), `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the zoom, the build list
-    sort, the build planner folder that the user chose, and the overlay), and `logs/` (the crash
-    logs of the app). A folder that has this layout is used as is. "Change folder..." in the build
-    list writes `location.json` first, then switches every session to another folder and moves no
-    file; the open builds and atlas trees then lose their saved files, because the new folder can
-    have other files at those paths. Each window then reads the build list, shared items, and shared
-    item sets again. A pick of the current folder changes nothing. A settings file that cannot be
-    read is reported, and the app then uses the default settings and does not write the file.
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the zoom, the place
+    of the window, the build list sort, the build planner folder that the user chose, and the
+    overlay), and `logs/` (the crash logs of the app). A folder that has this layout is used as is.
+    "Change folder..." in the build list writes `location.json` first, then switches every session
+    to another folder and moves no file; the open builds and atlas trees then lose their saved
+    files, because the new folder can have other files at those paths. Each window then reads the
+    build list, shared items, and shared item sets again. A pick of the current folder changes
+    nothing. A settings file that cannot be read is reported, and the app then uses the default
+    settings and does not write the file.
   - Overlay settings (`settings/overlay`): whether the in-game overlay is on, the league of each
     game, and the keys. `OverlayKey` refuses a key that the game needs or that types text in its
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
@@ -726,8 +727,8 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also has
-  tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
+  modifiers, passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also
+  has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
   (`database_entries`), which the page keeps for each game, and the details of an entry when it
   opens (`database_details`), so the page needs no data files of its own.
   - The page starts with an overview (`overview.rs`): each type of entry with its count, such as the
@@ -742,9 +743,12 @@ flowchart TD
     An exact name comes first, then the other names that match. Each category shows its number of matches,
     and a search without a match in the open category goes to the first category that has one.
   - The cards are the tooltips of the app. A gem card has a level and a quality, and a table of its
-    levels. A base item shows the modifiers that it can have, by origin, with their tiers. Synthesis
-    implicits are not there, because the data does not have their item types. Links go to related
-    entries, and Back returns to the place before the link. Each game keeps its place.
+    levels. A base item shows the modifiers that it can have, by origin, with their tiers, the
+    prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
+    their item types. Links go to related entries, and Back returns to the place before the link.
+    Each game keeps its place.
+  - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
+    example the body armours of one attribute. A search finds it by the text of its modifiers.
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.
