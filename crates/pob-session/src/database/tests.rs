@@ -9,6 +9,7 @@ mod items;
 mod odds;
 mod passives;
 mod quality;
+mod runes;
 mod special_modifiers;
 mod timeless;
 

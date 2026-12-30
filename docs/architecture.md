@@ -807,6 +807,12 @@ flowchart TD
   - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`mechanics/charms.rs`). A
     unique that grants the empowerments or the affinities lists all of them
     (`SectionBody::Effects`).
+  - Aldur's Legacy (PoE 2) lists the legacy runes with their effects, by the items that they fit
+    (`mechanics/runes.rs`). A unique and its legacy rune, which the name connects, link to each
+    other. A rune that lets an item roll more modifiers, such as "Can roll Marksman modifiers",
+    shows them as the pages of the modifiers do. They are the affixes of the source
+    `RuneInfluenced` with the tag of that name, and a search finds the rune by them. A search does
+    not find Aldur's Legacy by the effects, because each legacy rune is an entry.
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.

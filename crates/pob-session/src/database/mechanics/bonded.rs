@@ -4,18 +4,16 @@ use pob_build::{GameData, PassiveRule};
 use pob_data_gen::game_data::{RuneDef, RuneSlotMods};
 use pob_data_gen::tree::TreeNode;
 
+use super::runes::legacy_of;
 use crate::database::entries::title_case;
 use crate::database::{
     DatabaseCategory, DetailSection, EffectGroup, EntryEffect, EntryId, EntryLink, SectionBody,
     TextBlock,
 };
 
-/// The start of the name of a rune that Aldur's Legacy makes from a unique item.
-const LEGACY_PREFIX: &str = "Legacy of ";
-
 /// The title of the group of `rune`.
 fn group_title(rune: &RuneDef) -> &'static str {
-    if rune.name.starts_with(LEGACY_PREFIX) {
+    if legacy_of(rune).is_some() {
         "Legacy runes"
     } else if rune.slots.iter().any(|slot| slot.kind == "Idol") {
         "Idols"

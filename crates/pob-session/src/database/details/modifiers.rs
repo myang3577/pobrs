@@ -135,7 +135,8 @@ fn affix_lists(groups: Vec<AffixGroupOption>) -> Vec<AffixList> {
         .collect()
 }
 
-fn affix_section(
+/// The section `title` with the modifiers of `groups`, the prefixes before the suffixes.
+pub(in crate::database) fn affix_section(
     game_data: &GameData,
     title: &str,
     part: Option<PoolPart>,
