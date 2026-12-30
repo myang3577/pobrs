@@ -6,6 +6,7 @@
 //! word or a group. A `field:` prefix limits a word or a group to one field, and `is:` tests a
 //! flag, for the fields and flags of each search ([`SearchSyntax`]). Other prefixes are text.
 
+mod fuzzy;
 mod parse;
 mod pattern;
 #[cfg(test)]
@@ -38,6 +39,12 @@ pub trait Subject {
     /// Whether a line of `field`, or of any field for `None`, passes `test`. `field` is one of
     /// the fields of the syntax.
     fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool;
+
+    /// How far the closest line of `field`, or of any field for `None`, is from `test`. A subject
+    /// that a close match can find overrides it with [`LineTest::distance`] of its lines.
+    fn line_distance(&self, field: Option<&'static str>, test: &LineTest) -> Option<u32> {
+        self.any_line(field, test).then_some(0)
+    }
 
     /// Whether the subject has `flag`, one of the flags of the syntax.
     fn has_flag(&self, flag: &'static str) -> bool {
@@ -86,6 +93,15 @@ impl SearchQuery {
     #[must_use]
     pub fn matches<S: Subject + ?Sized>(&self, subject: &S) -> bool {
         self.root.as_ref().is_none_or(|root| root.matches(subject))
+    }
+
+    /// How far `subject` is from the query: 0 when it passes ([`SearchQuery::matches`]), and more
+    /// when plain words are only close to its lines. `None` when it is not close.
+    #[must_use]
+    pub fn distance<S: Subject + ?Sized>(&self, subject: &S) -> Option<u32> {
+        self.root
+            .as_ref()
+            .map_or(Some(0), |root| root.distance(subject))
     }
 
     /// Whether `lines` pass the query. Each word must match one of the lines.
