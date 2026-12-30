@@ -1,7 +1,9 @@
 //! The database of a game: the gems, items, passives, and other things of the game data, without a
 //! build. Each entry has a row in a list and its details.
 
+mod affinities;
 mod base_items;
+mod charms;
 mod details;
 mod entries;
 mod filters;
@@ -10,14 +12,15 @@ mod odds;
 mod search;
 #[cfg(test)]
 mod tests;
+mod viscera;
 
 use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use self::details::{
-    AdditionalQuality, AffixList, DetailSection, EntryCard, EntryDetails, EntryLink, GemCard,
-    GemEffect, GemEffectGroup, ItemText, PassiveCard, PoolPart, SectionBody, Table, TextBlock,
+    AdditionalQuality, AffixList, DetailSection, EffectGroup, EntryCard, EntryDetails, EntryEffect,
+    EntryLink, GemCard, ItemText, PassiveCard, PoolPart, SectionBody, Table, TextBlock,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};

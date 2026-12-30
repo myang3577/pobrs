@@ -2,12 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use pob_build::{GameData, GemOption, SkillQuality, gem_quality_effects, grants_gemling_quality};
+use pob_build::{
+    GameData, GemOption, PREVIEW_QUALITY, SkillQuality, gem_quality_effects, grants_gemling_quality,
+};
 use pob_core::Game;
 use pob_data_gen::game_data::GemDef;
 use pob_data_gen::tree::TreeNode;
 
-use super::{DetailSection, EntryLink, SectionBody};
+use super::{DetailSection, EffectGroup, EntryEffect, EntryLink, SectionBody, TextBlock};
 use crate::database::{Attribute, DatabaseCategory, EntryId};
 use crate::{BuildSession, SessionError};
 
@@ -17,37 +19,27 @@ pub struct AdditionalQuality {
     /// The passive.
     pub passive: EntryLink,
     /// The effects.
-    pub effects: Vec<SkillQuality>,
+    pub effects: Vec<TextBlock>,
 }
 
-/// The additional quality effect of a gem.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GemEffect {
-    /// The gem.
-    pub gem: EntryLink,
-    /// The effects.
-    pub effects: Vec<SkillQuality>,
-}
-
-/// The gems of the same attributes with their additional quality effects.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GemEffectGroup {
-    /// The attributes of the gems. Empty for the gems that need no attribute.
-    pub attributes: Vec<Attribute>,
-    /// The gems, by name.
-    pub gems: Vec<GemEffect>,
-}
-
-impl GemEffectGroup {
-    /// The names of the attributes.
-    #[must_use]
-    pub fn label(&self) -> String {
-        if self.attributes.is_empty() {
-            return "No attribute".to_owned();
-        }
-        let names: Vec<&str> = self.attributes.iter().map(|name| name.label()).collect();
-        names.join(" and ")
+/// The name of the attributes of a group of gems.
+fn label(attributes: &[Attribute]) -> String {
+    if attributes.is_empty() {
+        return "No attribute".to_owned();
     }
+    let names: Vec<&str> = attributes.iter().map(|name| name.label()).collect();
+    names.join(" and ")
+}
+
+/// The text of `effects`, with the name of each additional skill as its heading.
+fn blocks(effects: Vec<SkillQuality>) -> Vec<TextBlock> {
+    let effects = effects.into_iter();
+    effects
+        .map(|effect| TextBlock {
+            heading: effect.skill,
+            lines: effect.lines,
+        })
+        .collect()
 }
 
 /// The attribute of the color of a gem. A white gem has the attributes that it requires.
@@ -76,7 +68,7 @@ pub(super) fn passive_section(
     if !grants_gemling_quality(game_data, node)? {
         return Ok(None);
     }
-    let mut groups: BTreeMap<Vec<Attribute>, Vec<GemEffect>> = BTreeMap::new();
+    let mut groups: BTreeMap<Vec<Attribute>, Vec<EntryEffect>> = BTreeMap::new();
     for option in session.list_gems(game_data.game)? {
         let Some(gem) = game_data.data.gem_by_id(&option.gem_id) else {
             continue;
@@ -86,26 +78,33 @@ pub(super) fn passive_section(
             continue;
         }
         let attributes = attributes(&option, gem);
-        groups.entry(attributes).or_default().push(GemEffect {
-            gem: EntryLink {
+        groups.entry(attributes).or_default().push(EntryEffect {
+            entry: EntryLink {
                 id: EntryId {
                     category: DatabaseCategory::Gems,
                     key: option.gem_id,
                 },
                 name: option.name,
             },
-            effects,
+            effects: blocks(effects),
         });
     }
-    let mut groups: Vec<GemEffectGroup> = groups
-        .into_iter()
-        .map(|(attributes, gems)| GemEffectGroup { attributes, gems })
-        .collect();
+    let mut groups: Vec<_> = groups.into_iter().collect();
     // One attribute comes before two, and the gems without an attribute come last.
-    groups.sort_by_key(|group| (group.attributes.is_empty(), group.attributes.len()));
+    groups.sort_by_key(|(attributes, _)| (attributes.is_empty(), attributes.len()));
+    let groups = groups.into_iter().map(|(attributes, rows)| EffectGroup {
+        title: label(&attributes),
+        rows,
+    });
     Ok(Some(DetailSection {
         title: "Additional effect of each gem".to_owned(),
-        body: SectionBody::GemEffects(groups),
+        body: SectionBody::Effects {
+            note: Some(format!(
+                "At {PREVIEW_QUALITY}% quality. The numbers add to the values that the gem already \
+                 has."
+            )),
+            groups: groups.collect(),
+        },
     }))
 }
 
@@ -144,7 +143,7 @@ pub(super) fn gem_section(
     } else {
         additional_quality_passive(game_data)?.map(|passive| AdditionalQuality {
             passive,
-            effects: effects.additional,
+            effects: blocks(effects.additional),
         })
     };
     if effects.normal.is_empty() && additional.is_none() {
@@ -153,7 +152,7 @@ pub(super) fn gem_section(
     Ok(Some(DetailSection {
         title: "Quality".to_owned(),
         body: SectionBody::Quality {
-            normal: effects.normal,
+            normal: blocks(effects.normal),
             additional,
         },
     }))

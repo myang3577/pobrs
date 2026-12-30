@@ -6,6 +6,7 @@ mod quality;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
+use pob_data_gen::game_data::AffinityDef;
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, item_base};
 use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
 use serde_json::json;
@@ -129,13 +130,20 @@ fn try_open_app<'a>(
         }
     }
     fixture.write_game_data_with_tree("data", &tree, &data)?;
+    let mut poe2 = quality::poe2_data()?;
+    let affinity = AffinityDef {
+        tag: "energy_shield".to_owned(),
+        lines: vec!["+50 to maximum Energy Shield".to_owned()],
+    };
+    let affinities = &mut poe2.affinities;
+    affinities.insert("lesser aegis affinity".to_owned(), affinity);
     let mut tree = desktop_tree(Game::Poe2)?;
     for node in &mut tree.nodes {
         if node.name == "Proxy" {
             node.stats = vec!["Gem Quality grants Socketed Skills an additional effect".to_owned()];
         }
     }
-    let dir = fixture.write_game_data_with_tree("data", &tree, &quality::poe2_data()?)?;
+    let dir = fixture.write_game_data_with_tree("data", &tree, &poe2)?;
     let (app, session, cx) = open_shell(&fixture, dir, cx);
     cx.simulate_resize(size(px(1280.), px(900.)));
     session.update(cx, |session, cx| session.new_build(Game::Poe1, cx));
@@ -324,6 +332,28 @@ fn each_game_keeps_its_place(cx: &mut TestAppContext) {
     assert_eq!(search(&test), "headh");
     test.switch_game(Game::Poe2);
     assert_eq!(test.selected(), passive);
+}
+
+#[gpui::test]
+fn the_overview_opens_the_affinities(cx: &mut TestAppContext) {
+    let Some(mut test) = open_overview("database_affinities", cx) else {
+        return;
+    };
+    test.switch_game(Game::Poe2);
+    click(test.cx, "rail-item-database");
+    // The affinities have no uniques and no base items of their own.
+    assert!(
+        test.cx
+            .debug_bounds("database-filter-Bases-Affinity")
+            .is_none()
+    );
+    click(test.cx, "database-filter-Modifiers-Affinity");
+    let affinity = Some((
+        DatabaseCategory::Modifiers,
+        "lesser aegis affinity".to_owned(),
+    ));
+    assert_eq!(test.selected(), affinity);
+    assert!(test.cx.debug_bounds("database-text-card").is_some());
 }
 
 #[gpui::test]

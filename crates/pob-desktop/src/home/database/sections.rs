@@ -8,7 +8,7 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 use super::DatabasePage;
 use super::details::EntryView;
 use super::modifiers::{render_affixes, render_influence, symbol};
-use super::quality::{render_gem_effects, render_quality};
+use super::quality::{render_effect_list, render_quality};
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
@@ -31,8 +31,8 @@ impl DatabasePage {
             SectionBody::Affixes { lists, .. } => {
                 Some(lists.iter().map(|list| list.groups.len()).sum::<usize>())
             }
-            SectionBody::GemEffects(groups) => {
-                Some(groups.iter().map(|group| group.gems.len()).sum())
+            SectionBody::Effects { groups, .. } => {
+                Some(groups.iter().map(|group| group.rows.len()).sum())
             }
             SectionBody::Lines(_) | SectionBody::Table(_) | SectionBody::Quality { .. } => None,
         };
@@ -62,7 +62,9 @@ impl DatabasePage {
             SectionBody::Quality { normal, additional } => {
                 render_quality(normal, additional.as_ref(), cx)
             }
-            SectionBody::GemEffects(groups) => render_gem_effects(&view.effects, groups, cx),
+            SectionBody::Effects { note, groups } => {
+                render_effect_list(&view.effects, note.as_deref(), groups, cx)
+            }
             SectionBody::Affixes { .. } => render_affixes(view, index, section, cx),
         });
         let is_affixes = matches!(section.body, SectionBody::Affixes { .. });
