@@ -1,18 +1,13 @@
 //! The details of a unique item and of a base item: the item card, the modifiers that a base can
 //! have, and the uniques of a base.
 
-use std::collections::BTreeMap;
-
-use pob_build::{
-    AffixGroupOption, AffixType, BaseAffixes, CardCharacter, GameData, ItemReader, base_affixes,
-};
+use pob_build::{CardCharacter, GameData, ItemReader, base_affixes};
 use pob_core::build_xml::RawItem;
-use pob_data_gen::game_data::AffixSource;
 
-use super::{DetailSection, EntryCard, EntryDetails, ItemText, SectionBody};
+use super::modifiers::affix_sections;
+use super::{DetailSection, EntryCard, EntryDetails, ItemText};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
-use crate::views::items::crafting::affixes::is_base_pool;
 use crate::{BuildSession, SessionError};
 
 /// The card of the item text `raw`, without what a build changes on it.
@@ -136,69 +131,4 @@ pub(super) fn base(
         card: item_text(game_data, raw, base_of_card, false),
         sections,
     }))
-}
-
-/// The title of the section that shows the affix, as a player names its origin.
-const fn affix_title(source: AffixSource, affix_type: AffixType) -> &'static str {
-    match (source, affix_type) {
-        (_, AffixType::Exarch) => "Searing Exarch implicits",
-        (_, AffixType::Eater) => "Eater of Worlds implicits",
-        (_, AffixType::ScourgeUpside) => "Scourge upsides",
-        (_, AffixType::ScourgeDownside) => "Scourge downsides",
-        (source, AffixType::Prefix) if is_base_pool(source) => "Prefixes",
-        (source, AffixType::Suffix) if is_base_pool(source) => "Suffixes",
-        (AffixSource::Master, _) => "Crafting bench",
-        (AffixSource::Essence, _) => "Essences",
-        (AffixSource::Corrupted, _) => "Corrupted implicits",
-        (AffixSource::GlimpseOfChaos, _) => "Glimpse of Chaos",
-        (AffixSource::Veiled, _) => "Veiled",
-        (AffixSource::Beastcraft, _) => "Beastcrafting",
-        (AffixSource::Delve, _) => "Delve drops",
-        (AffixSource::Fossil, _) => "Fossils",
-        (AffixSource::Incursion, _) => "Incursion drops",
-        (AffixSource::Necropolis, _) => "Necropolis",
-        (AffixSource::Desecrated, _) => "Desecrated",
-        (AffixSource::Bloodmarked, _) => "Bloodmarked",
-        (AffixSource::RuneInfluenced, _) => "Rune-influenced",
-        (AffixSource::Emotion, _) => "Distilled Emotions",
-        _ => "Other modifiers",
-    }
-}
-
-fn affix_section(
-    title: &str,
-    groups: Vec<AffixGroupOption>,
-    weight_ranges: &BTreeMap<String, (u32, u32)>,
-) -> DetailSection {
-    DetailSection {
-        title: title.to_owned(),
-        body: SectionBody::Affixes {
-            // A modifier without weights has the weight 1.
-            has_weights: groups
-                .iter()
-                .flat_map(|group| &group.tiers)
-                .any(|tier| tier.weight > 1),
-            groups,
-            weight_ranges: weight_ranges.clone(),
-        },
-    }
-}
-
-/// The sections of `affixes`: the prefixes and suffixes, the other origins, and the influences.
-fn affix_sections(affixes: BaseAffixes) -> Vec<DetailSection> {
-    let mut titled: Vec<(&'static str, Vec<AffixGroupOption>)> =
-        vec![("Prefixes", Vec::new()), ("Suffixes", Vec::new())];
-    for group in affixes.groups {
-        let title = affix_title(group.source, group.affix_type);
-        match titled.iter_mut().find(|(known, _)| *known == title) {
-            Some((_, groups)) => groups.push(group),
-            None => titled.push((title, vec![group])),
-        }
-    }
-    titled.extend(affixes.influences);
-    titled
-        .into_iter()
-        .filter(|(_, groups)| !groups.is_empty())
-        .map(|(title, groups)| affix_section(title, groups, &affixes.weight_ranges))
-        .collect()
 }

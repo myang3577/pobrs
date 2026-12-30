@@ -1,13 +1,15 @@
 //! The rows of each category.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
-use pob_build::{GameData, MonsterLibrary};
+use pob_build::{AffixType, GameData, MonsterLibrary};
 use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::modifiers::pools;
 use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter};
+use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
 
@@ -21,6 +23,7 @@ pub(super) fn entries(
         DatabaseCategory::Gems => gems(session, game_data)?,
         DatabaseCategory::Uniques => uniques(session, game_data)?,
         DatabaseCategory::Bases => bases(session, game_data)?,
+        DatabaseCategory::Modifiers => modifiers(session, game_data)?,
         DatabaseCategory::Passives => passives(game_data),
         DatabaseCategory::Keywords => game_data.keywords.all().into_iter().map(keyword).collect(),
         DatabaseCategory::Runes => sorted(game_data.data.runes.iter().map(rune).collect()),
@@ -135,6 +138,48 @@ fn bases(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEnt
             art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
         })
         .collect())
+}
+
+/// The pools of modifiers. A search finds a pool by its modifiers and by its bases.
+fn modifiers(
+    session: &BuildSession,
+    game_data: &GameData,
+) -> Result<Vec<DatabaseEntry>, SessionError> {
+    let entries = pools(session, game_data)?.into_iter().filter_map(|pool| {
+        let affixes = pool.affixes(game_data);
+        let influences = affixes
+            .influences
+            .into_iter()
+            .flat_map(|(_, groups)| groups);
+        let drops = affixes.groups.iter();
+        let count = |affix_type| {
+            let is_counted = |source, kind| affix_type == kind && is_base_pool(source);
+            drops
+                .clone()
+                .filter(|group| is_counted(group.source, group.affix_type))
+                .count()
+        };
+        let (prefixes, suffixes) = (count(AffixType::Prefix), count(AffixType::Suffix));
+        if prefixes + suffixes == 0 {
+            return None;
+        }
+        let key = pool.key();
+        let first = pool.bases.first()?;
+        let groups = affixes.groups.into_iter().chain(influences);
+        let labels: BTreeSet<String> = groups.map(|group| group.display_label).collect();
+        Some(DatabaseEntry {
+            detail: format!("Prefixes: {prefixes}, suffixes: {suffixes}"),
+            filters: vec![EntryFilter::Kind(first.item_type.clone())],
+            art: first.base_id.clone().map_or(EntryArt::None, EntryArt::Base),
+            lines: labels
+                .into_iter()
+                .chain(pool.bases.iter().map(|base| base.label.clone()))
+                .collect(),
+            key,
+            name: pool.name,
+        })
+    });
+    Ok(entries.collect())
 }
 
 /// The type of a passive.

@@ -1,7 +1,7 @@
-//! Tests for the Database page: a unique belt, its base with one prefix, a notable, and a small
-//! passive.
+//! Tests for the Database page: a unique belt, its base with a prefix and a suffix, a notable,
+//! and a small passive.
 
-use gpui::{Entity, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
 use pob_fixtures::{
     DesktopFixture, complete_game_data, desktop_game_data, desktop_tree, item_base,
@@ -102,8 +102,10 @@ fn try_open_app<'a>(
 ) -> Result<AppTest<'a>, Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new(label)?;
     let affix = |id: &str, name: &str, line: &str, level: u32| {
-        json!({"id": id, "affix_type": "prefix", "source": "explicit", "affix_name": name,
-            "lines": [line], "level": level, "group": "Life", "mod_tags": ["life"],
+        let is_prefix = id.starts_with("Life");
+        json!({"id": id, "affix_type": if is_prefix { "prefix" } else { "suffix" },
+            "source": "explicit", "affix_name": name, "lines": [line], "level": level,
+            "group": if is_prefix { "Life" } else { "Strength" }, "mod_tags": ["life"],
             "weight_keys": ["belt", "default"], "weight_vals": [1000, 0]})
     };
     let data = serde_json::from_value(complete_game_data(json!({
@@ -116,7 +118,8 @@ fn try_open_app<'a>(
             "league": null, "source": null,
             "req_level": 40, "req_str": 0, "req_dex": 0, "req_int": 0}],
         "item_affixes": [affix("Life1", "Hale", "+(10-19) to maximum Life", 1),
-            affix("Life2", "Healthy", "+(20-29) to maximum Life", 11)],
+            affix("Life2", "Healthy", "+(20-29) to maximum Life", 11),
+            affix("Strength1", "of the Brute", "+(8-12) to Strength", 1)],
     })))?;
     let mut tree = desktop_tree(Game::Poe1)?;
     for node in &mut tree.nodes {
@@ -259,11 +262,40 @@ fn a_click_on_a_modifier_opens_and_closes_its_tiers(cx: &mut TestAppContext) {
     click(test.cx, "database-category-Bases");
     // The first section lists the uniques with this base.
     let affix = "database-affix-1-0";
+    let top = |cx: &mut VisualTestContext, name| cx.debug_bounds(name).map(|bounds| bounds.top());
+    let card = top(test.cx, "database-card");
+    assert!(card.is_some() && card < top(test.cx, "database-section-1"));
     assert_eq!(test.open_affixes(), 0);
     click(test.cx, affix);
     assert_eq!(test.open_affixes(), 1);
     click(test.cx, affix);
     assert_eq!(test.open_affixes(), 0);
+}
+
+/// The titles of the prefixes and of the suffixes of the first section.
+fn affix_titles(cx: &mut VisualTestContext) -> Option<(Bounds<Pixels>, Bounds<Pixels>)> {
+    let prefixes = cx.debug_bounds("database-Prefixes-0");
+    prefixes.zip(cx.debug_bounds("database-Suffixes-0"))
+}
+
+#[gpui::test]
+fn an_item_type_shows_its_prefixes_beside_its_suffixes(cx: &mut TestAppContext) {
+    let Some(test) = open_overview("database_modifiers", cx) else {
+        return;
+    };
+    test.cx.simulate_resize(size(px(1440.), px(900.)));
+    settle(test.cx);
+    click(test.cx, "database-filter-Modifiers-Belt");
+    let selected = test.selected().map(|(category, _)| category);
+    assert_eq!(selected, Some(DatabaseCategory::Modifiers));
+    assert!(affix_titles(test.cx).is_some_and(|(prefixes, suffixes)| {
+        prefixes.top() == suffixes.top() && prefixes.right() < suffixes.left()
+    }));
+    test.cx.simulate_resize(size(px(1000.), px(900.)));
+    settle(test.cx);
+    assert!(affix_titles(test.cx).is_some_and(|(prefixes, suffixes)| {
+        prefixes.bottom() < suffixes.top() && prefixes.left() == suffixes.left()
+    }));
 }
 
 #[gpui::test]
@@ -374,10 +406,14 @@ fn the_overview_finds_entries_of_every_category(cx: &mut TestAppContext) {
         let results = page.results().into_iter();
         results.map(|(rows, _)| rows.category).collect::<Vec<_>>()
     });
-    // The base has the name, and the unique only has it as its base.
+    // The base has the name. The unique and the modifiers only have it in their text.
     assert_eq!(
         categories,
-        [DatabaseCategory::Bases, DatabaseCategory::Uniques]
+        [
+            DatabaseCategory::Bases,
+            DatabaseCategory::Uniques,
+            DatabaseCategory::Modifiers
+        ]
     );
     test.cx.simulate_keystrokes("enter");
     settle(test.cx);

@@ -727,8 +727,8 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also has
-  tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
+  modifiers, passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also
+  has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
   (`database_entries`), which the page keeps for each game, and the details of an entry when it
   opens (`database_details`), so the page needs no data files of its own.
   - The page starts with an overview (`overview.rs`): each type of entry with its count, such as the
@@ -743,9 +743,12 @@ flowchart TD
     An exact name comes first, then the other names that match. Each category shows its number of matches,
     and a search without a match in the open category goes to the first category that has one.
   - The cards are the tooltips of the app. A gem card has a level and a quality, and a table of its
-    levels. A base item shows the modifiers that it can have, by origin, with their tiers. Synthesis
-    implicits are not there, because the data does not have their item types. Links go to related
-    entries, and Back returns to the place before the link. Each game keeps its place.
+    levels. A base item shows the modifiers that it can have, by origin, with their tiers, the
+    prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
+    their item types. Links go to related entries, and Back returns to the place before the link.
+    Each game keeps its place.
+  - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
+    example the body armours of one attribute. A search finds it by the text of its modifiers.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel

@@ -72,6 +72,7 @@ pub fn base_affixes(game_data: &GameData, base: &BaseItemDef) -> BaseAffixes {
             weight_ranges.insert(affix.id.clone(), (low, high));
         }
     }
+    let known: HashSet<&str> = plain.iter().map(|(affix, _)| affix.id.as_str()).collect();
     let influences = INFLUENCES
         .into_iter()
         .filter(|_| game == Game::Poe1 && sources.contains(&AffixSource::Explicit))
@@ -82,7 +83,7 @@ pub fn base_affixes(game_data: &GameData, base: &BaseItemDef) -> BaseAffixes {
                 .item_affixes
                 .iter()
                 .filter(|affix| affix.source == AffixSource::Explicit)
-                .filter(|affix| !plain.iter().any(|(known, _)| known.id == affix.id))
+                .filter(|affix| !known.contains(affix.id.as_str()))
                 .filter_map(|affix| Some((affix, affix_spawn_weight(affix, Some(base), &tags)?)));
             let groups = group_affixes(game, added, data);
             (!groups.is_empty()).then_some((name, groups))
