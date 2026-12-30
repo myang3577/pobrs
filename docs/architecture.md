@@ -399,13 +399,17 @@ flowchart TD
     notables, Calcs stats, and configuration options of the build with the search syntax of
     `pob_format::search` (`is:command`, `is:page`, `is:window`, `is:build`, `is:loadout`,
     `is:skill`, `is:item`, `is:passive`, `is:stat`, `is:config`) and runs the selected row where
-    the focus was. A title that is only close to a plain word also matches, below the exact matches:
-    skipped letters (`clsbd` finds Close Build) and typing errors (`clacs` finds Calcs). Quoted
-    phrases, patterns, and excluded words stay exact (`SearchQuery::distance`). A stat row shows the
-    subject of the stat on the Calcs page, expands its sub-section, scrolls to it, and outlines it
-    for a moment. The list shows the rows under a header per group (icon, name, and `is:` flag);
-    the groups come in the order of their best row.
-    List header rows (`List::header_rows`) are not selectable.
+    the focus was. It also finds the entries of the database of the active game by name
+    (`is:database`): the five best of each category, below equally good rows of the app and the
+    build, and only with a search. The entries load in the background when the switcher opens. The
+    rows of the page behind the switcher come first within a rank (`SwitcherGroup::is_of`), for
+    example the equipped items on the Items page and the database on the Database page. A title that
+    is only close to a plain word also matches, below the exact matches: skipped letters (`clsbd`
+    finds Close Build) and typing errors (`clacs` finds Calcs). Quoted phrases, patterns, and
+    excluded words stay exact (`SearchQuery::distance`). A stat row shows the subject of the stat on
+    the Calcs page, expands its sub-section, scrolls to it, and outlines it for a moment. The list
+    shows the rows under a header per group (icon, name, and `is:` flag); the groups come in the
+    order of their best row. List header rows (`List::header_rows`) are not selectable.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action
@@ -416,7 +420,7 @@ flowchart TD
     All when the build does not use the option. Each action namespace is in `SHOWN_NAMESPACES` or
     `HIDDEN_NAMESPACES`, and `HIDDEN_ACTIONS` names the actions of shown namespaces that need the
     pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
-    the user ran come first in their rank, for the life of the process.
+    the user ran come next in their rank, for the life of the process.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
     Quit), File (New Window, Open, Save, Save As), Edit, View (the pages, full
     screen), and Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first),

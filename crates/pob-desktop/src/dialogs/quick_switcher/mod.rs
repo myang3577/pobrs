@@ -1,34 +1,42 @@
 //! The quick switcher (Mod+K): one search over the commands where the focus was, the game switch,
-//! the tabs of the build, the other windows, the saved builds, and the loadouts, socket groups,
-//! items, passives, stats, and configuration options of the build. Enter runs the selected row,
-//! Mod+Enter opens a saved build in a new window, and Escape closes the switcher.
+//! the tabs of the build, the other windows, the saved builds, the loadouts, socket groups, items,
+//! passives, stats, and configuration options of the build, and the database. Enter runs the
+//! selected row, Mod+Enter opens a saved build in a new window, and Escape closes the switcher.
 //!
 //! The rows come from the code that already describes them, so they stay up to date: the
 //! commands from the action registry (doc comment and key binding), the tabs from
 //! [`crate::tabs::TabId`], the windows from the window list, the builds from the saved build list,
-//! and the rest from the views of the build and its tabs.
+//! the database from the entries of the Database page, and the rest from the views of the build and
+//! its tabs.
 
 mod commands;
+mod database;
 mod list;
 mod objects;
 mod places;
 mod rows;
+#[cfg(test)]
+mod tests;
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding,
-    KeyContext, Render, SharedString, Subscription, Window, actions, deferred, div, prelude::*, px,
-    relative,
+    KeyContext, Render, SharedString, Subscription, Task, Window, actions, deferred, div,
+    prelude::*, px, relative,
 };
 use list::ShownEntry;
+use pob_core::Game;
 use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
 pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing, game_row};
 pub use objects::{BuildObjects, CalcStat, ConfigOptionEntry, NamedNode, StatEntry, object_rows};
 pub use places::{build_rows, window_rows};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
+
+use crate::SessionController;
+use crate::rail::Page;
 
 actions!(
     quick_switcher,
@@ -84,25 +92,44 @@ pub enum SwitcherEvent {
     Close,
 }
 
+/// The active game of `session` and whether its data is loaded.
+fn database_state(session: &Entity<SessionController>, cx: &App) -> (Game, bool) {
+    let session = session.read(cx);
+    let game = session.active_game();
+    (game, session.is_data_loaded(game))
+}
+
 /// The quick switcher.
 pub struct QuickSwitcher {
     rows: Vec<SwitcherRow>,
+    session: Entity<SessionController>,
+    /// The game of the rows of the database, and whether its data was loaded.
+    database: (Game, bool),
+    /// The page behind the switcher, whose rows come first.
+    page: Option<Page>,
     /// The rows that match the search under their group headers, the best first.
     shown: Rc<RefCell<Vec<ShownEntry>>>,
     search: Entity<TextInput>,
     /// The list of the shown rows, which holds the selection.
     list: Entity<List>,
     focus_handle: FocusHandle,
+    database_load: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<SwitcherEvent> for QuickSwitcher {}
 
 impl QuickSwitcher {
-    /// The switcher with the commands at the focus of `window` and the rows `places`. The command
-    /// rows of `places` go with the other commands, by title. Call it before the switcher takes
-    /// the focus.
-    pub fn new(places: Vec<SwitcherRow>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The switcher over `page` with the commands at the focus of `window`, the rows `places`, and
+    /// the database of the active game of `session`. The command rows of `places` go with the other
+    /// commands, by title. Call it before the switcher takes the focus.
+    pub fn new(
+        page: Option<Page>,
+        places: Vec<SwitcherRow>,
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut rows = commands::command_rows(window, cx);
         let (commands, places): (Vec<_>, Vec<_>) = places
             .into_iter()
@@ -112,7 +139,7 @@ impl QuickSwitcher {
         rows.extend(places);
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
-                .placeholder("Run a command, or jump to a tab, build, or section")
+                .placeholder("Run a command, or find a page, build, gem, or item")
         });
         let shown: Rc<RefCell<Vec<ShownEntry>>> = Rc::default();
         let list = list::new_list(&shown, cx);
@@ -125,6 +152,11 @@ impl QuickSwitcher {
                 }
                 TextInputEvent::Cancel => cx.emit(SwitcherEvent::Close),
             }),
+            cx.observe(&session, |this, session, cx| {
+                if this.database != database_state(&session, cx) {
+                    this.load_database(cx);
+                }
+            }),
             cx.subscribe(&list, |this, _, event, cx| {
                 if let ListEvent::Activate(index) = *event {
                     this.run(Some(index), false, cx);
@@ -133,14 +165,72 @@ impl QuickSwitcher {
         ];
         let mut switcher = Self {
             rows,
+            database: database_state(&session, cx),
+            session,
+            page,
             shown,
             search,
             list,
             focus_handle: cx.focus_handle(),
+            database_load: Task::ready(()),
             _subscriptions: subscriptions,
         };
         switcher.refilter(cx);
+        switcher.load_database(cx);
         switcher
+    }
+
+    /// Loads the rows of the database of the active game in place of the rows that the switcher
+    /// has. The read of its thousands of entries does not hold up the switcher.
+    fn load_database(&mut self, cx: &mut Context<Self>) {
+        self.database = database_state(&self.session, cx);
+        let (game, _) = self.database;
+        let rows = self.session.read(cx).query(
+            move |session| {
+                let categories = session.database_entries(game)?.unwrap_or_default();
+                Ok(database::database_rows(game, categories))
+            },
+            cx,
+        );
+        self.database_load = cx.spawn(async move |this, cx| {
+            // The Database page shows a read error.
+            let rows = rows.await.unwrap_or_default();
+            let _ = this.update(cx, |this, cx| {
+                this.rows.retain(|row| !rows::is_database(row));
+                this.rows.extend(rows);
+                // The list without a search has no entries of the database.
+                if !this.search.read(cx).text().is_empty() {
+                    let chosen = this.chosen_key(cx);
+                    this.refilter(cx);
+                    this.select_key(chosen.as_ref(), cx);
+                }
+            });
+        });
+    }
+
+    /// The key of the selected row when the user moved the selection from the best match.
+    fn chosen_key(&self, cx: &App) -> Option<SharedString> {
+        let selected = self.list.read(cx).selected_index()?;
+        let shown = self.shown.borrow();
+        let is_row = |entry: &ShownEntry| matches!(entry, ShownEntry::Row(_));
+        if shown.iter().position(is_row) == Some(selected) {
+            return None;
+        }
+        match shown.get(selected)? {
+            ShownEntry::Row(row) => Some(row.key.clone()),
+            ShownEntry::Header(_) => None,
+        }
+    }
+
+    /// Selects the shown row with `key`, when the list has it.
+    fn select_key(&self, key: Option<&SharedString>, cx: &mut Context<Self>) {
+        let has_key =
+            |entry: &ShownEntry| matches!(entry, ShownEntry::Row(row) if Some(&row.key) == key);
+        let index = self.shown.borrow().iter().position(has_key);
+        if index.is_some() {
+            self.list
+                .update(cx, |list, cx| list.set_selected(index, cx));
+        }
     }
 
     /// The search field, which holds the focus while the switcher is open.
@@ -188,7 +278,7 @@ impl QuickSwitcher {
 
     fn refilter(&mut self, cx: &mut Context<Self>) {
         let text = self.search.read(cx).text().to_string();
-        let order = rows::ranked(&self.rows, &text, &RecentRows::keys(cx));
+        let order = rows::ranked(&self.rows, &text, self.page, &RecentRows::keys(cx));
         let shown = list::grouped(&self.rows, &order);
         let count = shown.len();
         *self.shown.borrow_mut() = shown;

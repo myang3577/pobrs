@@ -1,10 +1,11 @@
 //! Tests for the Database page in the window of the app.
 
-use gpui::TestAppContext;
+use gpui::{TestAppContext, VisualTestContext};
 
 use crate::DesktopApp;
 use crate::actions::{CloseBuild, CopyObject, FocusSearch, Save, Undo};
 use crate::atlas::tests::click;
+use crate::dialogs::quick_switcher::SwitcherGroup;
 use crate::rail::Page;
 use crate::tabs::TabId;
 use crate::tabs::test_shell::open_test_shell;
@@ -16,8 +17,7 @@ fn the_rail_opens_the_page_and_the_build_stays_as_it_was(cx: &mut TestAppContext
     };
     click(shell.cx, "rail-item-skills");
     click(shell.cx, "rail-item-database");
-    let page =
-        |cx: &mut gpui::VisualTestContext| shell.app.read_with(cx, |app, _| app.active_page());
+    let page = |cx: &mut VisualTestContext| shell.app.read_with(cx, |app, _| app.active_page());
     assert_eq!(page(shell.cx), Some(Page::Database));
     assert!(shell.cx.debug_bounds("database-page").is_some());
     let title = shell.cx.window_title().unwrap_or_default();
@@ -33,6 +33,29 @@ fn the_rail_opens_the_page_and_the_build_stays_as_it_was(cx: &mut TestAppContext
 
     click(shell.cx, "rail-item-build");
     assert_eq!(page(shell.cx), Some(Page::Tab(TabId::Skills)));
+}
+
+#[gpui::test]
+fn the_database_shows_in_the_quick_switcher_only_with_a_search(cx: &mut TestAppContext) {
+    let Some(shell) = open_test_shell("database_switcher_rows", (1280., 900.), cx) else {
+        return;
+    };
+    let has_database = |cx: &mut VisualTestContext| {
+        shell.app.read_with(cx, |app, cx| {
+            app.quick_switcher().is_some_and(|switcher| {
+                let groups = switcher.read(cx).shown_groups();
+                groups
+                    .iter()
+                    .any(|group| matches!(group, SwitcherGroup::Database(_)))
+            })
+        })
+    };
+    shell.cx.simulate_keystrokes("secondary-k");
+    shell.cx.run_until_parked();
+    assert!(!has_database(shell.cx));
+    shell.cx.simulate_input("a");
+    shell.cx.run_until_parked();
+    assert!(has_database(shell.cx));
 }
 
 #[gpui::test]

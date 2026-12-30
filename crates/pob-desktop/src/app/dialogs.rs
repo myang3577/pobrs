@@ -237,7 +237,9 @@ impl DesktopApp {
         }
         let previous_focus = window.focused(cx);
         let places = self.quick_switcher_places(window, cx);
-        let modal = cx.new(|cx| QuickSwitcher::new(places, window, cx));
+        let page = self.active_page();
+        let session = self.session.clone();
+        let modal = cx.new(|cx| QuickSwitcher::new(page, places, session, window, cx));
         let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| match event {
             SwitcherEvent::Run { target, new_window } => {
                 this.close_quick_switcher(Some(target.clone()), *new_window, window, cx);

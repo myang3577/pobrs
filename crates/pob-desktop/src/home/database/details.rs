@@ -178,15 +178,17 @@ impl DatabasePage {
         if requested == self.details.requested {
             return;
         }
-        self.details.requested.clone_from(&requested);
         let Some((id, row)) = requested.and_then(|id| {
             let row = self.row(&id)?;
             Some((id, row))
         }) else {
+            // An entry without a row can get one when the entries load.
+            self.details.requested = None;
             self.details.state = DetailsState::Empty;
             self.details.task = None;
             return;
         };
+        self.details.requested = Some(id.clone());
         let game = self.shown.game;
         let art_cache = cx.default_global::<TreeArtCache>().clone();
         let request = self.session.read(cx).query(

@@ -368,9 +368,12 @@ impl DatabasePage {
             .as_ref()
             .and_then(|key| shown.iter().position(|row| row.entry.key == *key))
             .or_else(|| (!shown.is_empty()).then_some(0));
-        self.shown.place.selected = selected
-            .and_then(|index| shown.get(index))
-            .map(|row| row.entry.key.clone());
+        // A place that the user opened before the entries loaded keeps its entry.
+        if matches!(self.shown.catalog, Catalog::Ready(_)) {
+            self.shown.place.selected = selected
+                .and_then(|index| shown.get(index))
+                .map(|row| row.entry.key.clone());
+        }
         let count = shown.len();
         *self.rows.borrow_mut() = shown;
         self.list.update(cx, |list, cx| {
@@ -404,8 +407,9 @@ impl DatabasePage {
         self.list.update(cx, |list, cx| list.select_by(delta, cx));
     }
 
-    /// Opens the entry `id` from a link. Back returns to the place that shows now.
-    fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the entry `id` from a link or from the quick switcher. Back returns to the place that
+    /// shows now.
+    pub(crate) fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
         self.shown.back.push(self.shown.place.clone());
         self.shown.place = Place {
             category: id.category,
@@ -425,7 +429,7 @@ impl DatabasePage {
     }
 
     /// The selected entry.
-    fn selected_id(&self) -> Option<EntryId> {
+    pub(crate) fn selected_id(&self) -> Option<EntryId> {
         Some(EntryId {
             category: self.shown.place.category,
             key: self.shown.place.selected.clone()?,
