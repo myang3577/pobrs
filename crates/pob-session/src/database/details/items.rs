@@ -7,7 +7,7 @@ use pob_core::build_xml::RawItem;
 use super::modifiers::affix_sections;
 use super::skills::granted_skills;
 use super::variants::chosen_item;
-use super::{DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice};
+use super::{DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice, foulborn};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
 use crate::views::items::crafting::controls::variant_selectors;
@@ -63,7 +63,9 @@ pub(super) fn unique(
     };
     let item = &option.item;
     let reader = ItemReader::new(game_data.game, Some(game_data));
-    let names = [&item.name, &item.base_name, &item.item_type].map(String::as_str);
+    let foulborn_lines = foulborn::search_lines(game_data, &item.name);
+    let names = [&item.name, &item.base_name, &item.item_type].into_iter();
+    let names: Vec<&str> = names.chain(&foulborn_lines).map(String::as_str).collect();
     let base_of_card = (
         item.base_name.clone(),
         option.base_id.clone(),
@@ -84,6 +86,7 @@ pub(super) fn unique(
             (key_of(&item.name, &item.base_name), item.name.clone())
         });
     let sections = [
+        foulborn::section(game_data, &item.name),
         DetailSection::links("Base item", DatabaseCategory::Bases, base),
         DetailSection::links(
             "Other uniques with this base",

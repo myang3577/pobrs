@@ -89,3 +89,24 @@ fn a_search_opens_the_variant_with_the_text(cx: &mut TestAppContext) {
     test.search("twin buckle mana");
     assert_eq!(shown_variant(&test), winter);
 }
+
+#[gpui::test]
+fn a_foulborn_modifier_shows_beside_the_original_one(cx: &mut TestAppContext) {
+    let Some(mut test) = open_page("database_foulborn", cx) else {
+        return;
+    };
+    test.search("twin buckle");
+    assert!(test.cx.debug_bounds("database-original-0").is_none());
+    test.search("socketed gems reservation");
+    let unique = test.selected().map(|(_, key)| key);
+    assert_eq!(unique.as_deref(), Some("Headhunter, Leather Belt"));
+    for width in [1000., 1440.] {
+        test.cx.simulate_resize(size(px(width), px(900.)));
+        settle(test.cx);
+        let original = test.cx.debug_bounds("database-original-0");
+        let places = original.zip(test.cx.debug_bounds("database-foulborn-0"));
+        assert!(places.is_some_and(|(original, foulborn)| {
+            original.top() == foulborn.top() && original.right() < foulborn.left()
+        }));
+    }
+}

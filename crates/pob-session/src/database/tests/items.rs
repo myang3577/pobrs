@@ -138,3 +138,48 @@ fn a_search_opens_a_unique_at_the_variant_with_the_text() -> TestResult {
     assert_eq!(selectors(&robe)[0].1, Some("Pre 3.5.0"));
     Ok(())
 }
+
+#[test]
+fn a_unique_shows_its_foulborn_modifiers_and_a_search_finds_them() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let uniques = DatabaseCategory::Uniques;
+    let details = database.details(uniques, "Mjolner")?;
+    let Some(SectionBody::Foulborn(mods)) = section(&details, "Foulborn modifiers") else {
+        return Err("no Foulborn modifiers".into());
+    };
+    let lightning_bolt = "Trigger Level 20 Lightning Bolt on Melee Hit with this Weapon, \
+        with a 0.25 second cooldown";
+    let bolt = mods.iter().find(|def| def.mutated == [lightning_bolt]);
+    assert_eq!(
+        bolt.map(|def| def.original.as_slice()),
+        Some(
+            &[
+                "Trigger a Socketed Lightning Spell on Hit, with a 0.25 second Cooldown".to_owned(),
+                "Socketed Lightning Spells have no Cost if Triggered".to_owned(),
+            ][..]
+        )
+    );
+    let entries = database.entries(uniques);
+    let first = |search: &str| {
+        let found = matching(entries, search, None).rows;
+        found.first().map(|index| entries[*index].name.as_str())
+    };
+    assert_eq!(
+        first("level 20 lightning bolt on melee hit"),
+        Some("Mjolner")
+    );
+    assert_eq!(first("foulborn mjolner"), Some("Mjolner"));
+
+    // Each variant can be Foulborn, so such a search keeps the newest one.
+    let newest = item(&database, uniques, "Doedre's Skin")?;
+    let foulborn = found(&database, "Doedre's Skin", "foulborn")?;
+    assert_eq!(selectors(&foulborn), selectors(&newest));
+
+    let data = database.session.lock()?.game_data_shared(Game::Poe1);
+    let data = data.ok_or("no game data")?;
+    let names: HashSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    let mut foulborn = data.data.foulborn.iter();
+    let without_entry = foulborn.find(|def| !names.contains(def.unique.as_str()));
+    assert_eq!(without_entry, None);
+    Ok(())
+}

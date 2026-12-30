@@ -10,11 +10,12 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
 use super::DatabasePage;
 use super::details::EntryView;
+use super::unique::render_foulborn;
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
 /// The color of a modifier line, as on an item.
-const MODIFIER_COLOR: u32 = 0x0088_88ff;
+pub(super) const MODIFIER_COLOR: u32 = 0x0088_88ff;
 /// The width of the weights, which fits a range.
 const WEIGHT_PX: f32 = 84.;
 /// The least width of the prefixes and of the suffixes. On a narrow page, the suffixes go below.
@@ -39,6 +40,7 @@ impl DatabasePage {
             .child(section.title.clone());
         let count = match &section.body {
             SectionBody::Links(links) => Some(links.len()),
+            SectionBody::Foulborn(mods) => Some(mods.len()),
             SectionBody::Affixes { lists, .. } => {
                 Some(lists.iter().map(|list| list.groups.len()).sum::<usize>())
             }
@@ -66,6 +68,7 @@ impl DatabasePage {
             SectionBody::Lines(lines) => render_lines(lines),
             SectionBody::Table(table) => render_table(table, theme),
             SectionBody::Links(links) => render_links(links, cx),
+            SectionBody::Foulborn(mods) => render_foulborn(mods, theme),
             SectionBody::Affixes {
                 lists,
                 has_weights,

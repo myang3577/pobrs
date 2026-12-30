@@ -129,6 +129,8 @@ fn try_open_app<'a>(
             unique("Twin Buckle", "Linen Belt", "Variant: Winter\nVariant: Summer\nImplicits: 0\n\
                 {variant:1}+30 to maximum Mana\n{variant:2}Grants Level 20 Zap Skill"),
         ],
+        "foulborn": [{"unique": "Headhunter", "original": ["+50 to maximum Life"],
+            "mutated": ["+3 to Level of Socketed Gems", "Socketed Gems have no Reservation"]}],
         "item_affixes": [affix("Life1", "Hale", "+(10-19) to maximum Life", 1),
             affix("Life2", "Healthy", "+(20-29) to maximum Life", 11),
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1)],

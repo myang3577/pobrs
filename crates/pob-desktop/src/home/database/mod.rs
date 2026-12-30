@@ -14,7 +14,7 @@ mod sections;
 mod skills;
 #[cfg(test)]
 mod tests;
-mod variants;
+mod unique;
 mod viewed;
 
 use std::cell::{Cell, RefCell};

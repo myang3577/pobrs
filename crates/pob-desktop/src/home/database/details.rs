@@ -299,7 +299,7 @@ pub(super) fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
     let is_open = |index: usize, section: &DetailSection| match section.body {
         SectionBody::Affixes { .. } => Some(index) == first_affixes,
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
-        SectionBody::Lines(_) | SectionBody::Table(_) => true,
+        SectionBody::Lines(_) | SectionBody::Table(_) | SectionBody::Foulborn(_) => true,
     };
     let open = sections.iter().enumerate();
     open.filter(|(index, section)| is_open(*index, section))

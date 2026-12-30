@@ -5,8 +5,8 @@ use pob_build::VariantSlot;
 use pob_session::database::{DetailSection, EntryCard, VariantChoice};
 use rubigo::Theme;
 
-use super::DatabasePage;
-use super::details::{DetailsState, EntryView, LoadedEntry, open_at_first};
+use crate::home::database::DatabasePage;
+use crate::home::database::details::{DetailsState, EntryView, LoadedEntry, open_at_first};
 use crate::tabs::items::controls::variants::VariantOwner;
 use crate::widgets::item_card::MAX_WIDTH;
 
@@ -41,14 +41,18 @@ static OWNER: VariantOwner<DatabasePage> = VariantOwner {
 
 impl EntryView {
     /// Puts the variants of the item in the drop-downs.
-    pub(super) fn sync_variants(&mut self, cx: &mut Context<DatabasePage>) {
+    pub(in crate::home::database) fn sync_variants(&mut self, cx: &mut Context<DatabasePage>) {
         if let EntryCard::Item(item) = &self.card {
             self.variants.sync(item.variants.clone(), false, &OWNER, cx);
         }
     }
 
     /// Shows another variant of the same item. The drop-downs and the open sections stay.
-    pub(super) fn show_variant(&mut self, entry: LoadedEntry, cx: &mut Context<DatabasePage>) {
+    pub(in crate::home::database) fn show_variant(
+        &mut self,
+        entry: LoadedEntry,
+        cx: &mut Context<DatabasePage>,
+    ) {
         let titles = |sections: &[DetailSection]| -> Vec<String> {
             let sections = sections.iter();
             sections.map(|section| section.title.clone()).collect()
@@ -63,7 +67,11 @@ impl EntryView {
     }
 
     /// The drop-downs above `card`, as wide as the card.
-    pub(super) fn with_variants(&self, card: impl IntoElement, cx: &App) -> AnyElement {
+    pub(in crate::home::database) fn with_variants(
+        &self,
+        card: impl IntoElement,
+        cx: &App,
+    ) -> AnyElement {
         let drop_downs = self.variants.drop_downs(cx);
         if drop_downs.is_empty() {
             return card.into_any_element();
@@ -105,7 +113,7 @@ impl EntryView {
 impl DatabasePage {
     /// The search whose text the shown variant has: the search of the list, or the one of the
     /// overview that found the entry.
-    pub(super) fn variant_search(&self) -> &str {
+    pub(in crate::home::database) fn variant_search(&self) -> &str {
         let place = &self.shown.place;
         if self.is_searching() {
             &place.search

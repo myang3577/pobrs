@@ -7,6 +7,7 @@ use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::details::foulborn;
 use super::modifiers::pools;
 use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter};
 use crate::views::items::crafting::affixes::is_base_pool;
@@ -102,10 +103,12 @@ fn uniques(
         .into_iter()
         .map(|option| {
             let item = option.item;
+            let mut lines = item_lines(&item.raw);
+            lines.extend(foulborn::search_lines(game_data, &item.name));
             DatabaseEntry {
                 key: unique_key(&item.name, &item.base_name),
                 name: item.name,
-                lines: item_lines(&item.raw),
+                lines,
                 detail: item.base_name,
                 filters: vec![EntryFilter::Kind(item.item_type)],
                 art: EntryArt::Unique {

@@ -752,6 +752,8 @@ flowchart TD
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.
+  - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
+    search finds the unique by them (`unique/foulborn.rs`).
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
   - The page does not read the open build: the cards are for a new character, and the icons of the

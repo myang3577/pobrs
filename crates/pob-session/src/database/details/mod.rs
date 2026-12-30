@@ -1,6 +1,7 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
 mod cards;
+pub(super) mod foulborn;
 mod gems;
 mod items;
 mod modifiers;
@@ -12,6 +13,7 @@ use std::collections::BTreeMap;
 use pob_build::{AffixGroupOption, GameData, GemTooltip};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
+use pob_data_gen::game_data::FoulbornModDef;
 
 pub use self::variants::VariantChoice;
 use super::{DatabaseCategory, EntryId};
@@ -117,6 +119,8 @@ pub enum SectionBody {
     Table(Table),
     /// Other entries.
     Links(Vec<EntryLink>),
+    /// The modifiers of a unique item that have a Foulborn form.
+    Foulborn(Vec<FoulbornModDef>),
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
