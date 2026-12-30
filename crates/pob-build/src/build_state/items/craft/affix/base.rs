@@ -107,12 +107,22 @@ pub fn base_affixes(
     }
 }
 
-/// The affixes of `source` for any item, whatever their weights are.
+/// The affixes of `source` for any item: those that the spawn tag `tag` lets an item roll, or all
+/// of them without a tag.
 #[must_use]
-pub fn source_affixes(game_data: &GameData, source: AffixSource) -> Vec<AffixGroupOption> {
+pub fn source_affixes(
+    game_data: &GameData,
+    source: AffixSource,
+    tag: Option<&str>,
+) -> Vec<AffixGroupOption> {
     let data = &game_data.data;
+    let tags = tag.map(|tag| EffectiveItemTags::from_tags(HashSet::from([tag.to_owned()])));
     let affixes = data.item_affixes.iter();
     let affixes = affixes.filter(|affix| affix.source == source);
-    // No item gives the affixes a weight.
-    group_affixes(data.game, affixes.map(|affix| (affix, 0)), data)
+    let weighted = affixes.filter_map(|affix| match &tags {
+        Some(tags) => Some((affix, affix_spawn_weight(affix, None, tags)?)),
+        // No item gives the affixes a weight.
+        None => Some((affix, 0)),
+    });
+    group_affixes(data.game, weighted, data)
 }

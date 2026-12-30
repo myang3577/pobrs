@@ -15,7 +15,7 @@ use self::gems::gems;
 use self::uniques::uniques;
 pub(super) use self::uniques::{has_line, item_lines, unique_key, uniques_with_line};
 use super::details::enchantments;
-use super::mechanics::{affinities, charms, viscera};
+use super::mechanics::{affinities, charms, runes, viscera};
 use super::modifiers::pools;
 use super::special::{self, synthesis};
 use super::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
@@ -42,7 +42,10 @@ pub(super) fn entries(
         DatabaseCategory::Passives => passives(game_data),
         DatabaseCategory::Atlas => atlas::entries(game_data)?,
         DatabaseCategory::Keywords => game_data.keywords.all().into_iter().map(keyword).collect(),
-        DatabaseCategory::Runes => sorted(game_data.data.runes.iter().map(rune).collect()),
+        DatabaseCategory::Runes => {
+            let runes = game_data.data.runes.iter();
+            sorted(runes.map(|def| rune(game_data, def)).collect())
+        }
         DatabaseCategory::Tattoos => sorted(game_data.data.tattoos.iter().map(tattoo).collect()),
         DatabaseCategory::Pantheon => pantheon(game_data),
         DatabaseCategory::Monsters => monsters(session, game_data)?,
@@ -266,7 +269,7 @@ pub(super) fn title_case(text: &str) -> String {
         .join(" ")
 }
 
-fn rune(rune: &RuneDef) -> DatabaseEntry {
+fn rune(game_data: &GameData, rune: &RuneDef) -> DatabaseEntry {
     let slots: Vec<String> = rune
         .slots
         .iter()
@@ -286,6 +289,7 @@ fn rune(rune: &RuneDef) -> DatabaseEntry {
             .slots
             .iter()
             .flat_map(|slot| slot.lines.iter().chain(&slot.bonded).cloned())
+            .chain(runes::search_lines(game_data, rune))
             .collect(),
         legacy_lines: Vec::new(),
         art: EntryArt::Base(rune.base_id.clone()),
