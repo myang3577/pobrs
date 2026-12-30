@@ -25,7 +25,7 @@ fn row(group: AffixGroupOption) -> ModifierRow {
 }
 
 fn rows(game_data: &GameData) -> Vec<ModifierRow> {
-    let groups = source_affixes(game_data, AffixSource::Synthesis);
+    let groups = source_affixes(game_data, AffixSource::Synthesis, None);
     groups.into_iter().map(row).collect()
 }
 

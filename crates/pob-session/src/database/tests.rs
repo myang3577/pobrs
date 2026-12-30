@@ -8,6 +8,7 @@ mod gem_levels;
 mod items;
 mod odds;
 mod quality;
+mod runes;
 mod special_modifiers;
 mod timeless;
 

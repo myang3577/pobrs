@@ -12,6 +12,7 @@ use super::{
 };
 use crate::database::DatabaseCategory;
 use crate::database::entries::{tattoo_target, title_case};
+use crate::database::mechanics::runes;
 use crate::views::skill_views::monsters::compute_monster_stats;
 use crate::views::tree::nodes::{add_text_tooltips, tree_node_view};
 use crate::{BuildSession, SessionError};
@@ -66,12 +67,15 @@ pub(super) fn keyword(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     })
 }
 
-pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
-    let rune = game_data
-        .data
-        .runes
-        .iter()
-        .find(|rune| rune.base_id == key)?;
+pub(super) fn rune(
+    session: &BuildSession,
+    game_data: &GameData,
+    key: &str,
+) -> Result<Option<EntryDetails>, SessionError> {
+    let mut runes = game_data.data.runes.iter();
+    let Some(rune) = runes.find(|rune| rune.base_id == key) else {
+        return Ok(None);
+    };
     let mut blocks = Vec::new();
     for slot in &rune.slots {
         let name = title_case(&slot.slot);
@@ -94,7 +98,10 @@ pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     if !limits.is_empty() {
         blocks.push(block(None, limits));
     }
-    Some(text(blocks))
+    Ok(Some(EntryDetails {
+        card: EntryCard::Text(blocks),
+        sections: runes::sections(session, game_data, rune)?,
+    }))
 }
 
 pub(super) fn tattoo(game_data: &GameData, key: &str) -> Option<EntryDetails> {
