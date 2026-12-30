@@ -172,3 +172,24 @@ fn a_unique_lists_the_effects_that_its_text_only_names() -> TestResult {
     assert_eq!((lines.len(), count), (3, 97));
     Ok(())
 }
+
+/// The base of these uniques is not the same in each version.
+#[test]
+fn a_unique_with_several_bases_does_not_show_them_as_modifiers() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    for name in ["Pragmatism", "Killjoy", "Umbilicus Immortalis"] {
+        let details = database.details(DatabaseCategory::Uniques, name)?;
+        let EntryCard::Item(item) = &details.card else {
+            return Err("not an item".into());
+        };
+        assert!(!item.base_lines.is_empty(), "{name}");
+        let card = item.card.as_ref().ok_or("no values")?;
+        assert!(!card.lines.is_empty(), "{name}");
+        let mut bases = item.base_lines.iter();
+        assert!(
+            bases.all(|base| !card.lines.iter().any(|line| base.ends_with(&line.text))),
+            "{name}"
+        );
+    }
+    Ok(())
+}

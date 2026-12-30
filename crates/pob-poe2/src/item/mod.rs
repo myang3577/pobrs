@@ -222,6 +222,8 @@ pub struct Item {
     pub rune_lines: Vec<ModLine>,
     /// Implicit lines.
     pub implicit_lines: Vec<ModLine>,
+    /// The base of each variant or version, for a unique whose base differs between them.
+    pub base_lines: Vec<ModLine>,
     /// Explicit lines.
     pub explicit_lines: Vec<ModLine>,
     /// Legacy roll positions, keyed by mod line ID (1-based `<ModRange id>`).
