@@ -75,6 +75,14 @@ fn fits_unique(source: AffixSource) -> bool {
     matches!(source, Corrupted | GlimpseOfChaos | Scourge)
 }
 
+/// Returns the sources of `base`, with the affix pools first.
+pub(super) fn base_sources(game: Game, base: &BaseItemDef) -> impl Iterator<Item = AffixSource> {
+    base_pools(game, base)
+        .iter()
+        .chain(extra_sources(game, base))
+        .copied()
+}
+
 /// Returns the sources of an item of `base`, with the affix pools first.
 pub(super) fn item_sources(
     game: Game,
@@ -82,10 +90,7 @@ pub(super) fn item_sources(
     craft: &ItemCraftState,
 ) -> Vec<AffixSource> {
     let unique = matches!(craft.rarity.as_str(), "UNIQUE" | "RELIC");
-    let mut sources: Vec<_> = base_pools(game, base)
-        .iter()
-        .chain(extra_sources(game, base))
-        .copied()
+    let mut sources: Vec<_> = base_sources(game, base)
         .filter(|&source| !unique || fits_unique(source))
         .collect();
     if craft.synthesized {

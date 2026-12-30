@@ -36,7 +36,8 @@ use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
 use crate::home::builds::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
-use crate::rail::ToolId;
+use crate::home::database::DatabasePage;
+use crate::rail::{ToolId, View};
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
@@ -73,10 +74,12 @@ pub struct DesktopApp {
     party: Entity<PartyTab>,
     compare: Entity<CompareTab>,
     opened_link: Entity<OpenedLinkImport>,
-    /// The open tool. `None` while the page of the overlay shows.
-    active_tool: Option<ToolId>,
+    /// What the window shows beside the rail.
+    view: View,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     atlas: AtlasTool,
+    /// The database, after the user opened it the first time.
+    database_page: Option<Entity<DatabasePage>>,
     /// The page of the overlay, after the user opened it the first time.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     overlay_page: Option<Entity<OverlayPage>>,
@@ -167,9 +170,10 @@ impl DesktopApp {
             party,
             compare,
             opened_link,
-            active_tool: Some(ToolId::Builds),
+            view: View::Tool(ToolId::Builds),
             builds_home: None,
             atlas,
+            database_page: None,
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             overlay_page: None,
             page_game,
@@ -317,23 +321,27 @@ impl DesktopApp {
         ]
     }
 
-    /// Default focus target when no control holds focus: the home page of the active tool while
-    /// it shows, else the shell root.
+    /// Default focus target when no control holds focus: the home page of the active tool or
+    /// the database while it shows, else the shell root.
     pub(super) fn default_focus_handle(&self, cx: &App) -> FocusHandle {
         if self.has_open_modal(cx) {
             return self.focus_handle.clone();
         }
-        let home = match self.active_tool {
-            Some(ToolId::Builds) => self
+        let home = match self.view {
+            View::Tool(ToolId::Builds) => self
                 .builds_home
                 .as_ref()
                 .map(|(home, _)| home.focus_handle(cx)),
-            Some(ToolId::Atlas) => self
+            View::Tool(ToolId::Atlas) => self
                 .atlas
                 .home
                 .as_ref()
                 .map(|(home, _)| home.focus_handle(cx)),
-            None => None,
+            View::Database => self
+                .database_page
+                .as_ref()
+                .map(|page| page.focus_handle(cx)),
+            View::Overlay => None,
         };
         home.unwrap_or_else(|| self.focus_handle.clone())
     }
@@ -516,7 +524,7 @@ impl Render for DesktopApp {
                     ),
             )
             .when(
-                self.active_tool == Some(ToolId::Builds)
+                self.active_tool() == Some(ToolId::Builds)
                     && !self.has_open_modal(cx)
                     && !self.is_builds_home_open(),
                 |root| root.child(self.calcs.read(cx).overlays().clone()),

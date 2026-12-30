@@ -199,6 +199,14 @@ impl KeywordGlossary {
         self.game
     }
 
+    /// The keywords, sorted by name.
+    #[must_use]
+    pub fn all(&self) -> Vec<&Keyword> {
+        let mut keywords: Vec<&Keyword> = self.keywords.iter().collect();
+        keywords.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
+        keywords
+    }
+
     /// The keyword `id`.
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&Keyword> {

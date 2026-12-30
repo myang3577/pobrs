@@ -17,7 +17,7 @@ use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
 use crate::home::document_home::DocumentHome;
-use crate::rail::{Page, ToolId};
+use crate::rail::{Page, ToolId, View};
 use crate::tabs::TabId;
 use crate::widgets::document_list::ListBanner;
 use crate::widgets::input::key_repeat;
@@ -44,7 +44,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.close_node_popups(cx);
-        self.active_tool = Some(ToolId::Builds);
+        self.view = View::Tool(ToolId::Builds);
         // An open home keeps its folder, search, form, and clipboard.
         if let Some((home, _)) = &self.builds_home {
             let focus = home.focus_handle(cx);

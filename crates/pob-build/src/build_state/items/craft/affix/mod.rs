@@ -2,6 +2,7 @@
 //! add them.
 
 mod apply;
+mod base;
 pub(super) mod identity;
 mod lookup;
 pub(super) mod matching;
@@ -16,4 +17,5 @@ mod slots_tests;
 pub(super) use apply::affix_line_prefix;
 pub(super) use apply::comparison_slot;
 pub use apply::{ApplyAffixRequest, ItemAffixPreviews};
+pub use base::{BaseAffixes, base_affixes};
 pub use slots::{AffixSlotPatch, ItemAffixSlot};

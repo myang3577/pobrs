@@ -32,6 +32,7 @@ const SHOWN_NAMESPACES: &[&str] = &[
 /// The namespaces of keys that move inside one control or dialog, and of GPUI itself.
 const HIDDEN_NAMESPACES: &[&str] = &[
     "calcs_breakdown",
+    "database",
     "keywords",
     "list",
     "menu",

@@ -1,7 +1,7 @@
 //! Build sessions, views, edits, and local build storage.
 
 pub mod assets;
-mod base_items;
+pub mod database;
 pub mod edit;
 mod error;
 pub mod gems;

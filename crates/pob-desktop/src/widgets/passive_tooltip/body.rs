@@ -11,7 +11,6 @@ use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
 use pob_session::views::tree::nodes::{MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView};
 use rubigo::Theme;
 
-use super::PassiveTooltip;
 use super::columns::estimate_block_height;
 use super::diffs::{render_diff_blocks, render_gold_section};
 use super::notices::{
@@ -19,6 +18,7 @@ use super::notices::{
     render_only_weapon_set_warning, render_quest_flag_warning, render_tattoo_tip,
     render_unlock_warnings, render_warnings,
 };
+use super::{CardPlace, PassiveTooltip};
 use crate::widgets::colors;
 use crate::widgets::keywords::KeywordText;
 
@@ -427,7 +427,9 @@ pub(super) fn build_body_blocks(
     if let Some(b) = render_unlock_warnings(&tooltip.missing_unlock_nodes, theme) {
         blocks.push(b);
     }
-    blocks.push(render_hide_tips(node.kind == TreeNodeKind::Socket, theme));
+    if tooltip.place == CardPlace::Tooltip {
+        blocks.push(render_hide_tips(node.kind == TreeNodeKind::Socket, theme));
+    }
     if let Some(b) = render_note_lines(&tooltip.note, theme) {
         blocks.push(b);
     }

@@ -46,15 +46,15 @@ pub use gems::{
     MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimizeSockets,
     PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate,
     SupportGain, SupportGainSnapshot, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
-    gem_spec_base_id, gem_spec_color, gem_spec_uncut_support_level, group_active_skill_options,
-    group_display_label, group_sockets, group_source, is_granted_gem, optimize_sockets_states,
-    vaal_gem_skills,
+    gem_spec_base_id, gem_spec_color, gem_spec_uncut_support_level, gem_supports, gem_tooltip,
+    group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
+    optimize_sockets_states, skill_cost, vaal_gem_skills,
 };
 pub(crate) use items::active_item_set_ref;
 pub use items::trade;
 pub use items::{
     AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption,
-    AltVariantControl, AnointPatch, ApplyAffixRequest, CardCharacter, CatalystOption,
+    AltVariantControl, AnointPatch, ApplyAffixRequest, BaseAffixes, CardCharacter, CatalystOption,
     CharacterRuneOption, CharacterRuneSlot, ClusterNotablePlace, ClusterNotablePosition,
     ClusterPatch, ClusterSkillOption, ClusterState, ComparedItem, CorruptItemRequest,
     CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
@@ -64,7 +64,7 @@ pub use items::{
     ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemChange, ItemComparison,
     ItemComparisonSnapshot, ItemControlsMeta, ItemCorruptOptions, ItemCraftPatch, ItemCraftState,
     ItemEnchantmentCatalog, ItemImplicitOptions, ItemRanking, ItemRankingSnapshot, ItemReader,
-    ItemRollableMod, RankingPlace, SocketLimits, TaggedModLine, VariantSlot,
+    ItemRollableMod, RankingPlace, SocketLimits, TaggedModLine, VariantSlot, base_affixes,
     belt_allows_any_flask_slot, character_rune_slots, charm_slot_warning,
     compatible_build_item_slots, compatible_item_slots, equip_slots, equipment_slots,
     first_equipped_slots, is_toggleable_consumable_slot, item_controls_meta, item_craft_state,

@@ -1,0 +1,206 @@
+//! The database of a game: the gems, items, passives, and other things of the game data, without a
+//! build. Each entry has a row in a list and its details.
+
+mod base_items;
+mod details;
+mod entries;
+mod search;
+#[cfg(test)]
+mod tests;
+
+use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
+use pob_core::Game;
+
+pub use self::details::{
+    DetailSection, EntryCard, EntryDetails, EntryLink, GemCard, ItemText, PassiveCard, SectionBody,
+    Table, TextBlock,
+};
+pub use self::search::{groups, matching};
+use crate::{BuildSession, SessionError};
+
+/// A kind of entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DatabaseCategory {
+    /// Skill gems and support gems.
+    Gems,
+    /// Unique items.
+    Uniques,
+    /// Base items.
+    Bases,
+    /// The passives of the passive tree.
+    Passives,
+    /// The keywords that the game explains.
+    Keywords,
+    /// Runes, soul cores, and the other things that go into a rune socket (`PoE` 2).
+    Runes,
+    /// Tattoos and runegrafts (`PoE` 1).
+    Tattoos,
+    /// The gods of the pantheon (`PoE` 1).
+    Pantheon,
+    /// The monsters that the player can raise as spectres.
+    Monsters,
+}
+
+impl DatabaseCategory {
+    /// The categories of `game`, in the order of the page.
+    #[must_use]
+    pub const fn for_game(game: Game) -> &'static [Self] {
+        match game {
+            Game::Poe1 => &[
+                Self::Gems,
+                Self::Uniques,
+                Self::Bases,
+                Self::Passives,
+                Self::Tattoos,
+                Self::Pantheon,
+                Self::Monsters,
+                Self::Keywords,
+            ],
+            Game::Poe2 => &[
+                Self::Gems,
+                Self::Uniques,
+                Self::Bases,
+                Self::Passives,
+                Self::Runes,
+                Self::Monsters,
+                Self::Keywords,
+            ],
+        }
+    }
+
+    /// The label of the category.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Gems => "Gems",
+            Self::Uniques => "Uniques",
+            Self::Bases => "Base items",
+            Self::Passives => "Passives",
+            Self::Keywords => "Keywords",
+            Self::Runes => "Runes",
+            Self::Tattoos => "Tattoos",
+            Self::Pantheon => "Pantheon",
+            Self::Monsters => "Monsters",
+        }
+    }
+}
+
+/// Names an entry of the database of a game.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct EntryId {
+    /// The kind of the entry.
+    pub category: DatabaseCategory,
+    /// The key of the entry, which is unique in its category.
+    pub key: String,
+}
+
+/// The picture of an entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EntryArt {
+    /// The art of a gem, with its color: `str`, `dex`, `int`, or `none`.
+    Gem {
+        /// The base item ID of the gem.
+        base_id: String,
+        /// The color of the gem.
+        color: String,
+    },
+    /// The art of a unique item.
+    Unique {
+        /// The item text.
+        raw: String,
+        /// The base item ID, when the game data has the base.
+        base_id: Option<String>,
+    },
+    /// The art of a base item.
+    Base(String),
+    /// An icon of the passive tree.
+    TreeIcon(String),
+    /// The entry has no picture.
+    None,
+}
+
+/// A row of the list of a category.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatabaseEntry {
+    /// The key of the entry, which is unique in its category.
+    pub key: String,
+    /// The name.
+    pub name: String,
+    /// The text below the name.
+    pub detail: String,
+    /// The kind of the entry inside its category, for example the item type. Empty in a category
+    /// without kinds.
+    pub group: String,
+    /// More text that a search finds.
+    pub lines: Vec<String>,
+    /// The picture.
+    pub art: EntryArt,
+}
+
+/// The entries of one category.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CategoryEntries {
+    /// The category.
+    pub category: DatabaseCategory,
+    /// The entries, in the order of the list.
+    pub entries: Vec<DatabaseEntry>,
+}
+
+impl BuildSession {
+    /// The entries of each category of `game`. `None` while the game data is not loaded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable.
+    pub fn database_entries(
+        &self,
+        game: Game,
+    ) -> Result<Option<Vec<CategoryEntries>>, SessionError> {
+        let Some(game_data) = self.lock()?.game_data_shared(game) else {
+            return Ok(None);
+        };
+        DatabaseCategory::for_game(game)
+            .iter()
+            .map(|&category| {
+                Ok(CategoryEntries {
+                    category,
+                    entries: entries::entries(self, &game_data, category)?,
+                })
+            })
+            .collect::<Result<_, SessionError>>()
+            .map(Some)
+    }
+
+    /// The details of the entry `id` of `game`. `None` when the game data does not have it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable.
+    pub fn database_details(
+        &self,
+        game: Game,
+        id: &EntryId,
+    ) -> Result<Option<EntryDetails>, SessionError> {
+        let Some(game_data) = self.lock()?.game_data_shared(game) else {
+            return Ok(None);
+        };
+        details::details(self, &game_data, id)
+    }
+
+    /// The tooltip of `gem` at `level` and `quality`, without what a build changes on it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable or the game data does not have the gem.
+    pub fn database_gem_tooltip(
+        &self,
+        game: Game,
+        gem: &GemPick<'_>,
+        level: u32,
+        quality: u32,
+    ) -> Result<GemTooltip, SessionError> {
+        let not_loaded = BuildError::GameDataNotLoaded(game);
+        let game_data = self.lock()?.game_data_shared(game).ok_or(not_loaded)?;
+        gem_tooltip(&game_data, gem, level, quality).map_err(SessionError::from)
+    }
+}

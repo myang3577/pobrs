@@ -6,13 +6,13 @@ use pob_core::Game;
 
 use super::super::DesktopApp;
 use crate::home::{atlas::AtlasHome, builds::BuildsHome, document_home::DocumentHome};
-use crate::rail::ToolId;
+use crate::rail::{ToolId, View};
 use crate::tabs::TabId;
 
 /// What the window shows of a game. A game without a page yet opens on the startup tab.
 pub(in crate::app) struct GamePage {
     tab: Option<TabId>,
-    tool: Option<ToolId>,
+    view: View,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     atlas_home: Option<(Entity<AtlasHome>, Subscription)>,
 }
@@ -21,17 +21,17 @@ impl GamePage {
     pub(in crate::app) const fn new() -> Self {
         Self {
             tab: None,
-            tool: Some(ToolId::Builds),
+            view: View::Tool(ToolId::Builds),
             builds_home: None,
             atlas_home: None,
         }
     }
 
     /// What of the page is visible.
-    const fn view(&self) -> (Option<TabId>, Option<ToolId>, bool, bool) {
+    const fn visible(&self) -> (Option<TabId>, View, bool, bool) {
         (
             self.tab,
-            self.tool,
+            self.view,
             self.builds_home.is_some(),
             self.atlas_home.is_some(),
         )
@@ -71,14 +71,14 @@ impl DesktopApp {
         let next = std::mem::replace(&mut self.other_page, GamePage::new());
         let left = GamePage {
             tab: self.active_tab,
-            tool: self.active_tool,
+            view: self.view,
             builds_home: self.builds_home.take(),
             atlas_home: self.atlas.home.take(),
         };
-        let is_other_view = left.view() != next.view();
+        let is_other_view = left.visible() != next.visible();
         self.other_page = left;
         self.show_tab(next.tab, cx);
-        self.set_tool(next.tool, cx);
+        self.set_view(next.view, cx);
         self.builds_home = next.builds_home;
         self.atlas.home = next.atlas_home;
         // The saved documents can change while a home page is hidden.
@@ -106,7 +106,7 @@ impl DesktopApp {
             self.close_atlas_home(cx);
             self.sync_window_title(window, cx);
         } else {
-            self.other_page.tool = Some(ToolId::Atlas);
+            self.other_page.view = View::Tool(ToolId::Atlas);
             self.other_page.atlas_home = None;
             self.request_switch_game(game, cx);
         }

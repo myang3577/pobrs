@@ -176,6 +176,11 @@ fn press_area(presses: &PopupPresses, press: PopupPress, pin: Option<usize>) -> 
     .into_any_element()
 }
 
+/// The card of `keyword` on a page. `selector` names the card for tests.
+pub(crate) fn keyword_card(keyword: &Keyword, selector: &'static str, cx: &App) -> Div {
+    popup_card(keyword, 0, selector.into(), cx)
+}
+
 /// The card of a popup of `keyword`, whose links open popups at `level`. `selector` names the
 /// card for tests, and `{selector}-description` its description.
 fn popup_card(keyword: &Keyword, level: usize, selector: SharedString, cx: &App) -> Div {

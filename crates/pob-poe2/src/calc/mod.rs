@@ -53,7 +53,7 @@ use skill::{GemLimits, with_changed_gems};
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
     group_active_skill_entries, group_display_label, has_global_effect, skill_type_id,
-    with_granted_groups,
+    supports_skill, with_granted_groups,
 };
 pub use stat_map::skill_type_name;
 pub use tree::{

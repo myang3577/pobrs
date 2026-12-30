@@ -8,7 +8,7 @@ use pob_session::SessionId;
 
 use super::DesktopApp;
 use crate::header::current_class_name;
-use crate::rail::{Page, ToolId};
+use crate::rail::{Page, ToolId, View};
 use crate::session::SessionController;
 use crate::sidebar::main_skill::main_skill_name;
 use crate::widgets::document_list::rules::name_of;
@@ -24,13 +24,14 @@ impl DesktopApp {
     pub(super) fn sync_window_title(&mut self, window: &mut Window, cx: &mut App) {
         let controller = self.session.read(cx);
         let id = controller.build_session().id();
-        let title = match self.active_tool {
-            Some(ToolId::Builds) => builds_window_title(controller),
-            Some(ToolId::Atlas) => {
+        let title = match self.view {
+            View::Tool(ToolId::Builds) => builds_window_title(controller),
+            View::Tool(ToolId::Atlas) => {
                 let doc = self.atlas.title_label(cx);
                 tool_window_label(id, doc.as_deref(), self.atlas.is_dirty(cx))
             }
-            None => tool_window_label(id, Some(Page::Overlay.label()), false),
+            View::Database => tool_window_label(id, Some(Page::Database.label()), false),
+            View::Overlay => tool_window_label(id, Some(Page::Overlay.label()), false),
         };
         if title != self.window_title {
             window.set_window_title(&title);
