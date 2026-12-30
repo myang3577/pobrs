@@ -241,7 +241,7 @@ pub(in crate::build_state::items::craft) fn effective_item_tags(
     tags
 }
 
-fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
+pub(super) fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
     affix.affix_name.contains("Elevated")
 }
 

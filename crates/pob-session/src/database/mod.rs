@@ -8,6 +8,7 @@ mod details;
 mod entries;
 mod filters;
 mod modifiers;
+mod odds;
 mod search;
 #[cfg(test)]
 mod tests;
@@ -19,9 +20,10 @@ use serde::{Deserialize, Serialize};
 
 pub use self::details::{
     AdditionalQuality, AffixList, DetailSection, EffectGroup, EntryCard, EntryDetails, EntryEffect,
-    EntryLink, GemCard, ItemText, PassiveCard, SectionBody, Table, TextBlock,
+    EntryLink, GemCard, ItemText, PassiveCard, PoolPart, SectionBody, Table, TextBlock,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
+pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
 pub use self::search::{MatchRank, Matches, matching};
 use crate::{BuildSession, SessionError};
 
