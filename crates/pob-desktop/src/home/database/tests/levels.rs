@@ -62,6 +62,7 @@ fn wolf_pack_skill() -> serde_json::Value {
     json!({
         "id": "WolfPackPlayer",
         "name": "Wolf Pack",
+        "minion_list": ["Wolf"],
         "is_support": false,
         "color": "green",
         "skill_types": ["Minion"],
@@ -87,6 +88,12 @@ fn gem_data() -> Result<GameDataBundle, serde_json::Error> {
         "upstream_commit": "test",
         "costs": [{"resource": "Mana", "text": "{0} Mana", "divisor": 1.0}],
         "skills": [spark_skill(), wolf_pack_skill()],
+        "minions": {"Wolf": {"name": "Wolf", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
+            "damage_spread": 0.2, "fire_resist": 0.0, "cold_resist": 0.0, "lightning_resist": 0.0,
+            "chaos_resist": 0.0, "base_damage_ignores_attack_speed": false, "hostile": false,
+            "monster_tags": [], "skill_list": ["SparkPlayer"], "spectre_reservation": 0,
+            "companion": {"reservation": 0, "fire_resist": 0, "cold_resist": 0,
+                "lightning_resist": 0, "chaos_resist": 0}}},
         "gems": [
             {
                 "id": "Gems/Spark", "name": "Spark", "game_id": "Gems/Spark",
@@ -135,7 +142,7 @@ fn gem_data() -> Result<GameDataBundle, serde_json::Error> {
     })))
 }
 
-fn open_gem_app<'a>(
+pub(super) fn open_gem_app<'a>(
     label: &str,
     cx: &'a mut TestAppContext,
 ) -> Result<AppTest<'a>, Box<dyn std::error::Error>> {

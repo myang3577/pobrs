@@ -53,7 +53,7 @@ impl RenderOnce for Picture {
 }
 
 /// The lines of `effects` in the color that the tooltip of the gem gives them.
-fn render_effects(effects: &[TextBlock], color: GemTextColor, cx: &App) -> Div {
+pub(super) fn render_effects(effects: &[TextBlock], color: GemTextColor, cx: &App) -> Div {
     let theme = Theme::get(cx);
     let color = span_color(color, theme.colors.text, theme);
     let skills = effects.iter().enumerate().map(|(skill, effect)| {

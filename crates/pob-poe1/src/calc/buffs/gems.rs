@@ -135,13 +135,17 @@ impl<'a> GemEffect<'a> {
 
     /// Level data of the gem level, or of the highest level below it.
     pub(in crate::calc) fn level_def(&self) -> Option<&'a SkillLevelDef> {
-        let levels = &self.skill.levels;
-        levels
-            .iter()
-            .find(|l| l.level == self.level)
-            .or_else(|| levels.iter().rfind(|l| l.level <= self.level))
-            .or_else(|| levels.first())
+        level_def(self.skill, self.level)
     }
+}
+
+pub(in crate::calc) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> {
+    let levels = &skill.levels;
+    levels
+        .iter()
+        .find(|l| l.level == level)
+        .or_else(|| levels.iter().rfind(|l| l.level <= level))
+        .or_else(|| levels.first())
 }
 
 /// Skill type ids for all known `SkillType` names in `types`.

@@ -3,28 +3,20 @@
 use pob_build::{GameData, GemOption, shown_name};
 
 use crate::database::{Attribute, DatabaseEntry, EntryArt, EntryFilter};
-use crate::{BuildSession, SessionError};
 
 /// The gems of the game with the names that show.
-pub(in crate::database) fn gem_options(
-    session: &BuildSession,
-    game_data: &GameData,
-) -> Result<Vec<GemOption>, SessionError> {
-    let mut gems = session.list_gems(game_data.game)?;
+pub(in crate::database) fn gem_options(game_data: &GameData) -> Vec<GemOption> {
+    let mut gems = game_data.reference_gems();
     for gem in &mut gems {
         gem.name = shown_name(&gem.name).to_owned();
     }
-    Ok(gems)
+    gems
 }
 
-pub(super) fn gems(
-    session: &BuildSession,
-    game_data: &GameData,
-) -> Result<Vec<DatabaseEntry>, SessionError> {
+pub(super) fn gems(game_data: &GameData) -> Vec<DatabaseEntry> {
     let data = &game_data.data;
-    let gems = gem_options(session, game_data)?;
-    Ok(gems
-        .into_iter()
+    let gems = gem_options(game_data);
+    gems.into_iter()
         .map(|gem| {
             let def = data.gem_by_id(&gem.gem_id);
             let tags = def.map_or_default(|def| def.tag_string.clone());
@@ -62,5 +54,5 @@ pub(super) fn gems(
                 name: gem.name,
             }
         })
-        .collect())
+        .collect()
 }

@@ -756,8 +756,14 @@ flowchart TD
     the modifiers that it can have, by origin, with their tiers, the
     prefixes beside the suffixes. Links go to related entries, and Back returns to the place before
     the link. Each game keeps its place.
-  - The gem cards of the skills that an item or a passive grants show beside its card, or below it
-    on a narrow page (`skills.rs`).
+  - A gem shows the minions of all its skills, including the normal skill of a Vaal gem. The
+    reference includes minion gems that the Skills picker hides. The session reads the tooltip
+    and the minions together at the selected level and quality. Each minion shows its level, life,
+    base physical damage, attack time, resistances, and skills. The engines use the skill's level
+    requirement in PoE 1 and the minion level table in PoE 2. The monster library uses the levels
+    for Spectres.
+  - The gem cards of the skills that an item or a passive grants, or that a loyalty tattoo triggers,
+    show beside its card, or below it on a narrow page (`skills.rs`).
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.

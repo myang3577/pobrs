@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 /// The skills that `gem` grants.
-fn granted_skills<'a>(
+pub(super) fn granted_skills<'a>(
     data: &'a GameDataBundle,
     gem: &'a GemDef,
 ) -> impl Iterator<Item = &'a SkillDef> {

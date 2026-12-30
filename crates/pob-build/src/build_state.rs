@@ -40,7 +40,7 @@ use gems::GemRankingCache;
 pub(crate) use gems::edits_tests::spell_skill;
 pub(crate) use gems::find_choice_group;
 pub use gems::{
-    ActiveSkillOption, GemCorruption, GemLineStyle, GemOption, GemPaste, GemPick,
+    ActiveSkillOption, GemCorruption, GemLineStyle, GemMinion, GemOption, GemPaste, GemPick,
     GemQualityEffects, GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult,
     GemRankingSnapshot, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine, GemUpdate,
     GroupSockets, GroupSource, ItemSockets, MonsterLevelBase, MonsterLibrary,

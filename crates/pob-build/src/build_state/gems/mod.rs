@@ -28,7 +28,9 @@ pub use group_detail::{
 };
 pub(crate) use group_detail::{chosen_gem_spec, place_gem, unplace_gem};
 pub use groups::{GemPaste, SkillGroupPaste};
-pub use monsters::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
+pub use monsters::{
+    GemMinion, MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption,
+};
 pub(crate) use options::new_gem_defaults;
 pub(super) use ranking::GemRankingCache;
 pub use ranking::{
@@ -48,6 +50,7 @@ use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemColor, GemDef, GemListing, SkillDef};
 
 use super::BuildState;
+use crate::GameData;
 
 /// Highest gem level that the gem forms accept.
 pub(super) const MAX_FORM_LEVEL: u32 = 40;
@@ -183,8 +186,8 @@ fn spec_gem<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
 }
 
 impl GemOption {
-    /// The option of a gem. `None` for a gem that no gem list offers.
-    fn new(data: &GameDataBundle, def: &GemDef) -> Option<Self> {
+    /// The option of a gem.
+    fn new(data: &GameDataBundle, def: &GemDef) -> Self {
         let second = def.secondary_granted_effect_id.as_deref();
         let grants_skill = second
             .and_then(|id| data.skill_by_id(id))
@@ -198,7 +201,7 @@ impl GemOption {
             Game::Poe1 => has_tag("exceptional") || is_legacy_awakened,
             Game::Poe2 => def.is_lineage,
         };
-        (def.listing != GemListing::Hidden).then(|| Self {
+        Self {
             name: def.name.clone(),
             gem_id: def.id.clone(),
             base_id: def.game_id.clone(),
@@ -216,7 +219,7 @@ impl GemOption {
                 && !has_tag("exceptional")
                 && !grants_skill,
             uncut_support_level: def.uncut_support_level(),
-        })
+        }
     }
 }
 
@@ -405,9 +408,28 @@ impl BuildState {
         let Some(game_data) = self.game_data(game) else {
             return Vec::new();
         };
-        let gems = game_data.data.gems.iter();
-        let mut options: Vec<GemOption> = gems
-            .filter_map(|def| GemOption::new(&game_data.data, def))
+        game_data.gem_options(|def| def.listing != GemListing::Hidden)
+    }
+}
+
+impl GameData {
+    /// The gems of the reference, including minion skills that the gem picker hides.
+    #[must_use]
+    pub fn reference_gems(&self) -> Vec<GemOption> {
+        self.gem_options(|def| {
+            def.listing != GemListing::Hidden
+                || support_fit::granted_skills(&self.data, def)
+                    .any(|skill| !skill.minion_list.is_empty())
+        })
+    }
+
+    fn gem_options(&self, include: impl Fn(&GemDef) -> bool) -> Vec<GemOption> {
+        let mut options: Vec<GemOption> = self
+            .data
+            .gems
+            .iter()
+            .filter(|def| include(def))
+            .map(|def| GemOption::new(&self.data, def))
             .collect();
         options.sort_by(|a, b| {
             let key = |gem: &GemOption| (gem.is_support, gem.listing == GemListing::Legacy);
@@ -416,7 +438,9 @@ impl BuildState {
         options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
         options
     }
+}
 
+impl BuildState {
     /// The `(gem id, skill id)` of a gem. The gem id wins, then the skill id, then the name,
     /// because two gems can share one name, such as an active and a support gem.
     pub(super) fn resolve_gem(&self, game: Game, pick: &GemPick<'_>) -> Option<(String, String)> {

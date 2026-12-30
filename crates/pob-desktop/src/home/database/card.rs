@@ -60,7 +60,7 @@ impl DatabasePage {
             EntryCard::Keyword(keyword) => {
                 keyword_card(keyword, "database-keyword", cx).into_any_element()
             }
-            EntryCard::Text(blocks) => {
+            EntryCard::Text(blocks) | EntryCard::Tattoo { blocks, .. } => {
                 let art = render_icon(&view.row.icon, ART_PX, window, cx);
                 render_text(view, blocks, art, cx)
             }

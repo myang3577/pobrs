@@ -1,20 +1,43 @@
 //! The details of a gem: its tooltip, its levels, and the gems that go with it.
 
-use pob_build::{GameData, GemPick, gem_supports, gem_tooltip};
+use pob_build::{GameData, GemPick, GemTooltip, gem_supports, gem_tooltip};
 use pob_format::localize_number;
 
-use super::{DetailSection, EntryCard, EntryDetails, GemCard, gem_levels, quality};
+use super::{
+    DetailSection, EntryCard, EntryDetails, GemCard, TextBlock, gem_levels, minions, quality,
+};
+use crate::SessionError;
 use crate::database::DatabaseCategory;
 use crate::database::entries::gem_options;
-use crate::{BuildSession, SessionError};
 
-pub(super) fn gem(
-    session: &BuildSession,
-    game_data: &GameData,
-    key: &str,
-) -> Result<Option<EntryDetails>, SessionError> {
+/// The tooltip and the minions at the same gem level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GemPreview {
+    /// The gem at the selected level and quality.
+    pub tooltip: GemTooltip,
+    /// The base stats and skills of each minion.
+    pub minions: Vec<TextBlock>,
+}
+
+impl GemPreview {
+    pub(in crate::database) fn read(
+        data: &GameData,
+        pick: &GemPick<'_>,
+        level: u32,
+        quality: u32,
+    ) -> Result<Self, SessionError> {
+        let tooltip = gem_tooltip(data, pick, level, quality)?;
+        let minions = tooltip
+            .gem_id
+            .as_deref()
+            .map_or_else(Vec::new, |id| minions::describe(data, id, level, quality));
+        Ok(Self { tooltip, minions })
+    }
+}
+
+pub(super) fn gem(game_data: &GameData, key: &str) -> Result<Option<EntryDetails>, SessionError> {
     let data = &game_data.data;
-    let options = gem_options(session, game_data)?;
+    let options = gem_options(game_data);
     let Some(option) = options.iter().find(|gem| gem.gem_id == key) else {
         return Ok(None);
     };
@@ -23,7 +46,7 @@ pub(super) fn gem(
         gem_id: Some(&option.gem_id),
         skill_id: Some(&option.skill_id),
     };
-    let tooltip = gem_tooltip(game_data, &pick, option.default_level, 0)?;
+    let preview = GemPreview::read(game_data, &pick, option.default_level, 0)?;
     let skill = data.skill_by_id(&option.skill_id);
     let max_level = skill
         .and_then(|skill| skill.levels.last())
@@ -57,7 +80,7 @@ pub(super) fn gem(
             skill_id: option.skill_id.clone(),
             level: option.default_level,
             max_level,
-            tooltip,
+            preview,
         })),
         sections: sections.into_iter().flatten().collect(),
     }))

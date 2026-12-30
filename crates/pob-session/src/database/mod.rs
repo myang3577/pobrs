@@ -14,14 +14,14 @@ mod special;
 #[cfg(test)]
 mod tests;
 
-use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
+use pob_build::{BuildError, GemPick};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use self::details::{
     AdditionalQuality, AffixList, ColumnGroup, DetailSection, EffectGroup, EntryCard, EntryDetails,
-    EntryEffect, EntryLink, GemCard, ItemText, LevelTable, PassiveCard, PoolPart, SectionBody,
-    Table, TextBlock, VariantChoice,
+    EntryEffect, EntryLink, GemCard, GemPreview, ItemText, LevelTable, PassiveCard, PoolPart,
+    SectionBody, Table, TextBlock, VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::mechanics::timeless::ConqueredPassive;
@@ -227,20 +227,20 @@ impl BuildSession {
         details::details(self, &game_data, id, choice)
     }
 
-    /// The tooltip of `gem` at `level` and `quality`, without what a build changes on it.
+    /// The tooltip and minions of `gem` at `level` and `quality` without a build.
     ///
     /// # Errors
     ///
     /// Returns an error if the session is unavailable or the game data does not have the gem.
-    pub fn database_gem_tooltip(
+    pub fn database_gem_preview(
         &self,
         game: Game,
         gem: &GemPick<'_>,
         level: u32,
         quality: u32,
-    ) -> Result<GemTooltip, SessionError> {
+    ) -> Result<GemPreview, SessionError> {
         let not_loaded = BuildError::GameDataNotLoaded(game);
         let game_data = self.lock()?.game_data_shared(game).ok_or(not_loaded)?;
-        gem_tooltip(&game_data, gem, level, quality).map_err(SessionError::from)
+        GemPreview::read(&game_data, gem, level, quality)
     }
 }

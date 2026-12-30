@@ -2,9 +2,10 @@
 //! `initMinionModDB` in `CalcPerform.lua:1193-1267`, and `CalcActiveSkill.lua:761-796`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType};
-use pob_data_gen::constants::{MonsterTable, Poe1Constants, Poe1MonsterConstants};
+use pob_data_gen::constants::Poe1MonsterConstants;
 
 use super::kind::MinionKind;
+use super::stats::{life_table, minion_base_damage, minion_base_life};
 use crate::calc::buffs::stat_map::convert_static_mods;
 use crate::calc::constants::{moving_enemy_bleed_damage, seed_actor, seed_minion_conditions};
 use crate::calc::modlib::{self, round};
@@ -21,21 +22,6 @@ const ATTACK_CRIT_CHANCE: f64 = 5.0;
 
 fn base(name: &str, value: f64) -> Mod {
     Mod::number(name, ModType::Base, value).with_source(SOURCE)
-}
-
-/// The life table of the minion. A hostile minion has the life of a monster
-/// (`CalcActiveSkill.lua:761-765`).
-fn life_table<'c>(kind: &MinionKind<'_>, constants: &'c Poe1Constants) -> &'c MonsterTable {
-    let tables = &constants.monster_tables;
-    if kind.def.hostile {
-        return &tables.life;
-    }
-    match kind.def.life_scaling.as_deref() {
-        Some("AltLife1") => &tables.life_alt_1,
-        Some("AltLife2") => &tables.life_alt_2,
-        _ if kind.is_specter => &tables.life,
-        _ => &tables.ally_life,
-    }
 }
 
 /// Adds the base modifiers of the minion `kind` at `level` to `db`.
@@ -58,11 +44,11 @@ pub(super) fn add_base_mods(db: &mut ModDB<'_>, env: &Env<'_>, kind: &MinionKind
     } else {
         1.0
     };
-    let life = life_table(kind, constants).at_level(level) * def.life * map_life;
+    let life = minion_base_life(def, level, kind.is_specter, constants) * map_life;
     db.add_mod(base("Life", life.floor()));
     if let Some(share) = def.energy_shield {
         let table = if kind.is_specter || def.hostile {
-            life_table(kind, constants)
+            life_table(def, kind.is_specter, constants)
         } else {
             &tables.ally_life
         };
@@ -218,16 +204,7 @@ fn add_monster_constants(db: &mut ModDB<'_>, monster: &Poe1MonsterConstants) {
 /// Weapon of a minion that uses no item: its base damage at `level`, spread around the average.
 pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> WeaponData {
     let def = kind.def;
-    let tables = &env.constants.monster_tables;
-    let table = if kind.is_specter || def.hostile {
-        &tables.damage
-    } else {
-        &tables.ally_damage
-    };
-    let mut damage = table.at_level(level) * def.damage;
-    if !def.base_damage_ignores_attack_speed {
-        damage *= def.attack_time;
-    }
+    let damage = minion_base_damage(def, level, kind.is_specter, env.constants);
     let item_type = def.weapon_type.clone().unwrap_or_else(|| "None".to_owned());
     let mut weapon = WeaponData {
         type_info: env.data.weapon_type(&item_type).cloned(),
@@ -241,9 +218,6 @@ pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> We
         range_bonus: 0.0,
         counts_as_all_1h: false,
     };
-    weapon.damage[0] = (
-        round(damage * (1.0 - def.damage_spread)),
-        round(damage * (1.0 + def.damage_spread)),
-    );
+    weapon.damage[0] = damage;
     weapon
 }

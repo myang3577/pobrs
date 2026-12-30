@@ -7,6 +7,7 @@ pub(super) mod foulborn;
 mod gem_levels;
 mod gems;
 mod items;
+mod minions;
 mod modifiers;
 mod quality;
 mod skills;
@@ -20,6 +21,7 @@ use pob_core::keywords::Keyword;
 use pob_data_gen::game_data::FoulbornModDef;
 
 pub use self::gem_levels::{ColumnGroup, LevelTable};
+pub use self::gems::GemPreview;
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
 use super::mechanics::affinities;
@@ -51,6 +53,13 @@ pub enum EntryCard {
     AtlasPassive(Box<TreeNodeView>),
     /// A keyword.
     Keyword(Box<Keyword>),
+    /// A tattoo and the skills that it triggers.
+    Tattoo {
+        /// The stats and placement rules.
+        blocks: Vec<TextBlock>,
+        /// The skills at their trigger levels.
+        skills: Vec<(String, GemTooltip)>,
+    },
     /// Another thing, as text.
     Text(Vec<TextBlock>),
 }
@@ -68,8 +77,8 @@ pub struct GemCard {
     pub level: u32,
     /// The highest level that the gem has values for.
     pub max_level: u32,
-    /// The tooltip at `level` without quality.
-    pub tooltip: GemTooltip,
+    /// The gem at `level` without quality.
+    pub preview: GemPreview,
 }
 
 /// The card of a passive.
@@ -268,7 +277,7 @@ pub(super) fn details(
 ) -> Result<Option<EntryDetails>, SessionError> {
     let key = id.key.as_str();
     Ok(match id.category {
-        DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
+        DatabaseCategory::Gems => gems::gem(game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
         DatabaseCategory::Bases => items::base(session, game_data, key, choice)?,
         DatabaseCategory::Modifiers => {
@@ -278,11 +287,11 @@ pub(super) fn details(
                 listed => listed,
             }
         }
-        DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
+        DatabaseCategory::Passives => cards::passive(game_data, key)?,
         DatabaseCategory::Atlas => atlas::details(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),
-        DatabaseCategory::Tattoos => cards::tattoo(game_data, key),
+        DatabaseCategory::Tattoos => cards::tattoo(game_data, key)?,
         DatabaseCategory::Pantheon => cards::god(game_data, key),
         DatabaseCategory::Monsters => cards::monster(session, game_data, key)?,
     })

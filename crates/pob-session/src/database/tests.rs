@@ -6,6 +6,7 @@ mod enchantments;
 mod filters;
 mod gem_levels;
 mod items;
+mod minions;
 mod odds;
 mod quality;
 mod special_modifiers;

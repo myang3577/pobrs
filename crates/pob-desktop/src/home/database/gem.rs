@@ -3,7 +3,7 @@
 use gpui::{AnyElement, App, Context, Entity, Subscription, Task, Window, div, prelude::*, px};
 use pob_build::GemPick;
 use pob_core::Game;
-use pob_session::database::GemCard;
+use pob_session::database::{GemCard, TextBlock};
 use rubigo::{NumberField, NumberFieldEvent};
 
 use super::DatabasePage;
@@ -21,6 +21,7 @@ pub(super) struct GemControls {
     level: Entity<NumberField>,
     quality: Entity<NumberField>,
     tooltip: GemTooltipState,
+    pub(super) minions: Vec<TextBlock>,
     task: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
@@ -63,7 +64,8 @@ impl GemControls {
         let subscriptions = [cx.subscribe(&level, follow), cx.subscribe(&quality, follow)];
         Self {
             game,
-            tooltip: GemTooltipState::Ready(gem.tooltip.clone()),
+            tooltip: GemTooltipState::Ready(gem.preview.tooltip.clone()),
+            minions: gem.preview.minions.clone(),
             gem: gem.clone(),
             art,
             level,
@@ -85,7 +87,11 @@ impl GemControls {
                     .flex()
                     .gap(px(12.))
                     .when(self.gem.max_level > 1, |fields| {
-                        fields.child(labeled("Level", field(&self.level), cx))
+                        fields.child(labeled(
+                            "Level",
+                            field(&self.level).debug_selector(|| "database-gem-level".to_owned()),
+                            cx,
+                        ))
                     })
                     .child(labeled("Quality", field(&self.quality), cx)),
             )
@@ -114,7 +120,7 @@ impl DatabasePage {
                     gem_id: Some(&gem.gem_id),
                     skill_id: Some(&gem.skill_id),
                 };
-                session.database_gem_tooltip(game, &pick, level, quality)
+                session.database_gem_preview(game, &pick, level, quality)
             },
             cx,
         );
@@ -123,8 +129,14 @@ impl DatabasePage {
             let _ = this.update(cx, |this, cx| {
                 if let Some(controls) = this.entry_mut().and_then(|view| view.gem.as_mut()) {
                     controls.tooltip = match result {
-                        Ok(tooltip) => GemTooltipState::Ready(tooltip),
-                        Err(error) => GemTooltipState::Error(error.to_string()),
+                        Ok(preview) => {
+                            controls.minions = preview.minions;
+                            GemTooltipState::Ready(preview.tooltip)
+                        }
+                        Err(error) => {
+                            controls.minions.clear();
+                            GemTooltipState::Error(error.to_string())
+                        }
                     };
                     cx.notify();
                 }

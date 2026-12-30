@@ -146,6 +146,7 @@ impl LoadedEntry {
             EntryCard::Passive(_)
             | EntryCard::AtlasPassive(_)
             | EntryCard::Keyword(_)
+            | EntryCard::Tattoo { .. }
             | EntryCard::Text(_) => (manifest(), None),
         };
         Ok(Some(Self {

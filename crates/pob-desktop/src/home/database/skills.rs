@@ -1,21 +1,45 @@
-//! The skills that the item or the passive grants, beside its card.
+//! The minions or granted skills beside the card.
 
-use gpui::{Div, prelude::*, px};
+use gpui::{App, Div, FontWeight, div, prelude::*, px};
+use pob_build::GemTextColor;
 use pob_session::database::EntryCard;
 use rubigo::Theme;
 
+use super::details::EntryView;
+use super::quality::render_effects;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 
 /// The least width of the skills. A narrow page puts them below the card.
 const SKILLS_MIN_PX: f32 = 300.;
 
-/// The gem cards of the skills that `card` grants. `None` without skills.
+/// The minions of a gem go above its other sections.
+pub(super) fn render_minions(view: &EntryView, cx: &App) -> Option<Div> {
+    let minions = &view.gem.as_ref()?.minions;
+    let theme = Theme::get(cx);
+    (!minions.is_empty()).then(|| {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .debug_selector(|| "database-minions".to_owned())
+            .child(
+                div()
+                    .text_size(theme.text.section)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Minions"),
+            )
+            .child(render_effects(minions, GemTextColor::Normal, cx))
+    })
+}
+
+/// The cards of the skills that an entry grants.
 pub(super) fn render_skills(card: &EntryCard, theme: &Theme) -> Option<Div> {
     let skills = match card {
+        EntryCard::Tattoo { skills, .. } => skills,
         EntryCard::Item(item) => &item.skills,
         EntryCard::Passive(passive) => &passive.skills,
-        EntryCard::AtlasPassive(_)
-        | EntryCard::Gem(_)
+        EntryCard::Gem(_)
+        | EntryCard::AtlasPassive(_)
         | EntryCard::Keyword(_)
         | EntryCard::Text(_) => return None,
     };

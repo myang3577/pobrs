@@ -6,7 +6,7 @@ use pob_core::keywords::Segment;
 use pob_data_gen::game_data::MonsterCategory;
 
 use super::gems::number;
-use super::skills::granted_skills;
+use super::skills::{granted_skills, tattoo_skill};
 use super::{
     DetailSection, EntryCard, EntryDetails, PassiveCard, SectionBody, Table, TextBlock, quality,
 };
@@ -28,14 +28,13 @@ const fn text(blocks: Vec<TextBlock>) -> EntryDetails {
 }
 
 pub(super) fn passive(
-    session: &BuildSession,
     game_data: &GameData,
     key: &str,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let Some(node) = key.parse().ok().and_then(|id| game_data.tree.node(id)) else {
         return Ok(None);
     };
-    let sections = quality::passive_section(session, game_data, node)?;
+    let sections = quality::passive_section(game_data, node)?;
     let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
     add_text_tooltips(&mut views, game_data);
     let [node] = views;
@@ -97,12 +96,18 @@ pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     Some(text(blocks))
 }
 
-pub(super) fn tattoo(game_data: &GameData, key: &str) -> Option<EntryDetails> {
-    let tattoo = game_data
+pub(super) fn tattoo(
+    game_data: &GameData,
+    key: &str,
+) -> Result<Option<EntryDetails>, SessionError> {
+    let Some(tattoo) = game_data
         .data
         .tattoos
         .iter()
-        .find(|tattoo| tattoo.name == key)?;
+        .find(|tattoo| tattoo.name == key)
+    else {
+        return Ok(None);
+    };
     let mut rules = vec![format!("Replaces: {}", tattoo_target(tattoo))];
     if tattoo.min_connected > 0 {
         rules.push(format!(
@@ -113,10 +118,12 @@ pub(super) fn tattoo(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     if tattoo.legacy {
         rules.push("No longer drops".to_owned());
     }
-    Some(text(vec![
-        block(None, tattoo.stats.clone()),
-        block(None, rules),
-    ]))
+    let blocks = vec![block(None, tattoo.stats.clone()), block(None, rules)];
+    let skills = granted_skills(game_data, tattoo_skill(game_data, tattoo).as_slice())?;
+    Ok(Some(EntryDetails {
+        card: EntryCard::Tattoo { blocks, skills },
+        sections: Vec::new(),
+    }))
 }
 
 pub(super) fn god(game_data: &GameData, key: &str) -> Option<EntryDetails> {

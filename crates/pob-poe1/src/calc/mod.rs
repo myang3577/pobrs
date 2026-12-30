@@ -55,6 +55,7 @@ pub use setup::{
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
+pub use offense::skill::minions::stats::gem_minion_stats;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModQueries, ModQueryResult, ModStore};
 use pob_core::{CalcPurpose, CalcRequest};
