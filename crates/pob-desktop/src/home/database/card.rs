@@ -6,7 +6,7 @@ use rubigo::Theme;
 
 use super::DatabasePage;
 use super::details::EntryView;
-use super::render::row_icon;
+use super::render::render_icon;
 use crate::widgets::gem_tooltip::GemTooltipState;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::keywords::{KeywordText, keyword_card};
@@ -59,7 +59,7 @@ impl DatabasePage {
                 keyword_card(keyword, "database-keyword", cx).into_any_element()
             }
             EntryCard::Text(blocks) => {
-                let art = row_icon(&view.row, ART_PX, window, cx);
+                let art = render_icon(&view.row.icon, ART_PX, window, cx);
                 render_text(view, blocks, art, cx)
             }
         }
@@ -94,7 +94,7 @@ fn render_text(
                 .child(
                     div()
                         .text_color(theme.colors.text_muted)
-                        .child(entry.group.clone()),
+                        .children(entry.kind().map(str::to_owned)),
                 ),
         );
     let blocks = blocks.iter().enumerate().map(|(index, block)| {

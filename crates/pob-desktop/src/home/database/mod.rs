@@ -1,25 +1,31 @@
-//! The Database page: the gems, items, passives, and other things of the active game. The search
-//! and the categories are at the top, the entries on the left, and the selected entry on the right.
+//! The Database page: the gems, items, passives, and other things of the active game. It starts
+//! with an overview of the types of entries. A list has the search and the categories at the top,
+//! the entries on the left, and the selected entry on the right.
 
 mod card;
 mod catalog;
 mod details;
+mod gear;
 mod gem;
+mod overview;
 mod render;
+mod results;
 mod sections;
 #[cfg(test)]
 mod tests;
+mod viewed;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, KeyBinding, ScrollStrategy, Subscription, Task,
-    Window, actions, prelude::*, px,
+    App, Context, Entity, FocusHandle, Focusable, KeyBinding, Pixels, Point, ScrollHandle,
+    ScrollStrategy, Subscription, Task, Window, actions, prelude::*, px,
 };
 use pob_core::Game;
-use pob_session::database::{DatabaseCategory, EntryId, matching};
+use pob_format::localize_number;
+use pob_session::database::{DatabaseCategory, EntryFilter, EntryId, Matches, matching};
 use rubigo::{
     List, ListEvent, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement, TextInput,
     TextInputEvent,
@@ -36,7 +42,6 @@ const CONTEXT: &str = "Database";
 const ROW_HEIGHT_PX: f32 = 44.;
 /// The longest search.
 const SEARCH_LIMIT: usize = 200;
-
 actions!(
     database,
     [
@@ -58,12 +63,25 @@ pub(crate) fn bind_keys(cx: &mut App) {
 /// Where the user is in the database of a game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Place {
-    category: DatabaseCategory,
+    /// The category whose list shows. `None` shows the overview.
+    category: Option<DatabaseCategory>,
     search: String,
-    /// The kind of entries that the list shows. `None` shows all.
-    group: Option<String>,
+    /// The filter of the list. `None` shows all.
+    filter: Option<EntryFilter>,
     /// The key of the selected entry.
     selected: Option<String>,
+}
+
+impl Place {
+    /// The overview without a search.
+    const fn overview() -> Self {
+        Self {
+            category: None,
+            search: String::new(),
+            filter: None,
+            selected: None,
+        }
+    }
 }
 
 /// The entries of a game.
@@ -87,12 +105,7 @@ impl GameDatabase {
     const fn new(game: Game) -> Self {
         Self {
             game,
-            place: Place {
-                category: DatabaseCategory::Gems,
-                search: String::new(),
-                group: None,
-                selected: None,
-            },
+            place: Place::overview(),
             back: Vec::new(),
             catalog: Catalog::Loading(None),
         }
@@ -105,11 +118,16 @@ impl GameDatabase {
         }
     }
 
-    /// The entries of the category that shows.
-    fn category(&self) -> Option<&CategoryRows> {
+    /// The entries of `category`, when the game has it.
+    fn rows_of(&self, category: DatabaseCategory) -> Option<&CategoryRows> {
         self.categories()
             .iter()
-            .find(|rows| rows.category == self.place.category)
+            .find(|rows| rows.category == category)
+    }
+
+    /// The entries of the category whose list shows.
+    fn category(&self) -> Option<&CategoryRows> {
+        self.rows_of(self.place.category?)
     }
 }
 
@@ -121,13 +139,22 @@ pub struct DatabasePage {
     /// The database of the other game.
     other: GameDatabase,
     search: Entity<TextInput>,
-    group_select: Entity<Select>,
+    filter_select: Entity<Select>,
+    /// The filter of each entry of the drop-down. `None` shows all.
+    filter_choices: Vec<Option<EntryFilter>>,
     /// The rows of the list.
     rows: Rc<RefCell<Vec<Arc<Row>>>>,
     list: Entity<List>,
-    /// The number of matches of each category while the user searches.
-    counts: Vec<(DatabaseCategory, usize)>,
+    /// The matches of each category while the user searches.
+    matches: Vec<(DatabaseCategory, Matches)>,
     details: Details,
+    /// The entries of the active game that the user viewed, the last one first.
+    viewed: Vec<EntryId>,
+    /// The entry that shows now, until the user viewed it.
+    viewing: Option<(EntryId, Task<()>)>,
+    /// The width of the overview at the last paint.
+    overview_width: Rc<Cell<Pixels>>,
+    overview_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -144,9 +171,9 @@ impl DatabasePage {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| TextInput::search(window, cx).max_chars(SEARCH_LIMIT));
-        let group_select = cx.new(|cx| {
-            Select::new("database-group", Vec::new(), cx)
-                .aria_label("Type")
+        let filter_select = cx.new(|cx| {
+            Select::new("database-filter", Vec::new(), cx)
+                .aria_label("Filter")
                 .placement(SelectPlacement::Below)
         });
         let rows: Rc<RefCell<Vec<Arc<Row>>>> = Rc::default();
@@ -169,15 +196,21 @@ impl DatabasePage {
             cx.observe_in(&session, window, |this, _, window, cx| {
                 this.follow_session(window, cx);
             }),
-            cx.subscribe_in(&search, window, |this, search, event, window, cx| {
-                if matches!(event, TextInputEvent::Change) {
-                    let text = search.read(cx).text().to_string();
-                    this.search_for(text, window, cx);
-                }
-            }),
-            cx.subscribe_in(&group_select, window, |this, _, event, window, cx| {
+            cx.subscribe_in(
+                &search,
+                window,
+                |this, search, event, window, cx| match event {
+                    TextInputEvent::Change => {
+                        let text = search.read(cx).text().to_string();
+                        this.search_for(text, window, cx);
+                    }
+                    TextInputEvent::Submit => this.open_best_result(window, cx),
+                    TextInputEvent::Cancel => {}
+                },
+            ),
+            cx.subscribe_in(&filter_select, window, |this, _, event, window, cx| {
                 if let SelectEvent::Change(index) = *event {
-                    this.choose_group(index, window, cx);
+                    this.choose_filter(index, window, cx);
                 }
             }),
             cx.subscribe_in(&list, window, |this, _, event, window, cx| {
@@ -196,11 +229,16 @@ impl DatabasePage {
             shown: GameDatabase::new(game),
             other: GameDatabase::new(other),
             search,
-            group_select,
+            filter_select,
+            filter_choices: Vec::new(),
             rows,
             list,
-            counts: Vec::new(),
+            matches: Vec::new(),
             details: Details::default(),
+            viewed: Vec::new(),
+            viewing: None,
+            overview_width: Rc::default(),
+            overview_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         page.load(window, cx);
@@ -210,6 +248,8 @@ impl DatabasePage {
     /// Shows the database of the active game, and loads its entries after the game data loaded.
     fn follow_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.session.read(cx).active_game() != self.shown.game {
+            // The view belongs to the other game.
+            self.viewing = None;
             std::mem::swap(&mut self.shown, &mut self.other);
             self.details = Details::default();
             self.show_place(window, cx);
@@ -263,14 +303,29 @@ impl DatabasePage {
             self.shown.place.selected = None;
         }
         self.shown.place.search = text;
+        if self.shown.place.category.is_none() {
+            self.overview_scroll.set_offset(Point::default());
+        }
         self.refilter(window, cx);
         self.show_match(window, cx);
+        if self.is_searching() {
+            self.view_selected(cx);
+        }
     }
 
-    /// Shows the first category with a match when the open one has none.
+    fn is_searching(&self) -> bool {
+        !self.shown.place.search.trim().is_empty()
+    }
+
+    /// Shows the first category with a match when the list that shows has none.
     fn show_match(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self.shown.place.category;
-        let mut matches = self.counts.iter().filter(|(_, count)| *count > 0);
+        let Some(open) = self.shown.place.category else {
+            return;
+        };
+        let mut matches = self
+            .matches
+            .iter()
+            .filter(|(_, matches)| !matches.rows.is_empty());
         if matches.clone().any(|(category, _)| *category == open) {
             return;
         }
@@ -292,48 +347,112 @@ impl DatabasePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let place = &mut self.shown.place;
-        if place.category == category {
+        if self.shown.place.category == Some(category) {
             return;
         }
-        place.category = category;
-        place.group = None;
-        place.selected = None;
-        self.shown.back.clear();
-        self.show_place(window, cx);
+        let search = std::mem::take(&mut self.shown.place.search);
+        self.go_to(
+            Place {
+                category: Some(category),
+                search,
+                ..Place::overview()
+            },
+            window,
+            cx,
+        );
     }
 
-    /// Shows only the entries of the kind at `index` of the filter, whose first choice shows all.
-    fn choose_group(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.shown.place.group = index.checked_sub(1).and_then(|index| {
-            let rows = self.shown.category()?;
-            rows.groups.get(index).cloned()
-        });
+    /// Shows the entries of `category` that pass `filter`.
+    fn open_list(
+        &mut self,
+        category: DatabaseCategory,
+        filter: Option<EntryFilter>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let place = Place {
+            category: Some(category),
+            filter,
+            ..Place::overview()
+        };
+        self.go_to(place, window, cx);
+    }
+
+    /// Shows the overview without a search.
+    pub(crate) fn show_overview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.overview_scroll.set_offset(Point::default());
+        self.go_to(Place::overview(), window, cx);
+    }
+
+    /// Shows `place`. Back does not return from it.
+    fn go_to(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        self.shown.back.clear();
+        self.shown.place = place;
+        self.show_place(window, cx);
+        self.focus_search(window, cx);
+    }
+
+    /// Gives the focus to the search. The button that the user clicked can go away with its place,
+    /// and the keys of the page must work after the click.
+    fn focus_search(&self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus_handle(cx), cx);
+    }
+
+    /// Shows only the entries that pass the choice `index` of the drop-down.
+    fn choose_filter(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.shown.place.filter = self.filter_choices.get(index).cloned().flatten();
         self.refilter(window, cx);
     }
 
     /// Puts the place of the game in the controls.
     fn show_place(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.shown.place.category.is_none() {
+            // The overview shows the last entry at once.
+            if let Some((id, _)) = self.viewing.take() {
+                self.record_view(id, cx);
+            }
+            self.load_viewed(cx);
+        }
         let place = &self.shown.place;
-        let groups = self
+        let filters = self
             .shown
             .category()
-            .map_or(&[][..], |rows| rows.groups.as_slice());
-        let selected = place
-            .group
-            .as_ref()
-            .and_then(|group| groups.iter().position(|known| known == group))
-            .map_or(0, |index| index + 1);
-        let entries = std::iter::once("All types".to_owned())
-            .chain(groups.iter().cloned())
-            .map(|group| SelectEntry::Option(SelectOption::new(group)))
-            .collect();
-        self.group_select.update(cx, |select, cx| {
+            .map_or(&[][..], |rows| rows.filters.as_slice());
+        let mut entries = vec![SelectEntry::Option(SelectOption::new("All"))];
+        let mut choices = vec![None];
+        for choice in filters {
+            let heading = choice.filter.heading();
+            let last = choices.last().and_then(Option::as_ref);
+            if last.map(EntryFilter::heading) != Some(heading) {
+                entries.push(SelectEntry::Heading(heading.into()));
+                choices.push(None);
+            }
+            let label = choice.filter.label().to_owned();
+            entries.push(SelectEntry::Option(SelectOption::new(label)));
+            choices.push(Some(choice.filter.clone()));
+        }
+        let selected = choices
+            .iter()
+            .position(|choice| place.filter.is_some() && *choice == place.filter)
+            .unwrap_or_default();
+        self.filter_choices = choices;
+        self.filter_select.update(cx, |select, cx| {
             select.set_entries(entries, cx);
             select.set_selected(Some(selected), cx);
         });
         let search = place.search.clone();
+        let placeholder = if place.category.is_none() {
+            let categories = self.shown.categories().iter();
+            let count: usize = categories.map(|rows| rows.rows.len()).sum();
+            format!(
+                "Search {} gems, items, passives, and more",
+                localize_number(&count.to_string())
+            )
+        } else {
+            "Search".to_owned()
+        };
         self.search.update(cx, |input, cx| {
+            input.set_placeholder(placeholder, cx);
             if input.text().as_ref() != search {
                 input.set_text(search, cx);
             }
@@ -345,20 +464,20 @@ impl DatabasePage {
     /// has it, else the first entry is selected.
     fn refilter(&mut self, window: &Window, cx: &mut Context<Self>) {
         let place = &self.shown.place;
-        self.counts = if place.search.trim().is_empty() {
+        self.matches = if place.search.trim().is_empty() {
             Vec::new()
         } else {
-            self.shown
-                .categories()
-                .iter()
+            let categories = self.shown.categories().iter();
+            categories
                 .map(|rows| {
-                    let count = matching(rows.entries(), &place.search, None).len();
-                    (rows.category, count)
+                    let matches = matching(rows.entries(), &place.search, None);
+                    (rows.category, matches)
                 })
                 .collect()
         };
         let shown: Vec<Arc<Row>> = self.shown.category().map_or_else(Vec::new, |rows| {
-            matching(rows.entries(), &place.search, place.group.as_deref())
+            matching(rows.entries(), &place.search, place.filter.as_ref())
+                .rows
                 .into_iter()
                 .filter_map(|index| rows.rows.get(index).cloned())
                 .collect()
@@ -374,6 +493,7 @@ impl DatabasePage {
                 .and_then(|index| shown.get(index))
                 .map(|row| row.entry.key.clone());
         }
+        self.check_viewing();
         let count = shown.len();
         *self.rows.borrow_mut() = shown;
         self.list.update(cx, |list, cx| {
@@ -398,6 +518,7 @@ impl DatabasePage {
             self.shown.place.selected = key;
             self.shown.back.clear();
             self.load_details(window, cx);
+            self.view_selected(cx);
             cx.notify();
         }
     }
@@ -412,12 +533,13 @@ impl DatabasePage {
     pub(crate) fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
         self.shown.back.push(self.shown.place.clone());
         self.shown.place = Place {
-            category: id.category,
-            search: String::new(),
-            group: None,
+            category: Some(id.category),
             selected: Some(id.key),
+            ..Place::overview()
         };
         self.show_place(window, cx);
+        self.view_selected(cx);
+        self.focus_search(window, cx);
     }
 
     /// Returns to the place before the last link.
@@ -425,24 +547,21 @@ impl DatabasePage {
         if let Some(place) = self.shown.back.pop() {
             self.shown.place = place;
             self.show_place(window, cx);
+            self.focus_search(window, cx);
         }
     }
 
     /// The selected entry.
     pub(crate) fn selected_id(&self) -> Option<EntryId> {
         Some(EntryId {
-            category: self.shown.place.category,
+            category: self.shown.place.category?,
             key: self.shown.place.selected.clone()?,
         })
     }
 
     /// The row of the entry `id`.
     fn row(&self, id: &EntryId) -> Option<Arc<Row>> {
-        let rows = self
-            .shown
-            .categories()
-            .iter()
-            .find(|rows| rows.category == id.category)?;
+        let rows = self.shown.rows_of(id.category)?;
         rows.row(&id.key).cloned()
     }
 }

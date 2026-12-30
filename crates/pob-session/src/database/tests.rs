@@ -228,7 +228,7 @@ fn a_companion_reserves_a_percentage_of_spirit() -> TestResult {
     let beast = database
         .entries(DatabaseCategory::Monsters)
         .iter()
-        .find(|entry| entry.group == "Beast")
+        .find(|entry| entry.kind() == Some("Beast"))
         .ok_or("no beast")?;
     let details = database.details(DatabaseCategory::Monsters, &beast.name)?;
     let has = |start: &str, is_percent: bool| {
@@ -271,11 +271,11 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
 
 #[test]
 fn a_search_puts_the_matching_names_first() {
-    let entry = |name: &str, group: &str, line: &str| DatabaseEntry {
+    let entry = |name: &str, kind: &str, line: &str| DatabaseEntry {
         key: name.to_owned(),
         name: name.to_owned(),
         detail: String::new(),
-        group: group.to_owned(),
+        filters: vec![EntryFilter::Kind(kind.to_owned())],
         lines: vec![line.to_owned()],
         art: EntryArt::None,
     };
@@ -283,16 +283,51 @@ fn a_search_puts_the_matching_names_first() {
         entry("Charged Sparks", "Support", ""),
         entry("Spark", "Spell", ""),
     ];
-    assert_eq!(matching(&sparks, "spark", None), [1, 0]);
+    let shown = matching(&sparks, "spark", None);
+    assert_eq!(shown.rows, [1, 0]);
+    assert_eq!(shown.best, Some(MatchRank::Exact));
     let entries = [
         entry("Arc", "Spell", "Chains to ignited enemies"),
         entry("Ignite Mastery", "Mastery", "More damage"),
         entry("Fireball", "Spell", "Explodes"),
     ];
-    assert_eq!(matching(&entries, "ignite", None), [1, 0]);
-    assert_eq!(matching(&entries, "ignite", Some("Spell")), [0]);
-    assert_eq!(matching(&entries, "-ignited", None), [1, 2]);
-    assert_eq!(matching(&entries, "arc -ignited", None), [] as [usize; 0]);
-    assert_eq!(matching(&entries, " ", None), [0, 1, 2]);
-    assert_eq!(groups(&entries), ["Mastery", "Spell"]);
+    let shown = |search: &str| matching(&entries, search, None).rows;
+    assert_eq!(shown("ignite"), [1, 0]);
+    assert_eq!(shown("-ignited"), [1, 2]);
+    assert_eq!(shown(" "), [0, 1, 2]);
+    assert_eq!(matching(&entries, "arc -ignited", None), Matches::default());
+    let spell = EntryFilter::Kind("Spell".to_owned());
+    let shown = matching(&entries, "ignite", Some(&spell));
+    assert_eq!(shown.rows, [0]);
+    assert_eq!(shown.best, Some(MatchRank::Text));
+    let mastery = EntryFilter::Kind("Mastery".to_owned());
+    assert_eq!(
+        filters(&entries).into_iter().collect::<Vec<_>>(),
+        [(mastery, vec![1]), (spell, vec![0, 2])]
+    );
+}
+
+#[test]
+fn gems_and_ascendancy_passives_have_their_filters() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let names = |category, filter: &EntryFilter| -> Vec<&str> {
+        let entries = database.entries(category);
+        let rows = matching(entries, "", Some(filter)).rows;
+        rows.into_iter()
+            .map(|row| entries[row].name.as_str())
+            .collect()
+    };
+    let blue = names(
+        DatabaseCategory::Gems,
+        &EntryFilter::Attribute(Attribute::Intelligence),
+    );
+    assert!(blue.contains(&"Fireball") && !blue.contains(&"Cleave"));
+    let fire = names(DatabaseCategory::Gems, &EntryFilter::Tag("Fire".to_owned()));
+    assert!(fire.contains(&"Fireball") && !fire.contains(&"Frostbolt"));
+    let templar = names(
+        DatabaseCategory::Passives,
+        &EntryFilter::Class("Templar".to_owned()),
+    );
+    assert!(templar.contains(&"Augury of Penitence") && !templar.contains(&"Resolute Technique"));
+    Ok(())
 }

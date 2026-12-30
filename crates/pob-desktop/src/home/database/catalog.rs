@@ -4,26 +4,30 @@ use std::sync::Arc;
 
 use gpui::{Hsla, RenderImage, SharedString};
 use pob_core::Game;
+use pob_data_gen::assets::GameAssetManifest;
 use pob_data_gen::default_tree_version;
 use pob_session::assets::item_art::ItemArtSource;
-use pob_session::database::{DatabaseCategory, DatabaseEntry, EntryArt, groups};
+use pob_session::database::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, filters};
 use pob_session::{BuildSession, SessionError};
 use pob_tree_model::art::TreeArt;
 
 use crate::assets::item_art::{base_art_path, item_art_asset, item_art_manifest};
+use crate::header::Portrait;
 use crate::tabs::tree::raster::ArtPixmaps;
 use crate::tabs::tree::raster::art_cache::{TreeArtCache, VersionArt};
 use crate::tabs::tree::recipe::SpriteIcons;
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
 
-/// The picture of a row.
+/// The picture of a row or of a filter.
 #[derive(Debug, Clone)]
 pub(super) enum RowIcon {
     /// The item art at this GPUI asset path.
     Item(SharedString),
     /// An icon of the tree art.
     Tree(Arc<RenderImage>),
+    /// The portrait of a class.
+    Portrait(Portrait),
     /// The row has no picture.
     None,
 }
@@ -37,12 +41,23 @@ pub(super) struct Row {
     pub(super) color: Option<Hsla>,
 }
 
+/// A filter of a category with an example of its entries.
+#[derive(Debug)]
+pub(super) struct FilterRows {
+    pub(super) filter: EntryFilter,
+    /// The number of entries that pass.
+    pub(super) count: usize,
+    /// The picture of the first entry with one, or the portrait of the class.
+    pub(super) icon: RowIcon,
+    /// The color of the name of that entry.
+    pub(super) color: Option<Hsla>,
+}
+
 /// The entries of a category.
 #[derive(Debug)]
 pub(super) struct CategoryRows {
     pub(super) category: DatabaseCategory,
-    /// The kinds of the entries.
-    pub(super) groups: Vec<String>,
+    pub(super) filters: Vec<FilterRows>,
     pub(super) rows: Vec<Arc<Row>>,
 }
 
@@ -50,6 +65,11 @@ impl CategoryRows {
     /// The entries, in the order of the rows.
     pub(super) fn entries(&self) -> impl Iterator<Item = &DatabaseEntry> {
         self.rows.iter().map(|row| &row.entry)
+    }
+
+    /// The filter `filter`, when an entry passes it.
+    pub(super) fn filter(&self, filter: &EntryFilter) -> Option<&FilterRows> {
+        self.filters.iter().find(|choice| choice.filter == *filter)
     }
 
     /// The row of the entry `key`.
@@ -120,10 +140,10 @@ pub(super) fn load(
             .map_or(RowIcon::None, RowIcon::Tree),
         EntryArt::None => RowIcon::None,
     };
-    let categories = categories.into_iter().map(|category| CategoryRows {
-        category: category.category,
-        groups: groups(&category.entries),
-        rows: category
+    let portraits = session.assets().game_asset_manifest(game).ok().flatten();
+    let categories = categories.into_iter().map(|category| {
+        let filters = filters(&category.entries);
+        let rows: Vec<Arc<Row>> = category
             .entries
             .into_iter()
             .map(|entry| {
@@ -133,7 +153,52 @@ pub(super) fn load(
                     entry,
                 })
             })
-            .collect(),
+            .collect();
+        CategoryRows {
+            category: category.category,
+            filters: filters
+                .into_iter()
+                .map(|(filter, passing)| {
+                    let passing: Vec<&Row> = passing.iter().map(|&index| &*rows[index]).collect();
+                    filter_rows(filter, &passing, portraits.as_deref())
+                })
+                .collect(),
+            rows,
+        }
     });
     Ok(Some(categories.collect()))
+}
+
+/// The filter `filter`, which the entries of `rows` pass.
+fn filter_rows(
+    filter: EntryFilter,
+    rows: &[&Row],
+    portraits: Option<&GameAssetManifest>,
+) -> FilterRows {
+    let example = rows
+        .iter()
+        .find(|row| !matches!(row.icon, RowIcon::None))
+        .or_else(|| rows.first());
+    let icon = match &filter {
+        EntryFilter::Class(class) => {
+            // The detail of a passive of a class is its ascendancy, whose art replaces absent art
+            // of the class.
+            let ascendancies = rows.iter().map(|row| row.entry.detail.as_str());
+            let names = std::iter::once(class.as_str()).chain(ascendancies);
+            portraits
+                .and_then(|manifest| Portrait::of(names, manifest))
+                .map_or(RowIcon::None, RowIcon::Portrait)
+        }
+        // A tag has no picture of its own, and gems of all colors have it.
+        EntryFilter::Tag(_) => RowIcon::None,
+        EntryFilter::Kind(_) | EntryFilter::Attribute(_) => {
+            example.map_or(RowIcon::None, |row| row.icon.clone())
+        }
+    };
+    FilterRows {
+        count: rows.len(),
+        icon,
+        color: example.and_then(|row| row.color),
+        filter,
+    }
 }

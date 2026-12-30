@@ -104,6 +104,11 @@ impl DesktopApp {
         if view != View::Tool(ToolId::Builds) && self.active_tab == Some(TabId::Items) {
             self.items.update(cx, ItemsTab::leave);
         }
+        if view != View::Database
+            && let Some(page) = &self.database_page
+        {
+            page.update(cx, |page, _| page.leave());
+        }
     }
 
     /// Switches to `tool`, preserving every tool's open document, undo history, and home state.

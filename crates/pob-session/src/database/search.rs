@@ -2,58 +2,66 @@
 
 use pob_format::search::SearchQuery;
 
-use super::DatabaseEntry;
+use super::{DatabaseEntry, EntryFilter};
 
-/// The kinds of `entries`, sorted by name.
-#[must_use]
-pub fn groups(entries: &[DatabaseEntry]) -> Vec<String> {
-    let mut groups: Vec<String> = entries
-        .iter()
-        .map(|entry| entry.group.clone())
-        .filter(|group| !group.is_empty())
-        .collect();
-    groups.sort();
-    groups.dedup();
-    groups
+/// How well an entry matches a search, the best first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MatchRank {
+    /// The search is the name of the entry.
+    Exact,
+    /// The name matches.
+    Name,
+    /// Only the other text matches.
+    Text,
 }
 
-/// The positions of the entries of `entries` that match `search` and are of the kind `group`, in
-/// their order. The entry that has the search as its name is first, then the entries whose name
-/// matches.
+/// The entries of a category that match a search.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Matches {
+    /// The positions of the entries, the best first, then in their order.
+    pub rows: Vec<usize>,
+    /// The rank of the first one. `None` without a match.
+    pub best: Option<MatchRank>,
+}
+
+/// The entries of `entries` that match `search` and pass `filter`.
 #[must_use]
 pub fn matching<'a>(
     entries: impl IntoIterator<Item = &'a DatabaseEntry>,
     search: &str,
-    group: Option<&str>,
-) -> Vec<usize> {
+    filter: Option<&EntryFilter>,
+) -> Matches {
     let query = SearchQuery::parse(search);
     let name = search.trim();
-    let (mut exact, mut names, mut others) = (Vec::new(), Vec::new(), Vec::new());
-    for (index, entry) in entries.into_iter().enumerate() {
-        if group.is_some_and(|group| entry.group != group) {
-            continue;
-        }
+    let rank = |entry: &DatabaseEntry| {
         if query.is_empty() {
-            names.push(index);
-            continue;
+            return Some(MatchRank::Name);
         }
-        let lines: Vec<&str> = [&entry.name, &entry.detail, &entry.group]
+        let lines: Vec<&str> = [entry.name.as_str(), &entry.detail]
             .into_iter()
-            .chain(&entry.lines)
-            .map(String::as_str)
+            .chain(entry.kind())
+            .chain(entry.lines.iter().map(String::as_str))
             .collect();
         // A word that the search excludes can be in any line.
-        if query.matches_text(&lines) {
+        query.matches_text(&lines).then(|| {
             if entry.name.eq_ignore_ascii_case(name) {
-                exact.push(index);
+                MatchRank::Exact
             } else if query.matches_text(&[&entry.name]) {
-                names.push(index);
+                MatchRank::Name
             } else {
-                others.push(index);
+                MatchRank::Text
             }
-        }
+        })
+    };
+    let mut ranked: Vec<(MatchRank, usize)> = entries
+        .into_iter()
+        .enumerate()
+        .filter(|(_, entry)| filter.is_none_or(|filter| entry.filters.contains(filter)))
+        .filter_map(|(index, entry)| Some((rank(entry)?, index)))
+        .collect();
+    ranked.sort_unstable();
+    Matches {
+        best: ranked.first().map(|(rank, _)| *rank),
+        rows: ranked.into_iter().map(|(_, index)| index).collect(),
     }
-    exact.append(&mut names);
-    exact.append(&mut others);
-    exact
 }
