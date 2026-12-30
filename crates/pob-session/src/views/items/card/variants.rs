@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use pob_build::VariantSlot;
+
 /// The variants, versions, and groups that a line belongs to. `None` means no such tag.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct VariantTags {
@@ -33,6 +35,31 @@ impl VariantTags {
             }
         }
         found
+    }
+
+    /// Whether each variant and version has the line.
+    pub(super) fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Whether the line belongs to the variant `id` of the selector `slot`. A line of a variant
+    /// must also be in `version`, the shown version.
+    pub(super) fn belongs_to(&self, slot: VariantSlot, id: u32, version: Option<u32>) -> bool {
+        let is_version = slot == VariantSlot::Version;
+        if let Some(versions) = self.version.as_ref().filter(|_| !is_version)
+            && !version.is_some_and(|version| versions.contains(&version))
+        {
+            return false;
+        }
+        let has = |list: &Option<Vec<u32>>, id| list.as_ref().is_some_and(|ids| ids.contains(&id));
+        match slot {
+            VariantSlot::Version => has(&self.version, id),
+            VariantSlot::Alt(group) if self.group.is_some() => {
+                has(&self.group, u32::from(group)) && has(&self.variant, id)
+            }
+            VariantSlot::Primary | VariantSlot::Alt(_) => has(&self.variant, id),
+            VariantSlot::Base => false,
+        }
     }
 }
 

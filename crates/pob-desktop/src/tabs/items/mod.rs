@@ -4,7 +4,7 @@
 mod actions;
 mod clipboard;
 mod confirm;
-mod controls;
+pub(crate) mod controls;
 mod detail;
 pub mod dialogs;
 mod drag;

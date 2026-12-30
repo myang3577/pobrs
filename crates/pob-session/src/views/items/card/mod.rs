@@ -13,6 +13,7 @@ mod keys;
 mod lines;
 #[cfg(test)]
 mod tests;
+mod variant_search;
 #[cfg(test)]
 mod variant_tests;
 mod variants;
@@ -32,6 +33,7 @@ pub use self::catalyst::DisplayCatalyst;
 pub use self::database::{CardColor, CardSpan, CardText};
 use self::header::Header;
 use self::lines::Draft;
+pub use self::variant_search::matching_variant;
 
 /// Rarity of an item, which colors its name and its card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

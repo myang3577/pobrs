@@ -7,8 +7,8 @@ mod tests;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
-use super::controls::item_controls_meta;
-use super::controls::rewrite::rewrite_selected_variant_lines;
+use super::controls::rewrite::rewrite_selection;
+use super::controls::{VariantSlot, item_controls_meta};
 use super::{new_raw_item, next_item_id};
 use crate::{BuildState, GameData};
 
@@ -55,8 +55,7 @@ fn select_variant(item: &mut RawItem, label: &str, game_data: &GameData) -> bool
     else {
         return false;
     };
-    item.variant = Some(option.id);
-    item.text = rewrite_selected_variant_lines(&item.text, option.id);
+    rewrite_selection(item, VariantSlot::Primary, option.id, false);
     true
 }
 

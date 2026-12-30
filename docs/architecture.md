@@ -749,6 +749,9 @@ flowchart TD
     Each game keeps its place.
   - The gem cards of the skills that an item or a passive grants show beside its card, or below it
     on a narrow page (`skills.rs`).
+  - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
+    The newest version shows first. A search that only another variant matches opens the entry at
+    that variant (`matching_variant`), and the choice of the user stays after the search ends.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
   - The page does not read the open build: the cards are for a new character, and the icons of the

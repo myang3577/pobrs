@@ -53,6 +53,16 @@ impl Database {
         category: DatabaseCategory,
         name: &str,
     ) -> Result<EntryDetails, Box<dyn std::error::Error>> {
+        self.details_at(category, name, &newest())
+    }
+
+    /// The details of the entry `name` at the variant of `choice`.
+    fn details_at(
+        &self,
+        category: DatabaseCategory,
+        name: &str,
+        choice: &VariantChoice,
+    ) -> Result<EntryDetails, Box<dyn std::error::Error>> {
         let entry = self
             .entries(category)
             .iter()
@@ -62,7 +72,7 @@ impl Database {
             category,
             key: entry.key.clone(),
         };
-        let details = self.session.database_details(self.game, &id)?;
+        let details = self.session.database_details(self.game, &id, choice)?;
         Ok(details.ok_or("no details")?)
     }
 
@@ -82,7 +92,7 @@ impl Database {
                 };
                 let details = self
                     .session
-                    .database_details(self.game, &id)?
+                    .database_details(self.game, &id, &newest())?
                     .ok_or_else(|| format!("no details of {id:?}"))?;
                 for link in links(&details) {
                     assert!(self.has(&link.id), "{id:?} links to {link:?}");
@@ -91,6 +101,11 @@ impl Database {
         }
         Ok(())
     }
+}
+
+/// The variant that shows without a search.
+const fn newest() -> VariantChoice {
+    VariantChoice::Found(String::new())
 }
 
 fn links(details: &EntryDetails) -> impl Iterator<Item = &EntryLink> {

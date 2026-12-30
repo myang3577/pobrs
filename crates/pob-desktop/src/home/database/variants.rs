@@ -1,0 +1,157 @@
+//! The variant and the version of the item that shows.
+
+use gpui::{AnyElement, App, Context, div, prelude::*, px};
+use pob_build::VariantSlot;
+use pob_session::database::{DetailSection, EntryCard, VariantChoice};
+use rubigo::Theme;
+
+use super::DatabasePage;
+use super::details::{DetailsState, EntryView, LoadedEntry, open_at_first};
+use crate::tabs::items::controls::variants::VariantOwner;
+use crate::widgets::item_card::MAX_WIDTH;
+
+/// The names of the drop-downs of `slots`. Several variants have numbers.
+fn slot_labels(slots: &[VariantSlot]) -> Vec<String> {
+    let is_variant =
+        |slot: &VariantSlot| matches!(slot, VariantSlot::Primary | VariantSlot::Alt(_));
+    let has_numbers = slots.iter().filter(|slot| is_variant(slot)).count() > 1;
+    let mut number = 0;
+    let labels = slots.iter().map(|slot| match slot {
+        VariantSlot::Version => "Version".to_owned(),
+        VariantSlot::Base => "Base".to_owned(),
+        VariantSlot::Primary | VariantSlot::Alt(_) if has_numbers => {
+            number += 1;
+            format!("Variant {number}")
+        }
+        VariantSlot::Primary | VariantSlot::Alt(_) => "Variant".to_owned(),
+    });
+    labels.collect()
+}
+
+/// The width of the names of the drop-downs.
+const LABEL_PX: f32 = 72.;
+/// The space between a name and its drop-down.
+const LABEL_GAP_PX: f32 = 8.;
+
+static OWNER: VariantOwner<DatabasePage> = VariantOwner {
+    controls: |page| page.entry().map(|view| &view.variants),
+    choose: DatabasePage::choose_variant,
+    max_width: MAX_WIDTH - LABEL_PX - LABEL_GAP_PX,
+};
+
+impl EntryView {
+    /// Puts the variants of the item in the drop-downs.
+    pub(super) fn sync_variants(&mut self, cx: &mut Context<DatabasePage>) {
+        if let EntryCard::Item(item) = &self.card {
+            self.variants.sync(item.variants.clone(), false, &OWNER, cx);
+        }
+    }
+
+    /// Shows another variant of the same item. The drop-downs and the open sections stay.
+    pub(super) fn show_variant(&mut self, entry: LoadedEntry, cx: &mut Context<DatabasePage>) {
+        let titles = |sections: &[DetailSection]| -> Vec<String> {
+            let sections = sections.iter();
+            sections.map(|section| section.title.clone()).collect()
+        };
+        if titles(&self.sections) != titles(&entry.details.sections) {
+            self.open_sections = open_at_first(&entry.details.sections);
+        }
+        self.card = entry.details.card;
+        self.sections = entry.details.sections;
+        self.item_art = entry.item_art;
+        self.sync_variants(cx);
+    }
+
+    /// The drop-downs above `card`, as wide as the card.
+    pub(super) fn with_variants(&self, card: impl IntoElement, cx: &App) -> AnyElement {
+        let drop_downs = self.variants.drop_downs(cx);
+        if drop_downs.is_empty() {
+            return card.into_any_element();
+        }
+        let slots: Vec<VariantSlot> = drop_downs.iter().map(|(slot, _)| *slot).collect();
+        let label = |text: String| {
+            div()
+                .flex_none()
+                .w(px(LABEL_PX))
+                .text_color(Theme::get(cx).colors.text_muted)
+                .child(text)
+        };
+        let rows = slot_labels(&slots).into_iter().zip(drop_downs);
+        let rows = rows.map(|(text, (_, select))| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(LABEL_GAP_PX))
+                .child(label(text))
+                .child(select.flex_1().min_w_0())
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
+                div()
+                    .w(px(MAX_WIDTH))
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .children(rows),
+            )
+            .child(card)
+            .into_any_element()
+    }
+}
+
+impl DatabasePage {
+    /// The search whose text the shown variant has: the search of the list, or the one of the
+    /// overview that found the entry.
+    pub(super) fn variant_search(&self) -> &str {
+        let place = &self.shown.place;
+        if self.is_searching() {
+            &place.search
+        } else {
+            &place.found_by
+        }
+    }
+
+    fn choose_variant(&mut self, slot: VariantSlot, variant: u32, cx: &mut Context<Self>) {
+        let Some(view) = self.entry() else {
+            return;
+        };
+        let EntryCard::Item(item) = &view.card else {
+            return;
+        };
+        let choice = VariantChoice::Selected {
+            raw: item.raw.clone(),
+            slot,
+            variant,
+        };
+        let Some(id) = self.selected_id().filter(|id| id.key == view.row.entry.key) else {
+            return;
+        };
+        let request = self.query_entry(id, choice, cx);
+        self.details.task = Some(cx.spawn(async move |this, cx| {
+            let result = request.await;
+            let _ = this.update(cx, |this, cx| {
+                match (result, this.entry_mut()) {
+                    (Ok(Some(entry)), Some(view)) => view.show_variant(entry, cx),
+                    (Err(error), _) => this.details.state = DetailsState::Failed(error.to_string()),
+                    (Ok(_), _) => {}
+                }
+                cx.notify();
+            });
+        }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn several_variants_have_numbers() {
+        use VariantSlot::{Alt, Primary, Version};
+        assert_eq!(slot_labels(&[Version, Primary]), ["Version", "Variant"]);
+        assert_eq!(slot_labels(&[Primary, Alt(1)]), ["Variant 1", "Variant 2"]);
+    }
+}

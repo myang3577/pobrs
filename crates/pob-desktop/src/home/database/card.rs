@@ -29,14 +29,16 @@ impl DatabasePage {
                 .gem
                 .as_ref()
                 .map_or_else(|| div().into_any_element(), |gem| gem.render(cx)),
-            EntryCard::Item(item) => ItemCardView::new(item.raw.clone(), item.card.clone())
-                .id("database-item")
-                .manifest(view.manifest.clone())
-                .item_art(view.item_art.clone())
-                .ranges(true)
-                .database(item.is_unique)
-                .base(item.base_name.clone(), item.base_lines.clone())
-                .into_any_element(),
+            EntryCard::Item(item) => {
+                let card = ItemCardView::new(item.raw.clone(), item.card.clone())
+                    .id("database-item")
+                    .manifest(view.manifest.clone())
+                    .item_art(view.item_art.clone())
+                    .ranges(true)
+                    .database(item.is_unique)
+                    .base(item.base_name.clone(), item.base_lines.clone());
+                view.with_variants(card, cx)
+            }
             EntryCard::Passive(passive) => {
                 let node = &passive.node;
                 let header = view

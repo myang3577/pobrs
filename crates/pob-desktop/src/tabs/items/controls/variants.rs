@@ -1,13 +1,11 @@
-//! The variant drop-downs of the display item, without labels: version, `PoE` 2 base, variant,
-//! and alternate or grouped variants.
+//! The variant drop-downs of an item: version, `PoE` 2 base, variant, and alternate or grouped
+//! variants. The Gear page and the Database page show them.
 
-use gpui::{Context, Div, ParentElement, Subscription};
+use gpui::{App, Context, Div, Subscription, px};
 use pob_build::VariantSlot;
-use pob_session::views::DisplayItemView;
-use pob_session::views::items::crafting::controls::variant_selectors;
+use pob_session::views::items::crafting::controls::VariantSelector;
 
-use super::ItemControls;
-use super::layout::{section, select};
+use super::layout::select_with;
 use crate::tabs::items::select::choice::Choice;
 
 /// A variant drop-down.
@@ -19,25 +17,36 @@ struct VariantRow {
 
 /// The variant drop-downs of the item.
 #[derive(Default)]
-pub(super) struct VariantControls {
+pub(crate) struct VariantControls {
     rows: Vec<VariantRow>,
 }
 
+/// The view `V` that has the drop-downs.
+pub(crate) struct VariantOwner<V: 'static> {
+    pub(crate) controls: fn(&V) -> Option<&VariantControls>,
+    /// What the view does with a chosen variant.
+    pub(crate) choose: fn(&mut V, VariantSlot, u32, &mut Context<V>),
+    /// The widest that the longest option makes a drop-down.
+    pub(crate) max_width: f32,
+}
+
 impl VariantRow {
-    fn new(index: usize, slot: VariantSlot, label: &str, cx: &mut Context<ItemControls>) -> Self {
+    fn new<V: 'static>(
+        index: usize,
+        (slot, label): (VariantSlot, &str),
+        owner: &'static VariantOwner<V>,
+        cx: &mut Context<V>,
+    ) -> Self {
         let (choice, subscription) = Choice::new(
-            select(format!("item-variant-{index}"), label.to_owned(), "—", cx),
-            move |c: &ItemControls| c.variants.rows.get(index).map(|row| &row.choice),
-            move |c: &mut ItemControls, variant, cx| {
-                let item_id = c.item_id;
-                c.edit(
-                    move |session| match slot {
-                        VariantSlot::Primary => session.set_item_variant(item_id, variant),
-                        _ => session.set_item_variant_slot(item_id, slot, variant),
-                    },
-                    cx,
-                );
-            },
+            select_with(
+                format!("item-variant-{index}"),
+                label.to_owned(),
+                "—",
+                |select, _| select.fit_widest_option(px(owner.max_width)),
+                cx,
+            ),
+            move |view: &V| Some(&(owner.controls)(view)?.rows.get(index)?.choice),
+            move |view: &mut V, variant, cx| (owner.choose)(view, slot, variant, cx),
             cx,
         );
         Self {
@@ -49,43 +58,38 @@ impl VariantRow {
 }
 
 impl VariantControls {
-    /// Shows the variants of `item`.
-    pub(super) fn sync(
-        controls: &mut ItemControls,
-        item: &DisplayItemView,
-        busy: bool,
-        cx: &mut Context<ItemControls>,
+    /// Shows `selectors` in the view `V` that owns the drop-downs.
+    pub(crate) fn sync<V: 'static>(
+        &mut self,
+        selectors: Vec<VariantSelector>,
+        disabled: bool,
+        owner: &'static VariantOwner<V>,
+        cx: &mut Context<V>,
     ) {
-        let selectors = variant_selectors(&item.controls);
-        let same = controls
-            .variants
-            .rows
-            .iter()
-            .map(|row| row.slot)
-            .eq(selectors.iter().map(|selector| selector.slot));
-        if !same {
-            controls.variants.rows = selectors
+        let slots = self.rows.iter().map(|row| row.slot);
+        if !slots.eq(selectors.iter().map(|selector| selector.slot)) {
+            self.rows = selectors
                 .iter()
                 .enumerate()
-                .map(|(index, selector)| VariantRow::new(index, selector.slot, &selector.label, cx))
+                .map(|(index, selector)| {
+                    VariantRow::new(index, (selector.slot, &selector.label), owner, cx)
+                })
                 .collect();
         }
-        for (row, selector) in controls.variants.rows.iter_mut().zip(selectors) {
+        for (row, selector) in self.rows.iter_mut().zip(selectors) {
             let options = selector
                 .options
                 .into_iter()
                 .map(|option| (option.label, option.id))
                 .collect();
             row.choice
-                .set(options, selector.selected.as_ref(), busy, cx);
+                .set(options, selector.selected.as_ref(), disabled, cx);
         }
     }
 
-    /// The drop-downs, one per row, or nothing for an item without variants.
-    pub(super) fn render(&self, cx: &gpui::App) -> Option<Div> {
-        if self.rows.is_empty() {
-            return None;
-        }
-        Some(section().children(self.rows.iter().map(|row| row.choice.tagged(cx))))
+    /// The drop-downs, each with its slot. Empty for an item without variants.
+    pub(crate) fn drop_downs(&self, cx: &App) -> Vec<(VariantSlot, Div)> {
+        let rows = self.rows.iter();
+        rows.map(|row| (row.slot, row.choice.tagged(cx))).collect()
     }
 }

@@ -8,7 +8,7 @@ use pob_fixtures::{
     DesktopFixture, complete_game_data, desktop_game_data, desktop_tree, item_base,
     synthetic_skill_bundle,
 };
-use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
+use pob_session::database::{DatabaseCategory, EntryCard, EntryFilter, EntryId};
 use serde_json::json;
 
 use super::details::DetailsState;

@@ -14,7 +14,7 @@ use crate::tabs::items::select::choice;
 use crate::widgets::colors;
 
 /// The widest a drop-down of the controls grows.
-const SELECT_MAX_WIDTH: f32 = 384.;
+pub(super) const SELECT_MAX_WIDTH: f32 = 384.;
 /// Width of a number box of the controls.
 pub(super) const NUMBER_WIDTH: f32 = 48.;
 /// Width of a slider of the controls, as a native range control.
