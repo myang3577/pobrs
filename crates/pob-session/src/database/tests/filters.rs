@@ -99,7 +99,7 @@ fn the_name_of_a_gem_has_no_placeholder() -> TestResult {
         return Err("no gem card".into());
     };
     assert_eq!(card.name, "Companion");
-    let title = card.tooltip.lines.first().ok_or("no title")?;
+    let title = card.preview.tooltip.lines.first().ok_or("no title")?;
     let title: String = title.spans.iter().map(|span| span.text.as_str()).collect();
     assert_eq!(title, "Companion");
     Ok(())

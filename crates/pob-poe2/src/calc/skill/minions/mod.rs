@@ -7,6 +7,7 @@ mod buffs;
 mod items;
 mod kind;
 mod party;
+pub(in crate::calc) mod stats;
 #[cfg(test)]
 mod tests;
 mod umbral_well;

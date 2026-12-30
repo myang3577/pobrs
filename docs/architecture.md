@@ -756,8 +756,14 @@ flowchart TD
     the modifiers that it can have, by origin, with their tiers, the
     prefixes beside the suffixes. Links go to related entries, and Back returns to the place before
     the link. Each game keeps its place.
-  - The gem cards of the skills that an item or a passive grants show beside its card, or below it
-    on a narrow page (`skills.rs`). When a passive grants more than one skill, its lists come first.
+  - A gem shows the minions of all its skills, including the normal skill of a Vaal gem. The
+    reference includes minion gems that the Skills picker hides. The session reads the tooltip
+    and the minions together at the selected level and quality. The engines give the level, the
+    life, and the base damage of a minion with the modifiers of its gem (`gem_minion_stats`). A
+    minion that enemies cannot damage shows no life.
+  - The gem cards of the skills that an item or a passive grants, or that a loyalty tattoo triggers,
+    show beside its card, or below it on a narrow page (`skills.rs`). When a passive grants more
+    than one skill, its lists come first.
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.

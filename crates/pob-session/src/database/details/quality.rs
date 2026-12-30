@@ -12,7 +12,6 @@ use pob_data_gen::tree::TreeNode;
 use super::{DetailSection, EffectGroup, EntryEffect, EntryLink, SectionBody, TextBlock};
 use crate::database::entries::gem_options;
 use crate::database::{Attribute, DatabaseCategory, EntryId};
-use crate::{BuildSession, SessionError};
 
 /// The quality effects that a gem has only with a passive.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,16 +60,12 @@ fn attributes(option: &GemOption, gem: &GemDef) -> Vec<Attribute> {
 
 /// The section of the passive `node` that lists the additional effect of each gem. `None` for a
 /// passive that does not turn these effects on.
-pub(super) fn passive_section(
-    session: &BuildSession,
-    game_data: &GameData,
-    node: &TreeNode,
-) -> Result<Option<DetailSection>, SessionError> {
+pub(super) fn passive_section(game_data: &GameData, node: &TreeNode) -> Option<DetailSection> {
     if !game_data.turns_on(node, PassiveRule::AdditionalGemQuality) {
-        return Ok(None);
+        return None;
     }
     let mut groups: BTreeMap<Vec<Attribute>, Vec<EntryEffect>> = BTreeMap::new();
-    for option in gem_options(session, game_data)? {
+    for option in gem_options(game_data) {
         let Some(gem) = game_data.data.gem_by_id(&option.gem_id) else {
             continue;
         };
@@ -97,7 +92,7 @@ pub(super) fn passive_section(
         title: label(&attributes),
         rows,
     });
-    Ok(Some(DetailSection {
+    Some(DetailSection {
         title: "Additional effect of each gem".to_owned(),
         body: SectionBody::Effects {
             note: Some(format!(
@@ -106,7 +101,7 @@ pub(super) fn passive_section(
             )),
             groups: groups.collect(),
         },
-    }))
+    })
 }
 
 /// The passive that turns on the additional quality effects of gems.

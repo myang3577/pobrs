@@ -46,7 +46,8 @@ fn tooltip_lines(
     };
     let tooltip = database
         .session
-        .database_gem_tooltip(database.game, &pick, level, 0)?;
+        .database_gem_preview(database.game, &pick, level, 0)?
+        .tooltip;
     Ok(tooltip
         .lines
         .into_iter()

@@ -1,6 +1,9 @@
 //! The libraries of monsters that the player raises as specters or tames as companions
 //! (`Build.lua`, `OpenSpectreLibrary`).
 
+mod minions;
+
+pub use minions::GemMinion;
 use pob_core::Game;
 use pob_core::build_xml::BuildMeta;
 use pob_data_gen::constants::GameConstants;

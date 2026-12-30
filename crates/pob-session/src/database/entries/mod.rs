@@ -32,7 +32,7 @@ pub(super) fn entries(
     category: DatabaseCategory,
 ) -> Result<Vec<DatabaseEntry>, SessionError> {
     Ok(match category {
-        DatabaseCategory::Gems => gems(session, game_data)?,
+        DatabaseCategory::Gems => gems(game_data),
         DatabaseCategory::Uniques => uniques(session, game_data)?,
         DatabaseCategory::Bases => bases(session, game_data)?,
         DatabaseCategory::Modifiers => {

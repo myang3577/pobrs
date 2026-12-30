@@ -8,6 +8,7 @@ mod casts;
 mod items;
 mod kind;
 mod player_conversion;
+pub(in crate::calc) mod stats;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

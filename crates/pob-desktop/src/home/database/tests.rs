@@ -5,6 +5,7 @@
 mod enchantments;
 mod items;
 mod levels;
+mod minions;
 mod named_effects;
 mod overview;
 mod passives;
@@ -144,6 +145,9 @@ fn try_open_app<'a>(
         "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
             "nodes": [{"id": 1, "index": 0, "size": 0}]},
         "game": "poe1", "upstream_commit": "test",
+        "tattoos": [{"name": "Loyalty Tattoo", "icon": "", "active_effect_image": "",
+            "stats": ["Trigger level 1 Zap Skill when you Block"], "target_type": "Notable",
+            "target_value": "", "min_connected": 0, "legacy": false, "override_type": "Loyalty"}],
         "bases": [item_base("Leather Belt", "Belt", &["belt", "default"]),
             item_base("Linen Belt", "Belt", &["belt", "default"]), jewel],
         "uniques": [
