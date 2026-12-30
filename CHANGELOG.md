@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.25.0](https://github.com/myang3577/pobrs/compare/v0.24.0...v0.25.0) (2026-12-30)
+
+
+### Features
+
+* **desktop:** add a database page ([#825](https://github.com/myang3577/pobrs/issues/825)) ([be9dab0](https://github.com/myang3577/pobrs/commit/be9dab06bd189ce29bc4e052a20c35bcd39f08fd))
+* **desktop:** find close matches in the quick switcher ([#826](https://github.com/myang3577/pobrs/issues/826)) ([29b3b09](https://github.com/myang3577/pobrs/commit/29b3b0955914b8bc207f81cf3125a3bf8526ef42))
+* **desktop:** find database entries in the quick switcher ([#827](https://github.com/myang3577/pobrs/issues/827)) ([a46ded7](https://github.com/myang3577/pobrs/commit/a46ded7252e3f053960c6b4e4777597c966e1936))
+* **desktop:** start the database page with an overview ([#828](https://github.com/myang3577/pobrs/issues/828)) ([adccb06](https://github.com/myang3577/pobrs/commit/adccb066a8500cbe552b9cece693ef430d9e894a))
+
+
+### Bug Fixes
+
+* **deps:** update zbus to 6.10.0 for RUSTSEC-2026-0740 ([#823](https://github.com/myang3577/pobrs/issues/823)) ([181c04a](https://github.com/myang3577/pobrs/commit/181c04a6414b00dc4f24822ea06e26fbc86cbfc3))
+
 ## [0.24.0](https://github.com/myang3577/pobrs/compare/v0.23.0...v0.24.0) (2026-12-29)
 
 
