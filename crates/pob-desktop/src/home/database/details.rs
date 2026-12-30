@@ -57,7 +57,7 @@ pub(super) struct EntryView {
     pub(super) open_sections: FxHashSet<usize>,
     /// The affixes whose tiers show, by section and position.
     pub(super) open_affixes: FxHashSet<(usize, usize)>,
-    /// The list of the additional quality effects of all gems.
+    /// The list of the effects of other entries.
     pub(super) effects: EffectList,
 }
 
@@ -258,7 +258,7 @@ fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
         SectionBody::Lines(_)
         | SectionBody::Table(_)
         | SectionBody::Quality { .. }
-        | SectionBody::GemEffects(_) => true,
+        | SectionBody::Effects { .. } => true,
     };
     let open = sections.iter().enumerate();
     open.filter(|(index, section)| is_open(*index, section))

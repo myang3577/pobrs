@@ -1,8 +1,10 @@
 //! Tests for the database on the committed game data.
 
+mod items;
+
 use std::collections::HashSet;
 
-use pob_build::{AffixTierOption, GameData, SkillQuality, base_affixes};
+use pob_build::{AffixTierOption, GameData, base_affixes};
 use pob_core::Game;
 
 use super::modifiers::pools;
@@ -95,10 +97,10 @@ fn links(details: &EntryDetails) -> impl Iterator<Item = &EntryLink> {
     let sections = details.sections.iter();
     sections.flat_map(|section| match &section.body {
         SectionBody::Links(links) => links.iter().collect(),
-        SectionBody::GemEffects(groups) => groups
+        SectionBody::Effects { groups, .. } => groups
             .iter()
-            .flat_map(|group| &group.gems)
-            .map(|effect| &effect.gem)
+            .flat_map(|group| &group.rows)
+            .map(|effect| &effect.entry)
             .collect(),
         SectionBody::Quality {
             additional: Some(additional),
@@ -409,7 +411,7 @@ fn gems_and_ascendancy_passives_have_their_filters() -> TestResult {
 fn quality(
     database: &Database,
     name: &str,
-) -> Result<(Vec<SkillQuality>, Option<AdditionalQuality>), Box<dyn std::error::Error>> {
+) -> Result<(Vec<TextBlock>, Option<AdditionalQuality>), Box<dyn std::error::Error>> {
     let details = database.details(DatabaseCategory::Gems, name)?;
     match section(&details, "Quality") {
         Some(SectionBody::Quality { normal, additional }) => {
@@ -425,14 +427,14 @@ fn the_passive_for_additional_quality_effects_lists_each_gem_once() -> TestResul
     let details = database.details(DatabaseCategory::Passives, "Advanced Thaumaturgy")?;
     let [
         DetailSection {
-            body: SectionBody::GemEffects(groups),
+            body: SectionBody::Effects { groups, .. },
             ..
         },
     ] = details.sections.as_slice()
     else {
         return Err("no list of effects".into());
     };
-    let labels: Vec<String> = groups.iter().map(GemEffectGroup::label).collect();
+    let labels: Vec<&str> = groups.iter().map(|group| group.title.as_str()).collect();
     let expected = [
         "Strength",
         "Dexterity",
@@ -469,9 +471,9 @@ fn the_passive_for_additional_quality_effects_lists_each_gem_once() -> TestResul
 
     let blue = groups
         .iter()
-        .find(|group| group.attributes == [Attribute::Intelligence])
+        .find(|group| group.title == "Intelligence")
         .ok_or("no blue gems")?;
-    let spark = blue.gems.iter().find(|effect| effect.gem.name == "Spark");
+    let spark = blue.rows.iter().find(|effect| effect.entry.name == "Spark");
     let spark = spark.ok_or("no Spark")?;
     assert_eq!(spark.effects[0].lines, ["Fires +3 Projectiles"]);
     Ok(())
@@ -488,8 +490,8 @@ fn other_passives_do_not_list_the_quality_effects() -> TestResult {
 #[test]
 fn a_poe2_gem_shows_its_quality_effects_and_the_passive_for_the_additional_one() -> TestResult {
     let database = Database::open(Game::Poe2)?;
-    let effect = |skill: Option<&str>, lines: &[&str]| SkillQuality {
-        skill: skill.map(str::to_owned),
+    let effect = |skill: Option<&str>, lines: &[&str]| TextBlock {
+        heading: skill.map(str::to_owned),
         lines: lines.iter().map(|&line| line.to_owned()).collect(),
     };
     let (normal, additional) = quality(&database, "Arc")?;
@@ -500,7 +502,7 @@ fn a_poe2_gem_shows_its_quality_effects_and_the_passive_for_the_additional_one()
     assert_eq!(additional.passive.name, "Advanced Thaumaturgy");
     assert!(database.has(&additional.passive.id));
 
-    let additional = |name: &str| -> Result<Vec<SkillQuality>, Box<dyn std::error::Error>> {
+    let additional = |name: &str| -> Result<Vec<TextBlock>, Box<dyn std::error::Error>> {
         let (_, additional) = quality(&database, name)?;
         Ok(additional.ok_or("no additional effect")?.effects)
     };
