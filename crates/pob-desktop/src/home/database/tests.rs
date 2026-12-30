@@ -1,10 +1,12 @@
-//! Tests for the Database page: a unique belt, its base with a prefix and a suffix, a notable,
-//! and a small passive.
+//! Tests for the Database page: two unique belts, their bases with a prefix and a suffix, a
+//! notable, and a small passive.
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{
     DesktopFixture, complete_game_data, desktop_game_data, desktop_tree, item_base,
+    synthetic_skill_bundle,
 };
 use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
 use serde_json::json;
@@ -15,6 +17,8 @@ use super::{Catalog, DatabasePage};
 use crate::atlas::tests::{click, settle};
 use crate::tabs::test_support::open_shell;
 use crate::{DesktopApp, SessionController};
+
+mod items;
 
 struct PageTest<'a> {
     _fixture: DesktopFixture,
@@ -108,19 +112,28 @@ fn try_open_app<'a>(
             "group": if is_prefix { "Life" } else { "Strength" }, "mod_tags": ["life"],
             "weight_keys": ["belt", "default"], "weight_vals": [1000, 0]})
     };
-    let data = serde_json::from_value(complete_game_data(json!({
+    let unique = |name: &str, base: &str, lines: &str| {
+        json!({"name": name, "base_name": base, "item_type": "Belt",
+            "raw": format!("Rarity: UNIQUE\n{name}\n{base}\n{lines}"),
+            "league": null, "source": null,
+            "req_level": 40, "req_str": 0, "req_dex": 0, "req_int": 0})
+    };
+    let mut data: GameDataBundle = serde_json::from_value(complete_game_data(json!({
         "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
             "nodes": [{"id": 1, "index": 0, "size": 0}]},
         "game": "poe1", "upstream_commit": "test",
-        "bases": [item_base("Leather Belt", "Belt", &["belt", "default"])],
-        "uniques": [{"name": "Headhunter", "base_name": "Leather Belt", "item_type": "Belt",
-            "raw": "Rarity: UNIQUE\nHeadhunter\nLeather Belt\n--------\n+50 to maximum Life",
-            "league": null, "source": null,
-            "req_level": 40, "req_str": 0, "req_dex": 0, "req_int": 0}],
+        "bases": [item_base("Leather Belt", "Belt", &["belt", "default"]),
+            item_base("Linen Belt", "Belt", &["belt", "default"])],
+        "uniques": [
+            unique("Headhunter", "Leather Belt", "--------\n+50 to maximum Life"),
+            unique("Twin Buckle", "Linen Belt", "Variant: Winter\nVariant: Summer\nImplicits: 0\n\
+                {variant:1}+30 to maximum Mana\n{variant:2}Grants Level 20 Zap Skill"),
+        ],
         "item_affixes": [affix("Life1", "Hale", "+(10-19) to maximum Life", 1),
             affix("Life2", "Healthy", "+(20-29) to maximum Life", 11),
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1)],
     })))?;
+    data.skills = synthetic_skill_bundle(Game::Poe1, "Zap", "Zap", &[])?.skills;
     let mut tree = desktop_tree(Game::Poe1)?;
     for node in &mut tree.nodes {
         if node.name == "Proxy" {

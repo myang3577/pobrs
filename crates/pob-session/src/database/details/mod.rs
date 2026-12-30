@@ -4,6 +4,7 @@ mod cards;
 mod gems;
 mod items;
 mod modifiers;
+mod skills;
 
 use std::collections::BTreeMap;
 
@@ -78,6 +79,8 @@ pub struct ItemText {
     pub base_lines: Vec<String>,
     /// The values that the calculation gives the card.
     pub card: Option<ItemCard>,
+    /// The tooltip of each skill that the item grants, by the ID of the skill.
+    pub skills: Vec<(String, GemTooltip)>,
     /// Whether the item is unique.
     pub is_unique: bool,
 }

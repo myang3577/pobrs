@@ -10,6 +10,8 @@ use super::*;
 use crate::settings::bundled_data::development_data_dir;
 use crate::tests::test_state;
 
+mod items;
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// The entries of the committed data of a game, and its session.

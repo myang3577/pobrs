@@ -11,6 +11,7 @@ mod overview;
 mod render;
 mod results;
 mod sections;
+mod skills;
 #[cfg(test)]
 mod tests;
 mod viewed;

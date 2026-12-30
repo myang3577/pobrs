@@ -747,6 +747,8 @@ flowchart TD
     prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
     their item types. Links go to related entries, and Back returns to the place before the link.
     Each game keeps its place.
+  - The gem cards of the skills that an item or a passive grants show beside its card, or below it
+    on a narrow page (`skills.rs`).
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
   - The page does not read the open build: the cards are for a new character, and the icons of the

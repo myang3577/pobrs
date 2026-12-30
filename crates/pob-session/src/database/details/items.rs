@@ -5,6 +5,7 @@ use pob_build::{CardCharacter, GameData, ItemReader, base_affixes};
 use pob_core::build_xml::RawItem;
 
 use super::modifiers::affix_sections;
+use super::skills::granted_skills;
 use super::{DetailSection, EntryCard, EntryDetails, ItemText};
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
@@ -16,7 +17,7 @@ fn item_text(
     raw: String,
     (base_name, base_id, base_lines): (String, Option<String>, Vec<String>),
     is_unique: bool,
-) -> EntryCard {
+) -> Result<EntryCard, SessionError> {
     let item = RawItem {
         text: raw.clone(),
         ..RawItem::default()
@@ -27,14 +28,17 @@ fn item_text(
         ruthless: false,
     };
     let reader = ItemReader::new(game_data.game, Some(game_data));
-    EntryCard::Item(Box::new(ItemText {
-        card: reader.card(&item, game_data, character),
+    let card = reader.card(&item, game_data, character);
+    let skills = card.as_ref().map_or(&[][..], |card| &card.granted_skills);
+    Ok(EntryCard::Item(Box::new(ItemText {
+        skills: granted_skills(game_data, skills)?,
+        card,
         raw,
         base_id,
         base_name,
         base_lines,
         is_unique,
-    }))
+    })))
 }
 
 pub(super) fn unique(
@@ -69,7 +73,7 @@ pub(super) fn unique(
         option.base_lines.clone(),
     );
     Ok(Some(EntryDetails {
-        card: item_text(game_data, item.raw.clone(), base_of_card, true),
+        card: item_text(game_data, item.raw.clone(), base_of_card, true)?,
         sections: [
             DetailSection::links("Base item", DatabaseCategory::Bases, base),
             DetailSection::links(
@@ -128,7 +132,7 @@ pub(super) fn base(
     }
     let base_of_card = (option.name, option.base_id, Vec::new());
     Ok(Some(EntryDetails {
-        card: item_text(game_data, raw, base_of_card, false),
+        card: item_text(game_data, raw, base_of_card, false)?,
         sections,
     }))
 }

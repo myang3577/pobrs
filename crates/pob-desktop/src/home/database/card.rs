@@ -7,7 +7,6 @@ use rubigo::Theme;
 use super::DatabasePage;
 use super::details::EntryView;
 use super::render::render_icon;
-use crate::widgets::gem_tooltip::GemTooltipState;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::keywords::{KeywordText, keyword_card};
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
@@ -44,15 +43,11 @@ impl DatabasePage {
                     .manifest
                     .as_deref()
                     .and_then(|manifest| HeaderSlices::of(manifest, node, false));
-                let skills = passive.skills.iter();
-                let skills = skills
-                    .map(|(id, tooltip)| (id.clone(), GemTooltipState::Ready(tooltip.clone())));
                 PassiveTooltip::new(node.clone())
                     .on_page()
                     .header(header)
                     .manifest(view.manifest.clone())
                     .recipe(view.recipe.clone())
-                    .granted_skills(skills.collect())
                     .into_any_element()
             }
             EntryCard::Keyword(keyword) => {
