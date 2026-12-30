@@ -337,7 +337,8 @@ flowchart TD
     permission.
     The overlay is off until the user turns it on. When a game gets the keyboard for the first time
     after it started, a notice near the bottom of its window tells that the overlay is on
-    (`live.rs`). The process of the game shows if it started again. The mouse goes through a
+    (`live.rs`). It names the keys that the system refused, because another app has them, and then
+    stays longer. The process of the game shows if it started again. The mouse goes through a
     notice to the game.
   - The price check (`windows/overlay/price/`) is a card with the item under the cursor. It has the
     full height of the game and stands directly beside the stash or the inventory, so that it does
