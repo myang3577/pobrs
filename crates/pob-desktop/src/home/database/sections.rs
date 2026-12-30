@@ -10,6 +10,7 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
 use super::DatabasePage;
 use super::details::EntryView;
+use super::quality::{render_gem_effects, render_quality};
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
@@ -38,7 +39,10 @@ impl DatabasePage {
         let count = match &section.body {
             SectionBody::Links(links) => Some(links.len()),
             SectionBody::Affixes { groups, .. } => Some(groups.len()),
-            SectionBody::Lines(_) | SectionBody::Table(_) => None,
+            SectionBody::GemEffects(groups) => {
+                Some(groups.iter().map(|group| group.gems.len()).sum())
+            }
+            SectionBody::Lines(_) | SectionBody::Table(_) | SectionBody::Quality { .. } => None,
         };
         let count = count.map(|count| muted(localize_number(&count.to_string()), cx));
         let header = div()
@@ -62,6 +66,10 @@ impl DatabasePage {
             SectionBody::Lines(lines) => render_lines(lines),
             SectionBody::Table(table) => render_table(table, theme),
             SectionBody::Links(links) => render_links(links, cx),
+            SectionBody::Quality { normal, additional } => {
+                render_quality(normal, additional.as_ref(), cx)
+            }
+            SectionBody::GemEffects(groups) => render_gem_effects(&view.effects, groups, cx),
             SectionBody::Affixes {
                 groups,
                 has_weights,
@@ -91,7 +99,7 @@ impl DatabasePage {
     }
 }
 
-fn chevron(is_open: bool, theme: &Theme) -> Icon {
+pub(super) fn chevron(is_open: bool, theme: &Theme) -> Icon {
     let icon = if is_open {
         IconName::ChevronDown
     } else {

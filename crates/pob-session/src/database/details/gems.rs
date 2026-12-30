@@ -5,7 +5,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 use pob_format::localize_number;
 
-use super::{DetailSection, EntryCard, EntryDetails, GemCard, SectionBody, Table};
+use super::{DetailSection, EntryCard, EntryDetails, GemCard, SectionBody, Table, quality};
 use crate::database::DatabaseCategory;
 use crate::{BuildSession, SessionError};
 
@@ -47,6 +47,7 @@ pub(super) fn gem(
         "Support gems"
     };
     let sections = [
+        quality::gem_section(game_data, key)?,
         skill.and_then(|skill| levels(data, skill)),
         DetailSection::links(title, DatabaseCategory::Gems, partners),
     ];

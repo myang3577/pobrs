@@ -38,7 +38,9 @@ pub use ranking::{
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use support_fit::gem_supports;
 pub use tooltip::{
-    GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine, gem_tooltip, skill_cost,
+    GemLineStyle, GemQualityEffects, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine,
+    PREVIEW_QUALITY, SkillQuality, gem_quality_effects, gem_tooltip, grants_gemling_quality,
+    skill_cost,
 };
 
 use pob_core::Game;

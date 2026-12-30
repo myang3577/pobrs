@@ -8,6 +8,7 @@ mod details;
 mod gear;
 mod gem;
 mod overview;
+mod quality;
 mod render;
 mod results;
 mod sections;

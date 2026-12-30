@@ -745,6 +745,10 @@ flowchart TD
     levels. A base item shows the modifiers that it can have, by origin, with their tiers. Synthesis
     implicits are not there, because the data does not have their item types. Links go to related
     entries, and Back returns to the place before the link. Each game keeps its place.
+  - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
+    grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
+    attribute. The page finds this passive with the modifier parser, as the calculation does.
+    `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel
