@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
-use pob_data_gen::game_data::{AffixSource, BaseItemDef, ItemAffixDef};
+use pob_data_gen::game_data::{AffixSource, BaseItemDef, ClusterJewelSkillDef, ItemAffixDef};
 
 use super::pool::{
     AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes, insert_influence_tags,
@@ -30,17 +30,25 @@ pub struct BaseAffixes {
     pub weight_ranges: BTreeMap<String, (u32, u32)>,
 }
 
-/// The affixes that an item of `base` can have. A cluster jewel has the affixes of all of its
-/// skills.
+/// The affixes that an item of `base` can have. A cluster jewel has the affixes of its `skill`, or
+/// of all of its skills without one.
 #[must_use]
-pub fn base_affixes(game_data: &GameData, base: &BaseItemDef) -> BaseAffixes {
+pub fn base_affixes(
+    game_data: &GameData,
+    base: &BaseItemDef,
+    skill: Option<&ClusterJewelSkillDef>,
+) -> BaseAffixes {
     let data = &game_data.data;
     let game = data.game;
     let mut tags: HashSet<String> = base.tags.iter().cloned().collect();
     tags.insert("default".to_owned());
-    let skills = data
-        .cluster_jewel_by_base(&base.name)
-        .map_or(&[][..], |cluster| cluster.skills.as_slice());
+    let skills = skill.map_or_else(
+        || {
+            let jewel = data.cluster_jewel_by_base(&base.name);
+            jewel.map_or(&[][..], |jewel| jewel.skills.as_slice())
+        },
+        std::slice::from_ref,
+    );
     // An item has one skill, so each skill has its own weights.
     let variants: Vec<EffectiveItemTags> = if skills.is_empty() {
         vec![EffectiveItemTags::from_tags(tags.clone())]
