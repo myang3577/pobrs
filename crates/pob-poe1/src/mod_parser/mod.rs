@@ -178,6 +178,11 @@ impl ModParser {
         self.inner.cluster_jewels.notable_sort_order(name)
     }
 
+    /// Reads the reminder texts of a card in line order, as for item modifiers.
+    pub fn card_reminders(&self, ruthless: bool) -> impl FnMut(&str) -> Vec<String> + '_ {
+        self.inner.item_reminders.texts(ruthless)
+    }
+
     /// The reminder texts of the item lines of this parser's game data.
     pub(crate) fn item_reminders(&self) -> &ItemReminders {
         &self.inner.item_reminders

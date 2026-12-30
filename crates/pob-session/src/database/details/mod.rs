@@ -1,6 +1,6 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
-mod added_passives;
+pub(super) mod added_passives;
 mod cards;
 pub(super) mod enchantments;
 pub(super) mod foulborn;
@@ -124,7 +124,7 @@ pub struct DetailSection {
 /// The content of a section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SectionBody {
-    /// Lines of text.
+    /// Lines of text. A multiline group starts with its heading.
     Lines(Vec<String>),
     /// A table of values.
     Table(Table),
@@ -187,7 +187,7 @@ pub enum PoolPart {
 /// Entries of the same kind with their effects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EffectGroup {
-    /// The kind.
+    /// The kind. An empty title puts the rows directly under the section title.
     pub title: String,
     /// The entries.
     pub rows: Vec<EntryEffect>,

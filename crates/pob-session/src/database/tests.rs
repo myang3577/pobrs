@@ -6,6 +6,7 @@ mod enchantments;
 mod filters;
 mod gem_levels;
 mod items;
+mod named_effects;
 mod odds;
 mod quality;
 mod special_modifiers;

@@ -12,6 +12,7 @@ use super::{
 };
 use crate::database::DatabaseCategory;
 use crate::database::entries::{tattoo_target, title_case};
+use crate::database::mechanics::{buffs, passives};
 use crate::views::skill_views::monsters::compute_monster_stats;
 use crate::views::tree::nodes::{add_text_tooltips, tree_node_view};
 use crate::{BuildSession, SessionError};
@@ -35,14 +36,20 @@ pub(super) fn passive(
     let Some(node) = key.parse().ok().and_then(|id| game_data.tree.node(id)) else {
         return Ok(None);
     };
-    let sections = quality::passive_section(session, game_data, node)?;
+    let mut sections: Vec<_> = quality::passive_section(session, game_data, node)?
+        .into_iter()
+        .collect();
+    sections.extend(buffs::sections(
+        game_data,
+        node.stats.iter().map(String::as_str),
+    ));
     let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
     add_text_tooltips(&mut views, game_data);
     let [node] = views;
     let skills = granted_skills(game_data, &node.granted_skills)?;
     Ok(Some(EntryDetails {
         card: EntryCard::Passive(Box::new(PassiveCard { node, skills })),
-        sections: sections.into_iter().collect(),
+        sections,
     }))
 }
 
@@ -94,7 +101,26 @@ pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     if !limits.is_empty() {
         blocks.push(block(None, limits));
     }
-    Some(text(blocks))
+    let lines = blocks.iter().flat_map(|block| &block.lines);
+    let sections = passives::section(game_data, lines.map(String::as_str));
+    Some(EntryDetails {
+        card: EntryCard::Text(blocks),
+        sections: sections.into_iter().collect(),
+    })
+}
+
+/// Each soul or tattoo has its own list of modifiers.
+fn with_reminders(game_data: &GameData, lines: &[String]) -> Vec<String> {
+    let Ok(parser) = game_data.poe1_parser() else {
+        return lines.to_vec();
+    };
+    let mut reminders = parser.card_reminders(false);
+    let mut shown = Vec::new();
+    for line in lines {
+        shown.push(line.clone());
+        shown.extend(reminders(line));
+    }
+    shown
 }
 
 pub(super) fn tattoo(game_data: &GameData, key: &str) -> Option<EntryDetails> {
@@ -113,10 +139,8 @@ pub(super) fn tattoo(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     if tattoo.legacy {
         rules.push("No longer drops".to_owned());
     }
-    Some(text(vec![
-        block(None, tattoo.stats.clone()),
-        block(None, rules),
-    ]))
+    let stats = with_reminders(game_data, &tattoo.stats);
+    Some(text(vec![block(None, stats), block(None, rules)]))
 }
 
 pub(super) fn god(game_data: &GameData, key: &str) -> Option<EntryDetails> {
@@ -124,7 +148,12 @@ pub(super) fn god(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     let souls = god.souls.iter();
     Some(text(
         souls
-            .map(|soul| block(Some(soul.name.clone()), soul.lines.clone()))
+            .map(|soul| {
+                block(
+                    Some(soul.name.clone()),
+                    with_reminders(game_data, &soul.lines),
+                )
+            })
             .collect(),
     ))
 }

@@ -12,7 +12,9 @@ use super::{
 };
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
-use crate::database::mechanics::{affinities, charms, timeless, viscera};
+use crate::database::mechanics::{
+    affinities, buffs, charms, passives, timeless, upgrades, viscera,
+};
 use crate::views::items::crafting::controls::variant_selectors;
 use crate::{BuildSession, SessionError};
 
@@ -55,6 +57,16 @@ fn item_text(
         base_lines,
         is_unique,
     })
+}
+
+fn named_effects(game_data: &GameData, item: &ItemText) -> Vec<DetailSection> {
+    let Some(card) = &item.card else {
+        return Vec::new();
+    };
+    let lines = card.lines.iter().map(|line| line.text.as_str());
+    let mut sections = buffs::sections(game_data, lines.clone());
+    sections.extend(passives::section(game_data, lines));
+    sections
 }
 
 pub(super) fn unique(
@@ -113,10 +125,13 @@ pub(super) fn unique(
     ]
     .into_iter()
     .flatten();
+    let effects = named_effects(game_data, &shown);
     Ok(Some(EntryDetails {
         card: EntryCard::Item(Box::new(shown)),
         sections: foulborn::section(game_data, &item.name)
             .into_iter()
+            .chain(effects)
+            .chain(upgrades::sections(game_data.game, &uniques, &item.raw))
             .chain(charms::sections(game_data, &uniques, &item.name))
             .chain(timeless::sections(game_data, &item.raw))
             .chain(granted)
@@ -167,7 +182,8 @@ pub(super) fn base(
     let names = [&option.label, &option.item_type, &option.search_text];
     let card = base_card(game_data, &option, &names.map(String::as_str), choice)?;
     let uniques = session.list_uniques(game_data.game)?;
-    let mut sections = charms::sections(game_data, &uniques, &option.name);
+    let mut sections = named_effects(game_data, &card);
+    sections.extend(charms::sections(game_data, &uniques, &option.name));
     let uniques = uniques
         .into_iter()
         .filter(|unique| unique.item.base_name == option.name)

@@ -72,6 +72,7 @@ impl RenderOnce for WideItemCard {
             card: &card.id,
             toggle: card.toggle.as_ref(),
             inspecting: keywords::is_inspecting(window, cx),
+            reminders: card.reminders,
             centered: false,
         };
         let blocks = sections::blocks(&display, controls, card.extras, icons, theme);
