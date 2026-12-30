@@ -1,4 +1,4 @@
-//! Tests for the Database page: two unique belts, their bases with a prefix and a suffix, a
+//! Tests for the Database page: three unique belts, their bases with a prefix and a suffix, a
 //! notable, a small passive, and a cluster jewel. The `PoE` 2 data has a gem and the passive for
 //! its additional quality effect.
 
@@ -7,6 +7,7 @@ mod items;
 mod levels;
 mod overview;
 mod quality;
+mod timeless;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
@@ -145,6 +146,7 @@ fn try_open_app<'a>(
             unique("Headhunter", "Leather Belt", "--------\n+50 to maximum Life"),
             unique("Twin Buckle", "Linen Belt", "Variant: Winter\nVariant: Summer\nImplicits: 0\n\
                 {variant:1}+30 to maximum Mana\n{variant:2}Grants Level 20 Zap Skill"),
+            unique("Glorious Vanity", "Linen Belt", timeless::VANITY),
         ],
         "foulborn": [{"unique": "Headhunter", "original": ["+50 to maximum Life"],
             "mutated": ["+3 to Level of Socketed Gems", "Socketed Gems have no Reservation"]}],
@@ -153,6 +155,7 @@ fn try_open_app<'a>(
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1), speed, brute],
     })))?;
     data.skills = synthetic_skill_bundle(Game::Poe1, "Zap", "Zap", &[])?.skills;
+    data.legion = timeless::legion();
     let mut tree = desktop_tree(Game::Poe1)?;
     for node in &mut tree.nodes {
         if node.name == "Proxy" {

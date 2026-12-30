@@ -48,6 +48,8 @@ pub enum EntryFilter {
     Tag(String),
     /// The class whose ascendancies have the passive.
     Class(String),
+    /// The tree of the Atlas that has the passive, for example `Breach`.
+    Tree(String),
 }
 
 impl EntryFilter {
@@ -55,7 +57,7 @@ impl EntryFilter {
     #[must_use]
     pub fn label(&self) -> &str {
         match self {
-            Self::Kind(label) | Self::Tag(label) | Self::Class(label) => label,
+            Self::Kind(label) | Self::Tag(label) | Self::Class(label) | Self::Tree(label) => label,
             Self::Attribute(attribute) => attribute.label(),
         }
     }
@@ -68,6 +70,7 @@ impl EntryFilter {
             Self::Attribute(_) => "Attribute",
             Self::Tag(_) => "Tag",
             Self::Class(_) => "Class",
+            Self::Tree(_) => "Tree",
         }
     }
 }

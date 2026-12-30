@@ -29,6 +29,7 @@ pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusLine;
 use radius::{RadiusJewels, socketed_radii};
 use timeless::over_limit_sockets;
+pub use timeless::timeless_conqueror;
 
 use super::Poe2GameData;
 use super::buffs::scale_one;

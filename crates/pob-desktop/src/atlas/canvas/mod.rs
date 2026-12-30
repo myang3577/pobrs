@@ -74,6 +74,8 @@ pub struct AtlasTreeCanvas {
     tooltip_lock: TooltipLock<LockedTreeTooltip>,
     /// The node that has the popup of the owner. No tooltip shows with it.
     popup_node: Option<u32>,
+    /// The node that the next frame zooms in on.
+    pending_focus: Option<u32>,
     revisions: Revisions,
     layers: CanvasLayers,
     focus_handle: FocusHandle,
@@ -94,6 +96,7 @@ impl AtlasTreeCanvas {
             pointer: CanvasPointer::default(),
             tooltip_lock: TooltipLock::default(),
             popup_node: None,
+            pending_focus: None,
             revisions: Revisions::default(),
             layers: CanvasLayers::default(),
             focus_handle: cx.focus_handle().tab_stop(true),
@@ -107,6 +110,7 @@ impl AtlasTreeCanvas {
         self.data = data;
         self.build = build_marks(&self.data, &self.marks);
         self.view.clear_tree();
+        self.pending_focus = None;
         self.layers.clear();
         self.pointer = CanvasPointer::default();
         self.tooltip_lock.clear();
@@ -249,6 +253,13 @@ impl AtlasTreeCanvas {
         self.on_camera_changed(cx);
     }
 
+    /// Zooms in on node `id` and centers it. The next frame does it, because a new canvas has no
+    /// size before.
+    pub(crate) fn focus_on(&mut self, id: u32, cx: &mut Context<Self>) {
+        self.on_camera_changed(cx);
+        self.pending_focus = Some(id);
+    }
+
     /// Centers node `id` in the view at the current zoom.
     pub fn center_on(&mut self, id: u32, cx: &mut Context<Self>) {
         if let Some(node) = self.data.graph.node(id) {
@@ -293,6 +304,13 @@ impl AtlasTreeCanvas {
         let view = Size::new(f64::from(bounds.size.width), f64::from(bounds.size.height));
         self.pointer.origin = bounds.origin;
         self.view.resize(view, &self.data.graph);
+        if let Some(node) = self
+            .pending_focus
+            .take()
+            .and_then(|id| self.data.graph.node(id))
+        {
+            self.view.focus_on(node.position, &self.data.graph);
+        }
         if let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) {
             let revisions = self.revisions;
             tree_canvas::fill_tiles(self, &mut frame, (camera, view, device), revisions, cx);

@@ -10,7 +10,8 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use super::details::{enchantments, foulborn};
 use super::modifiers::pools;
 use super::{
-    Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, charms, viscera,
+    Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, atlas, charms,
+    timeless, viscera,
 };
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
@@ -32,6 +33,7 @@ pub(super) fn entries(
             entries
         }
         DatabaseCategory::Passives => passives(game_data),
+        DatabaseCategory::Atlas => atlas::entries(game_data)?,
         DatabaseCategory::Keywords => game_data.keywords.all().into_iter().map(keyword).collect(),
         DatabaseCategory::Runes => sorted(game_data.data.runes.iter().map(rune).collect()),
         DatabaseCategory::Tattoos => sorted(game_data.data.tattoos.iter().map(tattoo).collect()),
@@ -40,7 +42,7 @@ pub(super) fn entries(
     })
 }
 
-fn sorted(mut entries: Vec<DatabaseEntry>) -> Vec<DatabaseEntry> {
+pub(super) fn sorted(mut entries: Vec<DatabaseEntry>) -> Vec<DatabaseEntry> {
     entries.sort_by(|a, b| (&a.name, &a.key).cmp(&(&b.name, &b.key)));
     entries
 }
@@ -129,6 +131,7 @@ fn uniques(
                     .into_iter()
                     .chain(charms::empowerment(game_data, &item.name))
                     .chain(foulborn::search_lines(game_data, &item.name))
+                    .chain(timeless::search_lines(game_data, &item.raw))
                     .collect(),
                 name: item.name,
                 detail: item.base_name,
@@ -227,7 +230,7 @@ fn modifiers(
 }
 
 /// The type of a passive.
-fn passive_kind(node: &TreeNode) -> &'static str {
+pub(super) fn passive_kind(node: &TreeNode) -> &'static str {
     match node.kind {
         _ if node.ascendancy_name.is_some() => "Ascendancy passive",
         NodeKind::Keystone => "Keystone",

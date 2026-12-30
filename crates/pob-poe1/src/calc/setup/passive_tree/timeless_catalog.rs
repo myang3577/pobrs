@@ -4,42 +4,29 @@
 use std::collections::BTreeMap;
 
 use pob_data_gen::game_data::{
-    GameDataBundle, LegionData, LegionNodeDef, LegionStat, legion_seed_range,
+    GameDataBundle, LegionData, LegionNodeDef, LegionStat, TimelessConquerorDef, legion_seed_range,
 };
 
 use super::timeless::roll_line;
-
-/// One timeless conqueror entry (`conquerorList` in `ModParser.lua`).
-pub(super) struct ConquerorDef {
-    pub(super) name: &'static str,
-    /// The `AlternateTreeVersions` id of the jewel type, for example `Vaal`.
-    pub(super) jewel_type: &'static str,
-    /// The `ConquerorIndex` and `ConquerorVersion` of the keystone that the conqueror gives in
-    /// `AlternatePassiveSkills`.
-    pub(super) keystone: (u8, u8),
-    /// True for current conquerors listed in the seed finder; false for pre-3.11 or renamed
-    /// aliases kept for parsing legacy items.
-    pub(super) current: bool,
-}
 
 const fn conqueror(
     name: &'static str,
     jewel_type: &'static str,
     conqueror_index: u8,
     conqueror_version: u8,
-    current: bool,
-) -> ConquerorDef {
-    ConquerorDef {
+    is_current: bool,
+) -> TimelessConquerorDef {
+    TimelessConquerorDef {
         name,
         jewel_type,
         keystone: (conqueror_index, conqueror_version),
-        current,
+        is_current,
     }
 }
 
 /// Conqueror names with their jewel type and keystone (`conquerorList` in `ModParser.lua`).
 /// Current conquerors appear in `TreeTab.lua` order; legacy entries stay for item parsing.
-pub(super) const CONQUERORS: [ConquerorDef; 29] = [
+pub(super) const CONQUERORS: [TimelessConquerorDef; 29] = [
     conqueror("doryani", "Vaal", 3, 0, true),
     conqueror("xibaqua", "Vaal", 1, 0, true),
     conqueror("mazcotl", "Vaal", 2, 1, true),
@@ -227,10 +214,28 @@ pub(super) const JEWEL_KINDS: [TimelessJewelKind; 11] = [
 /// The Legion passive that `conqueror` gives to keystones (`AlternatePassiveSkills`).
 pub(super) fn conqueror_keystone<'a>(
     data: &'a GameDataBundle,
-    conqueror: &ConquerorDef,
+    conqueror: &TimelessConquerorDef,
 ) -> Option<&'a LegionNodeDef> {
     let (index, version) = conqueror.keystone;
     data.timeless_keystone(conqueror.jewel_type, index, version)
+}
+
+/// The seed and the conqueror of the seed line `line` of a timeless jewel.
+pub(super) fn read_seed_line(line: &str) -> Option<(String, &'static TimelessConquerorDef)> {
+    let lower = line.to_lowercase();
+    JEWEL_KINDS.iter().find_map(|jewel| {
+        let (before, between) = jewel.seed_text;
+        let rest = lower.strip_prefix(&before.to_lowercase())?;
+        let (seed, name) = rest.split_once(&between.to_lowercase())?;
+        let conqueror = CONQUERORS.iter().find(|entry| entry.name == name.trim())?;
+        Some((seed.to_owned(), conqueror))
+    })
+}
+
+/// The conqueror that the seed line `line` of a timeless jewel names. The seed can be a range.
+#[must_use]
+pub fn timeless_conqueror(line: &str) -> Option<&'static TimelessConquerorDef> {
+    read_seed_line(line).map(|(_, conqueror)| conqueror)
 }
 
 /// Returns all timeless jewel kinds in lookup table order (jewel types 1 to 11).
@@ -300,7 +305,7 @@ impl TimelessJewelKind {
     pub fn conquerors(&self, data: &GameDataBundle) -> Vec<TimelessConqueror> {
         CONQUERORS
             .iter()
-            .filter(|entry| entry.jewel_type == self.jewel_type && entry.current)
+            .filter(|entry| entry.jewel_type == self.jewel_type && entry.is_current)
             .map(|entry| TimelessConqueror {
                 name: capitalized(entry.name),
                 keystone: conqueror_keystone(data, entry).map(|def| def.name.clone()),

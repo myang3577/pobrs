@@ -8,14 +8,13 @@ use pob_core::mod_db::Mod;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::game_data::{
     AbyssModifications, GameDataBundle, LegionLut, LegionNodeDef, LegionStat, TIMELESS_ADDITIONS,
+    TimelessConquerorDef,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::timeless_abyss::{abyss_change, abyss_conquests};
-use super::timeless_catalog::{
-    CONQUERORS, ConquerorDef, JEWEL_KINDS, TimelessJewelKind, conqueror_keystone,
-};
+use super::timeless_catalog::{JEWEL_KINDS, TimelessJewelKind, conqueror_keystone, read_seed_line};
 use crate::calc::error::CalcError;
 use crate::calc::gear;
 use crate::item::ParsedItem;
@@ -29,7 +28,7 @@ const ATTRIBUTES: [&str; 3] = ["Dexterity", "Intelligence", "Strength"];
 pub(super) struct Conquest {
     /// The jewel kind of the conqueror.
     jewel: &'static TimelessJewelKind,
-    conqueror: &'static ConquerorDef,
+    conqueror: &'static TimelessConquerorDef,
     pub(super) seed: u32,
 }
 
@@ -40,19 +39,13 @@ impl Conquest {
     }
 
     fn from_line(line: &str) -> Option<Self> {
-        let lower = line.to_lowercase();
-        JEWEL_KINDS.iter().find_map(|jewel| {
-            let (before, between) = jewel.seed_text;
-            let rest = lower.strip_prefix(&before.to_lowercase())?;
-            let (seed, name) = rest.split_once(&between.to_lowercase())?;
-            let conqueror = CONQUERORS.iter().find(|entry| entry.name == name.trim())?;
-            Some(Self {
-                jewel: JEWEL_KINDS
-                    .iter()
-                    .find(|kind| kind.jewel_type == conqueror.jewel_type)?,
-                conqueror,
-                seed: seed.parse().ok()?,
-            })
+        let (seed, conqueror) = read_seed_line(line)?;
+        Some(Self {
+            jewel: JEWEL_KINDS
+                .iter()
+                .find(|kind| kind.jewel_type == conqueror.jewel_type)?,
+            conqueror,
+            seed: seed.parse().ok()?,
         })
     }
 

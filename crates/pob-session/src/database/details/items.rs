@@ -11,7 +11,7 @@ use super::{
     DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice, enchantments, foulborn,
 };
 use crate::database::entries::{base_key, unique_key};
-use crate::database::{DatabaseCategory, affinities, charms, viscera};
+use crate::database::{DatabaseCategory, affinities, charms, timeless, viscera};
 use crate::views::items::crafting::controls::variant_selectors;
 use crate::{BuildSession, SessionError};
 
@@ -117,6 +117,7 @@ pub(super) fn unique(
         sections: foulborn::section(game_data, &item.name)
             .into_iter()
             .chain(charms::sections(game_data, &uniques, &item.name))
+            .chain(timeless::sections(game_data, &item.raw))
             .chain(granted)
             .chain(links)
             .collect(),

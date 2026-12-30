@@ -2,6 +2,7 @@
 //! build. Each entry has a row in a list and its details.
 
 mod affinities;
+mod atlas;
 mod base_items;
 mod charms;
 mod details;
@@ -12,6 +13,7 @@ mod odds;
 mod search;
 #[cfg(test)]
 mod tests;
+mod timeless;
 mod viscera;
 
 use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
@@ -26,6 +28,7 @@ pub use self::details::{
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
 pub use self::search::{MatchRank, Matches, matching};
+pub use self::timeless::ConqueredPassive;
 use crate::{BuildSession, SessionError};
 
 /// A kind of entry.
@@ -42,6 +45,8 @@ pub enum DatabaseCategory {
     Modifiers,
     /// The passives of the passive tree.
     Passives,
+    /// The passives of the Atlas tree.
+    Atlas,
     /// The keywords that the game explains.
     Keywords,
     /// Runes, soul cores, and the other things that go into a rune socket (`PoE` 2).
@@ -65,6 +70,7 @@ impl DatabaseCategory {
                 Self::Bases,
                 Self::Modifiers,
                 Self::Passives,
+                Self::Atlas,
                 Self::Tattoos,
                 Self::Pantheon,
                 Self::Monsters,
@@ -76,6 +82,7 @@ impl DatabaseCategory {
                 Self::Bases,
                 Self::Modifiers,
                 Self::Passives,
+                Self::Atlas,
                 Self::Runes,
                 Self::Monsters,
                 Self::Keywords,
@@ -92,6 +99,7 @@ impl DatabaseCategory {
             Self::Bases => "Base items",
             Self::Modifiers => "Modifiers",
             Self::Passives => "Passives",
+            Self::Atlas => "Atlas",
             Self::Keywords => "Keywords",
             Self::Runes => "Runes",
             Self::Tattoos => "Tattoos",
@@ -131,6 +139,8 @@ pub enum EntryArt {
     Base(String),
     /// An icon of the passive tree.
     TreeIcon(String),
+    /// An icon of the Atlas tree.
+    AtlasIcon(String),
     /// The entry has no picture.
     None,
 }

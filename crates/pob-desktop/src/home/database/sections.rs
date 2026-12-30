@@ -10,7 +10,7 @@ use super::details::EntryView;
 use super::levels::render_gem_levels;
 use super::modifiers::{render_affixes, render_influence, symbol};
 use super::quality::{render_effect_list, render_quality};
-use super::unique::render_foulborn;
+use super::unique::{render_conquered, render_foulborn};
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
@@ -31,6 +31,7 @@ impl DatabasePage {
         let count = match &section.body {
             SectionBody::Links(links) => Some(links.len()),
             SectionBody::Foulborn(mods) => Some(mods.len()),
+            SectionBody::Conquered(passives) => Some(passives.len()),
             SectionBody::Affixes { lists, .. } => {
                 Some(lists.iter().map(|list| list.groups.len()).sum::<usize>())
             }
@@ -67,6 +68,7 @@ impl DatabasePage {
             SectionBody::GemLevels(tables) => render_gem_levels(tables, &view.level_scrolls, theme),
             SectionBody::Links(links) => render_links(links, cx),
             SectionBody::Foulborn(mods) => render_foulborn(mods, theme),
+            SectionBody::Conquered(passives) => render_conquered(passives, theme),
             SectionBody::Quality { normal, additional } => {
                 render_quality(normal, additional.as_ref(), cx)
             }

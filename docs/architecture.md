@@ -728,10 +728,10 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  modifiers, passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also
-  has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
-  (`database_entries`), which the page keeps for each game, and the details of an entry when it
-  opens (`database_details`), so the page needs no data files of its own.
+  modifiers, passives, Atlas passives, and keywords, and the monsters that a build can raise as
+  Spectres. PoE 1 also has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries
+  of all categories (`database_entries`), which the page keeps for each game, and the details of an
+  entry when it opens (`database_details`), so the page needs no data files of its own.
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the
@@ -770,6 +770,17 @@ flowchart TD
     link to it (`added_passives.rs`).
   - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
     search finds the unique by them (`unique/foulborn.rs`).
+  - A Timeless Jewel shows what it does to the passives that it conquers (`timeless.rs`,
+    `unique/conquered.rs`): the keystone of each conqueror, the new notables and small passives, and
+    the bonuses. A search finds the jewel by them. The conquerors come from the engines
+    (`timeless_conqueror`), and the ids of the Legion passives give their jewel type and the passives
+    that they change (`has_passive`, `LegionTarget`). Long lists start closed. The page does not list
+    seeds, because the finder of the Tree page searches them.
+  - The Atlas passives (`atlas.rs`) are those of the default Atlas tree, with the options of the
+    choice nodes. Passives of the same tree with the same name and text are one entry, and masteries
+    are not there, because they have no text. "Show on the Atlas" opens the Atlas page with the
+    passive in the middle of the view, as the current match of the search
+    (`AtlasWorkspace::show_passive`). The atlas tree of the user does not change.
   - A base item of the type Viscera (PoE 1) has no modifiers of its own. Its card shows the lesser,
     normal, and greater item of the base with their modifiers (`viscera.rs`), and a search finds it
     by them. A base without such an item has no entry.

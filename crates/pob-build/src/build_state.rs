@@ -78,7 +78,7 @@ pub use jewels::{
     TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
     TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
+    TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text, timeless_conqueror,
 };
 use open_build::OpenBuild;
 pub use open_build::{KeptBuild, SaveSnapshot};

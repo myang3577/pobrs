@@ -12,12 +12,6 @@ use crate::widgets::document_list::rules::name_of;
 /// The name of an unsaved atlas tree.
 pub const UNNAMED_ATLAS_TREE: &str = "Unnamed atlas tree";
 
-/// Display name of one tree of a multi-tree Atlas (`"Core"` for the main tree).
-#[must_use]
-pub fn atlas_tree_name(name: Option<&str>) -> &str {
-    name.unwrap_or("Core")
-}
-
 /// Stable lowercase slug for one tree of a multi-tree Atlas (`"core"` for the main tree).
 #[must_use]
 pub fn atlas_tree_slug(subtree_id: Option<&str>) -> String {
