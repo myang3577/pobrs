@@ -6,6 +6,7 @@ use pob_fixtures::DesktopFixture;
 
 use super::{BuildSort, Settings, SettingsStore};
 use crate::assets::AssetStore;
+use crate::database::{DatabaseCategory, EntryId};
 use crate::{BuildSession, Sessions};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -52,7 +53,8 @@ fn settings_ignore_unknown_keys() -> TestResult {
                 "open_wiki_key": null,
                 "open_settings_key": null,
                 "chat_keys": null
-            }
+            },
+            "database_viewed": {}
         })
     );
     Ok(())
@@ -149,6 +151,28 @@ fn the_atlas_panel_is_open_until_the_user_closes_it() -> TestResult {
     let next = session(&dir);
     assert!(!next.atlas_panel_open());
     assert_eq!(next.build_sort(), BuildSort::Level);
+    Ok(())
+}
+
+#[test]
+fn the_viewed_entries_of_each_game_start_with_the_last_one() -> TestResult {
+    let dir = DesktopFixture::new("database_viewed")?;
+    let entry = |key: usize| EntryId {
+        category: DatabaseCategory::Uniques,
+        key: key.to_string(),
+    };
+    let state = session(&dir);
+    for key in 0..20 {
+        state.remember_database_viewed(Game::Poe1, entry(key))?;
+    }
+    state.remember_database_viewed(Game::Poe1, entry(18))?;
+    state.remember_database_viewed(Game::Poe2, entry(1))?;
+
+    let next = session(&dir);
+    let viewed = next.database_viewed(Game::Poe1);
+    assert_eq!(viewed[..3], [entry(18), entry(19), entry(17)]);
+    assert!(viewed.len() < 20, "{viewed:?}");
+    assert_eq!(next.database_viewed(Game::Poe2), [entry(1)]);
     Ok(())
 }
 

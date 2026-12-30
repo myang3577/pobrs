@@ -1,7 +1,9 @@
 //! Settings stored in `settings.json` in the user folder.
 
 use crate::SessionError;
+use crate::database::EntryId;
 
+use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
@@ -17,6 +19,9 @@ use crate::{BuildSession, SessionKind};
 #[cfg(test)]
 #[path = "settings_tests.rs"]
 mod tests;
+
+/// The most entries of the database of a game that the settings keep.
+const VIEWED_LIMIT: usize = 12;
 
 /// How the build list sorts the builds.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +74,8 @@ pub(crate) struct Settings {
     planner_folder: Option<PathBuf>,
     /// The settings of the in-game overlay.
     overlay: OverlaySettings,
+    /// The entries of the database of each game that the user viewed, the last one first.
+    database_viewed: BTreeMap<Game, Vec<EntryId>>,
 }
 
 impl Default for Settings {
@@ -82,6 +89,7 @@ impl Default for Settings {
             zoom_percent: 100,
             planner_folder: None,
             overlay: OverlaySettings::default(),
+            database_viewed: BTreeMap::new(),
         }
     }
 }
@@ -277,6 +285,26 @@ impl SettingsStore {
     fn remember_rail_expanded(&self, expanded: bool) -> io::Result<()> {
         self.update(|settings| settings.rail_expanded = expanded)
     }
+
+    /// The entries of the database of `game` that the user viewed, the last one first.
+    fn database_viewed(&self, game: Game) -> Vec<EntryId> {
+        let settings = &self.lock().settings;
+        settings
+            .database_viewed
+            .get(&game)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Remembers that the user viewed `entry` of the database of `game`.
+    fn remember_database_viewed(&self, game: Game, entry: EntryId) -> io::Result<()> {
+        self.update(|settings| {
+            let viewed = settings.database_viewed.entry(game).or_default();
+            viewed.retain(|known| *known != entry);
+            viewed.insert(0, entry);
+            viewed.truncate(VIEWED_LIMIT);
+        })
+    }
 }
 
 /// Session status and startup errors.
@@ -416,6 +444,21 @@ impl BuildSession {
     /// Returns an error if the settings file cannot be written.
     pub fn remember_rail_expanded(&self, expanded: bool) -> Result<(), SessionError> {
         self.settings_result(self.settings.remember_rail_expanded(expanded))
+    }
+
+    /// The entries of the database of `game` that the user viewed, the last one first.
+    #[must_use]
+    pub fn database_viewed(&self, game: Game) -> Vec<EntryId> {
+        self.settings.database_viewed(game)
+    }
+
+    /// Remembers for the next launch that the user viewed `entry` of the database of `game`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_database_viewed(&self, game: Game, entry: EntryId) -> Result<(), SessionError> {
+        self.settings_result(self.settings.remember_database_viewed(game, entry))
     }
 
     /// The folder of the build planner of the game that the user chose. `None` for the default

@@ -2,18 +2,18 @@
 
 use std::sync::Arc;
 
-use gpui::{
-    AnyElement, App, Context, Focusable, IntoElement, Render, Window, div, img, prelude::*, px,
-};
+use gpui::{AnyElement, App, Context, Div, IntoElement, Render, Window, div, img, prelude::*, px};
 use pob_format::localize_number;
 use pob_session::database::DatabaseCategory;
 use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
+use super::overview::{PAGE_WIDTH_PX, monster_note};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::item_art::render_item_art_thumb;
 use crate::header::game_metadata::game_label;
+use crate::header::render_portrait;
 use crate::widgets::form::{error_banner, muted, view_switch::view_switch};
 
 /// The width of the search and of the list.
@@ -23,11 +23,19 @@ const ICON_PX: f32 = 32.;
 /// The least width of the sections. A narrow page puts them below the card.
 const SECTIONS_MIN_PX: f32 = 420.;
 
-/// The picture of `row` in a square of `size`.
-pub(super) fn row_icon(row: &Row, size: f32, window: &Window, cx: &mut App) -> Option<AnyElement> {
-    match &row.icon {
+/// The picture `icon` in a square of `size`.
+pub(super) fn render_icon(
+    icon: &RowIcon,
+    size: f32,
+    window: &Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    match icon {
         RowIcon::Item(path) => render_item_art_thumb(path, size, window, cx),
         RowIcon::Tree(icon) => Some(img(Arc::clone(icon)).size(px(size)).into_any_element()),
+        RowIcon::Portrait(portrait) => {
+            Some(render_portrait(Some(portrait), size, Theme::get(cx)).into_any_element())
+        }
         RowIcon::None => None,
     }
 }
@@ -42,11 +50,17 @@ pub(super) fn render_row(
     let Some(row) = row else {
         return div().into_any_element();
     };
-    let icon = row_icon(row, ICON_PX, window, cx);
+    row_content(row, window, cx)
+        .debug_selector(move || format!("database-row-{index}"))
+        .into_any_element()
+}
+
+/// The picture, the name, and the detail of an entry.
+pub(super) fn row_content(row: &Row, window: &Window, cx: &mut App) -> Div {
+    let icon = render_icon(&row.icon, ICON_PX, window, cx);
     let theme = Theme::get(cx);
     let line = || div().overflow_hidden().text_ellipsis().whitespace_nowrap();
     div()
-        .debug_selector(move || format!("database-row-{index}"))
         .flex()
         .items_center()
         .gap(px(10.))
@@ -80,21 +94,23 @@ pub(super) fn render_row(
                         .child(row.entry.detail.clone()),
                 ),
         )
-        .into_any_element()
 }
 
 impl DatabasePage {
     /// The categories, with the number of matches while the user searches.
     fn render_categories(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let shown = self.shown.place.category;
+        let overview = Button::new("database-overview", "Overview")
+            .icon(IconName::LayoutDashboard)
+            .on_click(cx.listener(|this, _, window, cx| this.show_overview(window, cx)));
         let categories = DatabaseCategory::for_game(self.shown.game);
         view_switch(
-            categories.iter().map(|&category| {
+            std::iter::once((overview, false)).chain(categories.iter().map(|&category| {
                 let count = self
-                    .counts
+                    .matches
                     .iter()
-                    .find(|(counted, _)| *counted == category)
-                    .map(|(_, count)| localize_number(&count.to_string()));
+                    .find(|(matched, _)| *matched == category)
+                    .map(|(_, matches)| localize_number(&matches.rows.len().to_string()));
                 let label = count.map_or_else(
                     || category.label().to_owned(),
                     |count| format!("{} ({count})", category.label()),
@@ -102,23 +118,21 @@ impl DatabasePage {
                 let button = Button::new(format!("database-category-{category:?}"), label)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_category(category, window, cx);
-                        // The user can type the search at once.
-                        window.focus(&this.focus_handle(cx), cx);
                     }));
-                (button, category == shown)
-            }),
+                (button, Some(category) == shown)
+            })),
             cx,
         )
     }
 
     /// The filter and the entries.
     fn render_list(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let has_groups = self
+        let has_filters = self
             .shown
             .category()
-            .is_some_and(|rows| rows.groups.len() > 1);
-        let note = (self.shown.place.category == DatabaseCategory::Monsters)
-            .then(|| muted("Only the monsters that you can raise as Spectres.", cx));
+            .is_some_and(|rows| rows.filters.len() > 1);
+        let note = (self.shown.place.category == Some(DatabaseCategory::Monsters))
+            .then(|| monster_note(cx));
         div()
             .flex()
             .flex_none()
@@ -126,7 +140,9 @@ impl DatabasePage {
             .gap(px(8.))
             .w(px(LIST_WIDTH_PX))
             .min_h_0()
-            .when(has_groups, |column| column.child(self.group_select.clone()))
+            .when(has_filters, |column| {
+                column.child(self.filter_select.clone())
+            })
             .children(note)
             .child(div().flex_1().min_h_0().child(self.list.clone()))
     }
@@ -224,9 +240,12 @@ impl DatabasePage {
 
 impl Render for DatabasePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let categories = self.render_categories(cx);
+        let is_overview = self.shown.place.category.is_none();
+        let categories = (!is_overview).then(|| self.render_categories(cx));
         let body = if let Some(notice) = self.render_notice(cx) {
             notice
+        } else if is_overview {
+            self.render_overview(window, cx)
         } else {
             div()
                 .flex()
@@ -236,6 +255,12 @@ impl Render for DatabasePage {
                 .child(self.render_list(cx))
                 .child(self.render_entry(window, cx))
                 .into_any_element()
+        };
+        let search = div().child(self.search.clone());
+        let search = if is_overview {
+            search.flex_1().max_w(px(PAGE_WIDTH_PX)).mx_auto()
+        } else {
+            search.flex_none().w(px(LIST_WIDTH_PX))
         };
         div()
             .key_context(CONTEXT)
@@ -252,15 +277,14 @@ impl Render for DatabasePage {
             .child(
                 div()
                     .flex()
+                    .flex_none()
                     .items_start()
                     .gap(px(24.))
-                    .child(
-                        div()
-                            .flex_none()
-                            .w(px(LIST_WIDTH_PX))
-                            .child(self.search.clone()),
-                    )
-                    .child(div().flex_1().min_w_0().flex().child(categories)),
+                    .child(search)
+                    .children(
+                        categories
+                            .map(|categories| div().flex_1().min_w_0().flex().child(categories)),
+                    ),
             )
             .child(body)
     }

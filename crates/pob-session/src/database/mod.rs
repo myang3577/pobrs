@@ -4,22 +4,26 @@
 mod base_items;
 mod details;
 mod entries;
+mod filters;
 mod search;
 #[cfg(test)]
 mod tests;
 
 use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
 use pob_core::Game;
+use serde::{Deserialize, Serialize};
 
 pub use self::details::{
     DetailSection, EntryCard, EntryDetails, EntryLink, GemCard, ItemText, PassiveCard, SectionBody,
     Table, TextBlock,
 };
-pub use self::search::{groups, matching};
+pub use self::filters::{Attribute, EntryFilter, filters};
+pub use self::search::{MatchRank, Matches, matching};
 use crate::{BuildSession, SessionError};
 
 /// A kind of entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DatabaseCategory {
     /// Skill gems and support gems.
     Gems,
@@ -86,7 +90,7 @@ impl DatabaseCategory {
 }
 
 /// Names an entry of the database of a game.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct EntryId {
     /// The kind of the entry.
     pub category: DatabaseCategory,
@@ -128,13 +132,24 @@ pub struct DatabaseEntry {
     pub name: String,
     /// The text below the name.
     pub detail: String,
-    /// The kind of the entry inside its category, for example the item type. Empty in a category
-    /// without kinds.
-    pub group: String,
+    /// The filters of its category that the entry passes.
+    pub filters: Vec<EntryFilter>,
     /// More text that a search finds.
     pub lines: Vec<String>,
     /// The picture.
     pub art: EntryArt,
+}
+
+impl DatabaseEntry {
+    /// The type of the entry inside its category, for example the item type. `None` in a category
+    /// without types.
+    #[must_use]
+    pub fn kind(&self) -> Option<&str> {
+        self.filters.iter().find_map(|filter| match filter {
+            EntryFilter::Kind(kind) => Some(kind.as_str()),
+            _ => None,
+        })
+    }
 }
 
 /// The entries of one category.

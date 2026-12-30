@@ -64,6 +64,7 @@ fn the_search_has_the_focus_and_the_search_command_returns_to_it(cx: &mut TestAp
         return;
     };
     click(shell.cx, "rail-item-database");
+    click(shell.cx, "database-all-Passives");
     shell.cx.simulate_input("ar");
     click(shell.cx, "database-category-Bases");
     shell.cx.dispatch_action(FocusSearch);

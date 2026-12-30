@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use pob_build::{GameData, MonsterLibrary};
 use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
-use pob_data_gen::tree::{NodeKind, TreeNode};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
-use super::{DatabaseCategory, DatabaseEntry, EntryArt};
+use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter};
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
 
@@ -41,18 +41,29 @@ fn gems(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEntr
     Ok(gems
         .into_iter()
         .map(|gem| {
-            let tags = data.gem_by_id(&gem.gem_id);
+            let tags = data
+                .gem_by_id(&gem.gem_id)
+                .map_or_default(|gem| gem.tag_string.clone());
+            let kind = if gem.is_support {
+                "Support gem"
+            } else {
+                "Skill gem"
+            };
+            let filters = [EntryFilter::Kind(kind.to_owned())]
+                .into_iter()
+                .chain(Attribute::of_color(&gem.color).map(EntryFilter::Attribute))
+                .chain(
+                    tags.split(", ")
+                        .filter(|tag| !tag.is_empty())
+                        .map(|tag| EntryFilter::Tag(tag.to_owned())),
+                )
+                .collect();
             let description = data
                 .skill_by_id(&gem.skill_id)
                 .and_then(|skill| skill.description.clone());
             DatabaseEntry {
-                detail: tags.map_or_default(|gem| gem.tag_string.clone()),
-                group: if gem.is_support {
-                    "Support gem"
-                } else {
-                    "Skill gem"
-                }
-                .to_owned(),
+                detail: tags,
+                filters,
                 lines: description.into_iter().collect(),
                 art: EntryArt::Gem {
                     base_id: gem.base_id,
@@ -93,7 +104,7 @@ fn uniques(
                 name: item.name,
                 lines: item_lines(&item.raw),
                 detail: item.base_name,
-                group: item.item_type,
+                filters: vec![EntryFilter::Kind(item.item_type)],
                 art: EntryArt::Unique {
                     raw: item.raw,
                     base_id: option.base_id,
@@ -119,15 +130,15 @@ fn bases(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEnt
                 None => format!("Level {}", base.req_level.max(1)),
             },
             name: base.label,
-            group: base.item_type,
+            filters: vec![EntryFilter::Kind(base.item_type)],
             lines: vec![base.search_text],
             art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
         })
         .collect())
 }
 
-/// The kind of a passive, as the list groups the passives.
-fn passive_group(node: &TreeNode) -> &'static str {
+/// The type of a passive.
+fn passive_kind(node: &TreeNode) -> &'static str {
     match node.kind {
         _ if node.ascendancy_name.is_some() => "Ascendancy passive",
         NodeKind::Keystone => "Keystone",
@@ -138,6 +149,20 @@ fn passive_group(node: &TreeNode) -> &'static str {
         | NodeKind::ClassStart
         | NodeKind::AscendancyStart => "Small passive",
     }
+}
+
+/// The classes that can have the passives of the ascendancy `ascendancy`. A bloodline has none.
+fn classes_of<'a>(
+    tree: &'a PassiveTreeData,
+    ascendancy: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    let has_ascendancy = move |class: &&TreeClass| {
+        class.ascendancies.iter().any(|known| {
+            known.name == ascendancy || known.node_ascendancy.as_deref() == Some(ascendancy)
+        })
+    };
+    let classes = tree.classes.iter().filter(has_ascendancy);
+    classes.map(|class| class.name.clone())
 }
 
 /// The passives with an effect. Passives with the same name and the same lines are one entry.
@@ -157,18 +182,26 @@ fn passives(game_data: &GameData) -> Vec<DatabaseEntry> {
             if node.name.is_empty() || lines.is_empty() {
                 return None;
             }
-            let group = passive_group(node);
-            if !seen.insert((&node.name, group, &node.ascendancy_name, lines.clone())) {
+            let kind = passive_kind(node);
+            if !seen.insert((&node.name, kind, &node.ascendancy_name, lines.clone())) {
                 return None;
             }
+            let classes = node
+                .ascendancy_name
+                .iter()
+                .flat_map(|name| classes_of(tree, name));
+            let filters = [EntryFilter::Kind(kind.to_owned())]
+                .into_iter()
+                .chain(classes.map(EntryFilter::Class))
+                .collect();
             Some(DatabaseEntry {
                 key: node.id.to_string(),
                 name: node.name.clone(),
                 detail: node
                     .ascendancy_name
                     .clone()
-                    .unwrap_or_else(|| group.to_owned()),
-                group: group.to_owned(),
+                    .unwrap_or_else(|| kind.to_owned()),
+                filters,
                 lines: lines.into_iter().chain(node.recipe.clone()).collect(),
                 art: node
                     .active_icon
@@ -194,7 +227,7 @@ fn keyword(keyword: &Keyword) -> DatabaseEntry {
         key: keyword.id.clone(),
         name: keyword.name.clone(),
         detail: text.lines().next().unwrap_or_default().to_owned(),
-        group: String::new(),
+        filters: Vec::new(),
         lines: vec![text],
         art: EntryArt::None,
     }
@@ -235,7 +268,12 @@ fn rune(rune: &RuneDef) -> DatabaseEntry {
         key: rune.base_id.clone(),
         name: rune.name.clone(),
         detail: slots.join(", "),
-        group: rune.slots.first().map_or_default(|slot| spaced(&slot.kind)),
+        filters: rune
+            .slots
+            .first()
+            .map(|slot| EntryFilter::Kind(spaced(&slot.kind)))
+            .into_iter()
+            .collect(),
         lines: rune
             .slots
             .iter()
@@ -259,12 +297,14 @@ fn tattoo(tattoo: &TattooDef) -> DatabaseEntry {
         key: tattoo.name.clone(),
         name: tattoo.name.clone(),
         detail: format!("Replaces: {}", tattoo_target(tattoo)),
-        group: if tattoo.is_runegraft() {
-            "Runegraft"
-        } else {
-            "Tattoo"
-        }
-        .to_owned(),
+        filters: vec![EntryFilter::Kind(
+            if tattoo.is_runegraft() {
+                "Runegraft"
+            } else {
+                "Tattoo"
+            }
+            .to_owned(),
+        )],
         lines: tattoo.stats.clone(),
         art: EntryArt::TreeIcon(tattoo.icon.clone()),
     }
@@ -273,12 +313,12 @@ fn tattoo(tattoo: &TattooDef) -> DatabaseEntry {
 fn pantheon(game_data: &GameData) -> Vec<DatabaseEntry> {
     let gods = game_data.data.pantheons.iter();
     gods.map(|god| {
-        let group = if god.major { "Major god" } else { "Minor god" };
+        let kind = if god.major { "Major god" } else { "Minor god" };
         DatabaseEntry {
             key: god.id.clone(),
             name: god.name().to_owned(),
-            detail: group.to_owned(),
-            group: group.to_owned(),
+            detail: kind.to_owned(),
+            filters: vec![EntryFilter::Kind(kind.to_owned())],
             lines: god
                 .souls
                 .iter()
@@ -307,7 +347,7 @@ fn monsters(
                     .spawn_locations
                     .first()
                     .map_or_else(|| kind.to_owned(), |place| format!("{kind}, {place}")),
-                group: kind.to_owned(),
+                filters: vec![EntryFilter::Kind(kind.to_owned())],
                 lines: monster
                     .spawn_locations
                     .into_iter()

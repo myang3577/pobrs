@@ -1,15 +1,16 @@
 //! Tests for the Database page: a unique belt, its base with one prefix, a notable, and a small
 //! passive.
 
-use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui::{Entity, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
 use pob_fixtures::{
     DesktopFixture, complete_game_data, desktop_game_data, desktop_tree, item_base,
 };
-use pob_session::database::{DatabaseCategory, EntryId};
+use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
 use serde_json::json;
 
 use super::details::DetailsState;
+use super::viewed::VIEW_TIME;
 use super::{Catalog, DatabasePage};
 use crate::atlas::tests::{click, settle};
 use crate::tabs::test_support::open_shell;
@@ -61,9 +62,16 @@ struct AppTest<'a> {
     cx: &'a mut VisualTestContext,
 }
 
-/// Opens the Database page. A failure fails the test: callers return early on `None` only because
-/// the lints forbid `expect`.
+/// Opens the Database page with the list of the gems. A failure fails the test: callers return
+/// early on `None` only because the lints forbid `expect`.
 fn open_page<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
+    let test = open_overview(label, cx)?;
+    click(test.cx, "database-all-Gems");
+    Some(test)
+}
+
+/// Opens the Database page, as in [`open_page`], with its overview.
+fn open_overview<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
     let AppTest {
         fixture,
         app,
@@ -134,6 +142,10 @@ fn try_open_app<'a>(
     })
 }
 
+fn notable() -> EntryFilter {
+    EntryFilter::Kind("Notable".to_owned())
+}
+
 #[gpui::test]
 fn a_search_shows_the_first_category_with_a_match(cx: &mut TestAppContext) {
     let Some(mut test) = open_page("database_match", cx) else {
@@ -150,7 +162,7 @@ fn a_search_shows_the_first_category_with_a_match(cx: &mut TestAppContext) {
     let category = test
         .page
         .read_with(test.cx, |page, _| page.shown.place.category);
-    assert_eq!(category, DatabaseCategory::Uniques);
+    assert_eq!(category, Some(DatabaseCategory::Uniques));
     assert_eq!(test.selected(), None);
 }
 
@@ -181,28 +193,23 @@ fn a_type_filter_does_not_send_the_search_to_another_category(cx: &mut TestAppCo
     let Some(mut test) = open_page("database_filter", cx) else {
         return;
     };
-    click(test.cx, "database-category-Passives");
     test.page.update_in(test.cx, |page, window, cx| {
-        page.shown.place.group = Some("Notable".to_owned());
-        page.show_place(window, cx);
+        page.open_list(DatabaseCategory::Passives, Some(notable()), window, cx);
     });
     // The unique and the small passive have the word, but the notable does not.
     test.search("maximum");
     test.page.read_with(test.cx, |page, _| {
         let has_match = |category| {
-            let mut counts = page.counts.iter();
-            counts.any(|(counted, count)| *counted == category && *count > 0)
+            let mut matches = page.matches.iter();
+            matches.any(|(matched, found)| *matched == category && !found.rows.is_empty())
         };
         assert!(has_match(DatabaseCategory::Uniques) && has_match(DatabaseCategory::Passives));
         assert!(page.rows.borrow().is_empty());
     });
     let place = test.page.read_with(test.cx, |page, _| {
-        (page.shown.place.category, page.shown.place.group.clone())
+        (page.shown.place.category, page.shown.place.filter.clone())
     });
-    assert_eq!(
-        place,
-        (DatabaseCategory::Passives, Some("Notable".to_owned()))
-    );
+    assert_eq!(place, (Some(DatabaseCategory::Passives), Some(notable())));
 }
 
 #[gpui::test]
@@ -269,7 +276,7 @@ fn each_game_keeps_its_place(cx: &mut TestAppContext) {
     test.switch_game(Game::Poe2);
     // The window shows the page that the user had open in PoE 2.
     click(test.cx, "rail-item-database");
-    click(test.cx, "database-category-Passives");
+    click(test.cx, "database-all-Passives");
     let passive = test.selected();
     assert_eq!(
         passive.as_ref().map(|(category, _)| *category),
@@ -319,5 +326,154 @@ fn the_quick_switcher_opens_an_entry(cx: &mut TestAppContext) {
     assert_eq!(
         find("hedhunter", cx),
         entry(DatabaseCategory::Uniques, "Headhunter, Leather Belt")
+    );
+    // Back returns to the place that showed before the quick switcher.
+    click(cx, "database-back");
+    let selected = app.read_with(cx, |app, cx| app.database_page()?.read(cx).selected_id());
+    assert_eq!(selected, entry(DatabaseCategory::Bases, ", Leather Belt"));
+}
+
+#[gpui::test]
+fn the_overview_opens_a_type_and_the_rail_returns_to_it(cx: &mut TestAppContext) {
+    let Some(test) = open_overview("database_overview", cx) else {
+        return;
+    };
+    let place = |cx: &mut VisualTestContext| {
+        let read = |page: &DatabasePage, _: &gpui::App| {
+            (page.shown.place.category, page.shown.place.filter.clone())
+        };
+        test.page.read_with(cx, read)
+    };
+    assert_eq!(place(test.cx), (None, None));
+    click(test.cx, "database-filter-Uniques-Belt");
+    let belts = Some(EntryFilter::Kind("Belt".to_owned()));
+    assert_eq!(place(test.cx), (Some(DatabaseCategory::Uniques), belts));
+    // The search has the focus, so the user can type at once.
+    test.cx.simulate_input("headh");
+    settle(test.cx);
+    assert_eq!(
+        test.page.read_with(test.cx, DatabasePage::search_text),
+        "headh"
+    );
+    click(test.cx, "rail-item-database");
+    assert_eq!(place(test.cx), (None, None));
+    assert_eq!(test.page.read_with(test.cx, DatabasePage::search_text), "");
+    click(test.cx, "database-all-Bases");
+    click(test.cx, "database-overview");
+    assert_eq!(place(test.cx), (None, None));
+}
+
+#[gpui::test]
+fn the_overview_finds_entries_of_every_category(cx: &mut TestAppContext) {
+    let Some(test) = open_overview("database_results", cx) else {
+        return;
+    };
+    test.cx.simulate_input("leather belt");
+    settle(test.cx);
+    let categories = test.page.read_with(test.cx, |page, _| {
+        let results = page.results().into_iter();
+        results.map(|(rows, _)| rows.category).collect::<Vec<_>>()
+    });
+    // The base has the name, and the unique only has it as its base.
+    assert_eq!(
+        categories,
+        [DatabaseCategory::Bases, DatabaseCategory::Uniques]
+    );
+    test.cx.simulate_keystrokes("enter");
+    settle(test.cx);
+    assert_eq!(
+        test.selected(),
+        Some((DatabaseCategory::Bases, ", Leather Belt".to_owned()))
+    );
+    click(test.cx, "database-back");
+    click(test.cx, "database-result-Uniques-0");
+    assert_eq!(
+        test.selected().map(|(category, _)| category),
+        Some(DatabaseCategory::Uniques)
+    );
+    // The keys of the page work after a click on a button that went away.
+    test.cx.simulate_input("h");
+    let search = |test: &PageTest<'_>| test.page.read_with(test.cx, DatabasePage::search_text);
+    assert_eq!(search(&test), "h");
+    click(test.cx, "database-back");
+    assert_eq!(search(&test), "leather belt");
+    test.cx.simulate_keystrokes("enter");
+    settle(test.cx);
+    assert_eq!(
+        test.selected().map(|(category, _)| category),
+        Some(DatabaseCategory::Bases)
+    );
+}
+
+#[gpui::test]
+fn a_search_shows_the_overview_from_its_top(cx: &mut TestAppContext) {
+    let Some(mut test) = open_overview("database_scroll", cx) else {
+        return;
+    };
+    test.cx.simulate_resize(size(px(1280.), px(200.)));
+    settle(test.cx);
+    let offset = |test: &PageTest<'_>| {
+        let read = |page: &DatabasePage, _: &gpui::App| page.overview_scroll.offset().y;
+        test.page.read_with(test.cx, read)
+    };
+    test.search("leather");
+    test.page.update(test.cx, |page, cx| {
+        page.overview_scroll.set_offset(point(px(0.), px(-20.)));
+        cx.notify();
+    });
+    settle(test.cx);
+    assert_eq!(offset(&test), px(-20.));
+    test.search("leather belt");
+    assert_eq!(offset(&test), px(0.));
+}
+
+#[gpui::test]
+fn the_overview_shows_the_entries_that_the_user_viewed(cx: &mut TestAppContext) {
+    let Some(mut test) = open_overview("database_viewed", cx) else {
+        return;
+    };
+    let viewed = |test: &PageTest<'_>| {
+        test.page.read_with(test.cx, |page, _| {
+            let keys = page.viewed.iter().map(|id| id.key.clone());
+            keys.collect::<Vec<_>>()
+        })
+    };
+    // The first entry of a list shows without a choice of the user.
+    click(test.cx, "database-all-Passives");
+    test.cx.executor().advance_clock(VIEW_TIME);
+    settle(test.cx);
+    click(test.cx, "database-overview");
+    settle(test.cx);
+    assert_eq!(viewed(&test), [] as [&str; 0]);
+
+    // The user leaves these entries before the time of a view.
+    click(test.cx, "database-all-Passives");
+    click(test.cx, "database-row-1");
+    click(test.cx, "database-category-Bases");
+    test.cx.executor().advance_clock(VIEW_TIME);
+    click(test.cx, "database-category-Passives");
+    click(test.cx, "database-row-1");
+    click(test.cx, "rail-item-build");
+    test.cx.executor().advance_clock(VIEW_TIME);
+    click(test.cx, "rail-item-database");
+    click(test.cx, "database-overview");
+    assert_eq!(viewed(&test), [] as [&str; 0]);
+
+    test.search("headh");
+    click(test.cx, "database-result-Uniques-0");
+    test.cx.executor().advance_clock(VIEW_TIME);
+    settle(test.cx);
+    click(test.cx, "database-link-0");
+    // The return to the overview does not wait for the time of a view.
+    click(test.cx, "database-overview");
+    settle(test.cx);
+    assert_eq!(
+        viewed(&test),
+        [", Leather Belt", "Headhunter, Leather Belt"]
+    );
+    click(test.cx, "database-viewed-1");
+    assert_eq!(
+        test.selected().map(|(category, _)| category),
+        Some(DatabaseCategory::Uniques)
     );
 }

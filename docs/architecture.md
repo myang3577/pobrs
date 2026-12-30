@@ -727,11 +727,19 @@ flowchart TD
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
   passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also has
-  tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories one
-  time for each game (`database_entries`) and the details of an entry when it opens
-  (`database_details`), so the page needs no data files of its own.
-  - The search looks in the names and the text of the entries, and selects the first match. An exact
-    name comes first, then the other names that match. Each category shows its number of matches,
+  tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
+  (`database_entries`), which the page keeps for each game, and the details of an entry when it
+  opens (`database_details`), so the page needs no data files of its own.
+  - The page starts with an overview (`overview.rs`): each type of entry with its count, such as the
+    gems by attribute and tag, the passives by class, and the uniques and base items of each item
+    type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the
+    overview shows the best entries of each category (`results.rs`), and Enter opens the best one.
+    A click on Database on the rail returns to the overview.
+  - "Viewed last" has the entries that the user opened, for each game. An entry counts after one
+    second, so the arrow keys do not fill the row. The settings keep the entries for the next launch
+    (`database_viewed`).
+  - The search of a list looks in the names and the text of the entries, and selects the first match.
+    An exact name comes first, then the other names that match. Each category shows its number of matches,
     and a search without a match in the open category goes to the first category that has one.
   - The cards are the tooltips of the app. A gem card has a level and a quality, and a table of its
     levels. A base item shows the modifiers that it can have, by origin, with their tiers. Synthesis

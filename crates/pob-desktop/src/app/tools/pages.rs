@@ -34,7 +34,7 @@ impl DesktopApp {
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
-            Page::Database => self.open_database_page(window, cx),
+            Page::Database => self.select_database_page(window, cx),
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             Page::Overlay => self.open_overlay_page(window, cx),
             #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -93,7 +93,7 @@ impl DesktopApp {
                     .update(cx, |config, cx| config.show_option(&id, &label, cx));
             }
             SwitcherTarget::Database(id) => {
-                self.open_database_page(window, cx);
+                self.show_database_page(window, cx);
                 if let Some(page) = &self.database_page {
                     page.update(cx, |page, cx| page.open_entry(id, window, cx));
                 }
