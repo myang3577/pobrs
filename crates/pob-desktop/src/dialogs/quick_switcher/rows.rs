@@ -1,22 +1,28 @@
 //! The rows of the quick switcher, their search, and their order.
 
+use std::collections::HashMap;
+
 use gpui::{Action, AnyWindowHandle, App, Global, SharedString};
 use pob_build::LoadoutSelection;
 use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
+use pob_session::database::{DatabaseCategory, EntryId};
 
 use super::objects::CalcStat;
 use crate::rail::Page;
+use crate::tabs::TabId;
 
 /// The most rows that the recent list of the process keeps.
 const RECENT_LIMIT: usize = 20;
+/// The most rows of a category of the database, which has thousands of entries.
+const DATABASE_LIMIT: usize = 5;
 
 /// The fields and the flags of the switcher search. Each group has an `is:` flag.
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
     flags: &[
         "command", "page", "window", "build", "loadout", "skill", "item", "passive", "stat",
-        "config",
+        "config", "database",
     ],
 };
 
@@ -43,13 +49,15 @@ pub enum SwitcherGroup {
     Stat,
     /// A configuration option.
     Config,
+    /// An entry of a category of the database.
+    Database(DatabaseCategory),
 }
 
 impl SwitcherGroup {
     /// The header of the group in the list.
     #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
+    pub fn label(self) -> SharedString {
+        let label = match self {
             Self::Command => "Commands",
             Self::Page => "Pages",
             Self::Window => "Windows",
@@ -60,7 +68,9 @@ impl SwitcherGroup {
             Self::Passive => "Passives",
             Self::Stat => "Calcs Stats",
             Self::Config => "Configuration",
-        }
+            Self::Database(category) => return format!("Database: {}", category.label()).into(),
+        };
+        label.into()
     }
 
     /// The `is:` flag of the group.
@@ -77,7 +87,22 @@ impl SwitcherGroup {
             Self::Passive => "passive",
             Self::Stat => "stat",
             Self::Config => "config",
+            Self::Database(_) => "database",
         }
+    }
+
+    /// Whether `page` is about the rows of the group.
+    fn is_of(self, page: Page) -> bool {
+        matches!(
+            (self, page),
+            (Self::Build, Page::Builds)
+                | (Self::Skill, Page::Tab(TabId::Skills))
+                | (Self::Item, Page::Tab(TabId::Items))
+                | (Self::Passive, Page::Tab(TabId::Tree))
+                | (Self::Stat, Page::Tab(TabId::Calcs))
+                | (Self::Config, Page::Tab(TabId::Configuration))
+                | (Self::Database(_), Page::Database)
+        )
     }
 }
 
@@ -111,6 +136,8 @@ pub enum SwitcherTarget {
         /// The option label, which the search of the tab gets.
         label: String,
     },
+    /// Show the entry of the active game on the Database page.
+    Database(EntryId),
 }
 
 impl Clone for SwitcherTarget {
@@ -130,6 +157,7 @@ impl Clone for SwitcherTarget {
                 id: id.clone(),
                 label: label.clone(),
             },
+            Self::Database(id) => Self::Database(id.clone()),
         }
     }
 }
@@ -169,7 +197,8 @@ impl SwitcherRow {
 impl Subject for SwitcherRow {
     fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool {
         let title = || test.matches(&self.title);
-        let detail = || self.detail.as_ref().is_some_and(|d| test.matches(d));
+        // The database is too large for matches in the details.
+        let detail = || !is_database(self) && self.detail.as_ref().is_some_and(|d| test.matches(d));
         match field {
             Some("title") => title(),
             Some("detail") => detail(),
@@ -219,31 +248,66 @@ impl RecentRows {
 /// The indices of the rows that match `text`, the best first: a title that is the text, then a
 /// title that starts with it, then a title word that starts with it, then other matches. The rows
 /// whose title is only close to the text (skipped letters or typing errors) come after them, the
-/// closest first. Recent rows come first within each rank, then the rows in their order.
+/// closest first. Within each rank, the rows of `page` come first, then the recent rows, then the
+/// rows in their order.
+///
+/// The database has far more rows than the app and the build, so only the best rows of each
+/// category match, and none without a search or, when only close, below an exact match. Away from
+/// its page, an entry with another name than the text goes one rank down.
 #[must_use]
-pub(super) fn ranked(rows: &[SwitcherRow], text: &str, recent: &[SharedString]) -> Vec<usize> {
+pub(super) fn ranked(
+    rows: &[SwitcherRow],
+    text: &str,
+    page: Option<Page>,
+    recent: &[SharedString],
+) -> Vec<usize> {
     let query = SearchQuery::parse_with(text, &SYNTAX);
     let needle = free_text(text);
-    let mut matches: Vec<(u32, u8, usize, usize)> = rows
+    let mut matches: Vec<(u32, u8, bool, usize, usize)> = rows
         .iter()
         .enumerate()
+        .filter(|(_, row)| !(query.is_empty() && is_database(row)))
         .filter_map(|(index, row)| {
             let distance = query.distance(row)?;
+            let on_page = page.is_some_and(|page| row.group.is_of(page));
+            let title_rank = title_rank(&row.title, &needle);
+            let is_below = is_database(row) && !on_page && title_rank > 0;
             let recency = recent
                 .iter()
                 .position(|key| *key == row.key)
                 .unwrap_or(usize::MAX);
-            Some((distance, title_rank(&row.title, &needle), recency, index))
+            let rank = title_rank + u8::from(is_below);
+            Some((distance, rank, !on_page, recency, index))
         })
         .collect();
     matches.sort_unstable();
-    matches.into_iter().map(|(.., index)| index).collect()
+    let has_exact = matches.first().is_some_and(|(distance, ..)| *distance == 0);
+    let mut shown: HashMap<DatabaseCategory, usize> = HashMap::new();
+    matches
+        .into_iter()
+        .filter(|&(distance, .., index)| match rows[index].group {
+            SwitcherGroup::Database(category) => {
+                let count = shown.entry(category).or_default();
+                *count += 1;
+                *count <= DATABASE_LIMIT && (distance == 0 || !has_exact)
+            }
+            _ => true,
+        })
+        .map(|(.., index)| index)
+        .collect()
 }
 
-/// The words of `text` without fields, flags, and exclusions, which only filter.
+pub(super) const fn is_database(row: &SwitcherRow) -> bool {
+    matches!(row.group, SwitcherGroup::Database(_))
+}
+
+/// The words of `text` that a title can have: without quotes, other fields, flags, and exclusions.
 fn free_text(text: &str) -> String {
     text.split_whitespace()
-        .filter(|word| !word.contains(':') && !word.starts_with(['-', '!']))
+        .map(|word| word.strip_prefix("title:").unwrap_or(word))
+        .filter(|word| !word.starts_with(['-', '!']))
+        .map(|word| word.trim_matches('"'))
+        .filter(|word| !word.is_empty() && !word.contains(':'))
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase()
@@ -268,8 +332,9 @@ fn title_rank(title: &str, needle: &str) -> u8 {
 #[cfg(test)]
 mod tests {
     use gpui::SharedString;
+    use pob_session::database::{DatabaseCategory, EntryId};
 
-    use super::{SwitcherGroup, SwitcherRow, SwitcherTarget, ranked};
+    use super::{DATABASE_LIMIT, SwitcherGroup, SwitcherRow, SwitcherTarget, ranked};
     use crate::actions::Save;
     use crate::rail::Page;
     use crate::tabs::TabId;
@@ -306,19 +371,19 @@ mod tests {
     fn an_equal_title_then_a_title_that_starts_with_the_text_comes_first() {
         let rows = rows();
         assert_eq!(
-            titles(&rows, &ranked(&rows, "save", &[])),
+            titles(&rows, &ranked(&rows, "save", None, &[])),
             ["Save", "Save As"]
         );
         assert_eq!(
-            titles(&rows, &ranked(&rows, "sa", &[])),
+            titles(&rows, &ranked(&rows, "sa", None, &[])),
             ["Save As", "Save"]
         );
         assert_eq!(
-            titles(&rows, &ranked(&rows, "is:command save", &[])),
+            titles(&rows, &ranked(&rows, "is:command save", None, &[])),
             ["Save", "Save As"]
         );
         assert_eq!(
-            titles(&rows, &ranked(&rows, "build", &[]))[0],
+            titles(&rows, &ranked(&rows, "build", None, &[]))[0],
             "Close Build"
         );
     }
@@ -328,21 +393,21 @@ mod tests {
         let rows = rows();
         let recent: [SharedString; 1] = ["Save".into()];
         assert_eq!(
-            titles(&rows, &ranked(&rows, "sa", &recent)),
+            titles(&rows, &ranked(&rows, "sa", None, &recent)),
             ["Save", "Save As"]
         );
-        assert_eq!(titles(&rows, &ranked(&rows, "", &recent))[0], "Save");
+        assert_eq!(titles(&rows, &ranked(&rows, "", None, &recent))[0], "Save");
     }
 
     #[test]
     fn a_group_flag_keeps_only_its_rows() {
         let rows = rows();
         assert_eq!(
-            titles(&rows, &ranked(&rows, "is:page", &[])),
+            titles(&rows, &ranked(&rows, "is:page", None, &[])),
             ["Tree", "Calcs"]
         );
         assert_eq!(
-            titles(&rows, &ranked(&rows, "-is:command c", &[])),
+            titles(&rows, &ranked(&rows, "-is:command c", None, &[])),
             ["Calcs"]
         );
     }
@@ -350,7 +415,7 @@ mod tests {
     #[test]
     fn a_close_title_comes_after_the_matches() {
         let rows = rows();
-        let shown = |text: &str| titles(&rows, &ranked(&rows, text, &[]));
+        let shown = |text: &str| titles(&rows, &ranked(&rows, text, None, &[]));
         assert_eq!(shown("clsbd"), ["Close Build"]);
         assert_eq!(shown("clacs"), ["Calcs"]);
         assert_eq!(shown("is:page clacs"), ["Calcs"]);
@@ -362,7 +427,7 @@ mod tests {
     #[test]
     fn quotes_and_exclusions_need_the_exact_text() {
         let rows = rows();
-        let shown = |text: &str| titles(&rows, &ranked(&rows, text, &[]));
+        let shown = |text: &str| titles(&rows, &ranked(&rows, text, None, &[]));
         assert_eq!(shown("\"clacs\""), Vec::<String>::new());
         assert_eq!(shown("is:page -clacs"), ["Tree", "Calcs"]);
     }
@@ -370,7 +435,97 @@ mod tests {
     #[test]
     fn the_search_reads_the_detail() {
         let rows = rows();
-        assert_eq!(titles(&rows, &ranked(&rows, "document", &[])), ["Save As"]);
-        assert_eq!(ranked(&rows, "title:document", &[]), Vec::<usize>::new());
+        assert_eq!(
+            titles(&rows, &ranked(&rows, "document", None, &[])),
+            ["Save As"]
+        );
+        assert_eq!(
+            ranked(&rows, "title:document", None, &[]),
+            Vec::<usize>::new()
+        );
+    }
+
+    fn entry(category: DatabaseCategory, title: &str) -> SwitcherRow {
+        SwitcherRow {
+            key: title.to_owned().into(),
+            title: title.to_owned().into(),
+            detail: Some("Tree, active".into()),
+            keys: None,
+            group: SwitcherGroup::Database(category),
+            target: SwitcherTarget::Database(EntryId {
+                category,
+                key: title.to_owned(),
+            }),
+        }
+    }
+
+    fn rows_with_database() -> Vec<SwitcherRow> {
+        let mut rows = rows();
+        rows.extend([
+            entry(DatabaseCategory::Gems, "Saving Grace"),
+            entry(DatabaseCategory::Gems, "Calcs"),
+            entry(DatabaseCategory::Uniques, "Tremor Rod"),
+        ]);
+        rows
+    }
+
+    #[test]
+    fn the_database_matches_by_name_after_the_rows_of_the_app() {
+        let rows = rows_with_database();
+        let shown = |text: &str| titles(&rows, &ranked(&rows, text, None, &[]));
+        assert_eq!(shown("sa"), ["Save As", "Save", "Saving Grace"]);
+        // The detail of each entry has "tree".
+        assert_eq!(shown("tr"), ["Tree", "Tremor Rod"]);
+        assert_eq!(shown("tremor"), ["Tremor Rod"]);
+        assert_eq!(shown(""), titles(&rows, &[0, 1, 2, 3, 4]));
+        assert_eq!(
+            shown("is:database"),
+            ["Saving Grace", "Calcs", "Tremor Rod"]
+        );
+    }
+
+    #[test]
+    fn a_close_entry_shows_only_without_an_exact_match() {
+        let rows = rows_with_database();
+        let shown = |text: &str| titles(&rows, &ranked(&rows, text, None, &[]));
+        assert_eq!(shown("termor"), ["Tremor Rod"]);
+        // "Saving Grace" is close to "save".
+        assert_eq!(shown("save"), ["Save", "Save As"]);
+    }
+
+    #[test]
+    fn a_category_shows_its_best_entries() {
+        let mut rows: Vec<SwitcherRow> = (0..10)
+            .map(|index| entry(DatabaseCategory::Gems, &format!("Trap {index}")))
+            .collect();
+        rows.push(entry(DatabaseCategory::Gems, "Trap"));
+        rows.push(entry(DatabaseCategory::Uniques, "Trap Belt"));
+        for text in [
+            "trap",
+            "\"trap\"",
+            "title:trap",
+            "title:\"trap\"",
+            "is:database trap",
+        ] {
+            let shown = titles(&rows, &ranked(&rows, text, None, &[]));
+            assert_eq!(shown.len(), DATABASE_LIMIT + 1, "{text}");
+            assert_eq!(shown[0], "Trap", "{text}");
+            assert_eq!(shown[DATABASE_LIMIT], "Trap Belt", "{text}");
+        }
+    }
+
+    #[test]
+    fn the_rows_of_the_page_come_first_within_a_rank() {
+        let rows = rows_with_database();
+        let shown = |text: &str, page| titles(&rows, &ranked(&rows, text, Some(page), &[]));
+        assert_eq!(shown("sa", Page::Database)[0], "Saving Grace");
+        assert_eq!(shown("sa", Page::Tab(TabId::Items))[0], "Save As");
+        // The page does not hide a better match.
+        assert_eq!(shown("save", Page::Database)[0], "Save");
+        let recent = [SharedString::from("Save")];
+        assert_eq!(
+            titles(&rows, &ranked(&rows, "sa", Some(Page::Database), &recent)),
+            ["Saving Grace", "Save", "Save As"]
+        );
     }
 }

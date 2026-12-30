@@ -6,14 +6,14 @@ use pob_core::Game;
 use pob_fixtures::{
     DesktopFixture, complete_game_data, desktop_game_data, desktop_tree, item_base,
 };
-use pob_session::database::DatabaseCategory;
+use pob_session::database::{DatabaseCategory, EntryId};
 use serde_json::json;
 
 use super::details::DetailsState;
 use super::{Catalog, DatabasePage};
-use crate::SessionController;
 use crate::atlas::tests::{click, settle};
 use crate::tabs::test_support::open_shell;
+use crate::{DesktopApp, SessionController};
 
 struct PageTest<'a> {
     _fixture: DesktopFixture,
@@ -53,18 +53,45 @@ impl PageTest<'_> {
     }
 }
 
+/// The app with the test entries, before the Database page opens.
+struct AppTest<'a> {
+    fixture: DesktopFixture,
+    app: Entity<DesktopApp>,
+    session: Entity<SessionController>,
+    cx: &'a mut VisualTestContext,
+}
+
 /// Opens the Database page. A failure fails the test: callers return early on `None` only because
 /// the lints forbid `expect`.
 fn open_page<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
-    let test = try_open_page(label, cx);
-    assert!(test.is_ok(), "open the page: {:?}", test.err());
+    let AppTest {
+        fixture,
+        app,
+        session,
+        cx,
+    } = open_app(label, cx)?;
+    click(cx, "rail-item-database");
+    let page = app.read_with(cx, |app, _| app.database_page().cloned());
+    assert!(page.is_some(), "the page is open");
+    Some(PageTest {
+        _fixture: fixture,
+        session,
+        page: page?,
+        cx,
+    })
+}
+
+/// Opens the app. A failure fails the test, as in [`open_page`].
+fn open_app<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<AppTest<'a>> {
+    let test = try_open_app(label, cx);
+    assert!(test.is_ok(), "open the app: {:?}", test.err());
     test.ok()
 }
 
-fn try_open_page<'a>(
+fn try_open_app<'a>(
     label: &str,
     cx: &'a mut TestAppContext,
-) -> Result<PageTest<'a>, Box<dyn std::error::Error>> {
+) -> Result<AppTest<'a>, Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new(label)?;
     let affix = |id: &str, name: &str, line: &str, level: u32| {
         json!({"id": id, "affix_type": "prefix", "source": "explicit", "affix_name": name,
@@ -99,14 +126,10 @@ fn try_open_page<'a>(
     cx.simulate_resize(size(px(1280.), px(900.)));
     session.update(cx, |session, cx| session.new_build(Game::Poe1, cx));
     settle(cx);
-    click(cx, "rail-item-database");
-    let page = app
-        .read_with(cx, |app, _| app.database_page().cloned())
-        .ok_or("the page is open")?;
-    Ok(PageTest {
-        _fixture: fixture,
+    Ok(AppTest {
+        fixture,
+        app,
         session,
-        page,
         cx,
     })
 }
@@ -259,4 +282,42 @@ fn each_game_keeps_its_place(cx: &mut TestAppContext) {
     assert_eq!(search(&test), "headh");
     test.switch_game(Game::Poe2);
     assert_eq!(test.selected(), passive);
+}
+
+#[gpui::test]
+fn the_quick_switcher_opens_an_entry(cx: &mut TestAppContext) {
+    let Some(AppTest {
+        fixture: _fixture,
+        app,
+        cx,
+        ..
+    }) = open_app("database_switcher", cx)
+    else {
+        return;
+    };
+    let find = |text: &str, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("secondary-k");
+        settle(cx);
+        cx.simulate_input(text);
+        settle(cx);
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        app.read_with(cx, |app, cx| {
+            let page = app.database_page()?.read(cx);
+            matches!(page.details.state, DetailsState::Ready(_)).then(|| page.selected_id())?
+        })
+    };
+    let entry = |category, key: &str| {
+        let key = key.to_owned();
+        Some(EntryId { category, key })
+    };
+    // The page opens for the first time, so its entries load after the entry opened.
+    assert_eq!(
+        find("leather belt", cx),
+        entry(DatabaseCategory::Bases, ", Leather Belt")
+    );
+    assert_eq!(
+        find("hedhunter", cx),
+        entry(DatabaseCategory::Uniques, "Headhunter, Leather Belt")
+    );
 }

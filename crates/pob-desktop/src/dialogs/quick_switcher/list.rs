@@ -9,6 +9,7 @@ use rubigo::{Icon, IconName, List, Theme};
 
 use super::QuickSwitcher;
 use super::rows::{SwitcherGroup, SwitcherRow};
+use crate::rail::Page;
 use crate::widgets::colors;
 
 const ROW_HEIGHT: f32 = 28.;
@@ -63,6 +64,7 @@ fn group_icon(group: SwitcherGroup, theme: &Theme) -> (IconName, Hsla) {
         SwitcherGroup::Passive => (IconName::Waypoints, tone("rare")),
         SwitcherGroup::Stat => (IconName::Calculator, tone("es")),
         SwitcherGroup::Config => (IconName::SlidersHorizontal, tone("custom")),
+        SwitcherGroup::Database(_) => (Page::Database.icon(), theme.colors.accent),
     }
 }
 
