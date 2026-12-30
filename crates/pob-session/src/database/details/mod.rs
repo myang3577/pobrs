@@ -3,6 +3,7 @@
 mod cards;
 mod gems;
 mod items;
+mod modifiers;
 
 use std::collections::BTreeMap;
 
@@ -110,14 +111,23 @@ pub enum SectionBody {
     Links(Vec<EntryLink>),
     /// Affixes, each with its tiers.
     Affixes {
-        /// The affixes.
-        groups: Vec<AffixGroupOption>,
+        /// The prefixes and the suffixes, and the modifiers that are neither.
+        lists: Vec<AffixList>,
         /// Whether the weights of the tiers are known. The `PoE` 2 client has only 0 and 1.
         has_weights: bool,
         /// The lowest and the highest weight of each tier whose weight depends on the skill of the
         /// cluster jewel, by the ID of the tier. The lowest is 0 when a skill excludes the tier.
         weight_ranges: BTreeMap<String, (u32, u32)>,
     },
+}
+
+/// The affixes of one kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AffixList {
+    /// `Prefixes` or `Suffixes`. `None` for modifiers that are neither, such as implicits.
+    pub title: Option<&'static str>,
+    /// The affixes. A section with only prefixes has an empty list of suffixes.
+    pub groups: Vec<AffixGroupOption>,
 }
 
 /// A table of values.
@@ -178,6 +188,7 @@ pub(super) fn details(
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key)?,
         DatabaseCategory::Bases => items::base(session, game_data, key)?,
+        DatabaseCategory::Modifiers => modifiers::pool(session, game_data, key)?,
         DatabaseCategory::Passives => cards::passive(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),

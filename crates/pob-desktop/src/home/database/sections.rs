@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use gpui::{AnyElement, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px, rgb};
 use pob_build::{AffixGroupOption, AffixTierOption};
 use pob_format::localize_number;
-use pob_session::database::{DetailSection, EntryLink, SectionBody, Table};
+use pob_session::database::{AffixList, DetailSection, EntryLink, SectionBody, Table};
 use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
 use super::DatabasePage;
@@ -17,6 +17,8 @@ use crate::widgets::keywords::KeywordText;
 const MODIFIER_COLOR: u32 = 0x0088_88ff;
 /// The width of the weights, which fits a range.
 const WEIGHT_PX: f32 = 84.;
+/// The least width of the prefixes and of the suffixes. On a narrow page, the suffixes go below.
+const AFFIXES_MIN_PX: f32 = 320.;
 
 /// The weights that depend on the skill of a cluster jewel ([`SectionBody::Affixes`]).
 type WeightRanges = BTreeMap<String, (u32, u32)>;
@@ -37,7 +39,9 @@ impl DatabasePage {
             .child(section.title.clone());
         let count = match &section.body {
             SectionBody::Links(links) => Some(links.len()),
-            SectionBody::Affixes { groups, .. } => Some(groups.len()),
+            SectionBody::Affixes { lists, .. } => {
+                Some(lists.iter().map(|list| list.groups.len()).sum::<usize>())
+            }
             SectionBody::Lines(_) | SectionBody::Table(_) => None,
         };
         let count = count.map(|count| muted(localize_number(&count.to_string()), cx));
@@ -63,23 +67,13 @@ impl DatabasePage {
             SectionBody::Table(table) => render_table(table, theme),
             SectionBody::Links(links) => render_links(links, cx),
             SectionBody::Affixes {
-                groups,
+                lists,
                 has_weights,
                 weight_ranges,
-            } => div()
-                .flex()
-                .flex_col()
-                .children(groups.iter().enumerate().map(|(position, group)| {
-                    let is_open = view.open_affixes.contains(&(index, position));
-                    render_affix(
-                        (index, position),
-                        group,
-                        has_weights.then_some(weight_ranges),
-                        is_open,
-                        cx,
-                    )
-                }))
-                .into_any_element(),
+            } => {
+                let weights = has_weights.then_some(weight_ranges);
+                render_affixes(view, index, lists, weights, cx)
+            }
         });
         div()
             .id(("database-section", index))
@@ -157,6 +151,56 @@ fn render_table(table: &Table, theme: &Theme) -> AnyElement {
         .into_any_element()
 }
 
+/// The prefixes with the suffixes beside them, then the modifiers that are neither.
+fn render_affixes(
+    view: &EntryView,
+    section: usize,
+    lists: &[AffixList],
+    weights: Option<&WeightRanges>,
+    cx: &Context<DatabasePage>,
+) -> AnyElement {
+    let theme = Theme::get(cx);
+    let mut first = 0;
+    let lists = lists.iter().map(|list| {
+        let start = first;
+        first += list.groups.len();
+        let title = list.title.map(|title| {
+            let count = localize_number(&list.groups.len().to_string());
+            div()
+                .debug_selector(move || format!("database-{title}-{section}"))
+                .flex()
+                .gap(px(8.))
+                .px(px(8.))
+                .py(px(6.))
+                .border_b_1()
+                .border_color(theme.colors.hairline)
+                .bg(theme.colors.surface)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title)
+                .child(muted(count, cx))
+        });
+        let groups = list.groups.iter().enumerate().map(|(offset, group)| {
+            let position = start + offset;
+            let is_open = view.open_affixes.contains(&(section, position));
+            render_affix((section, position), group, weights, is_open, cx)
+        });
+        div()
+            .flex()
+            .flex_1()
+            .flex_col()
+            .min_w(px(AFFIXES_MIN_PX))
+            .children(title)
+            .children(groups)
+    });
+    div()
+        .flex()
+        .flex_wrap()
+        .items_start()
+        .gap(px(16.))
+        .children(lists)
+        .into_any_element()
+}
+
 /// An affix with its best tier, and all its tiers while it is open.
 fn render_affix(
     (section, index): (usize, usize),
@@ -218,14 +262,22 @@ fn weight(tier: &AffixTierOption, ranges: Option<&WeightRanges>) -> String {
 
 /// The tiers of an affix, the best first, with their weights when `weights` is there.
 fn render_tiers(tiers: &[AffixTierOption], weights: Option<&WeightRanges>, theme: &Theme) -> Div {
-    let row = |level: String, name: String, lines: Vec<String>, weight: String| {
+    let muted_color = theme.colors.text_muted;
+    let row = |level: String, lines: Vec<String>, name: String, weight: String| {
         div()
             .flex()
             .gap(px(12.))
             .py(px(3.))
             .child(div().flex_none().w(px(42.)).child(level))
-            .child(div().flex_none().w(px(130.)).child(name))
-            .child(div().flex_1().min_w_0().children(lines))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .children(lines)
+                    .when(!name.is_empty(), |cell| {
+                        cell.child(div().text_color(muted_color).child(name))
+                    }),
+            )
             .when(weights.is_some(), |row| {
                 row.child(
                     div()
@@ -238,16 +290,16 @@ fn render_tiers(tiers: &[AffixTierOption], weights: Option<&WeightRanges>, theme
     };
     let header = row(
         "Level".to_owned(),
-        "Name".to_owned(),
         vec!["Modifier".to_owned()],
+        String::new(),
         "Weight".to_owned(),
     )
     .text_color(theme.colors.text_muted);
     let rows = tiers.iter().map(|tier| {
         row(
             tier.level.to_string(),
-            tier.affix_name.clone(),
             tier.lines.clone(),
+            tier.affix_name.clone(),
             weight(tier, weights),
         )
     });
