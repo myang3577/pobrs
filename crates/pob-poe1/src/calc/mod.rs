@@ -48,8 +48,8 @@ pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
     equipment_slot_available, jewel_radii, node_granted_skills, passive_tree_annotations,
-    rolled_legion_lines, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
-    timeless_radius_nodes_with, unconnected_nodes, unsupported_stat_lines,
+    rolled_legion_lines, timeless_conqueror, timeless_jewel_kind, timeless_jewel_kinds,
+    timeless_radius_nodes, timeless_radius_nodes_with, unconnected_nodes, unsupported_stat_lines,
 };
 
 use std::cell::OnceCell;

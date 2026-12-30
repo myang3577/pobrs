@@ -4,6 +4,7 @@
 //! switches, and builds of the other game).
 
 mod build_switch;
+mod database;
 mod default_tree;
 mod game_switch;
 mod home;

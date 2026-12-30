@@ -20,7 +20,7 @@ use pob_data_gen::game_data::FoulbornModDef;
 pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
-use super::{DatabaseCategory, EntryId, affinities};
+use super::{ConqueredPassive, DatabaseCategory, EntryId, affinities, atlas};
 use crate::views::items::crafting::controls::VariantSelector;
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
@@ -43,6 +43,8 @@ pub enum EntryCard {
     Item(Box<ItemText>),
     /// A passive.
     Passive(Box<PassiveCard>),
+    /// A passive of the Atlas tree.
+    AtlasPassive(Box<TreeNodeView>),
     /// A keyword.
     Keyword(Box<Keyword>),
     /// Another thing, as text.
@@ -141,6 +143,8 @@ pub enum SectionBody {
     },
     /// The modifiers of a unique item that have a Foulborn form.
     Foulborn(Vec<FoulbornModDef>),
+    /// What the passives that a Timeless Jewel conquers become or get.
+    Conquered(Vec<ConqueredPassive>),
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
@@ -256,6 +260,7 @@ pub(super) fn details(
             affinity => affinity,
         },
         DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
+        DatabaseCategory::Atlas => atlas::details(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key),

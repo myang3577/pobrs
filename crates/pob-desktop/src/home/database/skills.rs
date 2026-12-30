@@ -14,7 +14,10 @@ pub(super) fn render_skills(card: &EntryCard, theme: &Theme) -> Option<Div> {
     let skills = match card {
         EntryCard::Item(item) => &item.skills,
         EntryCard::Passive(passive) => &passive.skills,
-        EntryCard::Gem(_) | EntryCard::Keyword(_) | EntryCard::Text(_) => return None,
+        EntryCard::AtlasPassive(_)
+        | EntryCard::Gem(_)
+        | EntryCard::Keyword(_)
+        | EntryCard::Text(_) => return None,
     };
     let skills = skills.iter();
     let skills: Vec<_> = skills

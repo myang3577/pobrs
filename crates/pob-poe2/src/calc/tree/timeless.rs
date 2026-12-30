@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_core::tree_annotations::TimelessNodeAnnotation;
-use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef};
+use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, TimelessConquerorDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius::{RadiusLine, active_jewels, socketed_radii};
@@ -22,43 +22,49 @@ const ATTRIBUTE_NAMES: [&str; 4] = ["Dexterity", "Intelligence", "Strength", "At
 const KALGUURAN: &str = "Kalguuran";
 /// The `AlternateTreeVersions` id of `Undying Hate`.
 const ABYSS: &str = "Abyss";
-/// Conquerors of the Kalguur with the `ConquerorIndex` of their keystone (`conquerorList` in
+
+const fn conqueror(
+    name: &'static str,
+    jewel_type: &'static str,
+    index: u8,
+) -> TimelessConquerorDef {
+    TimelessConquerorDef {
+        name,
+        jewel_type,
+        keystone: (index, 0),
+        is_current: true,
+    }
+}
+
+/// The conquerors with the `ConquerorIndex` of their keystone (`conquerorList` in
 /// `ModParser.lua`).
-const KALGUUR_CONQUERORS: [(&str, u8); 3] = [("vorana", 1), ("medved", 2), ("olroth", 3)];
-/// Conquerors of the Abyss with the `ConquerorIndex` of their keystone.
-const ABYSS_CONQUERORS: [(&str, u8); 5] = [
-    ("amanamu", 1),
-    ("kulemak", 2),
-    ("kurgal", 3),
-    ("tecrod", 4),
-    ("ulaman", 5),
+const CONQUERORS: [TimelessConquerorDef; 8] = [
+    conqueror("vorana", KALGUURAN, 1),
+    conqueror("medved", KALGUURAN, 2),
+    conqueror("olroth", KALGUURAN, 3),
+    conqueror("amanamu", ABYSS, 1),
+    conqueror("kulemak", ABYSS, 2),
+    conqueror("kurgal", ABYSS, 3),
+    conqueror("tecrod", ABYSS, 4),
+    conqueror("ulaman", ABYSS, 5),
 ];
 /// `Limited to` key of every timeless jewel (`CalcSetup.lua:1281`).
 const HISTORIC: &str = "Historic";
 
-/// Conqueror of a timeless jewel line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::calc) struct Conqueror {
-    /// The `AlternateTreeVersions` id of the jewel type: `Kalguuran` or `Abyss`.
-    jewel_type: &'static str,
-    /// The `ConquerorIndex` of the keystone of the conqueror in `AlternatePassiveSkills`.
-    index: u8,
-}
-
-impl Conqueror {
-    /// Reads a lowercase `Remembrancing N songworthy deeds by the line of <name>` or
-    /// `Glorifying the defilement of N souls in tribute to <name>` line.
-    pub(in crate::calc) fn parse(lower: &str) -> Option<Self> {
-        let (jewel_type, names, name) =
-            if let Some((_, name)) = lower.split_once(" songworthy deeds by the line of ") {
-                (KALGUURAN, &KALGUUR_CONQUERORS[..], name)
-            } else {
-                let (_, name) = lower.split_once(" souls in tribute to ")?;
-                (ABYSS, &ABYSS_CONQUERORS[..], name)
-            };
-        let &(_, index) = names.iter().find(|&&(known, _)| known == name.trim())?;
-        Some(Self { jewel_type, index })
-    }
+/// The conqueror that `line` names: `Remembrancing N songworthy deeds by the line of <name>` or
+/// `Glorifying the defilement of N souls in tribute to <name>`. The seed can be a range.
+#[must_use]
+pub fn timeless_conqueror(line: &str) -> Option<&'static TimelessConquerorDef> {
+    let lower = line.to_lowercase();
+    let (jewel_type, name) =
+        if let Some((_, name)) = lower.split_once(" songworthy deeds by the line of ") {
+            (KALGUURAN, name)
+        } else {
+            let (_, name) = lower.split_once(" souls in tribute to ")?;
+            (ABYSS, name)
+        };
+    let mut conquerors = CONQUERORS.iter();
+    conquerors.find(|known| known.jewel_type == jewel_type && known.name == name.trim())
 }
 
 /// How a conquest changes a passive.
@@ -73,16 +79,17 @@ pub(super) enum Conquered<'a> {
 /// How a conqueror changes a passive in the jewel radius. Ascendancy passives, sockets, and
 /// class starts never change.
 pub(super) fn conquered<'a>(
-    conqueror: Conqueror,
+    conqueror: &TimelessConquerorDef,
     node: &TreeNode,
     data: &'a GameDataBundle,
 ) -> Option<Conquered<'a>> {
     if node.ascendancy_name.is_some() {
         return None;
     }
+    let (index, version) = conqueror.keystone;
     match node.kind {
         NodeKind::Keystone => data
-            .timeless_keystone(conqueror.jewel_type, conqueror.index, 0)
+            .timeless_keystone(conqueror.jewel_type, index, version)
             .map(Conquered::Replace),
         NodeKind::Normal if conqueror.jewel_type == ABYSS => {
             if ATTRIBUTE_NAMES.contains(&node.name.as_str()) {

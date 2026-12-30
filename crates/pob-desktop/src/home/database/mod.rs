@@ -22,8 +22,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, KeyBinding, Pixels, Point, ScrollHandle,
-    ScrollStrategy, Subscription, Task, Window, actions, prelude::*, px,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Pixels, Point,
+    ScrollHandle, ScrollStrategy, Subscription, Task, Window, actions, prelude::*, px,
 };
 use pob_core::Game;
 use pob_format::localize_number;
@@ -162,6 +162,15 @@ pub struct DatabasePage {
     overview_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
+
+/// What the page asks of its window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DatabaseEvent {
+    /// Show the passive with this node ID on the Atlas page.
+    ShowOnAtlas(u32),
+}
+
+impl EventEmitter<DatabaseEvent> for DatabasePage {}
 
 impl Focusable for DatabasePage {
     fn focus_handle(&self, cx: &App) -> FocusHandle {

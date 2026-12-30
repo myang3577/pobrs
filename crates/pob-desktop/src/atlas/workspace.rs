@@ -43,9 +43,11 @@ pub struct AtlasWorkspace {
     pub(super) controller: Entity<AtlasController>,
     pub(super) canvas: Option<Entity<AtlasTreeCanvas>>,
     trees: FxHashMap<TreeKey, ShownTree>,
-    shown: Option<TreeKey>,
-    loading: Option<(TreeKey, Task<()>)>,
+    pub(super) shown: Option<TreeKey>,
+    pub(super) loading: Option<(TreeKey, Task<()>)>,
     pub(super) search: AtlasSearch,
+    /// The passive that shows when the tree is loaded.
+    pub(super) awaited_passive: Option<u32>,
     pub(super) search_input: Entity<TextInput>,
     pub(super) loadout_select: Entity<Select>,
     last_loadout_labels: Vec<String>,
@@ -111,6 +113,7 @@ impl AtlasWorkspace {
             shown: None,
             loading: None,
             search: AtlasSearch::default(),
+            awaited_passive: None,
             search_input,
             loadout_select,
             last_loadout_labels: Vec::new(),
@@ -293,6 +296,7 @@ impl AtlasWorkspace {
             self.load_tree(key, cx);
         }
         self.update_marks(&snapshot, cx);
+        self.show_awaited_passive(cx);
         cx.notify();
     }
 
@@ -371,7 +375,7 @@ impl AtlasWorkspace {
 
     /// Shows the allocation, the choices, and the search matches of `snapshot`, and previews
     /// paths over its active loadout.
-    fn update_marks(&mut self, snapshot: &AtlasSnapshot, cx: &mut Context<Self>) {
+    pub(super) fn update_marks(&mut self, snapshot: &AtlasSnapshot, cx: &mut Context<Self>) {
         let (Some(canvas), Some(shown)) = (
             self.canvas.clone(),
             self.shown.as_ref().and_then(|key| self.trees.get(key)),
@@ -426,7 +430,7 @@ impl AtlasWorkspace {
             .update(cx, |controller, cx| controller.refund(id, cx));
     }
 
-    fn set_search(&mut self, query: String, cx: &mut Context<Self>) {
+    pub(super) fn set_search(&mut self, query: String, cx: &mut Context<Self>) {
         let Some(snapshot) = self.controller.read(cx).snapshot().cloned() else {
             return;
         };

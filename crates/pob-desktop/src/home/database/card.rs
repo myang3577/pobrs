@@ -2,11 +2,12 @@
 
 use gpui::{AnyElement, App, Context, FontWeight, Window, div, prelude::*, px};
 use pob_session::database::{EntryCard, TextBlock};
-use rubigo::Theme;
+use pob_session::views::tree::nodes::TreeNodeView;
+use rubigo::{Button, IconName, Theme};
 
-use super::DatabasePage;
 use super::details::EntryView;
 use super::render::render_icon;
+use super::{DatabaseEvent, DatabasePage};
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::keywords::{KeywordText, keyword_card};
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
@@ -39,17 +40,21 @@ impl DatabasePage {
                     .base(item.base_name.clone(), item.base_lines.clone());
                 view.with_variants(card, cx)
             }
-            EntryCard::Passive(passive) => {
-                let node = &passive.node;
-                let header = view
-                    .manifest
-                    .as_deref()
-                    .and_then(|manifest| HeaderSlices::of(manifest, node, false));
-                PassiveTooltip::new(node.clone())
-                    .on_page()
-                    .header(header)
-                    .manifest(view.manifest.clone())
-                    .recipe(view.recipe.clone())
+            EntryCard::Passive(passive) => passive_card(view, &passive.node).into_any_element(),
+            EntryCard::AtlasPassive(node) => {
+                let id = node.id;
+                let show = Button::new("database-show-on-atlas", "Show on the Atlas")
+                    .icon(IconName::Map)
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(DatabaseEvent::ShowOnAtlas(id));
+                    }));
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap(px(12.))
+                    .child(passive_card(view, node))
+                    .child(show)
                     .into_any_element()
             }
             EntryCard::Keyword(keyword) => {
@@ -61,6 +66,19 @@ impl DatabasePage {
             }
         }
     }
+}
+
+/// The tooltip of the passive `node`, as the tree shows it.
+fn passive_card(view: &EntryView, node: &TreeNodeView) -> PassiveTooltip {
+    let header = view
+        .manifest
+        .as_deref()
+        .and_then(|manifest| HeaderSlices::of(manifest, node, false));
+    PassiveTooltip::new(node.clone())
+        .on_page()
+        .header(header)
+        .manifest(view.manifest.clone())
+        .recipe(view.recipe.clone())
 }
 
 /// The card of an entry that has no tooltip in the game client data.

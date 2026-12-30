@@ -1,8 +1,9 @@
-//! The views of the passive tree nodes: their tooltips, the choices that they offer, the nodes
-//! of mounted cluster jewels, and the paths of a build.
+//! The views of the passive tree nodes and of the Atlas passives: their tooltips, the choices that
+//! they offer, the nodes of mounted cluster jewels, and the paths of a build.
 
 #[cfg(test)]
 pub(crate) mod annotation_tests;
+pub mod atlas;
 pub mod cluster;
 #[cfg(test)]
 mod node_choice_tests;

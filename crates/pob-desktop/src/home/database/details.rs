@@ -18,6 +18,7 @@ use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
 use super::modifiers::OddsView;
 use super::quality::EffectList;
+use super::unique::MAX_OPEN_ROWS;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::items::controls::variants::VariantControls;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
@@ -140,9 +141,10 @@ impl LoadedEntry {
                 recipe_icons.ingredients(&passive.node.recipe, manifest.as_deref());
                 (manifest, None)
             }
-            EntryCard::Passive(_) | EntryCard::Keyword(_) | EntryCard::Text(_) => {
-                (manifest(), None)
-            }
+            EntryCard::Passive(_)
+            | EntryCard::AtlasPassive(_)
+            | EntryCard::Keyword(_)
+            | EntryCard::Text(_) => (manifest(), None),
         };
         Ok(Some(Self {
             details,
@@ -329,6 +331,7 @@ pub(super) fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
             Some(index) == first_affixes || pool == Some(PoolPart::Influence)
         }
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
+        SectionBody::Conquered(ref passives) => passives.len() <= MAX_OPEN_ROWS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
         | SectionBody::GemLevels(_)
