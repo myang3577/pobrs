@@ -30,7 +30,7 @@ pub use slot::{TradeSlot, TradeTarget};
 pub use stat_weights::{
     TradeStatChange, TradeStatWeight, default_trade_stat_weights, score_percent,
 };
-pub use unique::TradeUnique;
+pub use unique::{TradeUnique, added_notable};
 
 #[cfg(test)]
 mod tests;

@@ -213,7 +213,7 @@ impl DatabasePage {
         let odds = match &self.details.state {
             DetailsState::Ready(view) => {
                 let odds = view.odds.as_ref();
-                odds.map(|odds| odds.render(&view.sections, cx))
+                odds.and_then(|odds| odds.render(&view.sections, cx))
             }
             _ => None,
         };

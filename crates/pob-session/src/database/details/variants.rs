@@ -2,16 +2,16 @@
 
 use pob_build::{BuildError, ItemReader, VariantSlot};
 use pob_core::build_xml::RawItem;
-use pob_format::search::SearchQuery;
 
 use crate::views::items::card::matching_variant;
 use crate::views::items::crafting::controls::variant_selectors;
 
-/// Which variant of an item with variants the details show.
+/// Which variant of an item with variants the details show. The enchantments of a cluster jewel are
+/// its variants.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VariantChoice {
-    /// The first one of the game data, which is the newest one, or the one with a line that this
-    /// search finds.
+    /// The first one: the newest one of a unique item, or any enchantment. When only another one
+    /// has the text of this search, that one.
     Found(String),
     /// The item text `raw` of a card with another variant of one selector.
     Selected {
@@ -55,13 +55,13 @@ pub(super) fn chosen_item(
             let item = reader.select_variant(&item(raw), *slot, *variant)?;
             return Ok(with_selection_line(item));
         }
-        VariantChoice::Found(search) => SearchQuery::parse(search),
+        VariantChoice::Found(search) => search,
     };
     let mut item = item(raw);
     // A line can need a version and a variant.
     for _ in 0..2 {
         let selectors = variant_selectors(&reader.controls(&item));
-        let Some((slot, variant)) = matching_variant(&item.text, names, &selectors, &search) else {
+        let Some((slot, variant)) = matching_variant(&item.text, names, &selectors, search) else {
             break;
         };
         item = with_selection_line(reader.select_variant(&item, slot, variant)?);

@@ -197,9 +197,10 @@ fn free_cluster_socket(doc: &BuildDocument, game_data: &GameData, base_name: &st
     sockets.first().copied()
 }
 
-/// The notable that a Megalomaniac mod line adds: `1 Added Passive Skill is <name>` names a
-/// notable of a cluster jewel (`PoE` 1), and `Allocates <name>` a notable of the tree (`PoE` 2).
-pub(super) fn added_notable<'a>(
+/// The notable that a mod line adds: `1 Added Passive Skill is <name>` names a notable of a cluster
+/// jewel (`PoE` 1), and `Allocates <name>` a notable of the tree (`PoE` 2).
+#[must_use]
+pub fn added_notable<'a>(
     game: Game,
     tree: &'a PassiveTreeData,
     line: &str,

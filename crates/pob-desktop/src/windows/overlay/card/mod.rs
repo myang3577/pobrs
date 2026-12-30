@@ -25,6 +25,9 @@ const CARD_WIDTH: Pixels = px(400.);
 /// The time that a notice stays.
 pub(super) const NOTICE_TIME: Duration = Duration::from_secs(3);
 
+/// The time that the live notice stays when it names refused keys. It has more text to read.
+pub(super) const REFUSED_NOTICE_TIME: Duration = Duration::from_secs(8);
+
 /// What a card shows.
 pub(super) enum CardContent {
     /// A short text. It goes away, and it takes no key of the game.
@@ -35,6 +38,16 @@ pub(super) enum CardContent {
     Price(Box<PricedItem>),
     /// The system does not let the app send keys.
     Permission,
+}
+
+impl CardContent {
+    /// The time that the card stays when it is a notice.
+    const fn notice_time(&self) -> Duration {
+        match self {
+            Self::Live(live) if !live.refused.is_empty() => REFUSED_NOTICE_TIME,
+            _ => NOTICE_TIME,
+        }
+    }
 }
 
 /// How a card behaves.
@@ -93,6 +106,7 @@ impl Overlay {
             CardContent::Price(_) => (CardSpot::Panel, None),
             CardContent::Notice(_) | CardContent::Permission => (CardSpot::Cursor, None),
         };
+        let notice_time = content.notice_time();
         let Some(place) = self.card_place(spot, cx) else {
             return;
         };
@@ -152,7 +166,7 @@ impl Overlay {
                 // The card closed before its window opened.
                 let _ = window.update(cx, |_, window, _| window.remove_window());
             } else if kind == CardKind::Notice {
-                cx.background_executor().timer(NOTICE_TIME).await;
+                cx.background_executor().timer(notice_time).await;
                 let _ = overlay.update(cx, |overlay, cx| {
                     if overlay.open_card_mut(number).is_some() {
                         overlay.close_card(cx);

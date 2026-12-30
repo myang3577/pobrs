@@ -208,8 +208,8 @@ impl BuildSession {
             .map(Some)
     }
 
-    /// The details of the entry `id` of `game`, a unique item at the variant of `choice`. `None`
-    /// when the game data does not have it.
+    /// The details of the entry `id` of `game`, an item with variants at the one of `choice`.
+    /// `None` when the game data does not have it.
     ///
     /// # Errors
     ///

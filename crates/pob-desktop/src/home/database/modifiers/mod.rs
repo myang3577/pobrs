@@ -2,6 +2,7 @@
 //! tiers and their odds.
 
 mod odds;
+mod passives;
 #[cfg(test)]
 mod tests;
 
@@ -15,12 +16,13 @@ use pob_build::{AffixGroupOption, AffixTierOption};
 use pob_data_gen::assets::GameAssetManifest;
 use pob_format::localize_number;
 use pob_session::database::{
-    AffixId, AffixList, DetailSection, OddsChoices, PoolPart, SectionBody, chance,
+    AffixId, AffixList, DetailSection, EntryEffect, OddsChoices, PoolPart, SectionBody, chance,
 };
 use rubigo::{Button, FocusableRow, IconName, Theme};
 
 pub(super) use self::odds::OddsView;
 use self::odds::chance_text;
+use self::passives::{passive_link, passive_stats};
 use super::DatabasePage;
 use super::details::EntryView;
 use super::sections::chevron;
@@ -50,6 +52,8 @@ struct Rows<'a> {
     /// The weights that are ranges. `None` when no weight is known.
     weights: Option<&'a WeightRanges>,
     odds: Option<RowOdds<'a>>,
+    /// The passives that the affixes add ([`SectionBody::Affixes`]).
+    passives: &'a BTreeMap<String, EntryEffect>,
 }
 
 /// The odds of the rows of a section.
@@ -131,6 +135,7 @@ pub(super) fn render_affixes(
         has_weights,
         weight_ranges,
         pool,
+        passives,
     } = &section.body
     else {
         return div().into_any_element();
@@ -140,11 +145,14 @@ pub(super) fn render_affixes(
         view,
         section: index,
         weights: has_weights.then_some(weight_ranges),
-        odds: odds.map(|odds| RowOdds {
-            choices: &odds.choices,
-            total: odds.choices.total_for(&view.sections, index),
-            highest: odds.highest,
+        odds: odds.and_then(|odds| {
+            Some(RowOdds {
+                choices: &odds.choices,
+                total: odds.choices.total_for(&view.sections, index),
+                highest: odds.highest?,
+            })
         }),
+        passives,
     };
     let mut first = 0;
     let lists = lists.iter().map(|list| {
@@ -175,7 +183,12 @@ fn can_roll(group: &AffixGroupOption) -> bool {
     group.tiers.iter().any(|tier| tier.weight > 0)
 }
 
-impl Rows<'_> {
+impl<'a> Rows<'a> {
+    /// The passive that `group` adds.
+    fn passive(&self, group: &AffixGroupOption) -> Option<&'a EntryEffect> {
+        self.passives.get(&group.tiers.first()?.id)
+    }
+
     /// The weight of `group`, without the tiers that the choices of the player exclude.
     fn weight(&self, position: usize, group: &AffixGroupOption) -> u32 {
         self.odds.map_or_else(
@@ -353,7 +366,11 @@ impl Rows<'_> {
                     .when(is_blocked, |label| {
                         label.line_through().text_color(theme.colors.text_muted)
                     })
-                    .child(label),
+                    .child(label)
+                    .children(
+                        self.passive(group)
+                            .map(|passive| passive_stats(passive, theme)),
+                    ),
             )
             .child(muted(tiers, cx).flex_none().text_size(theme.text.small))
             .children(number.map(|number| number_cell(WEIGHT_PX).child(number)))
@@ -430,6 +447,7 @@ impl Rows<'_> {
             .text_size(theme.text.small)
             .child(header)
             .children(tiers)
+            .children(self.passive(group).map(|passive| passive_link(passive, cx)))
     }
 
     /// The weight of `tier`, or its lowest and highest one.

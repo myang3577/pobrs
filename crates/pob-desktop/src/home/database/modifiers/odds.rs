@@ -17,34 +17,48 @@ const MAX_ITEM_LEVEL: f64 = 100.;
 
 /// The odds of the modifiers of a type of item.
 pub(in crate::home::database) struct OddsView {
-    pub(super) choices: OddsChoices,
-    /// The highest weight of a modifier.
-    pub(super) highest: u32,
+    pub(in crate::home::database) choices: OddsChoices,
+    /// The highest weight of a modifier. `None` while the weights depend on the enchantment.
+    pub(super) highest: Option<u32>,
     level: Entity<NumberField>,
     _subscription: Subscription,
 }
 
+/// The highest weight of a modifier in the random pool of `sections`.
+fn highest_weight(sections: &[DetailSection]) -> Option<u32> {
+    let lists = sections.iter().filter_map(|section| match &section.body {
+        SectionBody::Affixes {
+            lists,
+            pool: Some(_),
+            ..
+        } => Some(lists),
+        _ => None,
+    });
+    let groups = lists.flatten().flat_map(|list| &list.groups);
+    let weights = groups.map(|group| group.tiers.iter().map(|tier| tier.weight).sum());
+    weights.max()
+}
+
 impl OddsView {
-    /// The odds of `sections`, when the entry of `category` shows them and their weights are known.
+    /// The odds of `sections`, when the entry of `category` shows them and has weights.
     pub(in crate::home::database) fn new(
         category: DatabaseCategory,
         sections: &[DetailSection],
         window: &mut Window,
         cx: &mut Context<DatabasePage>,
     ) -> Option<Self> {
-        let lists = sections.iter().filter_map(|section| match &section.body {
-            SectionBody::Affixes {
-                lists,
-                pool: Some(_),
-                ..
-            } => Some(lists),
-            _ => None,
-        });
-        let groups = lists.flatten().flat_map(|list| &list.groups);
-        let weights = groups.map(|group| group.tiers.iter().map(|tier| tier.weight).sum());
-        let highest = weights
-            .max()
-            .filter(|_| category == DatabaseCategory::Modifiers)?;
+        let has_weights = |section: &DetailSection| {
+            matches!(
+                section.body,
+                SectionBody::Affixes {
+                    has_weights: true,
+                    ..
+                }
+            )
+        };
+        if category != DatabaseCategory::Modifiers || !sections.iter().any(has_weights) {
+            return None;
+        }
         let level = cx.new(|cx| {
             NumberField::new(Some(f64::from(DEFAULT_ITEM_LEVEL)), window, cx)
                 .integer()
@@ -61,18 +75,26 @@ impl OddsView {
         };
         Some(Self {
             choices: OddsChoices::default(),
-            highest,
+            highest: highest_weight(sections),
             _subscription: cx.subscribe(&level, follow),
             level,
         })
     }
 
-    /// The odds of `sections`, and the controls of the item.
+    /// Starts again with the modifiers of `sections`. The item level and the open slot stay.
+    pub(in crate::home::database) fn restart(&mut self, sections: &[DetailSection]) {
+        self.choices.clear();
+        self.highest = highest_weight(sections);
+    }
+
+    /// The odds of `sections`, and the controls of the item. `None` while the weights are not
+    /// known.
     pub(in crate::home::database) fn render(
         &self,
         sections: &[DetailSection],
         cx: &Context<DatabasePage>,
-    ) -> Div {
+    ) -> Option<Div> {
+        self.highest?;
         let theme = Theme::get(cx);
         let odds = self.choices.odds(sections);
         let number = |weight: u32| localize_number(&weight.to_string());
@@ -107,7 +129,7 @@ impl OddsView {
                 .child(chance_text(odds.chance()))
         });
         let level = div().w(px(96.)).child(self.level.clone());
-        div()
+        let panel = div()
             .debug_selector(|| "database-odds".to_owned())
             .flex()
             .flex_none()
@@ -138,7 +160,8 @@ impl OddsView {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.change_odds(cx, |choices, _| choices.clear());
                     })),
-            )
+            );
+        Some(panel)
     }
 
     /// Which affixes the item has room for.

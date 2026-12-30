@@ -208,13 +208,12 @@ impl LoadedEntry {
 
 impl DatabasePage {
     /// Loads the details of the selected entry, unless they show or load now. Another search can
-    /// find another variant of the same unique item.
+    /// find another variant of the same item.
     pub(super) fn load_details(&mut self, window: &Window, cx: &mut Context<Self>) {
         let requested = self.selected_id();
         let search = self.variant_search().trim().to_owned();
-        let is_unique = matches!(&requested, Some(id) if id.category == DatabaseCategory::Uniques);
-        let is_new_search = is_unique && !search.is_empty() && search != self.details.search;
-        if requested == self.details.requested && !is_new_search {
+        let is_new_search = !search.is_empty() && search != self.details.search;
+        if requested == self.details.requested && !(is_new_search && self.can_have_variants()) {
             return;
         }
         let Some((id, row)) = requested.and_then(|id| {
@@ -280,6 +279,17 @@ impl DatabasePage {
             (Err(error), _) => DetailsState::Failed(error.to_string()),
         };
         self.details.scroll.set_offset(gpui::Point::default());
+    }
+
+    /// Whether the selected entry has variants, or still loads.
+    fn can_have_variants(&self) -> bool {
+        let shown = self.entry().filter(|view| {
+            let selected = self.shown.place.selected.as_ref();
+            selected == Some(&view.row.entry.key)
+        });
+        shown.is_none_or(
+            |view| matches!(&view.card, EntryCard::Item(item) if !item.variants.is_empty()),
+        )
     }
 
     /// The entry that shows.

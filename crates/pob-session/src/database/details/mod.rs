@@ -1,6 +1,8 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
+mod added_passives;
 mod cards;
+pub(super) mod enchantments;
 pub(super) mod foulborn;
 mod gem_levels;
 mod gems;
@@ -82,7 +84,8 @@ pub struct PassiveCard {
 pub struct ItemText {
     /// The item text.
     pub raw: String,
-    /// The selectors of the variant and of the version, with the shown one.
+    /// The selectors of the variant and of the version, or of the enchantment of a cluster jewel,
+    /// with the shown one.
     pub variants: Vec<VariantSelector>,
     /// The base item ID, when the game data has the base.
     pub base_id: Option<String>,
@@ -156,6 +159,8 @@ pub enum SectionBody {
         weight_ranges: BTreeMap<String, (u32, u32)>,
         /// The part of the random pool that the affixes are, when their odds are known.
         pool: Option<PoolPart>,
+        /// The passive that an affix adds to the tree, by the ID of its first tier.
+        passives: BTreeMap<String, EntryEffect>,
     },
 }
 
@@ -242,7 +247,7 @@ impl DetailSection {
     }
 }
 
-/// The details of the entry `id`, a unique item at the variant of `choice`. `None` when
+/// The details of the entry `id`, an item with variants at the one of `choice`. `None` when
 /// `game_data` does not have it.
 pub(super) fn details(
     session: &BuildSession,
@@ -254,9 +259,9 @@ pub(super) fn details(
     Ok(match id.category {
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
-        DatabaseCategory::Bases => items::base(session, game_data, key)?,
+        DatabaseCategory::Bases => items::base(session, game_data, key, choice)?,
         DatabaseCategory::Modifiers => match affinities::details(session, game_data, key)? {
-            None => modifiers::pool(session, game_data, key)?,
+            None => modifiers::pool(session, game_data, key, choice)?,
             affinity => affinity,
         },
         DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
