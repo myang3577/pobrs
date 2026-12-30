@@ -9,6 +9,7 @@ use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
+use super::levels::is_wide_level_tables;
 use super::overview::{PAGE_WIDTH_PX, monster_note};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::item_art::render_item_art_thumb;
@@ -150,15 +151,18 @@ impl DatabasePage {
     /// The selected entry.
     fn render_details(view: &EntryView, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let card = Self::render_card(view, window, cx);
-        // The affixes have two columns, which need the whole width.
-        let is_affixes =
-            |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
-        let beside = view.sections.iter().position(is_affixes);
+        // Affixes (two columns) and wide level tables need the whole width below the card.
+        let full_width = |section: &DetailSection| match &section.body {
+            SectionBody::Affixes { .. } => true,
+            SectionBody::GemLevels(tables) => is_wide_level_tables(tables),
+            _ => false,
+        };
+        let beside = view.sections.iter().position(full_width);
         let beside = beside.unwrap_or(view.sections.len());
         let column = |indexes: std::ops::Range<usize>| {
             let sections = view.sections.iter().enumerate();
             let sections = sections.skip(indexes.start).take(indexes.len());
-            div().flex().flex_col().gap(px(20.)).children(
+            div().flex().flex_col().gap(px(20.)).min_w_0().children(
                 sections.map(|(index, section)| Self::render_section(view, index, section, cx)),
             )
         };

@@ -5,7 +5,7 @@ use pob_core::breakdown::lua_format;
 use super::{NumberFormat, StatValue};
 
 /// `string.format("%" .. fmt, value)`, with a `+` for `signed`.
-fn format_value(value: &StatValue, signed: bool) -> String {
+pub(super) fn format_value(value: &StatValue, signed: bool) -> String {
     let (text, number) = match value {
         StatValue::Text(text) => return text.clone(),
         StatValue::Number(number, NumberFormat::Integer) => (lua_format::d(*number), *number),
@@ -21,7 +21,7 @@ fn format_value(value: &StatValue, signed: bool) -> String {
 
 /// The placeholder at the start of `rest`, and its length: `{N}`, `{}`, `{:d}`, `{:+d}`,
 /// `{N:d}`, `{N:+d}`, or `{N:-d}`. `{:+d}` has no sign, as upstream.
-fn placeholder(rest: &str) -> Option<(usize, bool, usize)> {
+pub(super) fn placeholder(rest: &str) -> Option<(usize, bool, usize)> {
     let end = rest.find('}')?;
     let inner = &rest[1..end];
     let (index, spec) = inner.split_once(':').unwrap_or((inner, ""));

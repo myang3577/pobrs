@@ -10,6 +10,7 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
 use super::DatabasePage;
 use super::details::EntryView;
+use super::levels::render_gem_levels;
 use super::quality::{render_gem_effects, render_quality};
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
@@ -46,7 +47,10 @@ impl DatabasePage {
             SectionBody::GemEffects(groups) => {
                 Some(groups.iter().map(|group| group.gems.len()).sum())
             }
-            SectionBody::Lines(_) | SectionBody::Table(_) | SectionBody::Quality { .. } => None,
+            SectionBody::Lines(_)
+            | SectionBody::Table(_)
+            | SectionBody::GemLevels(_)
+            | SectionBody::Quality { .. } => None,
         };
         let count = count.map(|count| muted(localize_number(&count.to_string()), cx));
         let header = div()
@@ -69,6 +73,7 @@ impl DatabasePage {
         let body = is_open.then(|| match &section.body {
             SectionBody::Lines(lines) => render_lines(lines),
             SectionBody::Table(table) => render_table(table, theme),
+            SectionBody::GemLevels(tables) => render_gem_levels(tables, &view.level_scrolls, theme),
             SectionBody::Links(links) => render_links(links, cx),
             SectionBody::Quality { normal, additional } => {
                 render_quality(normal, additional.as_ref(), cx)
@@ -88,6 +93,7 @@ impl DatabasePage {
             .flex()
             .flex_col()
             .gap(px(8.))
+            .min_w_0()
             .child(header)
             .children(body)
     }

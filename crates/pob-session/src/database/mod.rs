@@ -15,8 +15,9 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use self::details::{
-    AdditionalQuality, AffixList, DetailSection, EntryCard, EntryDetails, EntryLink, GemCard,
-    GemEffect, GemEffectGroup, ItemText, PassiveCard, SectionBody, Table, TextBlock,
+    AdditionalQuality, AffixList, ColumnGroup, DetailSection, EntryCard, EntryDetails, EntryLink,
+    GemCard, GemEffect, GemEffectGroup, ItemText, LevelTable, PassiveCard, SectionBody, Table,
+    TextBlock,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::search::{MatchRank, Matches, matching};

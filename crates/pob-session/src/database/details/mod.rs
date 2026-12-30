@@ -1,6 +1,7 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
 mod cards;
+mod gem_levels;
 mod gems;
 mod items;
 mod modifiers;
@@ -12,6 +13,7 @@ use pob_build::{AffixGroupOption, GameData, GemTooltip, SkillQuality};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
 
+pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::quality::{AdditionalQuality, GemEffect, GemEffectGroup};
 use super::{DatabaseCategory, EntryId};
 use crate::views::tree::nodes::TreeNodeView;
@@ -109,6 +111,8 @@ pub enum SectionBody {
     Lines(Vec<String>),
     /// A table of values.
     Table(Table),
+    /// The level-by-level numbers of the skills of a gem.
+    GemLevels(Vec<LevelTable>),
     /// Other entries.
     Links(Vec<EntryLink>),
     /// What quality does for a gem.

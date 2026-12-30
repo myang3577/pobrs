@@ -2,6 +2,7 @@
 //! and a small passive. The `PoE` 2 data has a gem and the passive for its additional quality
 //! effect.
 
+mod levels;
 mod quality;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};

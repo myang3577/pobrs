@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::stat_descriptions::{
-    DescribeOptions, NumberFormat::General, NumberFormat::TwoPlaces, StatLine, StatValue,
-    apply_common_transform, floor_places, round_places,
+    DescribeOptions, NumberFormat::General, NumberFormat::TwoPlaces, StatLine, StatSeries,
+    StatValue, apply_common_transform, floor_places, round_places,
 };
 
 /// Applies the value function `name` to `value`. An unknown function changes nothing, and so does
@@ -51,6 +51,26 @@ pub fn describe_stats(
 ) -> Vec<StatLine> {
     data.stat_descriptions.describe(
         stats,
+        scope,
+        DescribeOptions {
+            quality,
+            ruthless: false,
+        },
+        transform,
+    )
+}
+
+/// Describes the stats that vary across `levels` in `scope`, using the same value transforms as
+/// [`describe_stats`].
+#[must_use]
+pub fn describe_stat_series(
+    data: &GameDataBundle,
+    levels: &[BTreeMap<String, f64>],
+    scope: &str,
+    quality: bool,
+) -> Vec<StatSeries> {
+    data.stat_descriptions.describe_series(
+        levels,
         scope,
         DescribeOptions {
             quality,

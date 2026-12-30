@@ -7,7 +7,7 @@ use pob_core::breakdown::lua_format;
 use pob_core::skills::gem_state::GemBonusSource;
 use pob_data_gen::game_data::{CostDef, GemDef, SkillDef, SkillLevelDef, StatSetDef};
 
-use super::costs::cost_text;
+use super::costs::{cost_text, poe2_reservation_text};
 use super::lines::{GemLineStyle, GemTextColor, GemTooltipLine, Lines, span};
 use super::usage::{cooldown_line, use_lines};
 use super::{GemInstance, TooltipData, level_at, two_places};
@@ -160,15 +160,10 @@ fn support_lines(lines: &mut Lines, row: &SkillLevelDef) {
 }
 
 fn active_lines(lines: &mut Lines, costs: &[CostDef], row: &SkillLevelDef) {
-    if let Some(spirit) = row.reservation.get("spiritReservationFlat") {
-        lines.labeled(
-            "Reservation: ",
-            format!("{} Spirit", lua_format::d(*spirit)),
-        );
-    }
-    if let Some(spirit) = row.reservation.get("spiritReservationPercent") {
-        let text = format!("{}% Spirit", lua_format::f(*spirit, 1));
-        lines.labeled("Reservation: ", text);
+    if let Some(reservation) = poe2_reservation_text(row) {
+        for part in reservation.split(", ") {
+            lines.labeled("Reservation: ", part);
+        }
     }
     if let Some(cost) = cost_text(costs, row) {
         lines.labeled("Cost: ", cost);
