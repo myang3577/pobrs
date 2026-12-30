@@ -7,6 +7,7 @@ mod items;
 mod levels;
 mod overview;
 mod quality;
+mod special_modifiers;
 mod timeless;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
@@ -155,6 +156,7 @@ fn try_open_app<'a>(
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1), speed, brute],
     })))?;
     data.skills = synthetic_skill_bundle(Game::Poe1, "Zap", "Zap", &[])?.skills;
+    special_modifiers::add_to(&mut data)?;
     data.legion = timeless::legion();
     let mut tree = desktop_tree(Game::Poe1)?;
     for node in &mut tree.nodes {

@@ -106,3 +106,13 @@ pub fn base_affixes(
         weight_ranges,
     }
 }
+
+/// The affixes of `source` for any item, whatever their weights are.
+#[must_use]
+pub fn source_affixes(game_data: &GameData, source: AffixSource) -> Vec<AffixGroupOption> {
+    let data = &game_data.data;
+    let affixes = data.item_affixes.iter();
+    let affixes = affixes.filter(|affix| affix.source == source);
+    // No item gives the affixes a weight.
+    group_affixes(data.game, affixes.map(|affix| (affix, 0)), data)
+}

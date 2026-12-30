@@ -3,13 +3,14 @@
 
 mod odds;
 mod passives;
+mod special;
 #[cfg(test)]
 mod tests;
 
 use std::collections::BTreeMap;
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, Role, div, prelude::*, px, relative, rgb,
+    AnyElement, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px, relative, rgb,
     transparent_black,
 };
 use pob_build::{AffixGroupOption, AffixTierOption};
@@ -23,6 +24,7 @@ use rubigo::{Button, FocusableRow, IconName, Theme};
 pub(super) use self::odds::OddsView;
 use self::odds::chance_text;
 use self::passives::{passive_link, passive_stats};
+pub(super) use self::special::{SectionSearches, render_modifiers};
 use super::DatabasePage;
 use super::details::EntryView;
 use super::sections::chevron;
@@ -178,6 +180,35 @@ pub(super) fn render_affixes(
         .into_any_element()
 }
 
+/// The row of the modifier `id` with the name `label`. A click shows or hides its tiers.
+fn disclosure(
+    (section, position): AffixId,
+    label: String,
+    is_open: bool,
+    cx: &Context<DatabasePage>,
+) -> Stateful<Div> {
+    let theme = Theme::get(cx);
+    div()
+        .id(("database-affix-title", position))
+        .debug_selector(move || format!("database-affix-{section}-{position}"))
+        .role(Role::Button)
+        .aria_label(label)
+        .aria_expanded(is_open)
+        .focusable_row(theme)
+        .flex()
+        .flex_1()
+        .items_center()
+        .gap(px(8.))
+        .min_w_0()
+        .px(px(8.))
+        .py(px(5.))
+        .rounded(theme.border.radius)
+        .cursor_pointer()
+        .hover(|style| style.bg(theme.colors.raised))
+        .child(chevron(is_open, theme))
+        .on_click(cx.listener(move |this, _, _, cx| this.toggle_affix(section, position, cx)))
+}
+
 /// Whether a tier of `group` has a weight. A modifier that is always elevated has none.
 fn can_roll(group: &AffixGroupOption) -> bool {
     group.tiers.iter().any(|tier| tier.weight > 0)
@@ -307,7 +338,6 @@ impl<'a> Rows<'a> {
         cx: &Context<DatabasePage>,
     ) -> impl IntoElement + use<> {
         let theme = Theme::get(cx);
-        let (section, position) = id;
         let count = group.tiers.len();
         let tiers = if count == 1 {
             "1 tier".to_owned()
@@ -327,7 +357,7 @@ impl<'a> Rows<'a> {
         let is_wanted = self
             .odds
             .is_some_and(|odds| odds.choices.wanted_tier(id).is_some());
-        let weight = self.weight(position, group);
+        let weight = self.weight(id.1, group);
         let weights = self.weights.filter(|ranges| ranges.is_empty());
         let number = weights.map(|_| muted(localize_number(&weight.to_string()), cx));
         let chance = self.odds.map(|odds| {
@@ -339,25 +369,8 @@ impl<'a> Rows<'a> {
                 odds.chance(group, weight)
             }
         });
-        div()
-            .id("title")
-            .debug_selector(move || format!("database-affix-{section}-{position}"))
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .aria_expanded(is_open)
-            .focusable_row(theme)
-            .flex()
-            .flex_1()
-            .items_center()
-            .gap(px(8.))
-            .min_w_0()
-            .px(px(8.))
-            .py(px(5.))
-            .rounded(theme.border.radius)
-            .cursor_pointer()
+        disclosure(id, label.clone(), is_open, cx)
             .when(is_wanted, |row| row.bg(theme.colors.selection_fill))
-            .hover(|style| style.bg(theme.colors.raised))
-            .child(chevron(is_open, theme))
             .child(
                 div()
                     .flex_1()
@@ -375,7 +388,6 @@ impl<'a> Rows<'a> {
             .child(muted(tiers, cx).flex_none().text_size(theme.text.small))
             .children(number.map(|number| number_cell(WEIGHT_PX).child(number)))
             .children(chance.map(|chance| number_cell(CHANCE_PX).child(chance)))
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_affix(section, position, cx)))
     }
 
     /// The tiers of an affix, the best first. With odds, a click on a tier wants it and the better

@@ -8,11 +8,10 @@ use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::details::{enchantments, foulborn};
+use super::mechanics::{affinities, charms, timeless, viscera};
 use super::modifiers::pools;
-use super::{
-    Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, atlas, charms,
-    timeless, viscera,
-};
+use super::special::{self, synthesis};
+use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
@@ -30,6 +29,7 @@ pub(super) fn entries(
         DatabaseCategory::Modifiers => {
             let mut entries = modifiers(session, game_data)?;
             entries.extend(affinities::entries(session, game_data)?);
+            entries.extend(synthesis::entry(game_data));
             entries
         }
         DatabaseCategory::Passives => passives(game_data),
@@ -77,6 +77,7 @@ fn gems(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEntr
                 detail: tags,
                 filters,
                 lines: description.into_iter().collect(),
+                legacy_lines: Vec::new(),
                 art: EntryArt::Gem {
                     base_id: gem.base_id,
                     color: gem.color,
@@ -136,6 +137,7 @@ fn uniques(
                 name: item.name,
                 detail: item.base_name,
                 filters: vec![EntryFilter::Kind(item.item_type)],
+                legacy_lines: Vec::new(),
                 art: EntryArt::Unique {
                     raw: item.raw,
                     base_id: option.base_id,
@@ -178,6 +180,7 @@ fn base_entry(game_data: &GameData, base: BaseItemOption) -> DatabaseEntry {
             .collect(),
         name: base.label,
         filters: vec![EntryFilter::Kind(base.item_type)],
+        legacy_lines: Vec::new(),
         art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
     }
 }
@@ -211,6 +214,7 @@ fn modifiers(
             return None;
         }
         let key = pool.key();
+        let special = special::search_text(game_data, pool.def);
         let groups = affixes.groups.into_iter().chain(influences);
         let labels: BTreeSet<String> = groups.map(|group| group.display_label).collect();
         Some(DatabaseEntry {
@@ -221,7 +225,9 @@ fn modifiers(
                 .into_iter()
                 .chain(pool.bases.iter().map(|base| base.label.clone()))
                 .chain(enchantments::search_lines(game_data, &first.name))
+                .chain(special.current)
                 .collect(),
+            legacy_lines: special.legacy,
             key,
             name: pool.name,
         })
@@ -295,6 +301,7 @@ fn passives(game_data: &GameData) -> Vec<DatabaseEntry> {
                     .unwrap_or_else(|| kind.to_owned()),
                 filters,
                 lines: lines.into_iter().chain(node.recipe.clone()).collect(),
+                legacy_lines: Vec::new(),
                 art: node
                     .active_icon
                     .clone()
@@ -321,6 +328,7 @@ fn keyword(keyword: &Keyword) -> DatabaseEntry {
         detail: text.lines().next().unwrap_or_default().to_owned(),
         filters: Vec::new(),
         lines: vec![text],
+        legacy_lines: Vec::new(),
         art: EntryArt::None,
     }
 }
@@ -371,6 +379,7 @@ fn rune(rune: &RuneDef) -> DatabaseEntry {
             .iter()
             .flat_map(|slot| slot.lines.iter().chain(&slot.bonded).cloned())
             .collect(),
+        legacy_lines: Vec::new(),
         art: EntryArt::Base(rune.base_id.clone()),
     }
 }
@@ -398,6 +407,7 @@ fn tattoo(tattoo: &TattooDef) -> DatabaseEntry {
             .to_owned(),
         )],
         lines: tattoo.stats.clone(),
+        legacy_lines: Vec::new(),
         art: EntryArt::TreeIcon(tattoo.icon.clone()),
     }
 }
@@ -416,6 +426,7 @@ fn pantheon(game_data: &GameData) -> Vec<DatabaseEntry> {
                 .iter()
                 .flat_map(|soul| std::iter::once(&soul.name).chain(&soul.lines).cloned())
                 .collect(),
+            legacy_lines: Vec::new(),
             art: EntryArt::None,
         }
     })
@@ -445,6 +456,7 @@ fn monsters(
                     .into_iter()
                     .chain(monster.skill_names)
                     .collect(),
+                legacy_lines: Vec::new(),
                 art: EntryArt::None,
             }
         })

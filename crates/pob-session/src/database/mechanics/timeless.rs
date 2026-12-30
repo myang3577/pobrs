@@ -8,8 +8,8 @@ use pob_data_gen::game_data::{
     LegionNodeDef, LegionTarget, TimelessConquerorDef, TimelessJewelTypeDef,
 };
 
-use super::entries::{item_lines, title_case};
-use super::{DetailSection, SectionBody};
+use crate::database::entries::{item_lines, title_case};
+use crate::database::{DetailSection, SectionBody};
 
 /// The line that each Timeless Jewel has.
 const HISTORIC: &str = "Limited to: 1 Historic";
@@ -206,12 +206,12 @@ fn section(title: &str, mut rows: Vec<ConqueredPassive>) -> Option<DetailSection
 
 /// What the unique item with the text `raw` does to passives. Empty when it is not a Timeless
 /// Jewel.
-pub(super) fn sections(game_data: &GameData, raw: &str) -> Vec<DetailSection> {
+pub(in crate::database) fn sections(game_data: &GameData, raw: &str) -> Vec<DetailSection> {
     Jewel::read(game_data, raw).map_or_default(|jewel| jewel.sections())
 }
 
 /// The names and the stats of [`sections`], which a search finds.
-pub(super) fn search_lines(game_data: &GameData, raw: &str) -> Vec<String> {
+pub(in crate::database) fn search_lines(game_data: &GameData, raw: &str) -> Vec<String> {
     let sections = sections(game_data, raw).into_iter();
     let rows = sections.flat_map(|section| match section.body {
         SectionBody::Conquered(rows) => rows,

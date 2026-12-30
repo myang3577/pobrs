@@ -4,8 +4,8 @@
 use pob_build::GameData;
 use pob_data_gen::game_data::AffinityDef;
 
-use super::entries::{has_line, title_case, unique_key, uniques_with_line};
-use super::{
+use crate::database::entries::{has_line, title_case, unique_key, uniques_with_line};
+use crate::database::{
     DatabaseCategory, DatabaseEntry, DetailSection, EffectGroup, EntryArt, EntryCard, EntryDetails,
     EntryEffect, EntryFilter, EntryId, EntryLink, SectionBody, TextBlock,
 };
@@ -48,7 +48,7 @@ fn bonuses(affinity: &AffinityDef) -> TextBlock {
 }
 
 /// The bonuses of each affinity that the unique with the text `raw` can grant.
-pub(super) fn granted(game_data: &GameData, raw: &str) -> Option<DetailSection> {
+pub(in crate::database) fn granted(game_data: &GameData, raw: &str) -> Option<DetailSection> {
     let mut groups: Vec<EffectGroup> = Vec::new();
     for (name, affinity) in ordered(game_data) {
         if !has_line(raw, &grant(name)) {
@@ -81,7 +81,7 @@ pub(super) fn granted(game_data: &GameData, raw: &str) -> Option<DetailSection> 
 }
 
 /// The entries of the affinities, from the lesser to the greater ones.
-pub(super) fn entries(
+pub(in crate::database) fn entries(
     session: &BuildSession,
     game_data: &GameData,
 ) -> Result<Vec<DatabaseEntry>, SessionError> {
@@ -98,6 +98,7 @@ pub(super) fn entries(
                 detail: format!("Items with {} modifiers", tag_name(affinity)),
                 filters: vec![EntryFilter::Kind("Affinity".to_owned())],
                 lines: affinity.lines.clone(),
+                legacy_lines: Vec::new(),
                 art: base.map_or(EntryArt::None, EntryArt::Base),
             }
         })
@@ -105,7 +106,7 @@ pub(super) fn entries(
 }
 
 /// The details of the affinity `name`. `None` when it is not an affinity.
-pub(super) fn details(
+pub(in crate::database) fn details(
     session: &BuildSession,
     game_data: &GameData,
     name: &str,

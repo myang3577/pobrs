@@ -22,7 +22,9 @@ use pob_data_gen::game_data::FoulbornModDef;
 pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
-use super::{ConqueredPassive, DatabaseCategory, EntryId, affinities, atlas};
+use super::mechanics::affinities;
+use super::special::{ModifierList, synthesis};
+use super::{ConqueredPassive, DatabaseCategory, EntryId, atlas};
 use crate::views::items::crafting::controls::VariantSelector;
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
@@ -162,6 +164,15 @@ pub enum SectionBody {
         /// The passive that an affix adds to the tree, by the ID of its first tier.
         passives: BTreeMap<String, EntryEffect>,
     },
+    /// Modifiers that are not in the affix pools, such as enchantments.
+    Modifiers {
+        /// What the player needs to know to read the modifiers.
+        note: Option<String>,
+        /// Whether new items cannot get the modifiers.
+        is_legacy: bool,
+        /// The modifiers of each origin.
+        lists: Vec<ModifierList>,
+    },
 }
 
 /// A part of the affixes that a random modifier comes from.
@@ -260,10 +271,13 @@ pub(super) fn details(
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
         DatabaseCategory::Bases => items::base(session, game_data, key, choice)?,
-        DatabaseCategory::Modifiers => match affinities::details(session, game_data, key)? {
-            None => modifiers::pool(session, game_data, key, choice)?,
-            affinity => affinity,
-        },
+        DatabaseCategory::Modifiers => {
+            let listed = affinities::details(session, game_data, key)?;
+            match listed.or_else(|| synthesis::details(game_data, key)) {
+                None => modifiers::pool(session, game_data, key, choice)?,
+                listed => listed,
+            }
+        }
         DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
         DatabaseCategory::Atlas => atlas::details(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),

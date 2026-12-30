@@ -12,9 +12,9 @@ use super::{
     AffixList, DetailSection, EntryCard, EntryDetails, PoolPart, SectionBody, VariantChoice,
     enchantments,
 };
-use crate::database::DatabaseCategory;
 use crate::database::entries::base_key;
 use crate::database::modifiers::pools;
+use crate::database::{DatabaseCategory, special};
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::{BuildSession, SessionError};
 
@@ -50,6 +50,7 @@ pub(super) fn pool(
         card = EntryCard::Item(Box::new(item));
     }
     let mut sections = affix_sections(game_data, pool.affixes(game_data, skill));
+    sections.extend(special::sections(game_data, pool.def));
     let bases = pool.bases.into_iter().map(|base| {
         let key = base_key(base.base_id.as_deref(), &base.name);
         (key, base.label)
@@ -83,6 +84,7 @@ pub(super) fn base_sections(
         let link = DetailSection::links("Odds of its modifiers", DatabaseCategory::Modifiers, link);
         sections.splice(0..0, link);
     }
+    sections.extend(special::sections(game_data, def));
     Ok(sections)
 }
 

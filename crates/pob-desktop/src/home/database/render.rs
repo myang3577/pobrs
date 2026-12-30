@@ -155,7 +155,7 @@ impl DatabasePage {
         let skills = render_skills(&view.card, Theme::get(cx));
         // Affixes (two columns) and wide level tables need the whole width below the card.
         let full_width = |section: &DetailSection| match &section.body {
-            SectionBody::Affixes { .. } => true,
+            SectionBody::Affixes { .. } | SectionBody::Modifiers { .. } => true,
             SectionBody::GemLevels(tables) => is_wide_level_tables(tables),
             _ => false,
         };

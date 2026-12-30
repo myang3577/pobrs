@@ -17,5 +17,5 @@ mod slots_tests;
 pub(super) use apply::affix_line_prefix;
 pub(super) use apply::comparison_slot;
 pub use apply::{ApplyAffixRequest, ItemAffixPreviews};
-pub use base::{BaseAffixes, base_affixes};
+pub use base::{BaseAffixes, base_affixes, source_affixes};
 pub use slots::{AffixSlotPatch, ItemAffixSlot};

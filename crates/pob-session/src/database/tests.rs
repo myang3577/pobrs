@@ -7,6 +7,7 @@ mod gem_levels;
 mod items;
 mod odds;
 mod quality;
+mod special_modifiers;
 mod timeless;
 
 use std::collections::HashSet;
@@ -136,6 +137,15 @@ fn links(details: &EntryDetails) -> impl Iterator<Item = &EntryLink> {
         } => vec![&additional.passive],
         _ => Vec::new(),
     })
+}
+
+/// The names of the entries of `category` that `search` finds.
+fn found<'a>(database: &'a Database, category: DatabaseCategory, search: &str) -> Vec<&'a str> {
+    let entries = database.entries(category);
+    let rows = matching(entries, search, None).rows;
+    rows.into_iter()
+        .map(|row| entries[row].name.as_str())
+        .collect()
 }
 
 /// The section `title` of `details`.
@@ -347,8 +357,11 @@ fn check_pools(game: Game) -> TestResult {
         let base = pool.bases.last().ok_or("no bases")?;
         let mut defs = game_data.data.bases.iter();
         let def = defs.find(|def| def.base_id == base.base_id && def.name == base.name);
-        let own = base_affixes(&game_data, def.ok_or("no base")?, None);
+        let def = def.ok_or("no base")?;
+        let own = base_affixes(&game_data, def, None);
         assert!(own == affixes, "{} is in {}", base.name, pool.name);
+        let special = |def| special::sections(&game_data, def);
+        assert_eq!(special(def), special(pool.def), "{}", pool.name);
     }
     Ok(())
 }
@@ -394,6 +407,7 @@ fn a_search_puts_the_matching_names_first() {
         detail: String::new(),
         filters: vec![EntryFilter::Kind(kind.to_owned())],
         lines: vec![line.to_owned()],
+        legacy_lines: Vec::new(),
         art: EntryArt::None,
     };
     let sparks = [

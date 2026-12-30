@@ -136,10 +136,36 @@ fn resolve_line(line: &str, tree: Option<&PassiveTreeData>) -> String {
     )
 }
 
+/// Whether every item of `base` can have a Crucible tree.
+fn has_crucible_tree(base: &BaseItemDef) -> bool {
+    base.weapon.is_some() || base.item_type == "Shield"
+}
+
 fn eligible_base<'a>(item: &ParsedItem, data: &'a GameDataBundle) -> Option<&'a BaseItemDef> {
     let base = data.base_by_name(item.base_name.as_deref()?)?;
-    (base.weapon.is_some() || base.item_type == "Shield" || item.can_have_shield_crucible_tree)
-        .then_some(base)
+    (has_crucible_tree(base) || item.can_have_shield_crucible_tree).then_some(base)
+}
+
+/// The Crucible modifiers that a normal item of `base` can have, each with its lines. The
+/// modifiers of unique items are not among them.
+#[must_use]
+pub fn base_crucible_mods<'a>(
+    game_data: &'a crate::GameData,
+    base: &'a BaseItemDef,
+) -> Vec<(&'a CrucibleMod, Vec<String>)> {
+    let data = &game_data.data;
+    let Some(catalog) = data.crucible.as_ref().filter(|_| has_crucible_tree(base)) else {
+        return Vec::new();
+    };
+    let lines = |modifier: &CrucibleMod| {
+        let lines = modifier.lines.iter();
+        lines
+            .map(|line| resolve_line(line, Some(&game_data.tree)))
+            .collect()
+    };
+    eligible_mods(&ParsedItem::default(), base, data, catalog)
+        .map(|modifier| (modifier, lines(modifier)))
+        .collect()
 }
 
 fn nodes_for(

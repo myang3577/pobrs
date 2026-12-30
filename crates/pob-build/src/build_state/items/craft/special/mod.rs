@@ -10,7 +10,9 @@ pub use corrupt::{
     CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
     CorruptSourceOptions, ItemCorruptOptions,
 };
-pub use enchant::{EnchantmentSkillGroup, EnchantmentSourceEntry, ItemEnchantmentCatalog};
+pub use enchant::{
+    EnchantmentSkillGroup, EnchantmentSourceEntry, ItemEnchantmentCatalog, base_enchantments,
+};
 pub use implicit::{
     AddImplicitRequest, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
     ImplicitSourceOptions, ItemImplicitOptions,

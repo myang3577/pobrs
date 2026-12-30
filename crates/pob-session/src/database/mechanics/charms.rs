@@ -3,8 +3,8 @@
 
 use pob_build::{BaseItemOption, GameData, UniqueItemOption};
 
-use super::entries::{base_key, has_line, unique_key, uniques_with_line};
-use super::{
+use crate::database::entries::{base_key, has_line, unique_key, uniques_with_line};
+use crate::database::{
     DatabaseCategory, DetailSection, EffectGroup, EntryEffect, EntryId, EntryLink, SectionBody,
     TextBlock,
 };
@@ -13,7 +13,7 @@ use super::{
 const GRANT: &str = "Grants Wildwood Empowerment Bonuses based on your Charms";
 
 /// The empowerment of the charm `name`, a base or a unique item. Empty for another item.
-pub(super) fn empowerment(game_data: &GameData, name: &str) -> Vec<String> {
+pub(in crate::database) fn empowerment(game_data: &GameData, name: &str) -> Vec<String> {
     let empowerments = &game_data.data.charm_empowerments;
     empowerments
         .get(&name.to_lowercase())
@@ -22,7 +22,7 @@ pub(super) fn empowerment(game_data: &GameData, name: &str) -> Vec<String> {
 }
 
 /// The empowerment of the charm `name`, and the uniques that a player needs for it.
-pub(super) fn sections(
+pub(in crate::database) fn sections(
     game_data: &GameData,
     uniques: &[UniqueItemOption],
     name: &str,
@@ -44,7 +44,7 @@ pub(super) fn sections(
 }
 
 /// The empowerment of each charm, for a unique with the text `raw` that grants them.
-pub(super) fn granted(
+pub(in crate::database) fn granted(
     game_data: &GameData,
     uniques: &[UniqueItemOption],
     bases: &[BaseItemOption],

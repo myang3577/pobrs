@@ -753,9 +753,8 @@ flowchart TD
     with more than one skill with levels (such as Vaal gems) show one table per skill. Wide tables
     take the full width below the card and scroll horizontally in their own area. A base item shows
     the modifiers that it can have, by origin, with their tiers, the
-    prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
-    their item types. Links go to related entries, and Back returns to the place before the link.
-    Each game keeps its place.
+    prefixes beside the suffixes. Links go to related entries, and Back returns to the place before
+    the link. Each game keeps its place.
   - The gem cards of the skills that an item or a passive grants show beside its card, or below it
     on a narrow page (`skills.rs`).
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
@@ -770,20 +769,20 @@ flowchart TD
     link to it (`added_passives.rs`).
   - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
     search finds the unique by them (`unique/foulborn.rs`).
-  - A Timeless Jewel shows what it does to the passives that it conquers (`timeless.rs`,
+  - A Timeless Jewel shows what it does to the passives that it conquers (`mechanics/timeless.rs`,
     `unique/conquered.rs`): the keystone of each conqueror, the new notables and small passives, and
     the bonuses. A search finds the jewel by them. The conquerors come from the engines
-    (`timeless_conqueror`), and the ids of the Legion passives give their jewel type and the passives
-    that they change (`has_passive`, `LegionTarget`). Long lists start closed. The page does not list
-    seeds, because the finder of the Tree page searches them.
+    (`timeless_conqueror`), and the ids of the Legion passives give their jewel type and the
+    passives that they change (`has_passive`, `LegionTarget`). Long lists start closed. The page
+    does not list seeds, because the finder of the Tree page searches them.
   - The Atlas passives (`atlas.rs`) are those of the default Atlas tree, with the options of the
     choice nodes. Passives of the same tree with the same name and text are one entry, and masteries
     are not there, because they have no text. "Show on the Atlas" opens the Atlas page with the
     passive in the middle of the view, as the current match of the search
     (`AtlasWorkspace::show_passive`). The atlas tree of the user does not change.
   - A base item of the type Viscera (PoE 1) has no modifiers of its own. Its card shows the lesser,
-    normal, and greater item of the base with their modifiers (`viscera.rs`), and a search finds it
-    by them. A base without such an item has no entry.
+    normal, and greater item of the base with their modifiers (`mechanics/viscera.rs`), and a search
+    finds it by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
     In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
@@ -792,10 +791,21 @@ flowchart TD
     only a craft gives it. PoE 2 has no odds, because its data has no weights. A cluster jewel has
     odds only for one enchantment, and another enchantment starts them again with the same item
     level and open slot.
-    The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
-    the bonus of each number of equipped items, and the uniques that can grant it.
-  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that
-    grants the empowerments or the affinities lists all of them (`SectionBody::Effects`).
+    The affinities (PoE 2) are modifiers too, with the type Affinity (`mechanics/affinities.rs`).
+    Each shows the bonus of each number of equipped items, and the uniques that can grant it.
+  - The PoE 1 modifiers that are not in the affix pools have their own sections
+    (`SectionBody::Modifiers`, `special/`), on the entry of the modifiers and on the base item.
+    `base_enchantments` and `base_crucible_mods` of `pob-build` select them, with the code of the
+    Gear page. "Enchantments" has a list for each source. "Enchantments (legacy)" of a helmet has a
+    row for each skill, and "Crucible (legacy)" of a weapon or a shield a list for each node, without
+    the modifiers of unique items. The legacy sections are closed at first, and a search finds their
+    text (`DatabaseEntry::legacy_lines`) after all other matches (`MatchRank::Legacy`). The game data
+    does not mark legacy modifiers: the page names the helmet enchantments and Crucible as legacy.
+    The Synthesis implicits are one entry, because the data does not have their item types. A section
+    with 50 or more modifiers has its own search (`modifiers/special.rs`).
+  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`mechanics/charms.rs`). A
+    unique that grants the empowerments or the affinities lists all of them
+    (`SectionBody::Effects`).
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.

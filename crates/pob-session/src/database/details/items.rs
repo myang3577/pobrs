@@ -10,8 +10,9 @@ use super::variants::chosen_item;
 use super::{
     DetailSection, EntryCard, EntryDetails, ItemText, VariantChoice, enchantments, foulborn,
 };
+use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
-use crate::database::{DatabaseCategory, affinities, charms, timeless, viscera};
+use crate::database::mechanics::{affinities, charms, timeless, viscera};
 use crate::views::items::crafting::controls::variant_selectors;
 use crate::{BuildSession, SessionError};
 

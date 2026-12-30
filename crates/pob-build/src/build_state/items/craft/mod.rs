@@ -5,7 +5,7 @@ mod anoint;
 mod catalyst;
 mod cluster;
 mod crucible;
-pub use crucible::{CrucibleNode, CrucibleOption};
+pub use crucible::{CrucibleNode, CrucibleOption, base_crucible_mods};
 mod foulborn;
 pub(in crate::build_state) mod identity;
 mod properties;
@@ -22,6 +22,7 @@ pub use affix::pool::{
 };
 pub use affix::{
     AffixSlotPatch, ApplyAffixRequest, BaseAffixes, ItemAffixPreviews, ItemAffixSlot, base_affixes,
+    source_affixes,
 };
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
@@ -40,7 +41,7 @@ pub use special::{
     AddImplicitRequest, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
     CorruptRollRangeLine, CorruptSourceOptions, EnchantmentSkillGroup, EnchantmentSourceEntry,
     ImplicitGroupOption, ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions,
-    ItemCorruptOptions, ItemEnchantmentCatalog, ItemImplicitOptions,
+    ItemCorruptOptions, ItemEnchantmentCatalog, ItemImplicitOptions, base_enchantments,
 };
 
 use self::affix::identity::with_affix_identity;

@@ -1,20 +1,18 @@
 //! The database of a game: the gems, items, passives, and other things of the game data, without a
 //! build. Each entry has a row in a list and its details.
 
-mod affinities;
 mod atlas;
 mod base_items;
-mod charms;
 mod details;
 mod entries;
 mod filters;
+mod mechanics;
 mod modifiers;
 mod odds;
 mod search;
+mod special;
 #[cfg(test)]
 mod tests;
-mod timeless;
-mod viscera;
 
 use pob_build::{BuildError, GemPick, GemTooltip, gem_tooltip};
 use pob_core::Game;
@@ -26,9 +24,10 @@ pub use self::details::{
     Table, TextBlock, VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
+pub use self::mechanics::timeless::ConqueredPassive;
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
 pub use self::search::{MatchRank, Matches, matching};
-pub use self::timeless::ConqueredPassive;
+pub use self::special::{ModifierList, ModifierRow, ModifierTier};
 use crate::{BuildSession, SessionError};
 
 /// A kind of entry.
@@ -158,6 +157,8 @@ pub struct DatabaseEntry {
     pub filters: Vec<EntryFilter>,
     /// More text that a search finds.
     pub lines: Vec<String>,
+    /// The text of legacy modifiers, which a search finds after all other entries.
+    pub legacy_lines: Vec<String>,
     /// The picture.
     pub art: EntryArt,
 }

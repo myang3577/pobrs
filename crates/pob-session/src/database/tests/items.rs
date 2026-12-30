@@ -14,15 +14,6 @@ fn headings(details: &EntryDetails) -> Vec<Option<&str>> {
     }
 }
 
-/// The names of the entries of `category` that `search` finds.
-fn found<'a>(database: &'a Database, category: DatabaseCategory, search: &str) -> Vec<&'a str> {
-    let entries = database.entries(category);
-    let rows = matching(entries, search, None).rows;
-    rows.into_iter()
-        .map(|row| entries[row].name.as_str())
-        .collect()
-}
-
 #[test]
 fn a_viscera_shows_the_modifiers_of_its_items() -> TestResult {
     let database = Database::open(Game::Poe1)?;
