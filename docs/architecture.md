@@ -761,6 +761,13 @@ flowchart TD
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.
+  - A cluster jewel (PoE 1), in the base items and in the modifiers, has the drop-down "Enchantment"
+    (`details/enchantments.rs`). The enchantments are the variants of its item text, so the card,
+    the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all
+    enchantments. One enchantment shows only its modifiers with their exact weights. A link between
+    the two entries of a jewel, and Back, keep the enchantment.
+  - A modifier that adds a notable to the tree shows the stats of the notable, and its tiers have a
+    link to it (`added_passives.rs`).
   - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
     search finds the unique by them (`unique/foulborn.rs`).
   - A base item of the type Viscera (PoE 1) has no modifiers of its own. Its card shows the lesser,
@@ -771,7 +778,9 @@ flowchart TD
     In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
     blocks others, and sets the item level, the open slot and up to two influences. The chance is
     the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
-    only a craft gives it. PoE 2 has no odds, because its data has no weights.
+    only a craft gives it. PoE 2 has no odds, because its data has no weights. A cluster jewel has
+    odds only for one enchantment, and another enchantment starts them again with the same item
+    level and open slot.
     The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
     the bonus of each number of equipped items, and the uniques that can grant it.
   - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that
@@ -782,9 +791,9 @@ flowchart TD
     `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
-  - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel
-    shows as a range, from 0 when a skill excludes the modifier. The PoE 2 client has only 0 or 1 as
-    weights, so the page shows none for PoE 2.
+  - PoE 1 modifiers show their spawn weights. A weight that depends on the enchantment of a cluster
+    jewel shows as a range for "Any", from 0 when an enchantment excludes the modifier. The PoE 2
+    client has only 0 or 1 as weights, so the page shows none for PoE 2.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a

@@ -4,9 +4,14 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use pob_build::{AffixGroupOption, AffixType, BaseAffixes, GameData, base_affixes};
-use pob_data_gen::game_data::{AffixSource, BaseItemDef};
+use pob_data_gen::game_data::{AffixSource, BaseItemDef, ClusterJewelSkillDef};
 
-use super::{AffixList, DetailSection, EntryCard, EntryDetails, PoolPart, SectionBody};
+use super::added_passives::added_passives;
+use super::items::base_card;
+use super::{
+    AffixList, DetailSection, EntryCard, EntryDetails, PoolPart, SectionBody, VariantChoice,
+    enchantments,
+};
 use crate::database::DatabaseCategory;
 use crate::database::entries::base_key;
 use crate::database::modifiers::pools;
@@ -16,17 +21,35 @@ use crate::{BuildSession, SessionError};
 /// The title of the section with the modifiers that an item can drop with.
 const MAIN_TITLE: &str = "Normal modifiers";
 
-/// The modifiers of the pool `key`, and its base items.
+/// The modifiers of the pool `key`, and its base items. A cluster jewel shows its card with the
+/// enchantment of `choice`.
 pub(super) fn pool(
     session: &BuildSession,
     game_data: &GameData,
     key: &str,
+    choice: &VariantChoice,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let pools = pools(session, game_data)?;
     let Some(pool) = pools.into_iter().find(|pool| pool.key() == key) else {
         return Ok(None);
     };
-    let mut sections = affix_sections(pool.affixes(game_data));
+    let mut card = EntryCard::Text(Vec::new());
+    let mut skill = None;
+    if let [base] = pool.bases.as_slice()
+        && enchantments::has_enchantments(game_data, &base.name)
+    {
+        let groups = pool.affixes(game_data, None).groups;
+        // Each jewel can have the corrupted implicits, so their words, such as "Damage Penetrates
+        // 1% Fire Resistance", do not hide the enchantment "Fire Damage".
+        let groups = groups.iter().filter(|group| is_base_pool(group.source));
+        let labels = groups.map(|group| &group.display_label);
+        let names = [&base.label, &base.item_type].into_iter().chain(labels);
+        let names: Vec<&str> = names.map(String::as_str).collect();
+        let item = base_card(game_data, base, &names, choice)?;
+        skill = enchantments::chosen(game_data, &base.name, &item);
+        card = EntryCard::Item(Box::new(item));
+    }
+    let mut sections = affix_sections(game_data, pool.affixes(game_data, skill));
     let bases = pool.bases.into_iter().map(|base| {
         let key = base_key(base.base_id.as_deref(), &base.name);
         (key, base.label)
@@ -36,19 +59,17 @@ pub(super) fn pool(
         DatabaseCategory::Bases,
         bases,
     ));
-    Ok(Some(EntryDetails {
-        card: EntryCard::Text(Vec::new()),
-        sections,
-    }))
+    Ok(Some(EntryDetails { card, sections }))
 }
 
-/// The modifiers of the base item `def`, with a link to their odds.
+/// The modifiers of the base item `def`, a cluster jewel with `skill`, with a link to their odds.
 pub(super) fn base_sections(
     session: &BuildSession,
     game_data: &GameData,
     def: &BaseItemDef,
+    skill: Option<&ClusterJewelSkillDef>,
 ) -> Result<Vec<DetailSection>, SessionError> {
-    let mut sections = affix_sections(base_affixes(game_data, def));
+    let mut sections = affix_sections(game_data, base_affixes(game_data, def, skill));
     let has_odds = |section: &DetailSection| {
         matches!(section.body, SectionBody::Affixes { pool: Some(_), .. })
     };
@@ -113,6 +134,7 @@ fn affix_lists(groups: Vec<AffixGroupOption>) -> Vec<AffixList> {
 }
 
 fn affix_section(
+    game_data: &GameData,
     title: &str,
     part: Option<PoolPart>,
     mut groups: Vec<AffixGroupOption>,
@@ -131,6 +153,7 @@ fn affix_section(
         title: title.to_owned(),
         body: SectionBody::Affixes {
             has_weights,
+            passives: added_passives(game_data, &groups),
             lists: affix_lists(groups),
             weight_ranges: weight_ranges.clone(),
             // Without the skill of a cluster jewel, the sum of the weights is not known.
@@ -140,7 +163,7 @@ fn affix_section(
 }
 
 /// The sections of `affixes`: the modifiers of a drop, the influences, and the other origins.
-fn affix_sections(affixes: BaseAffixes) -> Vec<DetailSection> {
+fn affix_sections(game_data: &GameData, affixes: BaseAffixes) -> Vec<DetailSection> {
     let mut normal = Vec::new();
     let mut others: Vec<(&'static str, Vec<AffixGroupOption>)> = Vec::new();
     for group in affixes.groups {
@@ -163,6 +186,8 @@ fn affix_sections(affixes: BaseAffixes) -> Vec<DetailSection> {
         .chain(influences)
         .chain(others)
         .filter(|(.., groups)| !groups.is_empty())
-        .map(|(title, part, groups)| affix_section(title, part, groups, &affixes.weight_ranges))
+        .map(|(title, part, groups)| {
+            affix_section(game_data, title, part, groups, &affixes.weight_ranges)
+        })
         .collect()
 }

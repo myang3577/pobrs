@@ -29,16 +29,14 @@ fn the_skill_of_an_item_shows_beside_its_card(cx: &mut TestAppContext) {
 
 /// The name of the shown variant of the item, and the text of its card.
 fn shown_variant(test: &PageTest<'_>) -> Option<(String, String)> {
+    let name = test.shown_variant()?;
     test.page.read_with(test.cx, |page, _| {
         let EntryCard::Item(item) = &page.entry()?.card else {
             return None;
         };
-        let selector = item.variants.first()?;
-        let mut options = selector.options.iter();
-        let option = options.find(|option| Some(option.id) == selector.selected)?;
         let lines = item.card.iter().flat_map(|card| &card.lines);
         let lines: Vec<&str> = lines.map(|line| line.text.as_str()).collect();
-        Some((option.label.clone(), lines.join("; ")))
+        Some((name, lines.join("; ")))
     })
 }
 

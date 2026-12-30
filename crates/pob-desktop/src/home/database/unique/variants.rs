@@ -1,4 +1,4 @@
-//! The variant and the version of the item that shows.
+//! The variant and the version of the item that shows, or the enchantment of a cluster jewel.
 
 use gpui::{AnyElement, App, Context, div, prelude::*, px};
 use pob_build::VariantSlot;
@@ -28,15 +28,17 @@ fn slot_labels(slots: &[VariantSlot]) -> Vec<String> {
     labels.collect()
 }
 
-/// The width of the names of the drop-downs.
+/// The least width of the names of the drop-downs, so that the drop-downs of an item align.
 const LABEL_PX: f32 = 72.;
+/// The width of the longest name, "Enchantment".
+const LONGEST_LABEL_PX: f32 = 96.;
 /// The space between a name and its drop-down.
 const LABEL_GAP_PX: f32 = 8.;
 
 static OWNER: VariantOwner<DatabasePage> = VariantOwner {
     controls: |page| page.entry().map(|view| &view.variants),
     choose: DatabasePage::choose_variant,
-    max_width: MAX_WIDTH - LABEL_PX - LABEL_GAP_PX,
+    max_width: MAX_WIDTH - LONGEST_LABEL_PX - LABEL_GAP_PX,
 };
 
 impl EntryView {
@@ -60,6 +62,13 @@ impl EntryView {
         if titles(&self.sections) != titles(&entry.details.sections) {
             self.open_sections = open_at_first(&entry.details.sections);
         }
+        if self.sections != entry.details.sections {
+            // The positions of the modifiers are other ones.
+            self.open_affixes.clear();
+            if let Some(odds) = &mut self.odds {
+                odds.restart(&entry.details.sections);
+            }
+        }
         self.card = entry.details.card;
         self.sections = entry.details.sections;
         self.item_art = entry.item_art;
@@ -76,15 +85,21 @@ impl EntryView {
         if drop_downs.is_empty() {
             return card.into_any_element();
         }
-        let slots: Vec<VariantSlot> = drop_downs.iter().map(|(slot, _)| *slot).collect();
+        let names = match &self.card {
+            EntryCard::Item(item) if !item.is_unique => {
+                let selectors = item.variants.iter();
+                selectors.map(|selector| selector.label.clone()).collect()
+            }
+            _ => slot_labels(&drop_downs.iter().map(|(slot, _)| *slot).collect::<Vec<_>>()),
+        };
         let label = |text: String| {
             div()
                 .flex_none()
-                .w(px(LABEL_PX))
+                .min_w(px(LABEL_PX))
                 .text_color(Theme::get(cx).colors.text_muted)
                 .child(text)
         };
-        let rows = slot_labels(&slots).into_iter().zip(drop_downs);
+        let rows = names.into_iter().zip(drop_downs);
         let rows = rows.map(|(text, (_, select))| {
             div()
                 .flex()
@@ -119,6 +134,15 @@ impl DatabasePage {
             &place.search
         } else {
             &place.found_by
+        }
+    }
+
+    /// The search that opens another entry at the enchantment that shows. `None` when the entry is
+    /// not a cluster jewel.
+    pub(in crate::home::database) fn enchantment_search(&self) -> Option<String> {
+        match &self.entry()?.card {
+            EntryCard::Item(item) => item.enchantment_search(),
+            _ => None,
         }
     }
 

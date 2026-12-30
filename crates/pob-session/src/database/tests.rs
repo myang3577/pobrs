@@ -1,6 +1,7 @@
 //! Tests for the database on the committed game data.
 
 mod cards;
+mod enchantments;
 mod gem_levels;
 mod items;
 mod odds;
@@ -333,12 +334,12 @@ fn check_pools(game: Game) -> TestResult {
     let names: HashSet<&str> = pools.iter().map(|pool| pool.name.as_str()).collect();
     assert_eq!(names.len(), pools.len(), "each pool has its own name");
     for pool in &pools {
-        let affixes = pool.affixes(&game_data);
+        let affixes = pool.affixes(&game_data, None);
         // One base of each pool, because all of them take minutes.
         let base = pool.bases.last().ok_or("no bases")?;
         let mut defs = game_data.data.bases.iter();
         let def = defs.find(|def| def.base_id == base.base_id && def.name == base.name);
-        let own = base_affixes(&game_data, def.ok_or("no base")?);
+        let own = base_affixes(&game_data, def.ok_or("no base")?, None);
         assert!(own == affixes, "{} is in {}", base.name, pool.name);
     }
     Ok(())

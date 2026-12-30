@@ -7,7 +7,7 @@ use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
-use super::details::foulborn;
+use super::details::{enchantments, foulborn};
 use super::modifiers::pools;
 use super::{
     Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, affinities, charms, viscera,
@@ -171,6 +171,7 @@ fn base_entry(game_data: &GameData, base: BaseItemOption) -> DatabaseEntry {
         },
         lines: std::iter::once(base.search_text)
             .chain(charms::empowerment(game_data, &base.name))
+            .chain(enchantments::search_lines(game_data, &base.name))
             .collect(),
         name: base.label,
         filters: vec![EntryFilter::Kind(base.item_type)],
@@ -189,7 +190,7 @@ fn modifiers(
         if first.item_type == viscera::ITEM_TYPE {
             return None;
         }
-        let affixes = pool.affixes(game_data);
+        let affixes = pool.affixes(game_data, None);
         let influences = affixes
             .influences
             .into_iter()
@@ -216,6 +217,7 @@ fn modifiers(
             lines: labels
                 .into_iter()
                 .chain(pool.bases.iter().map(|base| base.label.clone()))
+                .chain(enchantments::search_lines(game_data, &first.name))
                 .collect(),
             key,
             name: pool.name,
