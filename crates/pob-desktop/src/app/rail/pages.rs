@@ -109,17 +109,23 @@ fn render_tool(
     theme: &Theme,
 ) -> AnyElement {
     let is_open = state.tool == Some(tool);
-    let (is_dirty, icon, tooltip) = match tool {
-        ToolId::Builds => (state.builds_dirty, IconName::Swords, tool.label().into()),
-        ToolId::Atlas => (state.atlas_dirty, Page::Atlas.icon(), Page::Atlas.tooltip()),
+    let (is_dirty, page, icon, tooltip) = match tool {
+        ToolId::Builds => (
+            state.builds_dirty,
+            Page::Builds,
+            IconName::Swords,
+            tool.label().into(),
+        ),
+        ToolId::Atlas => (
+            state.atlas_dirty,
+            Page::Atlas,
+            Page::Atlas.icon(),
+            Page::Atlas.tooltip(),
+        ),
     };
     let icon = div()
         .relative()
-        .child(Icon::new(icon).size(px(18.)).color(if is_open {
-            theme.colors.text
-        } else {
-            theme.colors.text_muted
-        }))
+        .child(Icon::new(icon).size(px(18.)).color(page.hue()))
         .when(is_dirty, |icon| {
             icon.child(dirty_dot(tool.dirty_debug_id()))
         });
