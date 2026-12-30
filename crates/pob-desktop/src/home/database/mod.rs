@@ -442,7 +442,7 @@ impl DatabasePage {
                 entries.push(SelectEntry::Heading(heading.into()));
                 choices.push(None);
             }
-            let label = choice.filter.label().to_owned();
+            let label = choice.filter.label().into_owned();
             entries.push(SelectEntry::Option(SelectOption::new(label)));
             choices.push(Some(choice.filter.clone()));
         }

@@ -10,7 +10,7 @@ use pob_data_gen::game_data::{CostDef, GemDef, SkillDef, SkillLevelDef, StatSetD
 use super::costs::{cost_text, poe2_reservation_text};
 use super::lines::{GemLineStyle, GemTextColor, GemTooltipLine, Lines, span};
 use super::usage::{cooldown_line, use_lines};
-use super::{GemInstance, TooltipData, level_at, two_places};
+use super::{GemInstance, TooltipData, level_at, shown_name, two_places};
 
 /// The hint of the build planner note of a gem of a skill group.
 const NOTE_HINT: &str = "Right-click to add a build note (PoE2 .build export)";
@@ -21,7 +21,7 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
     let skill = instance.skill;
     let gem = instance.gem;
     let name = gem.map_or(&skill.name, |gem| &gem.name);
-    lines.text(GemLineStyle::Title, GemTextColor::Gem, name);
+    lines.text(GemLineStyle::Title, GemTextColor::Gem, shown_name(name));
     if let Some(gem_type) = gem.and_then(|gem| gem.gem_type.as_deref()) {
         lines.text(GemLineStyle::Body, GemTextColor::Label, gem_type);
     }
@@ -50,7 +50,11 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
         }
         if !effect.name.is_empty() {
             lines.separator();
-            lines.text(GemLineStyle::Title, GemTextColor::Gem, &effect.name);
+            lines.text(
+                GemLineStyle::Title,
+                GemTextColor::Gem,
+                shown_name(&effect.name),
+            );
         }
         lines.separator();
         effect_info(&mut lines, data, instance, effect, false);

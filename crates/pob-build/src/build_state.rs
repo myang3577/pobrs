@@ -50,7 +50,7 @@ pub use gems::{
     gem_quality_effects, gem_ranking_workers, gem_skill, gem_spec_base_id, gem_spec_color,
     gem_spec_uncut_support_level, gem_supports, gem_tooltip, grants_gemling_quality,
     group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
-    optimize_sockets_states, skill_cost, skill_level_stat_series, skill_reservation,
+    optimize_sockets_states, shown_name, skill_cost, skill_level_stat_series, skill_reservation,
     vaal_gem_skills,
 };
 pub(crate) use items::active_item_set_ref;

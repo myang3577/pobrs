@@ -1,17 +1,24 @@
 //! The rows of each category.
 
+mod gems;
+mod uniques;
+
 use std::collections::{BTreeSet, HashSet};
 
-use pob_build::{AffixType, BaseItemOption, GameData, MonsterLibrary, UniqueItemOption};
+use pob_build::{AffixType, BaseItemOption, GameData, MonsterLibrary};
 use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
-use super::details::{enchantments, foulborn};
-use super::mechanics::{affinities, charms, timeless, viscera};
+pub(super) use self::gems::gem_options;
+use self::gems::gems;
+use self::uniques::uniques;
+pub(super) use self::uniques::{has_line, item_lines, unique_key, uniques_with_line};
+use super::details::enchantments;
+use super::mechanics::{affinities, charms, viscera};
 use super::modifiers::pools;
 use super::special::{self, synthesis};
-use super::{Attribute, DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
+use super::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
 use crate::views::items::crafting::affixes::is_base_pool;
 use crate::views::skill_views::monsters::monster_category_label;
 use crate::{BuildSession, SessionError};
@@ -45,106 +52,6 @@ pub(super) fn entries(
 pub(super) fn sorted(mut entries: Vec<DatabaseEntry>) -> Vec<DatabaseEntry> {
     entries.sort_by(|a, b| (&a.name, &a.key).cmp(&(&b.name, &b.key)));
     entries
-}
-
-fn gems(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEntry>, SessionError> {
-    let data = &game_data.data;
-    let gems = session.list_gems(game_data.game)?;
-    Ok(gems
-        .into_iter()
-        .map(|gem| {
-            let tags = data
-                .gem_by_id(&gem.gem_id)
-                .map_or_default(|gem| gem.tag_string.clone());
-            let kind = if gem.is_support {
-                "Support gem"
-            } else {
-                "Skill gem"
-            };
-            let filters = [EntryFilter::Kind(kind.to_owned())]
-                .into_iter()
-                .chain(Attribute::of_color(&gem.color).map(EntryFilter::Attribute))
-                .chain(
-                    tags.split(", ")
-                        .filter(|tag| !tag.is_empty())
-                        .map(|tag| EntryFilter::Tag(tag.to_owned())),
-                )
-                .collect();
-            let description = data
-                .skill_by_id(&gem.skill_id)
-                .and_then(|skill| skill.description.clone());
-            DatabaseEntry {
-                detail: tags,
-                filters,
-                lines: description.into_iter().collect(),
-                legacy_lines: Vec::new(),
-                art: EntryArt::Gem {
-                    base_id: gem.base_id,
-                    color: gem.color,
-                },
-                key: gem.gem_id,
-                name: gem.name,
-            }
-        })
-        .collect())
-}
-
-/// The key of a unique item. Uniques such as Grand Spectrum share a name.
-pub(super) fn unique_key(name: &str, base_name: &str) -> String {
-    format!("{name}, {base_name}")
-}
-
-/// The modifier lines of the item text `raw`, without the tags in braces.
-pub(super) fn item_lines(raw: &str) -> Vec<String> {
-    raw.lines()
-        .skip(3)
-        .map(|line| line.rsplit_once('}').map_or(line, |(_, text)| text))
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Whether the item text `raw` has the modifier `line` in one of its variants.
-pub(super) fn has_line(raw: &str, line: &str) -> bool {
-    raw.lines().any(|known| known.ends_with(line))
-}
-
-/// The uniques of `uniques` with the modifier `line` in one of their variants.
-pub(super) fn uniques_with_line<'a>(
-    uniques: &'a [UniqueItemOption],
-    line: &'a str,
-) -> impl Iterator<Item = &'a UniqueItemOption> {
-    let uniques = uniques.iter();
-    uniques.filter(move |unique| has_line(&unique.item.raw, line))
-}
-
-fn uniques(
-    session: &BuildSession,
-    game_data: &GameData,
-) -> Result<Vec<DatabaseEntry>, SessionError> {
-    let uniques = session.list_uniques(game_data.game)?;
-    Ok(uniques
-        .into_iter()
-        .map(|option| {
-            let item = option.item;
-            DatabaseEntry {
-                key: unique_key(&item.name, &item.base_name),
-                lines: item_lines(&item.raw)
-                    .into_iter()
-                    .chain(charms::empowerment(game_data, &item.name))
-                    .chain(foulborn::search_lines(game_data, &item.name))
-                    .chain(timeless::search_lines(game_data, &item.raw))
-                    .collect(),
-                name: item.name,
-                detail: item.base_name,
-                filters: vec![EntryFilter::Kind(item.item_type)],
-                legacy_lines: Vec::new(),
-                art: EntryArt::Unique {
-                    raw: item.raw,
-                    base_id: option.base_id,
-                },
-            }
-        })
-        .collect())
 }
 
 /// The key of a base. The kinds of a Two-Stone Ring share an ID, and some bases share a name.
@@ -291,6 +198,7 @@ fn passives(game_data: &GameData) -> Vec<DatabaseEntry> {
             let filters = [EntryFilter::Kind(kind.to_owned())]
                 .into_iter()
                 .chain(classes.map(EntryFilter::Class))
+                .chain(node.ascendancy_name.clone().map(EntryFilter::Ascendancy))
                 .collect();
             Some(DatabaseEntry {
                 key: node.id.to_string(),

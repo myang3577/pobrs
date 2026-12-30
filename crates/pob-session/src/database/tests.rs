@@ -3,6 +3,7 @@
 mod atlas;
 mod cards;
 mod enchantments;
+mod filters;
 mod gem_levels;
 mod items;
 mod odds;
@@ -436,29 +437,4 @@ fn a_search_puts_the_matching_names_first() {
         filters(&entries).into_iter().collect::<Vec<_>>(),
         [(mastery, vec![1]), (spell, vec![0, 2])]
     );
-}
-
-#[test]
-fn gems_and_ascendancy_passives_have_their_filters() -> TestResult {
-    let database = Database::open(Game::Poe1)?;
-    let names = |category, filter: &EntryFilter| -> Vec<&str> {
-        let entries = database.entries(category);
-        let rows = matching(entries, "", Some(filter)).rows;
-        rows.into_iter()
-            .map(|row| entries[row].name.as_str())
-            .collect()
-    };
-    let blue = names(
-        DatabaseCategory::Gems,
-        &EntryFilter::Attribute(Attribute::Intelligence),
-    );
-    assert!(blue.contains(&"Fireball") && !blue.contains(&"Cleave"));
-    let fire = names(DatabaseCategory::Gems, &EntryFilter::Tag("Fire".to_owned()));
-    assert!(fire.contains(&"Fireball") && !fire.contains(&"Frostbolt"));
-    let templar = names(
-        DatabaseCategory::Passives,
-        &EntryFilter::Class("Templar".to_owned()),
-    );
-    assert!(templar.contains(&"Augury of Penitence") && !templar.contains(&"Resolute Technique"));
-    Ok(())
 }

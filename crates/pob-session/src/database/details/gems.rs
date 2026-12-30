@@ -5,6 +5,7 @@ use pob_format::localize_number;
 
 use super::{DetailSection, EntryCard, EntryDetails, GemCard, gem_levels, quality};
 use crate::database::DatabaseCategory;
+use crate::database::entries::gem_options;
 use crate::{BuildSession, SessionError};
 
 pub(super) fn gem(
@@ -13,7 +14,7 @@ pub(super) fn gem(
     key: &str,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let data = &game_data.data;
-    let options = session.list_gems(data.game)?;
+    let options = gem_options(session, game_data)?;
     let Some(option) = options.iter().find(|gem| gem.gem_id == key) else {
         return Ok(None);
     };
