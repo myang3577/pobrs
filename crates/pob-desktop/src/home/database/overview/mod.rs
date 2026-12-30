@@ -1,5 +1,9 @@
 //! The start of the page: each type of entry with its count, one click away.
 
+mod gear;
+mod results;
+pub(super) mod viewed;
+
 use std::rc::Rc;
 
 use gpui::{

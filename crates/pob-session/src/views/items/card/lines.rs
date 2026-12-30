@@ -12,7 +12,7 @@ use super::{DisplayCatalyst, DisplayMod, DisplayProperty};
 #[derive(Debug, Clone)]
 pub(super) struct DraftMod {
     pub(super) display: DisplayMod,
-    tags: VariantTags,
+    pub(super) tags: VariantTags,
 }
 
 /// The sections of an item text before the variant selection picks its lines.

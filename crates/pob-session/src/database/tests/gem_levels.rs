@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_fixtures::complete_game_data;
 use serde_json::json;
 
-use super::{Database, TestResult, section};
+use super::{Database, TestResult, newest, section};
 use crate::database::{ColumnGroup, DatabaseCategory, EntryCard, EntryId, LevelTable, SectionBody};
 use crate::tests::{test_data_internal, test_state};
 
@@ -423,6 +423,7 @@ fn varying_optional_level_fields_appear_as_columns() -> TestResult {
                 category: DatabaseCategory::Gems,
                 key: "Gems/TestSkill".to_owned(),
             },
+            &newest(),
         )?
         .ok_or("no details")?;
     let Some(SectionBody::GemLevels(tables)) = section(&details, "Levels") else {

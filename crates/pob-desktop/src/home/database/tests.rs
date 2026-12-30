@@ -1,28 +1,32 @@
-//! Tests for the Database page: a unique belt, its base with a prefix and a suffix, a notable,
-//! and a small passive. The `PoE` 2 data has a gem and the passive for its additional quality
-//! effect.
+//! Tests for the Database page: two unique belts, their bases with a prefix and a suffix, a
+//! notable, and a small passive. The `PoE` 2 data has a gem and the passive for its additional
+//! quality effect.
 
+mod items;
 mod levels;
+mod overview;
 mod quality;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
-use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, item_base};
-use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
+use pob_data_gen::game_data::{AffinityDef, GameDataBundle};
+use pob_fixtures::{
+    DesktopFixture, complete_game_data, desktop_tree, item_base, synthetic_skill_bundle,
+};
+use pob_session::database::{DatabaseCategory, EntryCard, EntryFilter, EntryId};
 use serde_json::json;
 
 use super::details::DetailsState;
-use super::viewed::VIEW_TIME;
 use super::{Catalog, DatabasePage};
 use crate::atlas::tests::{click, settle};
 use crate::tabs::test_support::open_shell;
 use crate::{DesktopApp, SessionController};
 
-struct PageTest<'a> {
+pub(super) struct PageTest<'a> {
     _fixture: DesktopFixture,
     session: Entity<SessionController>,
-    page: Entity<DatabasePage>,
-    cx: &'a mut VisualTestContext,
+    pub(super) page: Entity<DatabasePage>,
+    pub(super) cx: &'a mut VisualTestContext,
 }
 
 impl PageTest<'_> {
@@ -73,7 +77,7 @@ fn open_page<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>
 }
 
 /// Opens the Database page, as in [`open_page`], with its overview.
-fn open_overview<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
+pub(super) fn open_overview<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<PageTest<'a>> {
     let AppTest {
         fixture,
         app,
@@ -110,19 +114,30 @@ fn try_open_app<'a>(
             "group": if is_prefix { "Life" } else { "Strength" }, "mod_tags": ["life"],
             "weight_keys": ["belt", "default"], "weight_vals": [1000, 0]})
     };
-    let data = serde_json::from_value(complete_game_data(json!({
+    let unique = |name: &str, base: &str, lines: &str| {
+        json!({"name": name, "base_name": base, "item_type": "Belt",
+            "raw": format!("Rarity: UNIQUE\n{name}\n{base}\n{lines}"),
+            "league": null, "source": null,
+            "req_level": 40, "req_str": 0, "req_dex": 0, "req_int": 0})
+    };
+    let mut data: GameDataBundle = serde_json::from_value(complete_game_data(json!({
         "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
             "nodes": [{"id": 1, "index": 0, "size": 0}]},
         "game": "poe1", "upstream_commit": "test",
-        "bases": [item_base("Leather Belt", "Belt", &["belt", "default"])],
-        "uniques": [{"name": "Headhunter", "base_name": "Leather Belt", "item_type": "Belt",
-            "raw": "Rarity: UNIQUE\nHeadhunter\nLeather Belt\n--------\n+50 to maximum Life",
-            "league": null, "source": null,
-            "req_level": 40, "req_str": 0, "req_dex": 0, "req_int": 0}],
+        "bases": [item_base("Leather Belt", "Belt", &["belt", "default"]),
+            item_base("Linen Belt", "Belt", &["belt", "default"])],
+        "uniques": [
+            unique("Headhunter", "Leather Belt", "--------\n+50 to maximum Life"),
+            unique("Twin Buckle", "Linen Belt", "Variant: Winter\nVariant: Summer\nImplicits: 0\n\
+                {variant:1}+30 to maximum Mana\n{variant:2}Grants Level 20 Zap Skill"),
+        ],
+        "foulborn": [{"unique": "Headhunter", "original": ["+50 to maximum Life"],
+            "mutated": ["+3 to Level of Socketed Gems", "Socketed Gems have no Reservation"]}],
         "item_affixes": [affix("Life1", "Hale", "+(10-19) to maximum Life", 1),
             affix("Life2", "Healthy", "+(20-29) to maximum Life", 11),
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1)],
     })))?;
+    data.skills = synthetic_skill_bundle(Game::Poe1, "Zap", "Zap", &[])?.skills;
     let mut tree = desktop_tree(Game::Poe1)?;
     for node in &mut tree.nodes {
         if node.name == "Proxy" {
@@ -130,13 +145,20 @@ fn try_open_app<'a>(
         }
     }
     fixture.write_game_data_with_tree("data", &tree, &data)?;
+    let mut poe2 = quality::poe2_data()?;
+    let affinity = AffinityDef {
+        tag: "energy_shield".to_owned(),
+        lines: vec!["+50 to maximum Energy Shield".to_owned()],
+    };
+    let affinities = &mut poe2.affinities;
+    affinities.insert("lesser aegis affinity".to_owned(), affinity);
     let mut tree = desktop_tree(Game::Poe2)?;
     for node in &mut tree.nodes {
         if node.name == "Proxy" {
             node.stats = vec!["Gem Quality grants Socketed Skills an additional effect".to_owned()];
         }
     }
-    let dir = fixture.write_game_data_with_tree("data", &tree, &quality::poe2_data()?)?;
+    let dir = fixture.write_game_data_with_tree("data", &tree, &poe2)?;
     let (app, session, cx) = open_shell(&fixture, dir, cx);
     cx.simulate_resize(size(px(1280.), px(900.)));
     session.update(cx, |session, cx| session.new_build(Game::Poe1, cx));
@@ -264,11 +286,11 @@ fn a_click_on_a_modifier_opens_and_closes_its_tiers(cx: &mut TestAppContext) {
     };
     test.search("leather");
     click(test.cx, "database-category-Bases");
-    // The first section lists the uniques with this base.
-    let affix = "database-affix-1-0";
+    // The uniques with this base and the link to the odds come first.
+    let affix = "database-affix-2-0";
     let top = |cx: &mut VisualTestContext, name| cx.debug_bounds(name).map(|bounds| bounds.top());
     let card = top(test.cx, "database-card");
-    assert!(card.is_some() && card < top(test.cx, "database-section-1"));
+    assert!(card.is_some() && card < top(test.cx, "database-section-2"));
     assert_eq!(test.open_affixes(), 0);
     click(test.cx, affix);
     assert_eq!(test.open_affixes(), 1);
@@ -328,6 +350,28 @@ fn each_game_keeps_its_place(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_overview_opens_the_affinities(cx: &mut TestAppContext) {
+    let Some(mut test) = open_overview("database_affinities", cx) else {
+        return;
+    };
+    test.switch_game(Game::Poe2);
+    click(test.cx, "rail-item-database");
+    // The affinities have no uniques and no base items of their own.
+    assert!(
+        test.cx
+            .debug_bounds("database-filter-Bases-Affinity")
+            .is_none()
+    );
+    click(test.cx, "database-filter-Modifiers-Affinity");
+    let affinity = Some((
+        DatabaseCategory::Modifiers,
+        "lesser aegis affinity".to_owned(),
+    ));
+    assert_eq!(test.selected(), affinity);
+    assert!(test.cx.debug_bounds("database-text-card").is_some());
+}
+
+#[gpui::test]
 fn the_quick_switcher_opens_an_entry(cx: &mut TestAppContext) {
     let Some(AppTest {
         fixture: _fixture,
@@ -367,153 +411,4 @@ fn the_quick_switcher_opens_an_entry(cx: &mut TestAppContext) {
     click(cx, "database-back");
     let selected = app.read_with(cx, |app, cx| app.database_page()?.read(cx).selected_id());
     assert_eq!(selected, entry(DatabaseCategory::Bases, ", Leather Belt"));
-}
-
-#[gpui::test]
-fn the_overview_opens_a_type_and_the_rail_returns_to_it(cx: &mut TestAppContext) {
-    let Some(test) = open_overview("database_overview", cx) else {
-        return;
-    };
-    let place = |cx: &mut VisualTestContext| {
-        let read = |page: &DatabasePage, _: &gpui::App| {
-            (page.shown.place.category, page.shown.place.filter.clone())
-        };
-        test.page.read_with(cx, read)
-    };
-    assert_eq!(place(test.cx), (None, None));
-    click(test.cx, "database-filter-Uniques-Belt");
-    let belts = Some(EntryFilter::Kind("Belt".to_owned()));
-    assert_eq!(place(test.cx), (Some(DatabaseCategory::Uniques), belts));
-    // The search has the focus, so the user can type at once.
-    test.cx.simulate_input("headh");
-    settle(test.cx);
-    assert_eq!(
-        test.page.read_with(test.cx, DatabasePage::search_text),
-        "headh"
-    );
-    click(test.cx, "rail-item-database");
-    assert_eq!(place(test.cx), (None, None));
-    assert_eq!(test.page.read_with(test.cx, DatabasePage::search_text), "");
-    click(test.cx, "database-all-Bases");
-    click(test.cx, "database-overview");
-    assert_eq!(place(test.cx), (None, None));
-}
-
-#[gpui::test]
-fn the_overview_finds_entries_of_every_category(cx: &mut TestAppContext) {
-    let Some(test) = open_overview("database_results", cx) else {
-        return;
-    };
-    test.cx.simulate_input("leather belt");
-    settle(test.cx);
-    let categories = test.page.read_with(test.cx, |page, _| {
-        let results = page.results().into_iter();
-        results.map(|(rows, _)| rows.category).collect::<Vec<_>>()
-    });
-    // The base has the name. The unique and the modifiers only have it in their text.
-    assert_eq!(
-        categories,
-        [
-            DatabaseCategory::Bases,
-            DatabaseCategory::Uniques,
-            DatabaseCategory::Modifiers
-        ]
-    );
-    test.cx.simulate_keystrokes("enter");
-    settle(test.cx);
-    assert_eq!(
-        test.selected(),
-        Some((DatabaseCategory::Bases, ", Leather Belt".to_owned()))
-    );
-    click(test.cx, "database-back");
-    click(test.cx, "database-result-Uniques-0");
-    assert_eq!(
-        test.selected().map(|(category, _)| category),
-        Some(DatabaseCategory::Uniques)
-    );
-    // The keys of the page work after a click on a button that went away.
-    test.cx.simulate_input("h");
-    let search = |test: &PageTest<'_>| test.page.read_with(test.cx, DatabasePage::search_text);
-    assert_eq!(search(&test), "h");
-    click(test.cx, "database-back");
-    assert_eq!(search(&test), "leather belt");
-    test.cx.simulate_keystrokes("enter");
-    settle(test.cx);
-    assert_eq!(
-        test.selected().map(|(category, _)| category),
-        Some(DatabaseCategory::Bases)
-    );
-}
-
-#[gpui::test]
-fn a_search_shows_the_overview_from_its_top(cx: &mut TestAppContext) {
-    let Some(mut test) = open_overview("database_scroll", cx) else {
-        return;
-    };
-    test.cx.simulate_resize(size(px(1280.), px(200.)));
-    settle(test.cx);
-    let offset = |test: &PageTest<'_>| {
-        let read = |page: &DatabasePage, _: &gpui::App| page.overview_scroll.offset().y;
-        test.page.read_with(test.cx, read)
-    };
-    test.search("leather");
-    test.page.update(test.cx, |page, cx| {
-        page.overview_scroll.set_offset(point(px(0.), px(-20.)));
-        cx.notify();
-    });
-    settle(test.cx);
-    assert_eq!(offset(&test), px(-20.));
-    test.search("leather belt");
-    assert_eq!(offset(&test), px(0.));
-}
-
-#[gpui::test]
-fn the_overview_shows_the_entries_that_the_user_viewed(cx: &mut TestAppContext) {
-    let Some(mut test) = open_overview("database_viewed", cx) else {
-        return;
-    };
-    let viewed = |test: &PageTest<'_>| {
-        test.page.read_with(test.cx, |page, _| {
-            let keys = page.viewed.iter().map(|id| id.key.clone());
-            keys.collect::<Vec<_>>()
-        })
-    };
-    // The first entry of a list shows without a choice of the user.
-    click(test.cx, "database-all-Passives");
-    test.cx.executor().advance_clock(VIEW_TIME);
-    settle(test.cx);
-    click(test.cx, "database-overview");
-    settle(test.cx);
-    assert_eq!(viewed(&test), [] as [&str; 0]);
-
-    // The user leaves these entries before the time of a view.
-    click(test.cx, "database-all-Passives");
-    click(test.cx, "database-row-1");
-    click(test.cx, "database-category-Bases");
-    test.cx.executor().advance_clock(VIEW_TIME);
-    click(test.cx, "database-category-Passives");
-    click(test.cx, "database-row-1");
-    click(test.cx, "rail-item-build");
-    test.cx.executor().advance_clock(VIEW_TIME);
-    click(test.cx, "rail-item-database");
-    click(test.cx, "database-overview");
-    assert_eq!(viewed(&test), [] as [&str; 0]);
-
-    test.search("headh");
-    click(test.cx, "database-result-Uniques-0");
-    test.cx.executor().advance_clock(VIEW_TIME);
-    settle(test.cx);
-    click(test.cx, "database-link-0");
-    // The return to the overview does not wait for the time of a view.
-    click(test.cx, "database-overview");
-    settle(test.cx);
-    assert_eq!(
-        viewed(&test),
-        [", Leather Belt", "Headhunter, Leather Belt"]
-    );
-    click(test.cx, "database-viewed-1");
-    assert_eq!(
-        test.selected().map(|(category, _)| category),
-        Some(DatabaseCategory::Uniques)
-    );
 }

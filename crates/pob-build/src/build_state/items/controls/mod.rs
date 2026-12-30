@@ -7,6 +7,7 @@ mod inferred_socket_tests;
 pub(super) mod rewrite;
 #[cfg(test)]
 mod rune_roll_tests;
+mod selection;
 #[cfg(test)]
 pub(super) mod tests;
 
@@ -18,9 +19,7 @@ use pob_poe1::item::{ItemBases, ParsedItem};
 use pob_poe2::calc::{compatible_runes, resolved_runes};
 use pob_poe2::item::Item as Poe2Item;
 
-use self::rewrite::{
-    apply_text_mod_range, rewrite_alt_selection, rewrite_item_runes, rewrite_selected_variant_lines,
-};
+use self::rewrite::{apply_text_mod_range, rewrite_item_runes};
 use super::display::{edited_item_mut, edited_item_ref};
 use super::reader::ItemReader;
 use crate::BuildError;
@@ -382,108 +381,6 @@ impl BuildState {
             }
             let updated = rewrite_item_runes(raw, &runes, data, parser);
             *edited_item_mut(state, item_id)? = updated;
-            Ok(())
-        })
-    }
-
-    /// Sets the primary variant selection of `item_id` by 1-based variant ID.
-    ///
-    /// Updates both the XML `variant` attribute and any overriding `Selected Variant:` text line,
-    /// leaving alternate, base, and unrelated lines intact.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is active, `item_id` is missing, the item uses grouped or
-    /// versioned variants, or `variant` is not a valid primary variant ID for the item.
-    pub fn set_item_variant(&mut self, item_id: u32, variant: u32) -> Result<(), BuildError> {
-        self.recorded(|state| {
-            let doc = state.active_build_ref()?;
-            let game = doc.game;
-            let game_data = state.game_data(game);
-            let raw = edited_item_ref(state, item_id)?;
-            let meta = item_controls_meta(game, raw, game_data);
-            if meta.uses_variant_groups {
-                return Err(BuildError::InvalidInput(
-                    "grouped or versioned item variants cannot be edited as a primary variant"
-                        .to_owned(),
-                ));
-            }
-            if !meta.variant_options.iter().any(|opt| opt.id == variant) {
-                return Err(BuildError::InvalidInput(format!(
-                    "variant {variant} is not valid for item {item_id}"
-                )));
-            }
-            let next_text = rewrite_selected_variant_lines(&raw.text, variant);
-            let item = edited_item_mut(state, item_id)?;
-            item.variant = Some(variant);
-            item.text = next_text;
-            Ok(())
-        })
-    }
-
-    /// Sets one alternate variant by its 1-based slot and variant ID.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the item, selector, or option is unavailable.
-    pub fn set_item_alt_variant(
-        &mut self,
-        item_id: u32,
-        alt_slot: u8,
-        variant_id: u32,
-    ) -> Result<(), BuildError> {
-        self.set_item_variant_slot(item_id, VariantSlot::Alt(alt_slot), variant_id)
-    }
-
-    /// Sets a primary, alternate, or base variant or a version and records the edit for undo.
-    ///
-    /// Alternate selections are saved in the XML variant attributes and item text.
-    /// The base and version selections are stored in the item text.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the item, selector, or option is unavailable.
-    pub fn set_item_variant_slot(
-        &mut self,
-        item_id: u32,
-        slot: VariantSlot,
-        variant_id: u32,
-    ) -> Result<(), BuildError> {
-        if slot == VariantSlot::Primary {
-            return self.set_item_variant(item_id, variant_id);
-        }
-        self.recorded(|state| {
-            let doc = state.active_build_ref()?;
-            let raw = edited_item_ref(state, item_id)?;
-            let reader = ItemReader::new(doc.game, state.game_data(doc.game));
-            let meta = reader.controls(raw);
-            let selector = match slot {
-                VariantSlot::Primary => None,
-                VariantSlot::Alt(slot) => meta.alt_variants.iter().find(|s| s.slot == slot),
-                VariantSlot::Base => meta.base_variant.as_ref(),
-                VariantSlot::Version => meta.version.as_ref(),
-            };
-            if !selector.is_some_and(|s| s.options.iter().any(|opt| opt.id == variant_id)) {
-                return Err(BuildError::InvalidInput(format!(
-                    "variant {variant_id} is unavailable for {slot:?} on item {item_id}"
-                )));
-            }
-            let group = match slot {
-                VariantSlot::Alt(slot) if meta.uses_variant_groups => {
-                    let groups = match reader.mod_parser() {
-                        crate::GameModParser::Poe1(parser) => {
-                            ParsedItem::from_raw_item(raw, reader.poe1_options(), parser)
-                                .variant_selection
-                        }
-                        crate::GameModParser::Poe2(parser) => {
-                            Poe2Item::from_raw_item(raw, reader.data(), parser).variant_selection
-                        }
-                    };
-                    groups.groups.contains_key(&u32::from(slot))
-                }
-                _ => false,
-            };
-            rewrite_alt_selection(edited_item_mut(state, item_id)?, slot, variant_id, group);
             Ok(())
         })
     }

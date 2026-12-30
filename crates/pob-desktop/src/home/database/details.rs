@@ -6,15 +6,20 @@ use gpui::{Context, ScrollHandle, Task, Window};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_session::assets::item_art::ItemArtSource;
-use pob_session::database::{DetailSection, EntryCard, EntryDetails, EntryId, SectionBody};
+use pob_session::database::{
+    DatabaseCategory, DetailSection, EntryCard, EntryDetails, EntryId, PoolPart, SectionBody,
+    VariantChoice,
+};
 use pob_session::{BuildSession, SessionError};
 use rustc_hash::FxHashSet;
 
 use super::DatabasePage;
 use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
+use super::modifiers::OddsView;
 use super::quality::EffectList;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
+use crate::tabs::items::controls::variants::VariantControls;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 use crate::tabs::tree::recipe::SpriteIcons;
 use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
@@ -28,9 +33,11 @@ pub(super) const MAX_OPEN_LINKS: usize = 200;
 pub(super) struct Details {
     /// The entry that the user selected last. Its details show when they are loaded.
     requested: Option<EntryId>,
+    /// The search whose text the variant of the item has.
+    search: String,
     pub(super) state: DetailsState,
     pub(super) scroll: ScrollHandle,
-    task: Option<Task<()>>,
+    pub(super) task: Option<Task<()>>,
 }
 
 /// The details that show. The last entry shows until the next one is loaded.
@@ -53,14 +60,18 @@ pub(super) struct EntryView {
     pub(super) recipe: Vec<RecipeIngredient>,
     /// The level and the quality of a gem.
     pub(super) gem: Option<GemControls>,
+    /// The variant and the version of an item.
+    pub(super) variants: VariantControls,
     /// The sections that are open.
     pub(super) open_sections: FxHashSet<usize>,
     /// The affixes whose tiers show, by section and position.
     pub(super) open_affixes: FxHashSet<(usize, usize)>,
-    /// The list of the additional quality effects of all gems.
+    /// The list of the effects of other entries.
     pub(super) effects: EffectList,
     /// Horizontal scroll handles for each gem level table.
     pub(super) level_scrolls: Vec<ScrollHandle>,
+    /// The odds of the modifiers of a type of item.
+    pub(super) odds: Option<OddsView>,
 }
 
 /// The icons of the ingredients of an anoint.
@@ -86,23 +97,24 @@ impl RecipeIcons {
 }
 
 /// The details of an entry with their art, before the page shows them.
-struct LoadedEntry {
-    details: EntryDetails,
+pub(super) struct LoadedEntry {
+    pub(super) details: EntryDetails,
     manifest: Option<Arc<GameAssetManifest>>,
-    item_art: Option<ItemArtAsset>,
+    pub(super) item_art: Option<ItemArtAsset>,
     gem_art: Option<GemTooltipArt>,
     recipe_icons: RecipeIcons,
 }
 
 impl LoadedEntry {
-    /// Reads the entry `id` of `game`. `None` when the game data does not have it.
+    /// Reads the entry `id` of `game` at the variant of `choice`. `None` when the game data does
+    /// not have it.
     fn read(
         session: &BuildSession,
         game: Game,
-        id: &EntryId,
+        (id, choice): (&EntryId, &VariantChoice),
         art_cache: &TreeArtCache,
     ) -> Result<Option<Self>, SessionError> {
-        let Some(details) = session.database_details(game, id)? else {
+        let Some(details) = session.database_details(game, id, choice)? else {
             return Ok(None);
         };
         let manifest = || session.assets().game_asset_manifest(game).ok().flatten();
@@ -141,9 +153,10 @@ impl LoadedEntry {
         }))
     }
 
-    /// The view of the entry, whose row is `row`.
+    /// The view of the entry of `category`, whose row is `row`.
     fn into_view(
         mut self,
+        category: DatabaseCategory,
         row: Arc<Row>,
         effects: EffectList,
         game: Game,
@@ -170,7 +183,8 @@ impl LoadedEntry {
             .map_or_else(Vec::new, |count| {
                 (0..count).map(|_| ScrollHandle::new()).collect()
             });
-        EntryView {
+        let odds = OddsView::new(category, &sections, window, cx);
+        let mut view = EntryView {
             row,
             open_sections: open_at_first(&sections),
             card,
@@ -179,18 +193,26 @@ impl LoadedEntry {
             item_art: self.item_art,
             recipe,
             gem,
+            variants: VariantControls::default(),
             open_affixes: FxHashSet::default(),
             effects,
             level_scrolls,
-        }
+            odds,
+        };
+        view.sync_variants(cx);
+        view
     }
 }
 
 impl DatabasePage {
-    /// Loads the details of the selected entry, unless they show or load now.
+    /// Loads the details of the selected entry, unless they show or load now. Another search can
+    /// find another variant of the same unique item.
     pub(super) fn load_details(&mut self, window: &Window, cx: &mut Context<Self>) {
         let requested = self.selected_id();
-        if requested == self.details.requested {
+        let search = self.variant_search().trim().to_owned();
+        let is_unique = matches!(&requested, Some(id) if id.category == DatabaseCategory::Uniques);
+        let is_new_search = is_unique && !search.is_empty() && search != self.details.search;
+        if requested == self.details.requested && !is_new_search {
             return;
         }
         let Some((id, row)) = requested.and_then(|id| {
@@ -204,31 +226,69 @@ impl DatabasePage {
             return;
         };
         self.details.requested = Some(id.clone());
+        self.details.search.clone_from(&search);
         let game = self.shown.game;
-        let art_cache = cx.default_global::<TreeArtCache>().clone();
-        let request = self.session.read(cx).query(
-            move |session| LoadedEntry::read(session, game, &id, &art_cache),
-            cx,
-        );
+        let category = id.category;
+        let request = self.query_entry(id, VariantChoice::Found(search), cx);
         self.details.task = Some(cx.spawn_in(window, async move |this, cx| {
             let result = request.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                this.details.state = match result {
-                    Ok(Some(entry)) => {
-                        let effects = this.effect_list(&entry.details.sections);
-                        let view = entry.into_view(row, effects, game, window, cx);
-                        DetailsState::Ready(Box::new(view))
-                    }
-                    Ok(None) => DetailsState::Empty,
-                    Err(error) => DetailsState::Failed(error.to_string()),
-                };
-                this.details.scroll.set_offset(gpui::Point::default());
+                this.show_loaded(result, category, row, game, window, cx);
                 cx.notify();
             });
         }));
     }
 
+    /// Reads the entry `id` at the variant of `choice` on the background executor.
+    pub(super) fn query_entry(
+        &self,
+        id: EntryId,
+        choice: VariantChoice,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<Option<LoadedEntry>, SessionError>> {
+        let game = self.shown.game;
+        let art_cache = cx.default_global::<TreeArtCache>().clone();
+        self.session.read(cx).query(
+            move |session| LoadedEntry::read(session, game, (&id, &choice), &art_cache),
+            cx,
+        )
+    }
+
+    fn show_loaded(
+        &mut self,
+        result: Result<Option<LoadedEntry>, SessionError>,
+        category: DatabaseCategory,
+        row: Arc<Row>,
+        game: Game,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = self.entry_mut();
+        self.details.state = match (result, shown) {
+            (Ok(Some(entry)), Some(view)) if Arc::ptr_eq(&view.row, &row) => {
+                view.show_variant(entry, cx);
+                return;
+            }
+            (Ok(Some(entry)), _) => {
+                let effects = self.effect_list(&entry.details.sections);
+                let view = entry.into_view(category, row, effects, game, window, cx);
+                DetailsState::Ready(Box::new(view))
+            }
+            (Ok(None), _) => DetailsState::Empty,
+            (Err(error), _) => DetailsState::Failed(error.to_string()),
+        };
+        self.details.scroll.set_offset(gpui::Point::default());
+    }
+
     /// The entry that shows.
+    pub(super) fn entry(&self) -> Option<&EntryView> {
+        match &self.details.state {
+            DetailsState::Ready(view) => Some(view),
+            DetailsState::Empty | DetailsState::Failed(_) => None,
+        }
+    }
+
+    /// The entry that shows, to change it.
     pub(super) fn entry_mut(&mut self) -> Option<&mut EntryView> {
         match &mut self.details.state {
             DetailsState::Ready(view) => Some(view),
@@ -260,18 +320,21 @@ pub(super) fn toggle<T: std::hash::Hash + Eq>(set: &mut FxHashSet<T>, value: T) 
 }
 
 /// The sections that are open when the entry opens.
-fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
-    // The modifiers of a drop come first. The other origins are behind their titles.
+pub(super) fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
+    // The normal modifiers come first. The other origins are behind their titles.
     let is_affixes = |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
     let first_affixes = sections.iter().position(is_affixes);
     let is_open = |index: usize, section: &DetailSection| match section.body {
-        SectionBody::Affixes { .. } => Some(index) == first_affixes,
+        SectionBody::Affixes { pool, .. } => {
+            Some(index) == first_affixes || pool == Some(PoolPart::Influence)
+        }
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
         | SectionBody::GemLevels(_)
         | SectionBody::Quality { .. }
-        | SectionBody::GemEffects(_) => true,
+        | SectionBody::Effects { .. }
+        | SectionBody::Foulborn(_) => true,
     };
     let open = sections.iter().enumerate();
     open.filter(|(index, section)| is_open(*index, section))

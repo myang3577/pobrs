@@ -1,21 +1,27 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
 mod cards;
+pub(super) mod foulborn;
 mod gem_levels;
 mod gems;
 mod items;
 mod modifiers;
 mod quality;
+mod skills;
+mod variants;
 
 use std::collections::BTreeMap;
 
-use pob_build::{AffixGroupOption, GameData, GemTooltip, SkillQuality};
+use pob_build::{AffixGroupOption, GameData, GemTooltip};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
+use pob_data_gen::game_data::FoulbornModDef;
 
 pub use self::gem_levels::{ColumnGroup, LevelTable};
-pub use self::quality::{AdditionalQuality, GemEffect, GemEffectGroup};
-use super::{DatabaseCategory, EntryId};
+pub use self::quality::AdditionalQuality;
+pub use self::variants::VariantChoice;
+use super::{DatabaseCategory, EntryId, affinities};
+use crate::views::items::crafting::controls::VariantSelector;
 use crate::views::tree::nodes::TreeNodeView;
 use crate::{BuildSession, SessionError};
 
@@ -74,14 +80,18 @@ pub struct PassiveCard {
 pub struct ItemText {
     /// The item text.
     pub raw: String,
+    /// The selectors of the variant and of the version, with the shown one.
+    pub variants: Vec<VariantSelector>,
     /// The base item ID, when the game data has the base.
     pub base_id: Option<String>,
-    /// The name of the base.
+    /// The name of the base of the shown variant.
     pub base_name: String,
     /// The lines of the text that give the base of each variant.
     pub base_lines: Vec<String>,
     /// The values that the calculation gives the card.
     pub card: Option<ItemCard>,
+    /// The tooltip of each skill that the item grants, by the ID of the skill.
+    pub skills: Vec<(String, GemTooltip)>,
     /// Whether the item is unique.
     pub is_unique: bool,
 }
@@ -118,12 +128,19 @@ pub enum SectionBody {
     /// What quality does for a gem.
     Quality {
         /// The effects that each gem has.
-        normal: Vec<SkillQuality>,
+        normal: Vec<TextBlock>,
         /// The effects that need a passive.
         additional: Option<AdditionalQuality>,
     },
-    /// The additional quality effect of each gem.
-    GemEffects(Vec<GemEffectGroup>),
+    /// The effect of each entry of a list, in groups.
+    Effects {
+        /// What the player needs to know to read the effects.
+        note: Option<String>,
+        /// The groups.
+        groups: Vec<EffectGroup>,
+    },
+    /// The modifiers of a unique item that have a Foulborn form.
+    Foulborn(Vec<FoulbornModDef>),
     /// Affixes, each with its tiers.
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
@@ -133,7 +150,36 @@ pub enum SectionBody {
         /// The lowest and the highest weight of each tier whose weight depends on the skill of the
         /// cluster jewel, by the ID of the tier. The lowest is 0 when a skill excludes the tier.
         weight_ranges: BTreeMap<String, (u32, u32)>,
+        /// The part of the random pool that the affixes are, when their odds are known.
+        pool: Option<PoolPart>,
     },
+}
+
+/// A part of the affixes that a random modifier comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PoolPart {
+    /// Every item has them in its pool.
+    Normal,
+    /// Only an item with the influence has them in its pool.
+    Influence,
+}
+
+/// Entries of the same kind with their effects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EffectGroup {
+    /// The kind.
+    pub title: String,
+    /// The entries.
+    pub rows: Vec<EntryEffect>,
+}
+
+/// What an entry does for the item or the passive that lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryEffect {
+    /// The entry.
+    pub entry: EntryLink,
+    /// The effects.
+    pub effects: Vec<TextBlock>,
 }
 
 /// The affixes of one kind.
@@ -165,7 +211,7 @@ pub struct EntryLink {
 
 impl DetailSection {
     /// The section `title` with links to the entries of `category`. `None` without a link.
-    fn links(
+    pub(super) fn links(
         title: &str,
         category: DatabaseCategory,
         entries: impl IntoIterator<Item = (String, String)>,
@@ -184,7 +230,7 @@ impl DetailSection {
     }
 
     /// The section `title` with `lines`. `None` without a line.
-    fn lines(title: &str, lines: Vec<String>) -> Option<Self> {
+    pub(super) fn lines(title: &str, lines: Vec<String>) -> Option<Self> {
         (!lines.is_empty()).then(|| Self {
             title: title.to_owned(),
             body: SectionBody::Lines(lines),
@@ -192,18 +238,23 @@ impl DetailSection {
     }
 }
 
-/// The details of the entry `id`. `None` when `game_data` does not have it.
+/// The details of the entry `id`, a unique item at the variant of `choice`. `None` when
+/// `game_data` does not have it.
 pub(super) fn details(
     session: &BuildSession,
     game_data: &GameData,
     id: &EntryId,
+    choice: &VariantChoice,
 ) -> Result<Option<EntryDetails>, SessionError> {
     let key = id.key.as_str();
     Ok(match id.category {
         DatabaseCategory::Gems => gems::gem(session, game_data, key)?,
-        DatabaseCategory::Uniques => items::unique(session, game_data, key)?,
+        DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
         DatabaseCategory::Bases => items::base(session, game_data, key)?,
-        DatabaseCategory::Modifiers => modifiers::pool(session, game_data, key)?,
+        DatabaseCategory::Modifiers => match affinities::details(session, game_data, key)? {
+            None => modifiers::pool(session, game_data, key)?,
+            affinity => affinity,
+        },
         DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
         DatabaseCategory::Runes => cards::rune(game_data, key),

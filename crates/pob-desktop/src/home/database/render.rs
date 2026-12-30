@@ -11,6 +11,7 @@ use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
 use super::levels::is_wide_level_tables;
 use super::overview::{PAGE_WIDTH_PX, monster_note};
+use super::skills::render_skills;
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::item_art::render_item_art_thumb;
 use crate::header::game_metadata::game_label;
@@ -151,6 +152,7 @@ impl DatabasePage {
     /// The selected entry.
     fn render_details(view: &EntryView, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let card = Self::render_card(view, window, cx);
+        let skills = render_skills(&view.card, Theme::get(cx));
         // Affixes (two columns) and wide level tables need the whole width below the card.
         let full_width = |section: &DetailSection| match &section.body {
             SectionBody::Affixes { .. } => true,
@@ -177,6 +179,7 @@ impl DatabasePage {
                     .debug_selector(|| "database-card".to_owned())
                     .child(card),
             )
+            .children(skills)
             .when(beside > 0, |row| {
                 row.child(column(0..beside).flex_1().min_w(px(SECTIONS_MIN_PX)))
             });
@@ -206,32 +209,41 @@ impl DatabasePage {
                     .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
             )
         });
+        // The odds stay in view while the player goes through the modifiers.
+        let odds = match &self.details.state {
+            DetailsState::Ready(view) => {
+                let odds = view.odds.as_ref();
+                odds.map(|odds| odds.render(&view.sections, cx))
+            }
+            _ => None,
+        };
         let scroll = &self.details.scroll;
-        div()
+        let entry = div()
             .relative()
             .flex_1()
-            .min_w_0()
             .min_h_0()
             .child(
                 div()
                     .scroll_area("database-details", ScrollAxes::Vertical, scroll)
                     .debug_selector(|| "database-details".to_owned())
                     .size_full()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.))
-                            .pr(px(12.))
-                            .children(back)
-                            .child(body),
-                    ),
+                    .child(div().flex().flex_col().gap(px(12.)).pr(px(12.)).child(body)),
             )
             .child(
                 Scrollbar::vertical("database-details-y", scroll)
                     .overlay()
                     .auto_hide(),
-            )
+            );
+        div()
+            .flex()
+            .flex_1()
+            .flex_col()
+            .gap(px(12.))
+            .min_w_0()
+            .min_h_0()
+            .children(back)
+            .children(odds)
+            .child(entry)
             .into_any_element()
     }
 

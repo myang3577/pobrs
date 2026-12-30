@@ -125,6 +125,7 @@ impl Item {
             .iter()
             .chain(&self.rune_lines)
             .chain(&self.implicit_lines)
+            .chain(&self.base_lines)
             .chain(&self.explicit_lines);
         for line in lines {
             let (Some(groups), Some(variants)) = (&line.groups, &line.variants) else {

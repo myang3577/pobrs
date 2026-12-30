@@ -1,10 +1,13 @@
 //! Tests for the database on the committed game data.
 
+mod cards;
 mod gem_levels;
+mod items;
+mod odds;
 
 use std::collections::HashSet;
 
-use pob_build::{AffixTierOption, GameData, SkillQuality, base_affixes};
+use pob_build::{AffixTierOption, GameData, base_affixes};
 use pob_core::Game;
 
 use super::modifiers::pools;
@@ -53,6 +56,16 @@ impl Database {
         category: DatabaseCategory,
         name: &str,
     ) -> Result<EntryDetails, Box<dyn std::error::Error>> {
+        self.details_at(category, name, &newest())
+    }
+
+    /// The details of the entry `name` at the variant of `choice`.
+    fn details_at(
+        &self,
+        category: DatabaseCategory,
+        name: &str,
+        choice: &VariantChoice,
+    ) -> Result<EntryDetails, Box<dyn std::error::Error>> {
         let entry = self
             .entries(category)
             .iter()
@@ -62,7 +75,7 @@ impl Database {
             category,
             key: entry.key.clone(),
         };
-        let details = self.session.database_details(self.game, &id)?;
+        let details = self.session.database_details(self.game, &id, choice)?;
         Ok(details.ok_or("no details")?)
     }
 
@@ -82,7 +95,7 @@ impl Database {
                 };
                 let details = self
                     .session
-                    .database_details(self.game, &id)?
+                    .database_details(self.game, &id, &newest())?
                     .ok_or_else(|| format!("no details of {id:?}"))?;
                 for link in links(&details) {
                     assert!(self.has(&link.id), "{id:?} links to {link:?}");
@@ -93,14 +106,19 @@ impl Database {
     }
 }
 
+/// The variant that shows without a search.
+const fn newest() -> VariantChoice {
+    VariantChoice::Found(String::new())
+}
+
 fn links(details: &EntryDetails) -> impl Iterator<Item = &EntryLink> {
     let sections = details.sections.iter();
     sections.flat_map(|section| match &section.body {
         SectionBody::Links(links) => links.iter().collect(),
-        SectionBody::GemEffects(groups) => groups
+        SectionBody::Effects { groups, .. } => groups
             .iter()
-            .flat_map(|group| &group.gems)
-            .map(|effect| &effect.gem)
+            .flat_map(|group| &group.rows)
+            .map(|effect| &effect.entry)
             .collect(),
         SectionBody::Quality {
             additional: Some(additional),
@@ -196,7 +214,7 @@ fn the_poe1_database_opens_each_kind_of_entry() -> TestResult {
     let belt = database.details(DatabaseCategory::Bases, "Leather Belt")?;
     assert!(link_names(&belt, "Uniques with this base").contains(&"Headhunter".to_owned()));
     let weighted = weighted(&belt);
-    assert!(weighted.contains(&"Modifiers") && weighted.contains(&"Hunter"));
+    assert!(weighted.contains(&"Normal modifiers") && weighted.contains(&"Hunter"));
     assert!(
         !weighted.contains(&"Essences"),
         "an essence always gives its modifier"
@@ -224,10 +242,10 @@ fn an_influence_adds_its_elevated_modifiers() -> TestResult {
         return Err("Astral Plate has no Crusader modifiers".into());
     };
     let mut tiers = tiers(lists);
-    assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 1000));
+    assert!(tiers.any(|tier| tier.affix_name.contains("Elevated") && tier.weight == 0));
     for base in ["Cobalt Jewel", "Large Cluster Jewel", "Granite Flask"] {
         let details = database.details(DatabaseCategory::Bases, base)?;
-        assert!(section(&details, "Modifiers").is_some(), "{base}");
+        assert!(section(&details, "Normal modifiers").is_some(), "{base}");
         assert!(section(&details, "Crusader").is_none(), "{base}");
     }
     Ok(())
@@ -241,7 +259,7 @@ fn a_cluster_jewel_shows_the_range_of_a_weight_that_depends_on_its_skill() -> Te
         lists,
         weight_ranges: ranges,
         ..
-    }) = section(&jewel, "Modifiers")
+    }) = section(&jewel, "Normal modifiers")
     else {
         return Err("no modifiers".into());
     };
@@ -295,7 +313,7 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
 
     let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
     assert!(matches!(
-        section(&belt, "Modifiers"),
+        section(&belt, "Normal modifiers"),
         Some(SectionBody::Affixes { lists, .. })
             if lists.iter().map(|list| list.title).eq([Some("Prefixes"), Some("Suffixes")])
     ));
@@ -340,7 +358,7 @@ fn the_poe2_bases_of_a_pool_have_the_same_modifiers() -> TestResult {
 fn a_type_of_item_shows_its_modifiers_and_its_bases() -> TestResult {
     let database = Database::open(Game::Poe1)?;
     let boots = database.details(DatabaseCategory::Modifiers, "Boots (Armour)")?;
-    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Modifiers") else {
+    let Some(SectionBody::Affixes { lists, .. }) = section(&boots, "Normal modifiers") else {
         return Err("no modifiers".into());
     };
     let titles: Vec<_> = lists.iter().map(|list| list.title).collect();
@@ -426,7 +444,7 @@ fn gems_and_ascendancy_passives_have_their_filters() -> TestResult {
 fn quality(
     database: &Database,
     name: &str,
-) -> Result<(Vec<SkillQuality>, Option<AdditionalQuality>), Box<dyn std::error::Error>> {
+) -> Result<(Vec<TextBlock>, Option<AdditionalQuality>), Box<dyn std::error::Error>> {
     let details = database.details(DatabaseCategory::Gems, name)?;
     match section(&details, "Quality") {
         Some(SectionBody::Quality { normal, additional }) => {
@@ -442,14 +460,14 @@ fn the_passive_for_additional_quality_effects_lists_each_gem_once() -> TestResul
     let details = database.details(DatabaseCategory::Passives, "Advanced Thaumaturgy")?;
     let [
         DetailSection {
-            body: SectionBody::GemEffects(groups),
+            body: SectionBody::Effects { groups, .. },
             ..
         },
     ] = details.sections.as_slice()
     else {
         return Err("no list of effects".into());
     };
-    let labels: Vec<String> = groups.iter().map(GemEffectGroup::label).collect();
+    let labels: Vec<&str> = groups.iter().map(|group| group.title.as_str()).collect();
     let expected = [
         "Strength",
         "Dexterity",
@@ -486,9 +504,9 @@ fn the_passive_for_additional_quality_effects_lists_each_gem_once() -> TestResul
 
     let blue = groups
         .iter()
-        .find(|group| group.attributes == [Attribute::Intelligence])
+        .find(|group| group.title == "Intelligence")
         .ok_or("no blue gems")?;
-    let spark = blue.gems.iter().find(|effect| effect.gem.name == "Spark");
+    let spark = blue.rows.iter().find(|effect| effect.entry.name == "Spark");
     let spark = spark.ok_or("no Spark")?;
     assert_eq!(spark.effects[0].lines, ["Fires +3 Projectiles"]);
     Ok(())
@@ -505,8 +523,8 @@ fn other_passives_do_not_list_the_quality_effects() -> TestResult {
 #[test]
 fn a_poe2_gem_shows_its_quality_effects_and_the_passive_for_the_additional_one() -> TestResult {
     let database = Database::open(Game::Poe2)?;
-    let effect = |skill: Option<&str>, lines: &[&str]| SkillQuality {
-        skill: skill.map(str::to_owned),
+    let effect = |skill: Option<&str>, lines: &[&str]| TextBlock {
+        heading: skill.map(str::to_owned),
         lines: lines.iter().map(|&line| line.to_owned()).collect(),
     };
     let (normal, additional) = quality(&database, "Arc")?;
@@ -517,7 +535,7 @@ fn a_poe2_gem_shows_its_quality_effects_and_the_passive_for_the_additional_one()
     assert_eq!(additional.passive.name, "Advanced Thaumaturgy");
     assert!(database.has(&additional.passive.id));
 
-    let additional = |name: &str| -> Result<Vec<SkillQuality>, Box<dyn std::error::Error>> {
+    let additional = |name: &str| -> Result<Vec<TextBlock>, Box<dyn std::error::Error>> {
         let (_, additional) = quality(&database, name)?;
         Ok(additional.ok_or("no additional effect")?.effects)
     };

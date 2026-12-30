@@ -1,0 +1,195 @@
+//! Tests for the things that belong to an item without being on it: the items of a Viscera base,
+//! the empowerments of charms, and the affinities.
+
+use super::*;
+
+/// The headings of the text card of `details`.
+fn headings(details: &EntryDetails) -> Vec<Option<&str>> {
+    match &details.card {
+        EntryCard::Text(blocks) => blocks
+            .iter()
+            .map(|block| block.heading.as_deref())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The names of the entries of `category` that `search` finds.
+fn found<'a>(database: &'a Database, category: DatabaseCategory, search: &str) -> Vec<&'a str> {
+    let entries = database.entries(category);
+    let rows = matching(entries, search, None).rows;
+    rows.into_iter()
+        .map(|row| entries[row].name.as_str())
+        .collect()
+}
+
+#[test]
+fn a_viscera_shows_the_modifiers_of_its_items() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let arm = database.details(DatabaseCategory::Bases, "Scorched Arm")?;
+    assert_eq!(
+        headings(&arm),
+        [
+            Some("Lesser Scorched Arm"),
+            Some("Scorched Arm"),
+            Some("Greater Scorched Arm"),
+            None
+        ]
+    );
+    assert_eq!(
+        text_lines(&arm),
+        [
+            "(10-15)% chance to Ignite",
+            "(20-30)% chance to Ignite",
+            "Ignites you inflict deal Damage (10-15)% Faster",
+            "Wickerman slot: Arm"
+        ]
+    );
+    // The data has the greater modifier again under the name of the normal item.
+    let arm = database.details(DatabaseCategory::Bases, "Warden's Arm")?;
+    let more_life = |line: &&&str| line.contains("more Maximum Life");
+    assert_eq!(text_lines(&arm).iter().filter(more_life).count(), 1);
+
+    let ignite = found(
+        &database,
+        DatabaseCategory::Bases,
+        "\"Ignites you inflict\"",
+    );
+    assert!(ignite.contains(&"Scorched Arm"));
+    let viscera = database.entries(DatabaseCategory::Bases).iter();
+    let mut viscera = viscera.filter(|entry| entry.kind() == Some("Viscera"));
+    assert!(viscera.all(|entry| entry.lines.len() > 1 && !entry.detail.is_empty()));
+    let mut pools = database.entries(DatabaseCategory::Modifiers).iter();
+    assert!(pools.all(|pool| pool.kind() != Some("Viscera")));
+    Ok(())
+}
+
+#[test]
+fn a_charm_shows_its_wildwood_empowerment() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let charms = [
+        (
+            DatabaseCategory::Bases,
+            "Ruby Charm",
+            "5% less Fire Damage taken",
+        ),
+        (
+            DatabaseCategory::Uniques,
+            "Valako's Roar",
+            "Gain a Frenzy Charge every 10 seconds",
+        ),
+    ];
+    for (category, name, line) in charms {
+        let charm = database.details(category, name)?;
+        let Some(SectionBody::Lines(lines)) = section(&charm, "Wildwood Empowerment") else {
+            return Err(format!("{name} has no empowerment").into());
+        };
+        assert!(lines.iter().any(|known| known == line), "{name}: {lines:?}");
+        let granting = link_names(&charm, "Uniques that grant Wildwood Empowerments");
+        assert_eq!(granting, ["Pragmatism"]);
+        assert!(found(&database, category, line).contains(&name));
+    }
+    let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
+    assert!(section(&belt, "Wildwood Empowerment").is_none());
+    Ok(())
+}
+
+#[test]
+fn an_affinity_shows_the_items_that_each_bonus_needs() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let entries = database.entries(DatabaseCategory::Modifiers);
+    let kind = EntryFilter::Kind("Affinity".to_owned());
+    let affinities = matching(entries, "", Some(&kind)).rows;
+    assert_eq!(affinities.len(), 97);
+    let name = |row: Option<&usize>| row.map(|&row| entries[row].name.as_str());
+    assert_eq!(name(affinities.first()), Some("Lesser Aegis Affinity"));
+    assert_eq!(name(affinities.last()), Some("Greater Wasting Affinity"));
+    assert!(
+        affinities
+            .iter()
+            .all(|&row| entries[row].art != EntryArt::None)
+    );
+
+    let aegis = database.details(DatabaseCategory::Modifiers, "Lesser Aegis Affinity")?;
+    assert_eq!(
+        headings(&aegis),
+        [Some("Equipped items with Energy Shield modifiers")]
+    );
+    assert_eq!(
+        text_lines(&aegis),
+        [
+            "1 item: 12% increased maximum Energy Shield",
+            "2 items: +50 to maximum Energy Shield",
+            "3 items: 8% faster start of Energy Shield Recharge"
+        ]
+    );
+    let uniques = link_names(&aegis, "Uniques with this affinity");
+    assert_eq!(uniques, ["Pale Sovereign's Demand"]);
+
+    // The third bonus has no description, and the next ones keep their number of items.
+    let monument = database.details(DatabaseCategory::Modifiers, "Moderate Monument Affinity")?;
+    let lines = text_lines(&monument);
+    assert_eq!(lines.len(), 4);
+    assert!(lines[2].starts_with("4 items: "));
+
+    let search = "\"maximum number of Summoned Totems which use Attacks\"";
+    let totems = found(&database, DatabaseCategory::Modifiers, search);
+    assert!(totems.contains(&"Moderate Monument Affinity"));
+    Ok(())
+}
+
+/// The effect of `name` in the section `title` of the unique `unique`, and the number of effects.
+fn listed(
+    database: &Database,
+    unique: &str,
+    title: &str,
+    name: &str,
+) -> Result<(Vec<String>, usize), Box<dyn std::error::Error>> {
+    let details = database.details(DatabaseCategory::Uniques, unique)?;
+    assert!(links(&details).all(|link| database.has(&link.id)));
+    let Some(SectionBody::Effects { groups, .. }) = section(&details, title) else {
+        return Err(format!("{unique} lists nothing").into());
+    };
+    let rows = groups.iter().flat_map(|group| &group.rows);
+    let effect = rows.clone().find(|row| row.entry.name == name);
+    let effect = effect.ok_or("no effect")?;
+    let lines = effect.effects.iter().flat_map(|block| block.lines.clone());
+    Ok((lines.collect(), rows.count()))
+}
+
+#[test]
+fn a_unique_lists_the_effects_that_its_text_only_names() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let charms = "Wildwood Empowerment of each charm";
+    let (lines, count) = listed(&database, "Pragmatism", charms, "Ruby Charm")?;
+    let expected = ["+20% to Fire Resistance", "5% less Fire Damage taken"];
+    assert_eq!(
+        (lines.as_slice(), count),
+        (&expected.map(str::to_owned)[..], 25)
+    );
+    let affinity = "Lesser Aegis Affinity";
+    let (lines, count) = listed(&database, "Pale Sovereign's Demand", "Affinities", affinity)?;
+    assert_eq!((lines.len(), count), (3, 97));
+    Ok(())
+}
+
+/// The base of these uniques is not the same in each version.
+#[test]
+fn a_unique_with_several_bases_does_not_show_them_as_modifiers() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    for name in ["Pragmatism", "Killjoy", "Umbilicus Immortalis"] {
+        let details = database.details(DatabaseCategory::Uniques, name)?;
+        let EntryCard::Item(item) = &details.card else {
+            return Err("not an item".into());
+        };
+        assert!(!item.base_lines.is_empty(), "{name}");
+        let card = item.card.as_ref().ok_or("no values")?;
+        assert!(!card.lines.is_empty(), "{name}");
+        let mut bases = item.base_lines.iter();
+        assert!(
+            bases.all(|base| !card.lines.iter().any(|line| base.ends_with(&line.text))),
+            "{name}"
+        );
+    }
+    Ok(())
+}

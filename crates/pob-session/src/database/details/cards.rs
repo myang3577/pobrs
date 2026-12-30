@@ -1,11 +1,12 @@
 //! The details of the entries that are not gems or items.
 
-use pob_build::{GameData, GemPick, MonsterLibrary, MonsterOption, gem_tooltip};
+use pob_build::{GameData, MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_core::keywords::Segment;
 use pob_data_gen::game_data::MonsterCategory;
 
 use super::gems::number;
+use super::skills::granted_skills;
 use super::{
     DetailSection, EntryCard, EntryDetails, PassiveCard, SectionBody, Table, TextBlock, quality,
 };
@@ -38,16 +39,7 @@ pub(super) fn passive(
     let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
     add_text_tooltips(&mut views, game_data);
     let [node] = views;
-    let skills = node.granted_skills.iter().map(|skill| {
-        let pick = GemPick {
-            name: &skill.skill_id,
-            gem_id: None,
-            skill_id: Some(&skill.skill_id),
-        };
-        let tooltip = gem_tooltip(game_data, &pick, skill.level, 0)?;
-        Ok((skill.skill_id.clone(), tooltip))
-    });
-    let skills = skills.collect::<Result<_, SessionError>>()?;
+    let skills = granted_skills(game_data, &node.granted_skills)?;
     Ok(Some(EntryDetails {
         card: EntryCard::Passive(Box::new(PassiveCard { node, skills })),
         sections: sections.into_iter().collect(),

@@ -731,10 +731,11 @@ flowchart TD
   has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories
   (`database_entries`), which the page keeps for each game, and the details of an entry when it
   opens (`database_details`), so the page needs no data files of its own.
-  - The page starts with an overview (`overview.rs`): each type of entry with its count, such as the
+  - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the
-    overview shows the best entries of each category (`results.rs`), and Enter opens the best one.
+    overview shows the best entries of each category (`overview/results.rs`), and Enter opens the
+    best one.
     A click on Database on the rail returns to the overview.
   - "Viewed last" has the entries that the user opened, for each game. An entry counts after one
     second, so the arrow keys do not fill the row. The settings keep the entries for the next launch
@@ -754,8 +755,26 @@ flowchart TD
     prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
     their item types. Links go to related entries, and Back returns to the place before the link.
     Each game keeps its place.
+  - The gem cards of the skills that an item or a passive grants show beside its card, or below it
+    on a narrow page (`skills.rs`).
+  - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
+    The newest version shows first. A search that only another variant matches opens the entry at
+    that variant (`matching_variant`), and the choice of the user stays after the search ends.
+  - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
+    search finds the unique by them (`unique/foulborn.rs`).
+  - A base item of the type Viscera (PoE 1) has no modifiers of its own. Its card shows the lesser,
+    normal, and greater item of the base with their modifiers (`viscera.rs`), and a search finds it
+    by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
+    In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
+    blocks others, and sets the item level, the open slot and up to two influences. The chance is
+    the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
+    only a craft gives it. PoE 2 has no odds, because its data has no weights.
+    The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
+    the bonus of each number of equipped items, and the uniques that can grant it.
+  - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that
+    grants the empowerments or the affinities lists all of them (`SectionBody::Effects`).
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.

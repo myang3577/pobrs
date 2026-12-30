@@ -7,7 +7,6 @@ use rubigo::Theme;
 use super::DatabasePage;
 use super::details::EntryView;
 use super::render::render_icon;
-use crate::widgets::gem_tooltip::GemTooltipState;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::keywords::{KeywordText, keyword_card};
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
@@ -30,29 +29,27 @@ impl DatabasePage {
                 .gem
                 .as_ref()
                 .map_or_else(|| div().into_any_element(), |gem| gem.render(cx)),
-            EntryCard::Item(item) => ItemCardView::new(item.raw.clone(), item.card.clone())
-                .id("database-item")
-                .manifest(view.manifest.clone())
-                .item_art(view.item_art.clone())
-                .ranges(true)
-                .database(item.is_unique)
-                .base(item.base_name.clone(), item.base_lines.clone())
-                .into_any_element(),
+            EntryCard::Item(item) => {
+                let card = ItemCardView::new(item.raw.clone(), item.card.clone())
+                    .id("database-item")
+                    .manifest(view.manifest.clone())
+                    .item_art(view.item_art.clone())
+                    .ranges(true)
+                    .database(item.is_unique)
+                    .base(item.base_name.clone(), item.base_lines.clone());
+                view.with_variants(card, cx)
+            }
             EntryCard::Passive(passive) => {
                 let node = &passive.node;
                 let header = view
                     .manifest
                     .as_deref()
                     .and_then(|manifest| HeaderSlices::of(manifest, node, false));
-                let skills = passive.skills.iter();
-                let skills = skills
-                    .map(|(id, tooltip)| (id.clone(), GemTooltipState::Ready(tooltip.clone())));
                 PassiveTooltip::new(node.clone())
                     .on_page()
                     .header(header)
                     .manifest(view.manifest.clone())
                     .recipe(view.recipe.clone())
-                    .granted_skills(skills.collect())
                     .into_any_element()
             }
             EntryCard::Keyword(keyword) => {

@@ -26,7 +26,7 @@ pub(super) struct GemControls {
 }
 
 /// The value of a field as a level or a quality.
-fn whole(field: &Entity<NumberField>, cx: &App) -> u32 {
+pub(super) fn whole(field: &Entity<NumberField>, cx: &App) -> u32 {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

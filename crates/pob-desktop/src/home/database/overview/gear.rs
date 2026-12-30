@@ -5,10 +5,10 @@ use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, EntryFilter};
 use rubigo::{Button, IconName, Panel, Theme};
 
-use super::DatabasePage;
-use super::catalog::{CategoryRows, RowIcon};
-use super::overview::{BUTTON_GAP_PX, GAP_PX, columns, counted, lines};
-use super::render::render_icon;
+use super::{BUTTON_GAP_PX, GAP_PX, columns, counted, lines};
+use crate::home::database::DatabasePage;
+use crate::home::database::catalog::{CategoryRows, RowIcon};
+use crate::home::database::render::render_icon;
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
 
@@ -80,8 +80,8 @@ fn on_button(color: Hsla) -> Hsla {
 }
 
 impl DatabasePage {
-    /// The item types, each with its uniques and its base items.
-    pub(super) fn render_gear(
+    /// The item types, each with its uniques, its base items, and its modifiers.
+    pub(in crate::home::database) fn render_gear(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
@@ -93,6 +93,7 @@ impl DatabasePage {
             .filters
             .iter()
             .chain(&uniques.filters)
+            .chain(&modifiers.filters)
             .map(|choice| choice.filter.label())
             .collect();
         types.sort_unstable();

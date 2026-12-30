@@ -179,6 +179,16 @@ fn wide_and_narrow_gem_level_tables_fit_at_1440_and_1000_px(cx: &mut TestAppCont
         "wide table should render below the card at 1440 px"
     );
 
+    // The first group has the level, the required level, and the cost.
+    let group = cx.debug_bounds("database-level-group-1");
+    let column = cx.debug_bounds("database-level-column-3");
+    assert!(
+        group
+            .zip(column)
+            .is_some_and(|(group, column)| (group.left() - column.left()).abs() < px(1.)),
+        "the heading of a stat set should start at its first column"
+    );
+
     // At 1000 px, the horizontal scroll viewport stays inside the window width.
     cx.simulate_resize(size(px(1000.), px(900.)));
     settle(cx);

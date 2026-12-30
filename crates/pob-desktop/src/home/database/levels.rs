@@ -124,7 +124,8 @@ fn render_groups(groups: &[ColumnGroup], widths: &[f32], theme: &Theme) -> Div {
         let label = group.label.clone().unwrap_or_default();
         cells.push(
             div()
-                .flex_basis(px(0.))
+                .debug_selector(move || format!("database-level-group-{group_index}"))
+                .flex_basis(px(span_width))
                 .flex_grow(span_width)
                 .min_w(px(span_width))
                 .px(px(8.))
@@ -148,13 +149,11 @@ fn render_groups(groups: &[ColumnGroup], widths: &[f32], theme: &Theme) -> Div {
 }
 
 fn render_headers(columns: &[String], widths: &[f32], dividers: &[bool], theme: &Theme) -> Div {
-    let cells = columns
-        .iter()
-        .zip(widths)
-        .zip(dividers)
-        .map(|((name, &width), &divider)| {
+    let cells = columns.iter().zip(widths).zip(dividers).enumerate().map(
+        |(index, ((name, &width), &divider))| {
             div()
-                .flex_basis(px(0.))
+                .debug_selector(move || format!("database-level-column-{index}"))
+                .flex_basis(px(width))
                 .flex_grow(width)
                 .min_w(px(width))
                 .px(px(8.))
@@ -167,7 +166,8 @@ fn render_headers(columns: &[String], widths: &[f32], dividers: &[bool], theme: 
                     cell.border_l_1().border_color(theme.colors.hairline)
                 })
                 .child(name.clone())
-        });
+        },
+    );
     div()
         .flex()
         .items_end()
@@ -192,7 +192,7 @@ fn render_data_row(
                 value.clone()
             };
             div()
-                .flex_basis(px(0.))
+                .flex_basis(px(width))
                 .flex_grow(width)
                 .min_w(px(width))
                 .px(px(8.))

@@ -5,7 +5,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{complete_game_data, level_one_spell_skill};
 use pob_session::database::{
-    DatabaseCategory, DetailSection, EntryId, EntryLink, GemEffect, GemEffectGroup, SectionBody,
+    DatabaseCategory, DetailSection, EffectGroup, EntryEffect, EntryId, EntryLink, SectionBody,
 };
 use serde_json::json;
 
@@ -42,7 +42,7 @@ fn the_list_of_quality_effects_opens_a_gem_and_the_gem_opens_the_passive(cx: &mu
     test.switch_game(Game::Poe2);
     click(test.cx, "rail-item-database");
     click(test.cx, "database-all-Passives");
-    let gem = "database-gem-effect-0-0";
+    let gem = "database-listed-0-0";
     assert!(
         test.cx.debug_bounds(gem).is_none(),
         "the first passive has no list"
@@ -69,8 +69,8 @@ fn a_long_list_of_quality_effects_starts_with_its_last_groups_closed(cx: &mut Te
     let Some(test) = open_page("database_effect_groups", cx) else {
         return;
     };
-    let effect = GemEffect {
-        gem: EntryLink {
+    let effect = EntryEffect {
+        entry: EntryLink {
             id: EntryId {
                 category: DatabaseCategory::Gems,
                 key: "Gems/Spark".to_owned(),
@@ -79,13 +79,16 @@ fn a_long_list_of_quality_effects_starts_with_its_last_groups_closed(cx: &mut Te
         },
         effects: Vec::new(),
     };
-    let group = |count| GemEffectGroup {
-        attributes: Vec::new(),
-        gems: vec![effect.clone(); count],
+    let group = |count| EffectGroup {
+        title: String::new(),
+        rows: vec![effect.clone(); count],
     };
     let sections = [DetailSection {
         title: String::new(),
-        body: SectionBody::GemEffects(vec![group(MAX_OPEN_LINKS), group(1), group(1)]),
+        body: SectionBody::Effects {
+            note: None,
+            groups: vec![group(MAX_OPEN_LINKS), group(1), group(1)],
+        },
     }];
     let mut closed: Vec<usize> = test.page.read_with(test.cx, |page, _| {
         page.effect_list(&sections).closed.into_iter().collect()
