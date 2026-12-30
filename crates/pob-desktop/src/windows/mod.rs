@@ -11,8 +11,8 @@ mod motion;
 pub(crate) mod native_tabs;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod overlay;
+mod place;
 pub(crate) mod prompts;
-pub(crate) mod quit;
 /// One open window of the app, for the tests of the windows.
 #[cfg(test)]
 #[path = "../../tests/desktop/support/windows.rs"]
@@ -24,20 +24,19 @@ pub(crate) mod window_tabs;
 pub mod zoom;
 
 pub use agents::{McpEndpointStatus, default_endpoint_url, serve_agents};
-pub(crate) use quit::QuitAnswer;
-pub use quit::is_quitting;
+pub use prompts::quit::is_quitting;
+pub(crate) use prompts::quit::{self, QuitAnswer};
 
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, AppContext, Bounds, Global, Task, TaskExt, TitlebarOptions, WindowBounds, WindowHandle,
-    WindowId, WindowOptions, px, size,
+    App, AppContext, Global, Task, TaskExt, TitlebarOptions, WindowHandle, WindowId, WindowOptions,
 };
 use pob_core::Game;
 use pob_session::poe_ninja::BuildLeagueSource;
-use pob_session::settings::LocationFile;
+use pob_session::settings::{LocationFile, WindowPlace};
 use pob_session::{SessionError, SessionId, SessionKind, Sessions};
 use pob_trade::TradeTransport;
 use rustc_hash::FxHashMap;
@@ -49,9 +48,6 @@ use crate::dialogs::trade::site::TradeSite;
 use crate::home::builds::import::opened_link::OpenedLinkQueue;
 use crate::rail::ToolId;
 use crate::session::{GameDataLoad, ImportRequest, SessionController, StartupBuild};
-
-const WINDOW_WIDTH: f32 = 1440.0;
-const WINDOW_HEIGHT: f32 = 900.0;
 
 /// Work that shows its result in a window of the app.
 type WindowWork = Box<dyn FnOnce(&mut App)>;
@@ -171,7 +167,8 @@ fn open_window_with(
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
     let opening = Rc::clone(&cx.global::<WindowSessions>().opening);
-    cx.open_window(window_options(cx), move |window, cx| {
+    let place = cx.global::<WindowSessions>().sessions.window_place();
+    cx.open_window(window_options(place.as_ref(), cx), move |window, cx| {
         let state = cx.global_mut::<WindowSessions>();
         let (id, session) = state.sessions.open(SessionKind::Window, game);
         state.windows.insert(window.window_handle().window_id(), id);
@@ -185,6 +182,7 @@ fn open_window_with(
         let game_data = state.game_data.clone();
         let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
         cx.new(|cx| {
+            place::remember(sessions.clone(), window, cx);
             cx.observe_window_activation(window, move |_, window, cx| {
                 if window.is_window_active() {
                     sessions.set_window_focused(id);
@@ -299,10 +297,12 @@ pub(crate) fn reload_libraries(cx: &mut App) {
     menus::refresh(cx);
 }
 
-fn window_options(cx: &App) -> WindowOptions {
-    let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
+/// The options of a new window at `place`.
+fn window_options(place: Option<&WindowPlace>, cx: &App) -> WindowOptions {
+    let (bounds, display_id) = place::open_at(place, cx);
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_bounds: Some(bounds),
+        display_id,
         titlebar: Some(TitlebarOptions {
             title: Some("pobrs".into()),
             ..Default::default()

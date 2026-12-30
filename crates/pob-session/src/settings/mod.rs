@@ -13,7 +13,7 @@ pub mod view_state;
 
 pub use close_guard::{CloseGuard, ClosePrompt};
 pub use data_load::RestoreError;
-pub use store::{BuildSort, DesktopStatus};
+pub use store::{BuildSort, DesktopStatus, WindowPlace};
 pub use user_folder::{LocationFile, UserFolder, UserFolderProblem};
 
 #[cfg(test)]

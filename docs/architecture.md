@@ -145,14 +145,15 @@ flowchart TD
     default. The welcome window asks for it (and can import upstream builds) until `location.json`
     in the app data directory names a usable folder. The folder has `builds/` (both games, in
     folders), `atlas/` (atlas passive trees, in folders), `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the zoom, the build list
-    sort, the build planner folder that the user chose, and the overlay), and `logs/` (the crash
-    logs of the app). A folder that has this layout is used as is. "Change folder..." in the build
-    list writes `location.json` first, then switches every session to another folder and moves no
-    file; the open builds and atlas trees then lose their saved files, because the new folder can
-    have other files at those paths. Each window then reads the build list, shared items, and shared
-    item sets again. A pick of the current folder changes nothing. A settings file that cannot be
-    read is reported, and the app then uses the default settings and does not write the file.
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the zoom, the place
+    of the window, the build list sort, the build planner folder that the user chose, and the
+    overlay), and `logs/` (the crash logs of the app). A folder that has this layout is used as is.
+    "Change folder..." in the build list writes `location.json` first, then switches every session
+    to another folder and moves no file; the open builds and atlas trees then lose their saved
+    files, because the new folder can have other files at those paths. Each window then reads the
+    build list, shared items, and shared item sets again. A pick of the current folder changes
+    nothing. A settings file that cannot be read is reported, and the app then uses the default
+    settings and does not write the file.
   - Overlay settings (`settings/overlay`): whether the in-game overlay is on, the league of each
     game, and the keys. `OverlayKey` refuses a key that the game needs or that types text in its
     chat, and `ChatText` is one line, so a key press sends one message. `settings.json` has a key
