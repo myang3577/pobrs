@@ -6,6 +6,7 @@ mod items;
 mod levels;
 mod overview;
 mod quality;
+mod special_modifiers;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
@@ -138,6 +139,7 @@ fn try_open_app<'a>(
             affix("Strength1", "of the Brute", "+(8-12) to Strength", 1)],
     })))?;
     data.skills = synthetic_skill_bundle(Game::Poe1, "Zap", "Zap", &[])?.skills;
+    special_modifiers::add_to(&mut data)?;
     let mut tree = desktop_tree(Game::Poe1)?;
     for node in &mut tree.nodes {
         if node.name == "Proxy" {

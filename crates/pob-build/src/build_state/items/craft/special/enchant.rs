@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::{EnchantmentSourceDef, GameDataBundle};
+use pob_data_gen::game_data::{BaseItemDef, EnchantmentSourceDef, GameDataBundle};
 use pob_poe2::item::{LineFlag, parse_mod_line};
 
 use super::{apply_item_edit, build_mod_previews, is_enchant};
@@ -103,42 +103,30 @@ fn build_active_skill_names(doc: &BuildDocument, data: &GameDataBundle) -> HashS
     used
 }
 
-fn catalog_for_item(
-    doc: &BuildDocument,
+/// The enchantments that an item of `base` can have. No skill of them is marked as used.
+#[must_use]
+pub fn base_enchantments(
     game_data: &crate::GameData,
-    raw: &RawItem,
-) -> Result<ItemEnchantmentCatalog, BuildError> {
-    if doc.game != Game::Poe1 {
-        return Ok(ItemEnchantmentCatalog::default());
-    }
-    let data = &game_data.data;
-    let editor = CraftText::new(doc.game, raw, Some(game_data));
-    let base = resolve_item_base(doc.game, &raw.text, &editor.properties.base_name, game_data)
-        .ok_or_else(|| {
-            invalid(format!(
-                "unknown base item '{}'",
-                editor.properties.base_name
-            ))
-        })?;
-    let catalog = &data.enchantments;
+    base: &BaseItemDef,
+) -> ItemEnchantmentCatalog {
+    let catalog = &game_data.data.enchantments;
     if base.item_type == "Helmet" {
-        let used_skills = build_active_skill_names(doc, data);
         let skills = catalog
             .helmet
             .iter()
             .filter_map(|(skill, by_source)| {
                 let sources = ordered_sources(&catalog.sources, by_source);
                 (!sources.is_empty()).then(|| EnchantmentSkillGroup {
-                    used_in_build: used_skills.contains(skill),
+                    used_in_build: false,
                     skill: skill.clone(),
                     sources,
                 })
             })
             .collect();
-        return Ok(ItemEnchantmentCatalog {
+        return ItemEnchantmentCatalog {
             skills,
             sources: Vec::new(),
-        });
+        };
     }
     let lookup_type = if base.flask.is_some() {
         "Flask"
@@ -149,10 +137,36 @@ fn catalog_for_item(
         .by_type
         .get(lookup_type)
         .map_or_default(|by_source| ordered_sources(&catalog.sources, by_source));
-    Ok(ItemEnchantmentCatalog {
+    ItemEnchantmentCatalog {
         skills: Vec::new(),
         sources,
-    })
+    }
+}
+
+fn catalog_for_item(
+    doc: &BuildDocument,
+    game_data: &crate::GameData,
+    raw: &RawItem,
+) -> Result<ItemEnchantmentCatalog, BuildError> {
+    if doc.game != Game::Poe1 {
+        return Ok(ItemEnchantmentCatalog::default());
+    }
+    let editor = CraftText::new(doc.game, raw, Some(game_data));
+    let base = resolve_item_base(doc.game, &raw.text, &editor.properties.base_name, game_data)
+        .ok_or_else(|| {
+            invalid(format!(
+                "unknown base item '{}'",
+                editor.properties.base_name
+            ))
+        })?;
+    let mut catalog = base_enchantments(game_data, base);
+    if !catalog.skills.is_empty() {
+        let used_skills = build_active_skill_names(doc, &game_data.data);
+        for group in &mut catalog.skills {
+            group.used_in_build = used_skills.contains(&group.skill);
+        }
+    }
+    Ok(catalog)
 }
 
 fn catalog_contains_line(catalog: &ItemEnchantmentCatalog, line: &str) -> bool {

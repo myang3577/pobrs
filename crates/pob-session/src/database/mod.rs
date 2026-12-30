@@ -10,6 +10,7 @@ mod filters;
 mod modifiers;
 mod odds;
 mod search;
+mod special;
 #[cfg(test)]
 mod tests;
 mod viscera;
@@ -26,6 +27,7 @@ pub use self::details::{
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
 pub use self::search::{MatchRank, Matches, matching};
+pub use self::special::{ModifierList, ModifierRow, ModifierTier};
 use crate::{BuildSession, SessionError};
 
 /// A kind of entry.
@@ -148,6 +150,8 @@ pub struct DatabaseEntry {
     pub filters: Vec<EntryFilter>,
     /// More text that a search finds.
     pub lines: Vec<String>,
+    /// The text of legacy modifiers, which a search finds after all other entries.
+    pub legacy_lines: Vec<String>,
     /// The picture.
     pub art: EntryArt,
 }

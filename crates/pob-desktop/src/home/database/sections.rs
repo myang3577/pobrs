@@ -8,7 +8,7 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 use super::DatabasePage;
 use super::details::EntryView;
 use super::levels::render_gem_levels;
-use super::modifiers::{render_affixes, render_influence, symbol};
+use super::modifiers::{render_affixes, render_influence, render_modifiers, symbol};
 use super::quality::{render_effect_list, render_quality};
 use super::unique::render_foulborn;
 use crate::widgets::form::muted;
@@ -33,6 +33,9 @@ impl DatabasePage {
             SectionBody::Foulborn(mods) => Some(mods.len()),
             SectionBody::Affixes { lists, .. } => {
                 Some(lists.iter().map(|list| list.groups.len()).sum::<usize>())
+            }
+            SectionBody::Modifiers { lists, .. } => {
+                Some(lists.iter().map(|list| list.rows.len()).sum())
             }
             SectionBody::Effects { groups, .. } => {
                 Some(groups.iter().map(|group| group.rows.len()).sum())
@@ -74,8 +77,12 @@ impl DatabasePage {
                 render_effect_list(&view.effects, note.as_deref(), groups, cx)
             }
             SectionBody::Affixes { .. } => render_affixes(view, index, section, cx),
+            SectionBody::Modifiers { .. } => render_modifiers(view, index, section, cx),
         });
-        let is_affixes = matches!(section.body, SectionBody::Affixes { .. });
+        let is_affixes = matches!(
+            section.body,
+            SectionBody::Affixes { .. } | SectionBody::Modifiers { .. }
+        );
         let influence = is_affixes.then(|| render_influence(view, index, section, cx));
         div()
             .id(("database-section", index))

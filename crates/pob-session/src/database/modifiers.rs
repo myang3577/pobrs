@@ -15,7 +15,7 @@ pub(super) struct ModifierPool<'a> {
     /// The bases, in the order of the list of bases.
     pub(super) bases: Vec<BaseItemOption>,
     /// The definition of the first base.
-    def: &'a BaseItemDef,
+    pub(super) def: &'a BaseItemDef,
 }
 
 impl ModifierPool<'_> {

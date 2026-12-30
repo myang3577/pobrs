@@ -44,6 +44,7 @@ pub(super) fn entry(base: BaseItemOption, items: Vec<TextBlock>) -> DatabaseEntr
             .into_iter()
             .flat_map(|item| item.heading.into_iter().chain(item.lines))
             .collect(),
+        legacy_lines: Vec::new(),
         art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
     }
 }

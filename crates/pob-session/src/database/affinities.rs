@@ -98,6 +98,7 @@ pub(super) fn entries(
                 detail: format!("Items with {} modifiers", tag_name(affinity)),
                 filters: vec![EntryFilter::Kind("Affinity".to_owned())],
                 lines: affinity.lines.clone(),
+                legacy_lines: Vec::new(),
                 art: base.map_or(EntryArt::None, EntryArt::Base),
             }
         })

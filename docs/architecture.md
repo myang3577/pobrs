@@ -752,9 +752,8 @@ flowchart TD
     with more than one skill with levels (such as Vaal gems) show one table per skill. Wide tables
     take the full width below the card and scroll horizontally in their own area. A base item shows
     the modifiers that it can have, by origin, with their tiers, the
-    prefixes beside the suffixes. Synthesis implicits are not there, because the data does not have
-    their item types. Links go to related entries, and Back returns to the place before the link.
-    Each game keeps its place.
+    prefixes beside the suffixes. Links go to related entries, and Back returns to the place before
+    the link. Each game keeps its place.
   - The gem cards of the skills that an item or a passive grants show beside its card, or below it
     on a narrow page (`skills.rs`).
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
@@ -773,6 +772,16 @@ flowchart TD
     only a craft gives it. PoE 2 has no odds, because its data has no weights.
     The affinities (PoE 2) are modifiers too, with the type Affinity (`affinities.rs`). Each shows
     the bonus of each number of equipped items, and the uniques that can grant it.
+  - The PoE 1 modifiers that are not in the affix pools have their own sections
+    (`SectionBody::Modifiers`, `special/`), on the entry of the modifiers and on the base item.
+    `base_enchantments` and `base_crucible_mods` of `pob-build` select them, with the code of the
+    Gear page. "Enchantments" has a list for each source. "Enchantments (legacy)" of a helmet has a
+    row for each skill, and "Crucible (legacy)" of a weapon or a shield a list for each node, without
+    the modifiers of unique items. The legacy sections are closed at first, and a search finds their
+    text (`DatabaseEntry::legacy_lines`) after all other matches (`MatchRank::Legacy`). The game data
+    does not mark legacy modifiers: the page names the helmet enchantments and Crucible as legacy.
+    The Synthesis implicits are one entry, because the data does not have their item types. A section
+    with 50 or more modifiers has its own search (`modifiers/special.rs`).
   - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`charms.rs`). A unique that
     grants the empowerments or the affinities lists all of them (`SectionBody::Effects`).
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that

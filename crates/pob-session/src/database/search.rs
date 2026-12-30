@@ -13,6 +13,8 @@ pub enum MatchRank {
     Name,
     /// Only the other text matches.
     Text,
+    /// Only the text of a legacy modifier matches.
+    Legacy,
 }
 
 /// The entries of a category that match a search.
@@ -43,15 +45,21 @@ pub fn matching<'a>(
             .chain(entry.lines.iter().map(String::as_str))
             .collect();
         // A word that the search excludes can be in any line.
-        query.matches_text(&lines).then(|| {
-            if entry.name.eq_ignore_ascii_case(name) {
+        if query.matches_text(&lines) {
+            return Some(if entry.name.eq_ignore_ascii_case(name) {
                 MatchRank::Exact
             } else if query.matches_text(&[&entry.name]) {
                 MatchRank::Name
             } else {
                 MatchRank::Text
-            }
-        })
+            });
+        }
+        if entry.legacy_lines.is_empty() {
+            return None;
+        }
+        let legacy = entry.legacy_lines.iter().map(String::as_str);
+        let lines: Vec<&str> = lines.into_iter().chain(legacy).collect();
+        query.matches_text(&lines).then_some(MatchRank::Legacy)
     };
     let mut ranked: Vec<(MatchRank, usize)> = entries
         .into_iter()

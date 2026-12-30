@@ -16,7 +16,7 @@ use rustc_hash::FxHashSet;
 use super::DatabasePage;
 use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
-use super::modifiers::OddsView;
+use super::modifiers::{OddsView, SectionSearches};
 use super::quality::EffectList;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::items::controls::variants::VariantControls;
@@ -72,6 +72,8 @@ pub(super) struct EntryView {
     pub(super) level_scrolls: Vec<ScrollHandle>,
     /// The odds of the modifiers of a type of item.
     pub(super) odds: Option<OddsView>,
+    /// The searches of the long sections.
+    pub(super) searches: SectionSearches,
 }
 
 /// The icons of the ingredients of an anoint.
@@ -184,6 +186,7 @@ impl LoadedEntry {
                 (0..count).map(|_| ScrollHandle::new()).collect()
             });
         let odds = OddsView::new(category, &sections, window, cx);
+        let searches = SectionSearches::new(&sections, window, cx);
         let mut view = EntryView {
             row,
             open_sections: open_at_first(&sections),
@@ -198,6 +201,7 @@ impl LoadedEntry {
             effects,
             level_scrolls,
             odds,
+            searches,
         };
         view.sync_variants(cx);
         view
@@ -322,12 +326,22 @@ pub(super) fn toggle<T: std::hash::Hash + Eq>(set: &mut FxHashSet<T>, value: T) 
 /// The sections that are open when the entry opens.
 pub(super) fn open_at_first(sections: &[DetailSection]) -> FxHashSet<usize> {
     // The normal modifiers come first. The other origins are behind their titles.
-    let is_affixes = |section: &DetailSection| matches!(section.body, SectionBody::Affixes { .. });
-    let first_affixes = sections.iter().position(is_affixes);
+    let is_current = |section: &DetailSection| {
+        matches!(
+            section.body,
+            SectionBody::Affixes { .. }
+                | SectionBody::Modifiers {
+                    is_legacy: false,
+                    ..
+                }
+        )
+    };
+    let first = sections.iter().position(is_current);
     let is_open = |index: usize, section: &DetailSection| match section.body {
         SectionBody::Affixes { pool, .. } => {
-            Some(index) == first_affixes || pool == Some(PoolPart::Influence)
+            Some(index) == first || pool == Some(PoolPart::Influence)
         }
+        SectionBody::Modifiers { .. } => Some(index) == first,
         SectionBody::Links(ref links) => links.len() <= MAX_OPEN_LINKS,
         SectionBody::Lines(_)
         | SectionBody::Table(_)
