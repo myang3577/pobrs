@@ -13,7 +13,7 @@ use super::{
 use crate::database::DatabaseCategory;
 use crate::database::entries::{base_key, unique_key};
 use crate::database::mechanics::{
-    affinities, buffs, charms, passives, timeless, upgrades, viscera,
+    affinities, buffs, charms, passives, runes, timeless, upgrades, viscera,
 };
 use crate::views::items::crafting::controls::variant_selectors;
 use crate::{BuildSession, SessionError};
@@ -134,6 +134,7 @@ pub(super) fn unique(
             .chain(upgrades::sections(game_data.game, &uniques, &item.raw))
             .chain(charms::sections(game_data, &uniques, &item.name))
             .chain(timeless::sections(game_data, &item.raw))
+            .chain(runes::legacy_rune(game_data, &item.name))
             .chain(granted)
             .chain(links)
             .collect(),

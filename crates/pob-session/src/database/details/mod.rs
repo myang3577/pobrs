@@ -7,7 +7,7 @@ pub(super) mod foulborn;
 mod gem_levels;
 mod gems;
 mod items;
-mod modifiers;
+pub(super) mod modifiers;
 mod quality;
 mod skills;
 mod variants;
@@ -281,7 +281,7 @@ pub(super) fn details(
         DatabaseCategory::Passives => cards::passive(session, game_data, key)?,
         DatabaseCategory::Atlas => atlas::details(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
-        DatabaseCategory::Runes => cards::rune(game_data, key),
+        DatabaseCategory::Runes => cards::rune(session, game_data, key)?,
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key),
         DatabaseCategory::Pantheon => cards::god(game_data, key),
         DatabaseCategory::Monsters => cards::monster(session, game_data, key)?,

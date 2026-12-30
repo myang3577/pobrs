@@ -9,6 +9,12 @@ use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 /// The least width of the skills. A narrow page puts them below the card.
 const SKILLS_MIN_PX: f32 = 300.;
 
+/// Whether the skills of `card` come after its sections. The skills of the options of a passive are
+/// long, and the sections would be far below them.
+pub(super) fn are_skills_last(card: &EntryCard) -> bool {
+    matches!(card, EntryCard::Passive(passive) if passive.skills.len() > 1)
+}
+
 /// The gem cards of the skills that `card` grants. `None` without skills.
 pub(super) fn render_skills(card: &EntryCard, theme: &Theme) -> Option<Div> {
     let skills = match card {

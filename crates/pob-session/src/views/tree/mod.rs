@@ -7,7 +7,7 @@ pub mod atlas;
 pub mod cluster;
 #[cfg(test)]
 mod node_choice_tests;
-mod node_choices;
+pub(crate) mod node_choices;
 pub mod nodes;
 pub mod paths;
 

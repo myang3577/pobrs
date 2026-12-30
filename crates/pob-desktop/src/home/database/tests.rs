@@ -7,7 +7,9 @@ mod items;
 mod levels;
 mod named_effects;
 mod overview;
+mod passives;
 mod quality;
+mod runes;
 mod special_modifiers;
 mod timeless;
 
@@ -175,6 +177,7 @@ fn try_open_app<'a>(
     named_effects::add_passive(&mut tree)?;
     fixture.write_game_data_with_tree("data", &tree, &data)?;
     let mut poe2 = quality::poe2_data()?;
+    runes::add_to(&mut poe2)?;
     let affinity = AffinityDef {
         tag: "energy_shield".to_owned(),
         lines: vec!["+50 to maximum Energy Shield".to_owned()],
@@ -187,6 +190,7 @@ fn try_open_app<'a>(
             node.stats = vec!["Gem Quality grants Socketed Skills an additional effect".to_owned()];
         }
     }
+    passives::add_warband(&mut tree);
     let dir = fixture.write_game_data_with_tree("data", &tree, &poe2)?;
     let (app, session, cx) = open_shell(&fixture, dir, cx);
     cx.simulate_resize(size(px(1280.), px(900.)));

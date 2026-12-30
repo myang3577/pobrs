@@ -3,7 +3,7 @@
 use pob_build::{GameData, PassiveAttribute, is_attribute_node, node_tattoos};
 use pob_core::Game;
 use pob_data_gen::game_data::TattooDef;
-use pob_data_gen::tree::{PassiveTreeData, TreeClass};
+use pob_data_gen::tree::{PassiveTreeData, TreeClass, TreeNode};
 
 use super::TreeNodeViews;
 use super::nodes::{AttributeOptionView, NodeChoice, NodeVariantView};
@@ -56,6 +56,20 @@ fn starting_class(tree: &PassiveTreeData, node_id: u32) -> Option<&TreeClass> {
         .find(|class| class.start_node == Some(node_id))
 }
 
+/// The variants of `node`. `None` for a node without variants.
+pub(crate) fn variant_choice(node: &TreeNode, game_data: &GameData) -> Option<NodeChoice> {
+    let variants = node.variants.iter().map(|variant| NodeVariantView {
+        effect_id: variant.effect_id,
+        name: variant.name.clone(),
+        stats: variant.stats.clone(),
+        reminder_text: variant.reminder_text.clone(),
+        unsupported_lines: game_data.unsupported_stat_lines(&variant.stats),
+    });
+    (!node.variants.is_empty()).then(|| NodeChoice::Variant {
+        variants: variants.collect(),
+    })
+}
+
 /// Adds the choices of the nodes of `tree` to `views`.
 pub(super) fn add_node_choices(
     views: &mut TreeNodeViews,
@@ -71,17 +85,8 @@ pub(super) fn add_node_choices(
             view.choice = Some(NodeChoice::Attribute);
             continue;
         }
-        if !node.variants.is_empty() {
-            let variants = node.variants.iter().map(|variant| NodeVariantView {
-                effect_id: variant.effect_id,
-                name: variant.name.clone(),
-                stats: variant.stats.clone(),
-                reminder_text: variant.reminder_text.clone(),
-                unsupported_lines: game_data.unsupported_stat_lines(&variant.stats),
-            });
-            view.choice = Some(NodeChoice::Variant {
-                variants: variants.collect(),
-            });
+        if let Some(choice) = variant_choice(node, game_data) {
+            view.choice = Some(choice);
             continue;
         }
         if let Some(class) = starting_class(tree, node.id) {
