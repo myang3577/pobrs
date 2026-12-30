@@ -13,7 +13,7 @@ use crate::library::Library;
 use crate::settings::UserFolder;
 use crate::settings::data_load::LoadedGameData;
 use crate::settings::overlay::OverlaySettings;
-use crate::settings::store::SettingsStore;
+use crate::settings::store::{SettingsStore, WindowPlace};
 use crate::{BuildRevision, BuildSession, SessionError};
 
 pub mod atlas;
@@ -219,6 +219,21 @@ impl Sessions {
     /// Returns an error if the settings file cannot be written.
     pub fn set_zoom_percent(&self, percent: u16) -> Result<(), SessionError> {
         self.settings_result(self.inner.settings.remember_zoom_percent(percent))
+    }
+
+    /// The place of the window that the user moved or resized last. `None` before the first change.
+    #[must_use]
+    pub fn window_place(&self) -> Option<WindowPlace> {
+        self.inner.settings.window_place()
+    }
+
+    /// Remembers the place of a window for the next one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn set_window_place(&self, place: WindowPlace) -> Result<(), SessionError> {
+        self.settings_result(self.inner.settings.remember_window_place(place))
     }
 
     /// The settings of the in-game overlay.
