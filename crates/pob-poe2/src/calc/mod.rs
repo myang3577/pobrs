@@ -34,6 +34,7 @@ pub use skill::minions::stats::gem_minion_stats;
 use crate::mod_parser::ModParser;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
+pub use items::{CAN_USE_BONDED, compatible_runes, find_base, resolved_runes, rune_influences};
 pub use items::{
     ItemCardContext, build_planner_item_text, character_runes, item_card, reads_item_line,
 };
@@ -42,7 +43,6 @@ pub use items::{
     jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
     weapon_slot_set,
 };
-pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub(crate) use items::{is_base_skill_implicit, prepare_saved_rune_lines};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};

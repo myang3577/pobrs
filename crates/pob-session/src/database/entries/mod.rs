@@ -1,6 +1,7 @@
 //! The rows of each category.
 
 mod gems;
+mod passives;
 mod uniques;
 
 use std::collections::{BTreeSet, HashSet};
@@ -12,10 +13,11 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 pub(super) use self::gems::gem_options;
 use self::gems::gems;
+pub(super) use self::passives::{PassiveText, lines_with_options, option_nodes};
 use self::uniques::uniques;
 pub(super) use self::uniques::{has_line, item_lines, unique_key, uniques_with_line};
 use super::details::enchantments;
-use super::mechanics::{affinities, charms, viscera};
+use super::mechanics::{affinities, charms, runes, viscera};
 use super::modifiers::pools;
 use super::special::{self, synthesis};
 use super::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
@@ -42,7 +44,10 @@ pub(super) fn entries(
         DatabaseCategory::Passives => passives(game_data),
         DatabaseCategory::Atlas => atlas::entries(game_data)?,
         DatabaseCategory::Keywords => game_data.keywords.all().into_iter().map(keyword).collect(),
-        DatabaseCategory::Runes => sorted(game_data.data.runes.iter().map(rune).collect()),
+        DatabaseCategory::Runes => {
+            let runes = game_data.data.runes.iter();
+            sorted(runes.map(|def| rune(game_data, def)).collect())
+        }
         DatabaseCategory::Tattoos => sorted(game_data.data.tattoos.iter().map(tattoo).collect()),
         DatabaseCategory::Pantheon => pantheon(game_data),
         DatabaseCategory::Monsters => monsters(session, game_data)?,
@@ -178,17 +183,9 @@ fn passives(game_data: &GameData) -> Vec<DatabaseEntry> {
         .nodes
         .iter()
         .filter_map(|node| {
-            let effects = node
-                .mastery_effect_ids
-                .iter()
-                .filter_map(|&id| tree.mastery_effect_stats(id))
-                .flatten();
-            let lines: Vec<String> = node.stats.iter().chain(effects).cloned().collect();
-            if node.name.is_empty() || lines.is_empty() {
-                return None;
-            }
-            let kind = passive_kind(node);
-            if !seen.insert((&node.name, kind, &node.ascendancy_name, lines.clone())) {
+            let text = PassiveText::of(tree, node);
+            let (kind, lines) = (text.kind, text.lines.clone());
+            if node.name.is_empty() || lines.is_empty() || !seen.insert(text) {
                 return None;
             }
             let classes = node
@@ -266,7 +263,7 @@ pub(super) fn title_case(text: &str) -> String {
         .join(" ")
 }
 
-fn rune(rune: &RuneDef) -> DatabaseEntry {
+fn rune(game_data: &GameData, rune: &RuneDef) -> DatabaseEntry {
     let slots: Vec<String> = rune
         .slots
         .iter()
@@ -286,6 +283,7 @@ fn rune(rune: &RuneDef) -> DatabaseEntry {
             .slots
             .iter()
             .flat_map(|slot| slot.lines.iter().chain(&slot.bonded).cloned())
+            .chain(runes::search_lines(game_data, rune))
             .collect(),
         legacy_lines: Vec::new(),
         art: EntryArt::Base(rune.base_id.clone()),

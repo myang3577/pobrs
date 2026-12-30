@@ -36,6 +36,7 @@ impl DatabasePage {
                     .manifest(view.manifest.clone())
                     .item_art(view.item_art.clone())
                     .ranges(true)
+                    .with_reminders()
                     .database(item.is_unique)
                     .base(item.base_name.clone(), item.base_lines.clone());
                 view.with_variants(card, cx)

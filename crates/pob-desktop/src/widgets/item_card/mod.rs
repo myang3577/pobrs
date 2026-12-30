@@ -104,6 +104,7 @@ pub struct ItemCardView {
     card: Option<ItemCard>,
     base: Option<(String, Vec<String>)>,
     ranges: bool,
+    reminders: bool,
     diffs: Vec<ItemDiffSection>,
     manifest: Option<Arc<GameAssetManifest>>,
     item_art: Option<ItemArtAsset>,
@@ -132,6 +133,7 @@ impl ItemCardView {
             card,
             base: None,
             ranges: false,
+            reminders: false,
             diffs: Vec::new(),
             manifest: None,
             item_art: None,
@@ -145,6 +147,12 @@ impl ItemCardView {
     /// Names the item, for a pinned tooltip of the card.
     pub(crate) fn tooltip_id(&self) -> String {
         format!("item-{}", self.raw)
+    }
+
+    /// Shows reminder texts without Alt on the Database page.
+    pub(crate) const fn with_reminders(mut self) -> Self {
+        self.reminders = true;
+        self
     }
 
     /// Shows the database lines of the item: its variant, league, source, and upgrades.
@@ -281,6 +289,7 @@ impl RenderOnce for ItemCardView {
             card: &self.id,
             toggle: self.toggle.as_ref(),
             inspecting: keywords::is_inspecting(window, cx),
+            reminders: self.reminders,
             centered: true,
         };
         let mut blocks: Vec<(f32, AnyElement)> =

@@ -3,14 +3,13 @@
 use std::collections::BTreeMap;
 
 use pob_build::{
-    GameData, GemOption, PREVIEW_QUALITY, SkillQuality, gem_quality_effects, grants_gemling_quality,
+    GameData, GemOption, PREVIEW_QUALITY, PassiveRule, SkillQuality, gem_quality_effects,
 };
 use pob_core::Game;
 use pob_data_gen::game_data::GemDef;
 use pob_data_gen::tree::TreeNode;
 
 use super::{DetailSection, EffectGroup, EntryEffect, EntryLink, SectionBody, TextBlock};
-use crate::SessionError;
 use crate::database::entries::gem_options;
 use crate::database::{Attribute, DatabaseCategory, EntryId};
 
@@ -61,12 +60,9 @@ fn attributes(option: &GemOption, gem: &GemDef) -> Vec<Attribute> {
 
 /// The section of the passive `node` that lists the additional effect of each gem. `None` for a
 /// passive that does not turn these effects on.
-pub(super) fn passive_section(
-    game_data: &GameData,
-    node: &TreeNode,
-) -> Result<Option<DetailSection>, SessionError> {
-    if !grants_gemling_quality(game_data, node)? {
-        return Ok(None);
+pub(super) fn passive_section(game_data: &GameData, node: &TreeNode) -> Option<DetailSection> {
+    if !game_data.turns_on(node, PassiveRule::AdditionalGemQuality) {
+        return None;
     }
     let mut groups: BTreeMap<Vec<Attribute>, Vec<EntryEffect>> = BTreeMap::new();
     for option in gem_options(game_data) {
@@ -96,7 +92,7 @@ pub(super) fn passive_section(
         title: label(&attributes),
         rows,
     });
-    Ok(Some(DetailSection {
+    Some(DetailSection {
         title: "Additional effect of each gem".to_owned(),
         body: SectionBody::Effects {
             note: Some(format!(
@@ -105,55 +101,46 @@ pub(super) fn passive_section(
             )),
             groups: groups.collect(),
         },
-    }))
+    })
 }
 
 /// The passive that turns on the additional quality effects of gems.
-fn additional_quality_passive(game_data: &GameData) -> Result<Option<EntryLink>, SessionError> {
-    for node in &game_data.tree.nodes {
-        if grants_gemling_quality(game_data, node)? {
-            return Ok(Some(EntryLink {
-                id: EntryId {
-                    category: DatabaseCategory::Passives,
-                    key: node.id.to_string(),
-                },
-                name: node.name.clone(),
-            }));
-        }
-    }
-    Ok(None)
+fn additional_quality_passive(game_data: &GameData) -> Option<EntryLink> {
+    let mut nodes = game_data.tree.nodes.iter();
+    let node = nodes.find(|node| game_data.turns_on(node, PassiveRule::AdditionalGemQuality))?;
+    Some(EntryLink {
+        id: EntryId {
+            category: DatabaseCategory::Passives,
+            key: node.id.to_string(),
+        },
+        name: node.name.clone(),
+    })
 }
 
 /// The section of what quality does for the gem `key`. `None` for a `PoE` 1 gem and for a gem that
 /// quality does not change.
-pub(super) fn gem_section(
-    game_data: &GameData,
-    key: &str,
-) -> Result<Option<DetailSection>, SessionError> {
-    let Some(gem) = game_data
+pub(super) fn gem_section(game_data: &GameData, key: &str) -> Option<DetailSection> {
+    let gem = game_data
         .data
         .gem_by_id(key)
-        .filter(|_| game_data.game == Game::Poe2)
-    else {
-        return Ok(None);
-    };
+        .filter(|_| game_data.game == Game::Poe2)?;
     let effects = gem_quality_effects(game_data, gem);
     let additional = if effects.additional.is_empty() {
         None
     } else {
-        additional_quality_passive(game_data)?.map(|passive| AdditionalQuality {
+        additional_quality_passive(game_data).map(|passive| AdditionalQuality {
             passive,
             effects: blocks(effects.additional),
         })
     };
     if effects.normal.is_empty() && additional.is_none() {
-        return Ok(None);
+        return None;
     }
-    Ok(Some(DetailSection {
+    Some(DetailSection {
         title: "Quality".to_owned(),
         body: SectionBody::Quality {
             normal: blocks(effects.normal),
             additional,
         },
-    }))
+    })
 }

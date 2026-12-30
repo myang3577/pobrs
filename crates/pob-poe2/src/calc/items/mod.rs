@@ -163,7 +163,10 @@ pub(super) fn apply_items(
     deferred
 }
 
-/// Applies deferred `Bonded:` lines if `CanUseBonded` is active, then emits gear totals.
+/// The flag of the passive that turns on the `Bonded:` lines of runes and idols.
+pub const CAN_USE_BONDED: &str = "CanUseBonded";
+
+/// Applies deferred `Bonded:` lines if [`CAN_USE_BONDED`] is active, then emits gear totals.
 pub(super) fn finalize_bonded_items(
     env: &mut Env,
     deferred: Vec<DeferredBondedItem>,
@@ -176,7 +179,7 @@ pub(super) fn finalize_bonded_items(
         source: Some("Tree".to_owned()),
         ..EvalConfig::default()
     };
-    let can_use_bonded = env.db.flag(&["CanUseBonded"], &tree_cfg);
+    let can_use_bonded = env.db.flag(&[CAN_USE_BONDED], &tree_cfg);
     for mut item in deferred {
         if can_use_bonded {
             for (raw_line, body, scale) in &item.bonded_lines {

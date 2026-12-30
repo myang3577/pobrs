@@ -148,10 +148,9 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlo
     column(lines.collect())
 }
 
-/// Whether `note` shows: a reminder text shows only while the user inspects the keywords (Alt is
-/// held), as in the game.
-pub(super) fn note_shows(note: &NoteLine, inspecting: bool) -> bool {
-    inspecting || note.tone != NoteTone::Reminder
+/// The Database page shows reminders by default. Other cards show them while Alt is held.
+pub(super) fn note_shows(note: &NoteLine, reminders: bool) -> bool {
+    reminders || note.tone != NoteTone::Reminder
 }
 
 /// The lines below the modifier line `line_id` that show, in the small text of upstream
@@ -159,14 +158,14 @@ pub(super) fn note_shows(note: &NoteLine, inspecting: bool) -> bool {
 pub(super) fn note_lines<'a>(
     notes: &'a [NoteLine],
     line_id: ElementId,
-    inspecting: bool,
+    reminders: bool,
     theme: &'a Theme,
 ) -> impl Iterator<Item = AnyElement> + 'a {
     let line_id = Arc::new(line_id);
     notes
         .iter()
         .enumerate()
-        .filter(move |(_, note)| note_shows(note, inspecting))
+        .filter(move |(_, note)| note_shows(note, reminders))
         .map(move |(index, note)| {
             let color = match note.tone {
                 NoteTone::Muted => theme.colors.text_muted,

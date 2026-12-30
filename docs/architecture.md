@@ -762,7 +762,8 @@ flowchart TD
     life, and the base damage of a minion with the modifiers of its gem (`gem_minion_stats`). A
     minion that enemies cannot damage shows no life.
   - The gem cards of the skills that an item or a passive grants, or that a loyalty tattoo triggers,
-    show beside its card, or below it on a narrow page (`skills.rs`).
+    show beside its card, or below it on a narrow page (`skills.rs`). When a passive grants more
+    than one skill, its lists come first.
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.
@@ -771,6 +772,17 @@ flowchart TD
     the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all
     enchantments. One enchantment shows only its modifiers with their exact weights. A link between
     the two entries of a jewel, and Back, keep the enchantment.
+  - A unique, a base item, or a rune that names a passive shows its stats and a link to it
+    (`mechanics/passives.rs`). The page reads the modifiers of the shown variant. It matches
+    allocation lines and keystone names in the forms that items use. A search finds the item by
+    the name in its text, without adding the stats of all its variants to the search.
+  - In PoE 1 the cards show reminder texts without Alt. Tattoos and Pantheon souls use the
+    reminder matcher of the item card. The item cards on other pages show reminders with Alt.
+    A unique that upgrades to another has a link in each direction, and a search finds each by
+    the other's name (`mechanics/upgrades.rs`).
+  - The PoE 1 configuration gives the effects of Rampage and of shrine buffs
+    (`mechanics/buffs.rs`). A random shrine line shows the shrine buffs in the game. The data
+    does not say which of them the item or passive can give.
   - A modifier that adds a notable to the tree shows the stats of the notable, and its tiers have a
     link to it (`added_passives.rs`).
   - A PoE 1 unique shows its Foulborn modifiers, each beside the modifier that it replaces, and a
@@ -812,10 +824,26 @@ flowchart TD
   - A charm (PoE 2), a base or a unique, shows its Wildwood Empowerment (`mechanics/charms.rs`). A
     unique that grants the empowerments or the affinities lists all of them
     (`SectionBody::Effects`).
+  - Aldur's Legacy (PoE 2) lists the legacy runes with their effects, by the items that they fit
+    (`mechanics/runes.rs`). A unique and its legacy rune, which the name connects, link to each
+    other. A rune that lets an item roll more modifiers, such as "Can roll Marksman modifiers",
+    shows them as the pages of the modifiers do. They are the affixes of the source
+    `RuneInfluenced` with the tag of that name, and a search finds the rune by them. A search does
+    not find Aldur's Legacy by the effects, because each legacy rune is an entry.
   - A PoE 2 gem shows what 20% quality does (`details/quality.rs`). Some effects need the passive that
     grants `GemlingQuality`: the gem links to it, and the passive lists the effect of each gem by
     attribute. The page finds this passive with the modifier parser, as the calculation does.
     `gem_quality_effects` of `pob-build` describes the stats, with the code of the gem tooltip.
+  - A PoE 2 passive with options (`variants`) shows them on its card, as the tooltip of the Tree page
+    does (`variant_choice`), with the gem card of each skill that an option grants. A search finds
+    the passive by its options. `mechanics/unlocks.rs` lists other passives with their stats: the
+    options of a passive with a choice between passives (`multiple_choice`), the passives that each
+    option unlocks (`variant_requirement`), and those that the passive unlocks (`unlock_nodes`). A
+    passive that needs other passives links to them, unless the tree also has the same passive
+    without this condition.
+  - The passive that turns on the Bonded modifiers lists those of each rune and idol
+    (`mechanics/bonded.rs`). `GameData::turns_on` finds this passive, as it finds the one for the
+    quality effects.
   - The page does not read the open build: the cards are for a new character, and the icons of the
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the enchantment of a cluster

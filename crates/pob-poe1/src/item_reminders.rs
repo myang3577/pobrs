@@ -85,17 +85,24 @@ impl ItemReminders {
             .map_or(&[], |reminders| &reminders[usize::from(ruthless)])
     }
 
-    /// Sets the reminder note of each line of `lines` that has reminders. A card shows each
-    /// reminder once, below the first line that has it. A line with another note keeps it.
-    pub(crate) fn set_notes(&self, lines: &mut [CardLine], ruthless: bool) {
+    /// The reminders of each line of a card, once per reminder ID.
+    pub(crate) fn texts(&self, ruthless: bool) -> impl FnMut(&str) -> Vec<String> + '_ {
         let mut seen = HashSet::new();
-        for line in lines {
-            let texts: Vec<String> = self
-                .of_line(&line.text, ruthless)
+        move |text| {
+            self.of_line(text, ruthless)
                 .iter()
                 .filter(|reminder| seen.insert(reminder.id.as_str()))
                 .map(|reminder| reminder.text.clone())
-                .collect();
+                .collect()
+        }
+    }
+
+    /// Sets the reminder note of each line of `lines` that has reminders. A card shows each
+    /// reminder once, below the first line that has it. A line with another note keeps it.
+    pub(crate) fn set_notes(&self, lines: &mut [CardLine], ruthless: bool) {
+        let mut reminders = self.texts(ruthless);
+        for line in lines {
+            let texts = reminders(&line.text);
             if !texts.is_empty() && line.note.is_none() {
                 line.note = Some(CardNote::Reminders(texts));
             }

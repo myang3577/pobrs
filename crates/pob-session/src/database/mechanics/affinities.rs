@@ -4,6 +4,7 @@
 use pob_build::GameData;
 use pob_data_gen::game_data::AffinityDef;
 
+use super::add_to_group;
 use crate::database::entries::{has_line, title_case, unique_key, uniques_with_line};
 use crate::database::{
     DatabaseCategory, DatabaseEntry, DetailSection, EffectGroup, EntryArt, EntryCard, EntryDetails,
@@ -66,13 +67,7 @@ pub(in crate::database) fn granted(game_data: &GameData, raw: &str) -> Option<De
             },
             effects: vec![bonuses(affinity)],
         };
-        match groups.iter_mut().find(|group| group.title == title) {
-            Some(group) => group.rows.push(row),
-            None => groups.push(EffectGroup {
-                title,
-                rows: vec![row],
-            }),
-        }
+        add_to_group(&mut groups, title, row);
     }
     (!groups.is_empty()).then(|| DetailSection {
         title: "Affinities".to_owned(),

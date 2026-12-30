@@ -11,7 +11,7 @@ use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
 use super::levels::is_wide_level_tables;
 use super::overview::{PAGE_WIDTH_PX, monster_note};
-use super::skills::{render_minions, render_skills};
+use super::skills::{are_skills_last, render_minions, render_skills};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::item_art::render_item_art_thumb;
 use crate::header::game_metadata::game_label;
@@ -154,6 +154,11 @@ impl DatabasePage {
         let card = Self::render_card(view, window, cx);
         let skills = render_skills(&view.card, Theme::get(cx));
         let minions = render_minions(view, cx);
+        let (skills_first, skills_last) = if are_skills_last(&view.card) {
+            (None, skills)
+        } else {
+            (skills, None)
+        };
         // Affixes (two columns) and wide level tables need the whole width below the card.
         let full_width = |section: &DetailSection| match &section.body {
             SectionBody::Affixes { .. } | SectionBody::Modifiers { .. } => true,
@@ -177,10 +182,11 @@ impl DatabasePage {
             .child(
                 div()
                     .flex_none()
+                    .max_w_full()
                     .debug_selector(|| "database-card".to_owned())
                     .child(card),
             )
-            .children(skills)
+            .children(skills_first)
             .when(beside > 0 || minions.is_some(), |row| {
                 row.child(
                     div()
@@ -192,7 +198,8 @@ impl DatabasePage {
                         .children(minions)
                         .child(column(0..beside)),
                 )
-            });
+            })
+            .children(skills_last);
         div()
             .flex()
             .flex_col()

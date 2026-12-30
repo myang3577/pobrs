@@ -3,6 +3,7 @@
 use pob_build::{GameData, MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_core::keywords::Segment;
+use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::game_data::MonsterCategory;
 
 use super::gems::number;
@@ -12,8 +13,10 @@ use super::{
 };
 use crate::database::DatabaseCategory;
 use crate::database::entries::{tattoo_target, title_case};
+use crate::database::mechanics::{bonded, buffs, passives, runes, unlocks};
 use crate::views::skill_views::monsters::compute_monster_stats;
-use crate::views::tree::nodes::{add_text_tooltips, tree_node_view};
+use crate::views::tree::node_choices::variant_choice;
+use crate::views::tree::nodes::{NodeChoice, TreeNodeView, add_text_tooltips, tree_node_view};
 use crate::{BuildSession, SessionError};
 
 fn block(heading: Option<String>, lines: Vec<String>) -> TextBlock {
@@ -27,6 +30,21 @@ const fn text(blocks: Vec<TextBlock>) -> EntryDetails {
     }
 }
 
+/// The skills that `node` grants, and those of each of its options.
+fn skills_with_options(game_data: &GameData, node: &TreeNodeView) -> Vec<NodeGrantedSkill> {
+    let mut skills = node.granted_skills.clone();
+    if let Some(NodeChoice::Variant { variants }) = &node.choice {
+        for variant in variants {
+            let lines: Vec<String> = variant
+                .extra_stats(&node.stats)
+                .map(|(_, line)| line.clone())
+                .collect();
+            skills.extend(game_data.node_granted_skills(&lines));
+        }
+    }
+    skills
+}
+
 pub(super) fn passive(
     game_data: &GameData,
     key: &str,
@@ -34,14 +52,22 @@ pub(super) fn passive(
     let Some(node) = key.parse().ok().and_then(|id| game_data.tree.node(id)) else {
         return Ok(None);
     };
-    let sections = quality::passive_section(game_data, node)?;
+    let stats = node.stats.iter().map(String::as_str);
+    let sections = quality::passive_section(game_data, node)
+        .into_iter()
+        .chain(buffs::sections(game_data, stats))
+        .chain(bonded::granted(game_data, node))
+        .chain(unlocks::sections(&game_data.tree, node))
+        .collect();
+    let choice = variant_choice(node, game_data);
     let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
     add_text_tooltips(&mut views, game_data);
-    let [node] = views;
-    let skills = granted_skills(game_data, &node.granted_skills)?;
+    let [mut node] = views;
+    node.choice = choice;
+    let skills = granted_skills(game_data, &skills_with_options(game_data, &node))?;
     Ok(Some(EntryDetails {
         card: EntryCard::Passive(Box::new(PassiveCard { node, skills })),
-        sections: sections.into_iter().collect(),
+        sections,
     }))
 }
 
@@ -65,12 +91,15 @@ pub(super) fn keyword(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     })
 }
 
-pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
-    let rune = game_data
-        .data
-        .runes
-        .iter()
-        .find(|rune| rune.base_id == key)?;
+pub(super) fn rune(
+    session: &BuildSession,
+    game_data: &GameData,
+    key: &str,
+) -> Result<Option<EntryDetails>, SessionError> {
+    let mut runes = game_data.data.runes.iter();
+    let Some(rune) = runes.find(|rune| rune.base_id == key) else {
+        return Ok(None);
+    };
     let mut blocks = Vec::new();
     for slot in &rune.slots {
         let name = title_case(&slot.slot);
@@ -93,7 +122,29 @@ pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     if !limits.is_empty() {
         blocks.push(block(None, limits));
     }
-    Some(text(blocks))
+    let lines = blocks.iter().flat_map(|block| &block.lines);
+    let mut sections: Vec<_> = passives::section(game_data, lines.map(String::as_str))
+        .into_iter()
+        .collect();
+    sections.extend(runes::sections(session, game_data, rune)?);
+    Ok(Some(EntryDetails {
+        card: EntryCard::Text(blocks),
+        sections,
+    }))
+}
+
+/// Each soul or tattoo has its own list of modifiers.
+fn with_reminders(game_data: &GameData, lines: &[String]) -> Vec<String> {
+    let Ok(parser) = game_data.poe1_parser() else {
+        return lines.to_vec();
+    };
+    let mut reminders = parser.card_reminders(false);
+    let mut shown = Vec::new();
+    for line in lines {
+        shown.push(line.clone());
+        shown.extend(reminders(line));
+    }
+    shown
 }
 
 pub(super) fn tattoo(
@@ -118,7 +169,8 @@ pub(super) fn tattoo(
     if tattoo.legacy {
         rules.push("No longer drops".to_owned());
     }
-    let blocks = vec![block(None, tattoo.stats.clone()), block(None, rules)];
+    let stats = with_reminders(game_data, &tattoo.stats);
+    let blocks = vec![block(None, stats), block(None, rules)];
     let skills = granted_skills(game_data, tattoo_skill(game_data, tattoo).as_slice())?;
     Ok(Some(EntryDetails {
         card: EntryCard::Tattoo { blocks, skills },
@@ -131,7 +183,12 @@ pub(super) fn god(game_data: &GameData, key: &str) -> Option<EntryDetails> {
     let souls = god.souls.iter();
     Some(text(
         souls
-            .map(|soul| block(Some(soul.name.clone()), soul.lines.clone()))
+            .map(|soul| {
+                block(
+                    Some(soul.name.clone()),
+                    with_reminders(game_data, &soul.lines),
+                )
+            })
             .collect(),
     ))
 }

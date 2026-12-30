@@ -47,7 +47,7 @@ impl DatabasePage {
             .debug_selector(move || format!("database-section-{index}"))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_section(index, cx)));
         let body = is_open.then(|| match &section.body {
-            SectionBody::Lines(lines) => render_lines(lines),
+            SectionBody::Lines(lines) => render_lines(lines, theme),
             SectionBody::Table(table) => render_table(table, theme),
             SectionBody::GemLevels(tables) => render_gem_levels(tables, &view.level_scrolls, theme),
             SectionBody::Links(links) => render_links(links, cx),
@@ -138,13 +138,32 @@ pub(super) fn chevron(is_open: bool, theme: &Theme) -> Icon {
     Icon::new(icon).size(px(14.)).color(theme.colors.text_muted)
 }
 
-fn render_lines(lines: &[String]) -> AnyElement {
+fn render_lines(lines: &[String], theme: &Theme) -> AnyElement {
     let lines = lines.iter().enumerate();
     div()
         .flex()
         .flex_col()
         .gap(px(3.))
-        .children(lines.map(|(index, line)| KeywordText::new(index, line.clone())))
+        .children(lines.map(|(index, line)| {
+            let Some((heading, stats)) = line.split_once('\n') else {
+                return KeywordText::new(index, line.clone()).into_any_element();
+            };
+            div()
+                .flex()
+                .flex_col()
+                .when(index > 0, |group| group.mt(px(8.)))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(heading.to_owned()),
+                )
+                .child(
+                    div()
+                        .text_color(theme.colors.text_muted)
+                        .child(KeywordText::new(index, stats.to_owned())),
+                )
+                .into_any_element()
+        }))
         .into_any_element()
 }
 

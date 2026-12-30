@@ -180,6 +180,7 @@ pub(super) struct ModLineControls<'a> {
     /// Whether the keyword popups and the reminder texts show. The tooltip of the toggle would
     /// cover the popups.
     pub(super) inspecting: bool,
+    pub(super) reminders: bool,
     /// Whether the lines are centered, as in the game, else they start at the left.
     pub(super) centered: bool,
 }
@@ -246,6 +247,7 @@ fn mod_block(
     controls: ModLineControls<'_>,
     theme: &Theme,
 ) -> Option<CardBlock> {
+    let reminders = controls.reminders || controls.inspecting;
     let text_lines = |text: &str| text.chars().count().div_ceil(LINE_CHARS).max(1);
     let count = mods
         .iter()
@@ -253,7 +255,7 @@ fn mod_block(
             let notes = item
                 .notes
                 .iter()
-                .filter(|note| note_shows(note, controls.inspecting))
+                .filter(|note| note_shows(note, reminders))
                 .map(|note| text_lines(&note.text));
             text_lines(&item.text) + notes.sum::<usize>()
         })
@@ -270,7 +272,7 @@ fn mod_block(
                 std::iter::once(mod_line(item, line_id.clone(), controls, theme)).chain(note_lines(
                     &item.notes,
                     line_id,
-                    controls.inspecting,
+                    reminders,
                     theme,
                 ))
             })

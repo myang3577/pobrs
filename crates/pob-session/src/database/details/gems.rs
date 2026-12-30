@@ -69,7 +69,7 @@ pub(super) fn gem(game_data: &GameData, key: &str) -> Result<Option<EntryDetails
         "Support gems"
     };
     let sections = [
-        quality::gem_section(game_data, key)?,
+        quality::gem_section(game_data, key),
         skill.and_then(|skill| gem_levels::section(game_data, gem, skill)),
         DetailSection::links(title, DatabaseCategory::Gems, partners),
     ];

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use pob_build::{GameData, UniqueItemOption};
 
 use crate::database::details::foulborn;
-use crate::database::mechanics::{charms, timeless};
+use crate::database::mechanics::{charms, timeless, upgrades};
 use crate::database::{DatabaseEntry, EntryArt, EntryFilter};
 use crate::{BuildSession, SessionError};
 
@@ -65,6 +65,7 @@ pub(super) fn uniques(
                 key: unique_key(&item.name, &item.base_name),
                 lines: item_lines(&item.raw)
                     .into_iter()
+                    .chain(upgrades::names(&item.raw))
                     .chain(charms::empowerment(game_data, &item.name))
                     .chain(foulborn::search_lines(game_data, &item.name))
                     .chain(timeless::search_lines(game_data, &item.raw))

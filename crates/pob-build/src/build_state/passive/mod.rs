@@ -59,6 +59,7 @@ pub use node_power::{
     PowerMetric, node_power_workers,
 };
 pub(super) use node_power::{NodePowerCache, stat_value, unallocated_within};
+pub use node_tooltip::PassiveRule;
 pub(crate) use tree_url::decode_legacy_url;
 use weapon_sets::{
     assign_weapon_set, ensure_weapon_set_allocatable, other_weapon_set_siblings, promote_branch,

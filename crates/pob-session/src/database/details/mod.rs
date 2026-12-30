@@ -1,6 +1,6 @@
 //! The details of an entry: its card, as the game shows it, and the sections below the card.
 
-mod added_passives;
+pub(super) mod added_passives;
 mod cards;
 pub(super) mod enchantments;
 pub(super) mod foulborn;
@@ -8,7 +8,7 @@ mod gem_levels;
 mod gems;
 mod items;
 mod minions;
-mod modifiers;
+pub(super) mod modifiers;
 mod quality;
 mod skills;
 mod variants;
@@ -134,7 +134,7 @@ pub struct DetailSection {
 /// The content of a section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SectionBody {
-    /// Lines of text.
+    /// Lines of text. A multiline group starts with its heading.
     Lines(Vec<String>),
     /// A table of values.
     Table(Table),
@@ -197,7 +197,7 @@ pub enum PoolPart {
 /// Entries of the same kind with their effects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EffectGroup {
-    /// The kind.
+    /// The kind. An empty title puts the rows directly under the section title.
     pub title: String,
     /// The entries.
     pub rows: Vec<EntryEffect>,
@@ -291,7 +291,7 @@ pub(super) fn details(
         DatabaseCategory::Passives => cards::passive(game_data, key)?,
         DatabaseCategory::Atlas => atlas::details(game_data, key)?,
         DatabaseCategory::Keywords => cards::keyword(game_data, key),
-        DatabaseCategory::Runes => cards::rune(game_data, key),
+        DatabaseCategory::Runes => cards::rune(session, game_data, key)?,
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key)?,
         DatabaseCategory::Pantheon => cards::god(game_data, key),
         DatabaseCategory::Monsters => cards::monster(session, game_data, key)?,
