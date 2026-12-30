@@ -17,8 +17,8 @@ use crate::atlas::workspace::AtlasWorkspace;
 use crate::dialogs::save_as::SaveAsTarget;
 use crate::home::atlas::{AtlasHome, AtlasHomeEvent};
 use crate::home::document_home::DocumentHome;
-use crate::rail::ToolId;
 use crate::rail::menu::recent_paths;
+use crate::rail::{ToolId, View};
 use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::document_list::ListBanner;
@@ -117,7 +117,7 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.set_tool(Some(ToolId::Atlas), cx);
+        self.set_view(View::Tool(ToolId::Atlas), cx);
         let home = if let Some((home, _)) = &self.atlas.home {
             home.update(cx, |home, cx| {
                 home.set_banner(banner, cx);
@@ -299,7 +299,7 @@ impl DesktopApp {
 
     /// The dialog of the atlas tree window, while the window shows.
     pub(in crate::app) fn atlas_dialog(&self, cx: &mut App) -> Option<AnyElement> {
-        if self.active_tool != Some(ToolId::Atlas) || self.atlas.is_home_open() {
+        if self.active_tool() != Some(ToolId::Atlas) || self.atlas.is_home_open() {
             return None;
         }
         self.atlas

@@ -21,6 +21,7 @@ mod weapon_set;
 
 pub(in crate::calc) use properties::support_gem_bonus;
 pub(in crate::calc) use socketed::{Socketing, count_gem_colors, gem_slot};
+pub use support_rules::supports_skill;
 pub(in crate::calc) use support_rules::{can_support, link_supports};
 pub(in crate::calc) use weapon_set::effective_slot;
 pub use weapon_set::{slot_in_active_set, use_second_weapon_set};

@@ -54,7 +54,7 @@ pub(super) use saved_gems::{gem_def, gem_skill, with_known_gems, with_valid_gem_
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};
-pub use supports::{compatible_support_skill_ids, gem_states};
+pub use supports::{compatible_support_skill_ids, gem_states, supports_skill};
 pub(super) use supports::{
     effect_level_cfg, gem_level, inherited_level_offset, link_supports, with_global_quality,
     without_granted_corruption,

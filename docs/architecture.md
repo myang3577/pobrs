@@ -269,20 +269,20 @@ flowchart TD
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+9` do not select tabs; they open the pages
     of the rail (see below).
-  - Each window has a navigation rail on its far left (`app/rail`, 172 px). At its top is the
-    switch between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are
-    the two tools, Build and Atlas, and the Overlay page, which Linux does not have
+  - Each window has a navigation rail on its far left (`app/rail`, 172 px). At its top is the switch
+    between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are the two
+    tools, Build and Atlas, then the Database page, and the Overlay page, which Linux does not have
     (`Page::OVERLAY`). The open Build tool shows its pages (`Page`): All builds, then Tree, Gear,
     Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the update button,
-    Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the
-    icons, 54 px wide, with the names in tooltips. The settings of the user folder keep this state,
-    and all windows share it (`app/rail/expanded.rs`). `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open
-    the pages of the build in rail order, then Atlas. The Overlay page has no key.
+    Agent, About, and Collapse. Collapse (`ToggleSidebar`, Mod+B) leaves only the icons, 54 px wide,
+    with the names in tooltips. The settings of the user folder keep this state, and all windows
+    share it (`app/rail/expanded.rs`). `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open the pages of the
+    build in rail order, then Atlas. The Database and Overlay pages have no key.
   - Build and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
-    switch shows them as they were and asks nothing. The Overlay page belongs to no tool
-    (`DesktopApp::active_tool` is `None`), so the commands of a document do nothing there. The
+    switch shows them as they were and asks nothing. The Database and Overlay pages belong to no
+    tool (`DesktopApp::active_tool` is `None`), so the commands of a document do nothing there. The
     Builds page is the library of builds; the other pages show the open build. A click on the open
     Atlas tool goes to the Atlas home page and back. The rail does nothing while a modal is open. A
     dot on Build, Atlas, or the game means unsaved changes (`DesktopApp::has_unsaved_work_in`, as
@@ -717,6 +717,23 @@ flowchart TD
     draws at its offset from its start node and at its scale. Group backgrounds do not draw,
     because no client source gives a group a background. `fit_tree(root)` fits one tree in the
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
+- **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
+  of the active game as a reference, without a build. The categories are gems, uniques, base items,
+  passives, and keywords, and the monsters that a build can raise as Spectres. PoE 1 also has
+  tattoos and the Pantheon, and PoE 2 runes. The session makes the entries of all categories one
+  time for each game (`database_entries`) and the details of an entry when it opens
+  (`database_details`), so the page needs no data files of its own.
+  - The search looks in the names and the text of the entries. A name that matches comes first.
+    Each category shows its number of matches, and a search without a match in the open category
+    goes to the first category that has one.
+  - The cards are the tooltips of the app. A gem card has a level and a quality, and a table of its
+    levels. A base item shows the modifiers that it can have, by origin, with their tiers. Synthesis
+    implicits are not there, because the data does not have their item types. Links go to related
+    entries, and Back returns to the place before the link. Each game keeps its place.
+  - The page does not read the open build: the cards are for a new character, and the icons of the
+    passives come from the art of the default tree.
+  - PoE 1 modifiers show their spawn weights. A weight that depends on the skill of a cluster jewel
+    shows as a range. The PoE 2 client has only 0 or 1 as weights, so the page shows none for PoE 2.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a

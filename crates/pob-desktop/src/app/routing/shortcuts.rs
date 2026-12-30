@@ -36,7 +36,7 @@ impl DesktopApp {
 
     /// Undoes the last edit of the document of the active tool.
     pub(in crate::app) fn undo_document(&self, cx: &mut Context<Self>) {
-        match self.active_tool {
+        match self.active_tool() {
             Some(ToolId::Builds) => self.session.update(cx, SessionController::undo),
             Some(ToolId::Atlas) => self.atlas.controller.update(cx, AtlasController::undo),
             None => {}
@@ -60,7 +60,7 @@ impl DesktopApp {
 
     /// Redoes the last undone edit of the document of the active tool.
     pub(in crate::app) fn redo_document(&self, cx: &mut Context<Self>) {
-        match self.active_tool {
+        match self.active_tool() {
             Some(ToolId::Builds) => self.session.update(cx, SessionController::redo),
             Some(ToolId::Atlas) => self.atlas.controller.update(cx, AtlasController::redo),
             None => {}
@@ -80,7 +80,7 @@ impl DesktopApp {
 
     /// Saves the document of the active tool.
     pub(in crate::app) fn save_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.active_tool {
+        match self.active_tool() {
             Some(ToolId::Builds) => self.quick_save(window, cx),
             Some(ToolId::Atlas) => self.save_atlas_tree(window, cx),
             None => {}
@@ -124,7 +124,7 @@ impl DesktopApp {
 
     /// Saves the document of the active tool with a new name.
     pub(in crate::app) fn save_document_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.active_tool {
+        match self.active_tool() {
             Some(ToolId::Builds) => {
                 if self.session.read(cx).build().is_some() {
                     self.open_save_as_dialog(window, cx);
@@ -169,7 +169,7 @@ impl DesktopApp {
     ) {
         if !self.has_open_modal(cx)
             && !key_repeat::is_repeat(cx)
-            && self.active_tool == Some(ToolId::Builds)
+            && self.active_tool() == Some(ToolId::Builds)
         {
             self.request_close_build(window, cx);
         }
@@ -190,7 +190,7 @@ impl DesktopApp {
         {
             return;
         }
-        match self.active_tool {
+        match self.active_tool() {
             Some(ToolId::Builds) => {
                 if let Some(home) = self.builds_home() {
                     if !cancel_home_form(&home, window, cx) {
@@ -271,7 +271,7 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal(cx) || self.active_tool != Some(ToolId::Builds) {
+        if self.has_open_modal(cx) || self.active_tool() != Some(ToolId::Builds) {
             return;
         }
         self.sidebar.update(cx, SidebarPanel::pin_stats);

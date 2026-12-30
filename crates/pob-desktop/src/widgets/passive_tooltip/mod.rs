@@ -177,11 +177,21 @@ pub enum ComparedSocketState {
     Jewel(Box<JewelCardData>),
 }
 
+/// Where the card of a passive shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CardPlace {
+    /// Beside the pointer, with the tips for a tooltip.
+    Tooltip,
+    /// On a page, where the tips do not apply.
+    Page,
+}
+
 /// The tooltip of a hovered passive node.
 #[derive(Clone, IntoElement)]
 #[must_use]
 pub struct PassiveTooltip {
     pub(super) node: TreeNodeView,
+    pub(super) place: CardPlace,
     pub(super) replaced: bool,
     pub(super) compare_only: bool,
     header: Option<HeaderSlices>,
@@ -217,6 +227,7 @@ impl PassiveTooltip {
     pub const fn new(node: TreeNodeView) -> Self {
         Self {
             node,
+            place: CardPlace::Tooltip,
             replaced: false,
             compare_only: false,
             header: None,
@@ -250,6 +261,12 @@ impl PassiveTooltip {
     /// The id of the node.
     pub(crate) const fn node_id(&self) -> u32 {
         self.node.id
+    }
+
+    /// Shows the card on a page, without the tips for a tooltip.
+    pub const fn on_page(mut self) -> Self {
+        self.place = CardPlace::Page;
+        self
     }
 
     /// Marks the node as replaced by a tattoo, runegraft, attribute, or variant override.

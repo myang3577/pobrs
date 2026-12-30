@@ -9,7 +9,7 @@ use crate::atlas::labels::document_label;
 use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
-use crate::rail::{Page, RailState, ToolId, expanded, render_rail};
+use crate::rail::{Page, RailState, ToolId, View, expanded, render_rail};
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::widgets::input::key_repeat;
@@ -18,11 +18,12 @@ impl DesktopApp {
     /// The page that shows. `None` before the first tab opens.
     #[must_use]
     pub fn active_page(&self) -> Option<Page> {
-        match self.active_tool {
-            Some(ToolId::Atlas) => Some(Page::Atlas),
-            Some(ToolId::Builds) if self.is_builds_home_open() => Some(Page::Builds),
-            Some(ToolId::Builds) => self.active_tab.map(Page::Tab),
-            None => Some(Page::Overlay),
+        match self.view {
+            View::Tool(ToolId::Atlas) => Some(Page::Atlas),
+            View::Tool(ToolId::Builds) if self.is_builds_home_open() => Some(Page::Builds),
+            View::Tool(ToolId::Builds) => self.active_tab.map(Page::Tab),
+            View::Database => Some(Page::Database),
+            View::Overlay => Some(Page::Overlay),
         }
     }
 
@@ -33,6 +34,7 @@ impl DesktopApp {
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
+            Page::Database => self.open_database_page(window, cx),
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             Page::Overlay => self.open_overlay_page(window, cx),
             #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -101,7 +103,7 @@ impl DesktopApp {
             return;
         }
         self.close_popovers(cx);
-        if self.active_tool != Some(tool) {
+        if self.active_tool() != Some(tool) {
             self.select_tool(tool, window, cx);
             return;
         }
@@ -135,7 +137,7 @@ impl DesktopApp {
             game: self.session.read(cx).active_game(),
             dirty_games: GAMES.map(|game| self.has_unsaved_work_in(game, cx)),
             active: self.active_page(),
-            tool: self.active_tool,
+            tool: self.active_tool(),
             builds_dirty: self.is_tool_dirty(ToolId::Builds, cx),
             atlas_dirty: self.is_tool_dirty(ToolId::Atlas, cx),
             update: self.update_button.as_ref(),
@@ -147,11 +149,14 @@ impl DesktopApp {
     /// Shows the document of the active page in the header. A dialog closes the popovers,
     /// which would draw over it.
     pub(in crate::app) fn sync_header_subject(&self, cx: &mut Context<Self>) {
-        let subject = match self.active_tool {
-            Some(tool) if self.is_tool_home_open(tool) => HeaderSubject::Heading(tool.home_label()),
-            Some(ToolId::Builds) => HeaderSubject::Build,
-            Some(ToolId::Atlas) => self.atlas_subject(cx),
-            None => HeaderSubject::Heading(Page::Overlay.label()),
+        let subject = match self.view {
+            View::Tool(tool) if self.is_tool_home_open(tool) => {
+                HeaderSubject::Heading(tool.home_label())
+            }
+            View::Tool(ToolId::Builds) => HeaderSubject::Build,
+            View::Tool(ToolId::Atlas) => self.atlas_subject(cx),
+            View::Database => HeaderSubject::Heading(Page::Database.label()),
+            View::Overlay => HeaderSubject::Heading(Page::Overlay.label()),
         };
         let has_dialog = self.has_open_modal(cx);
         self.header

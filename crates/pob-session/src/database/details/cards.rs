@@ -1,0 +1,213 @@
+//! The details of the entries that are not gems or items.
+
+use pob_build::{GameData, GemPick, MonsterLibrary, MonsterOption, gem_tooltip};
+use pob_core::Game;
+use pob_core::keywords::Segment;
+use pob_data_gen::game_data::MonsterCategory;
+
+use super::gems::number;
+use super::{DetailSection, EntryCard, EntryDetails, PassiveCard, SectionBody, Table, TextBlock};
+use crate::database::DatabaseCategory;
+use crate::database::entries::{tattoo_target, title_case};
+use crate::views::skill_views::monsters::compute_monster_stats;
+use crate::views::tree::nodes::{add_text_tooltips, tree_node_view};
+use crate::{BuildSession, SessionError};
+
+fn block(heading: Option<String>, lines: Vec<String>) -> TextBlock {
+    TextBlock { heading, lines }
+}
+
+const fn text(blocks: Vec<TextBlock>) -> EntryDetails {
+    EntryDetails {
+        card: EntryCard::Text(blocks),
+        sections: Vec::new(),
+    }
+}
+
+pub(super) fn passive(
+    game_data: &GameData,
+    key: &str,
+) -> Result<Option<EntryDetails>, SessionError> {
+    let Some(node) = key.parse().ok().and_then(|id| game_data.tree.node(id)) else {
+        return Ok(None);
+    };
+    let mut views = [tree_node_view(&game_data.tree, node, (0.0, 0.0))];
+    add_text_tooltips(&mut views, game_data);
+    let [node] = views;
+    let skills = node.granted_skills.iter().map(|skill| {
+        let pick = GemPick {
+            name: &skill.skill_id,
+            gem_id: None,
+            skill_id: Some(&skill.skill_id),
+        };
+        let tooltip = gem_tooltip(game_data, &pick, skill.level, 0)?;
+        Ok((skill.skill_id.clone(), tooltip))
+    });
+    let skills = skills.collect::<Result<_, SessionError>>()?;
+    Ok(Some(EntryDetails {
+        card: EntryCard::Passive(Box::new(PassiveCard { node, skills })),
+        sections: Vec::new(),
+    }))
+}
+
+pub(super) fn keyword(game_data: &GameData, key: &str) -> Option<EntryDetails> {
+    let keyword = game_data.keywords.get(key)?;
+    let mut linked: Vec<(String, String)> = Vec::new();
+    for segment in &keyword.segments {
+        if let Segment::Link { id, .. } = segment
+            && let Some(other) = game_data.keywords.get(id)
+            && other.id != keyword.id
+            && !linked.iter().any(|(known, _)| *known == other.id)
+        {
+            linked.push((other.id.clone(), other.name.clone()));
+        }
+    }
+    Some(EntryDetails {
+        card: EntryCard::Keyword(Box::new(keyword.clone())),
+        sections: DetailSection::links("Related keywords", DatabaseCategory::Keywords, linked)
+            .into_iter()
+            .collect(),
+    })
+}
+
+pub(super) fn rune(game_data: &GameData, key: &str) -> Option<EntryDetails> {
+    let rune = game_data
+        .data
+        .runes
+        .iter()
+        .find(|rune| rune.base_id == key)?;
+    let mut blocks = Vec::new();
+    for slot in &rune.slots {
+        let name = title_case(&slot.slot);
+        if !slot.lines.is_empty() {
+            blocks.push(block(Some(name.clone()), slot.lines.clone()));
+        }
+        if !slot.bonded.is_empty() {
+            blocks.push(block(Some(format!("{name}, bonded")), slot.bonded.clone()));
+        }
+    }
+    let mut limits = Vec::new();
+    if let Some(level) = rune.slots.iter().map(|slot| slot.req_level).max()
+        && level > 1
+    {
+        limits.push(format!("Requires level {level}"));
+    }
+    if let Some(limit) = rune.slots.iter().find_map(|slot| slot.limit) {
+        limits.push(format!("Limited to {limit}"));
+    }
+    if !limits.is_empty() {
+        blocks.push(block(None, limits));
+    }
+    Some(text(blocks))
+}
+
+pub(super) fn tattoo(game_data: &GameData, key: &str) -> Option<EntryDetails> {
+    let tattoo = game_data
+        .data
+        .tattoos
+        .iter()
+        .find(|tattoo| tattoo.name == key)?;
+    let mut rules = vec![format!("Replaces: {}", tattoo_target(tattoo))];
+    if tattoo.min_connected > 0 {
+        rules.push(format!(
+            "The passive needs {} or more connections",
+            tattoo.min_connected
+        ));
+    }
+    if tattoo.legacy {
+        rules.push("No longer drops".to_owned());
+    }
+    Some(text(vec![
+        block(None, tattoo.stats.clone()),
+        block(None, rules),
+    ]))
+}
+
+pub(super) fn god(game_data: &GameData, key: &str) -> Option<EntryDetails> {
+    let god = game_data.data.pantheon(key)?;
+    let souls = god.souls.iter();
+    Some(text(
+        souls
+            .map(|soul| block(Some(soul.name.clone()), soul.lines.clone()))
+            .collect(),
+    ))
+}
+
+/// The values of `monster` that do not depend on its level.
+fn monster_lines(monster: &MonsterOption, game: Game) -> Vec<String> {
+    let resistances = [
+        ("Fire", monster.fire_resist),
+        ("Cold", monster.cold_resist),
+        ("Lightning", monster.lightning_resist),
+        ("Chaos", monster.chaos_resist),
+    ];
+    let mut lines = resistances
+        .map(|(kind, value)| format!("{kind} Resistance: {}%", number(value)))
+        .to_vec();
+    lines.push(format!("Damage: {}%", number(monster.damage * 100.0)));
+    lines.push(format!("Attack Time: {} s", number(monster.attack_time)));
+    if game == Game::Poe2 {
+        let spirit = [
+            ("Spectre", monster.specter_reservation, ""),
+            (
+                "Companion",
+                monster
+                    .companion_reservation
+                    .filter(|_| monster.category == MonsterCategory::Beast),
+                "%",
+            ),
+        ];
+        lines.extend(
+            spirit
+                .into_iter()
+                .filter_map(|(role, amount, unit)| Some((role, amount?, unit)))
+                .map(|(role, amount, unit)| {
+                    format!("Spirit as a {role}: {}{unit}", number(amount))
+                }),
+        );
+    }
+    lines
+}
+
+pub(super) fn monster(
+    session: &BuildSession,
+    game_data: &GameData,
+    key: &str,
+) -> Result<Option<EntryDetails>, SessionError> {
+    let game = game_data.game;
+    let catalog = session.list_monsters(game, MonsterLibrary::Specters)?;
+    let Some(monster) = catalog.monsters.iter().find(|monster| monster.id == key) else {
+        return Ok(None);
+    };
+    let whole = |value: i64| pob_format::localize_number(&value.to_string());
+    let rows = (1..)
+        .zip(&catalog.level_tables)
+        .map(|(level, _)| {
+            let stats = compute_monster_stats(monster, game, &catalog, level);
+            vec![
+                level.to_string(),
+                whole(stats.life),
+                whole(stats.energy_shield),
+                whole(stats.armor),
+                whole(stats.evasion),
+            ]
+        })
+        .collect();
+    let mut skills = monster.skill_names.clone();
+    skills.dedup();
+    let sections = [
+        DetailSection::lines("Found in", monster.spawn_locations.clone()),
+        DetailSection::lines("Skills", skills),
+        Some(DetailSection {
+            title: "As a Spectre".to_owned(),
+            body: SectionBody::Table(Table {
+                columns: vec!["Gem level", "Life", "Energy Shield", "Armour", "Evasion"],
+                rows,
+            }),
+        }),
+    ];
+    Ok(Some(EntryDetails {
+        card: EntryCard::Text(vec![block(None, monster_lines(monster, game))]),
+        sections: sections.into_iter().flatten().collect(),
+    }))
+}

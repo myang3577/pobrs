@@ -97,6 +97,16 @@ impl SpriteIcons {
         self.icon(art, &NODE_SPRITES, key)
     }
 
+    /// The icon `key` of a passive or a tattoo.
+    pub(crate) fn passive_or_tattoo(
+        &mut self,
+        art: (&TreeArt, &ArtPixmaps),
+        key: &str,
+    ) -> Option<Arc<RenderImage>> {
+        self.icon(art, &NODE_SPRITES, key)
+            .or_else(|| self.icon(art, &TATTOO_SPRITES, key))
+    }
+
     /// The ingredients of `recipe` with their icons.
     pub(crate) fn ingredients(
         &mut self,

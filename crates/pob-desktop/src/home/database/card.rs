@@ -1,0 +1,128 @@
+//! The card of the entry that shows, as the game draws it.
+
+use gpui::{AnyElement, App, Context, FontWeight, Window, div, prelude::*, px};
+use pob_session::database::{EntryCard, TextBlock};
+use rubigo::Theme;
+
+use super::DatabasePage;
+use super::details::EntryView;
+use super::render::row_icon;
+use crate::widgets::gem_tooltip::GemTooltipState;
+use crate::widgets::item_card::ItemCardView;
+use crate::widgets::keywords::{KeywordText, keyword_card};
+use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
+use crate::widgets::tooltip_box;
+
+/// The width of a card of text.
+const TEXT_CARD_PX: f32 = 360.;
+/// The size of the picture of a card of text.
+const ART_PX: f32 = 48.;
+
+impl DatabasePage {
+    /// The card of `view`.
+    pub(super) fn render_card(
+        view: &EntryView,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match &view.card {
+            EntryCard::Gem(_) => view
+                .gem
+                .as_ref()
+                .map_or_else(|| div().into_any_element(), |gem| gem.render(cx)),
+            EntryCard::Item(item) => ItemCardView::new(item.raw.clone(), item.card.clone())
+                .id("database-item")
+                .manifest(view.manifest.clone())
+                .item_art(view.item_art.clone())
+                .ranges(true)
+                .database(item.is_unique)
+                .base(item.base_name.clone(), item.base_lines.clone())
+                .into_any_element(),
+            EntryCard::Passive(passive) => {
+                let node = &passive.node;
+                let header = view
+                    .manifest
+                    .as_deref()
+                    .and_then(|manifest| HeaderSlices::of(manifest, node, false));
+                let skills = passive.skills.iter();
+                let skills = skills
+                    .map(|(id, tooltip)| (id.clone(), GemTooltipState::Ready(tooltip.clone())));
+                PassiveTooltip::new(node.clone())
+                    .on_page()
+                    .header(header)
+                    .manifest(view.manifest.clone())
+                    .recipe(view.recipe.clone())
+                    .granted_skills(skills.collect())
+                    .into_any_element()
+            }
+            EntryCard::Keyword(keyword) => {
+                keyword_card(keyword, "database-keyword", cx).into_any_element()
+            }
+            EntryCard::Text(blocks) => {
+                let art = row_icon(&view.row, ART_PX, window, cx);
+                render_text(view, blocks, art, cx)
+            }
+        }
+    }
+}
+
+/// The card of an entry that has no tooltip in the game client data.
+fn render_text(
+    view: &EntryView,
+    blocks: &[TextBlock],
+    art: Option<AnyElement>,
+    cx: &App,
+) -> AnyElement {
+    let theme = Theme::get(cx);
+    let entry = &view.row.entry;
+    let title = div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .children(art)
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(theme.text.heading)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(entry.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_color(theme.colors.text_muted)
+                        .child(entry.group.clone()),
+                ),
+        );
+    let blocks = blocks.iter().enumerate().map(|(index, block)| {
+        let lines = block.lines.iter().enumerate();
+        div()
+            .id(("database-block", index))
+            .pt(px(8.))
+            .border_t_1()
+            .border_color(theme.colors.hairline)
+            .flex()
+            .flex_col()
+            .gap(px(3.))
+            .children(block.heading.clone().map(|heading| {
+                div()
+                    .text_color(theme.colors.text_muted)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(heading)
+            }))
+            .children(lines.map(|(line, text)| KeywordText::new(line, text.clone())))
+    });
+    tooltip_box(cx)
+        .debug_selector(|| "database-text-card".to_owned())
+        .w(px(TEXT_CARD_PX))
+        .p(px(12.))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(title)
+        .children(blocks)
+        .into_any_element()
+}

@@ -29,6 +29,7 @@ use gpui::{App, InteractiveElement, KeyBinding, ParentElement, actions, canvas};
 
 pub(crate) use self::lock::{LockStep, LockSync, TooltipCard, TooltipLock};
 pub use self::overlay::KeywordOverlay;
+pub(crate) use self::overlay::keyword_card;
 pub(crate) use self::state::{is_inspecting, set_glossary, track_activation};
 pub use self::text::KeywordText;
 use crate::actions::SHELL_CONTEXT;

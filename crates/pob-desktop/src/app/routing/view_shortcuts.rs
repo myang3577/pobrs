@@ -12,7 +12,7 @@ use crate::actions::{CopyObject, FocusSearch, PasteObject};
 use crate::home::atlas::AtlasHome;
 use crate::home::builds::BuildsHome;
 use crate::home::document_home::DocumentHome;
-use crate::rail::ToolId;
+use crate::rail::{ToolId, View};
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::skills::SkillsTab;
@@ -25,10 +25,19 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal(cx) || self.active_tool.is_none() {
+        if self.has_open_modal(cx) {
             return;
         }
-        if self.active_tool == Some(ToolId::Atlas) {
+        if self.view == View::Database {
+            if let Some(page) = &self.database_page {
+                window.focus(&page.focus_handle(cx), cx);
+            }
+            return;
+        }
+        if self.active_tool().is_none() {
+            return;
+        }
+        if self.active_tool() == Some(ToolId::Atlas) {
             let search = if let Some(home) = self.atlas_home() {
                 home.read(cx).search_focus_handle(cx)
             } else {
@@ -71,10 +80,10 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.copy_crash(cx) || self.has_open_modal(cx) || self.active_tool.is_none() {
+        if self.copy_crash(cx) || self.has_open_modal(cx) || self.active_tool().is_none() {
             return;
         }
-        if self.active_tool == Some(ToolId::Atlas) {
+        if self.active_tool() == Some(ToolId::Atlas) {
             if let Some(home) = self.atlas_home() {
                 home.update(cx, AtlasHome::copy_selected);
             } else {
@@ -105,7 +114,7 @@ impl DesktopApp {
         if self.has_open_modal(cx) {
             return;
         }
-        let pasted = match self.active_tool {
+        let pasted = match self.active_tool() {
             Some(ToolId::Builds) => paste_into_home(self.builds_home(), window, cx),
             Some(ToolId::Atlas) => paste_into_home(self.atlas_home(), window, cx),
             None => false,
@@ -129,7 +138,7 @@ impl DesktopApp {
             self.open_import_with(&text, window, cx);
             return;
         }
-        if self.active_tool != Some(ToolId::Builds) || self.is_builds_home_open() {
+        if self.active_tool() != Some(ToolId::Builds) || self.is_builds_home_open() {
             return;
         }
         match self.active_tab {

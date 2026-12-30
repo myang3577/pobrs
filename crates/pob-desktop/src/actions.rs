@@ -141,6 +141,7 @@ actions!(
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
     crate::tabs::config::bind_keys(cx);
+    crate::home::database::bind_keys(cx);
     crate::tabs::items::bind_keys(cx);
     crate::dialogs::quick_switcher::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);

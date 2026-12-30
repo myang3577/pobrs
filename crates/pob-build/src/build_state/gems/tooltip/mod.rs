@@ -115,6 +115,12 @@ impl GemInstance<'_> {
     }
 }
 
+/// The cost of a skill at the level `row`, for example `6 Mana, 10 Life`. `None` without a cost.
+#[must_use]
+pub fn skill_cost(data: &GameDataBundle, row: &SkillLevelDef) -> Option<String> {
+    costs::cost_text(&data.costs, row)
+}
+
 /// The game data that a tooltip reads.
 struct TooltipData<'a> {
     game_data: &'a GameData,
@@ -248,6 +254,47 @@ fn requirement(game: Game, level: u32, is_support: bool, weight: u32) -> u32 {
     value.clamp(0.0, f64::from(u32::MAX)) as u32
 }
 
+/// The rules of a build that change the tooltips of its gems.
+#[derive(Debug, Clone, Copy, Default)]
+struct GemRules {
+    include_alt_quality: bool,
+    ruthless: bool,
+}
+
+/// The tooltip of the gem or skill `pick` without a build ([`BuildState::gem_tooltip`]).
+///
+/// # Errors
+///
+/// Returns an error if the gem or skill is not in `game_data`.
+pub fn gem_tooltip(
+    game_data: &GameData,
+    pick: &GemPick<'_>,
+    level: u32,
+    quality: u32,
+) -> Result<GemTooltip, BuildError> {
+    picked_tooltip(game_data, pick, (level, quality), GemRules::default())
+}
+
+fn picked_tooltip(
+    game_data: &GameData,
+    pick: &GemPick<'_>,
+    (level, quality): (u32, u32),
+    rules: GemRules,
+) -> Result<GemTooltip, BuildError> {
+    let (gem, skill) = resolve(&game_data.data, pick)?;
+    let instance = GemInstance {
+        gem,
+        skill,
+        level: level.clamp(1, MAX_FORM_LEVEL),
+        quality,
+        state: None,
+        corrupted: false,
+        include_alt_quality: rules.include_alt_quality,
+        note: None,
+    };
+    Ok(tooltip(game_data, &instance, rules.ruthless))
+}
+
 /// The gem of `pick` and the skill that it grants, or the skill of `pick` without a gem.
 fn resolve<'a>(
     data: &'a GameDataBundle,
@@ -286,20 +333,11 @@ impl BuildState {
         let game_data = self
             .game_data(game)
             .ok_or(BuildError::GameDataNotLoaded(game))?;
-        let (gem, skill) = resolve(&game_data.data, pick)?;
-        let include_alt_quality = self.active_gemling_quality(game, game_data);
-        let ruthless = self.active_build_is_ruthless(game);
-        let instance = GemInstance {
-            gem,
-            skill,
-            level: level.clamp(1, MAX_FORM_LEVEL),
-            quality,
-            state: None,
-            corrupted: false,
-            include_alt_quality,
-            note: None,
+        let rules = GemRules {
+            include_alt_quality: self.active_gemling_quality(game, game_data),
+            ruthless: self.active_build_is_ruthless(game),
         };
-        Ok(tooltip(game_data, &instance, ruthless))
+        picked_tooltip(game_data, pick, (level, quality), rules)
     }
 
     fn active_build_is_ruthless(&self, game: Game) -> bool {

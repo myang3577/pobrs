@@ -14,6 +14,7 @@ mod monsters;
 mod options;
 mod ranking;
 mod source_groups;
+mod support_fit;
 #[cfg(test)]
 mod tests;
 mod tooltip;
@@ -35,7 +36,10 @@ pub use ranking::{
     SupportGainSnapshot, gem_ranking_workers,
 };
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
-pub use tooltip::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine};
+pub use support_fit::gem_supports;
+pub use tooltip::{
+    GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine, gem_tooltip, skill_cost,
+};
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};

@@ -73,6 +73,14 @@ fn can_support(support: &SkillDef, types: &BTreeSet<String>, minion_types: &[Str
         || does_type_expression_match(&support.require_skill_types, types, minion_types)
 }
 
+/// Whether `support` supports the skill `active` on its own, without the skill types that other
+/// supports add.
+#[must_use]
+pub fn supports_skill(support: &SkillDef, active: &SkillDef) -> bool {
+    let types = active.skill_types.iter().cloned().collect();
+    can_support(support, &types, &active.minion_skill_types)
+}
+
 /// Support effects of a gem. Meta gems also grant their additional support effects to the
 /// other skills of the group.
 fn support_effects<'a>(

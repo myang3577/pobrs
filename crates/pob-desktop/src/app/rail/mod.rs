@@ -1,5 +1,5 @@
 //! The navigation rail on the far left of a desktop window: the game, then Build with its pages
-//! or Atlas, then Overlay, and the app buttons at the bottom.
+//! or Atlas, then Database and Overlay, and the app buttons at the bottom.
 //!
 //! The user can collapse the rail to its icons ([`expanded`]).
 //!
@@ -49,6 +49,28 @@ pub enum ToolId {
     Builds,
     /// Atlas passive tree planner.
     Atlas,
+}
+
+/// What a window shows beside the rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    /// A tool with its document.
+    Tool(ToolId),
+    /// The database of the game.
+    Database,
+    /// The settings of the in-game overlay.
+    Overlay,
+}
+
+impl View {
+    /// The tool that shows.
+    #[must_use]
+    pub const fn tool(self) -> Option<ToolId> {
+        match self {
+            Self::Tool(tool) => Some(tool),
+            Self::Database | Self::Overlay => None,
+        }
+    }
 }
 
 impl ToolId {
@@ -124,7 +146,7 @@ pub(super) struct RailState<'a> {
     pub dirty_games: [bool; GAMES.len()],
     /// The open page. An open page that is not on the rail selects none.
     pub active: Option<Page>,
-    /// The open tool. The page of the overlay has none.
+    /// The open tool. The database and the overlay have none.
     pub tool: Option<ToolId>,
     /// Whether the open build has unsaved changes.
     pub builds_dirty: bool,

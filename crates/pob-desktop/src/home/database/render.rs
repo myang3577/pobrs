@@ -1,0 +1,267 @@
+//! The layout of the page and the rows of its list.
+
+use std::sync::Arc;
+
+use gpui::{
+    AnyElement, App, Context, Focusable, IntoElement, Render, Window, div, img, prelude::*, px,
+};
+use pob_format::localize_number;
+use pob_session::database::DatabaseCategory;
+use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
+
+use super::catalog::{Row, RowIcon};
+use super::details::{DetailsState, EntryView};
+use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
+use crate::assets::item_art::render_item_art_thumb;
+use crate::header::game_metadata::game_label;
+use crate::widgets::form::{error_banner, muted, view_switch::view_switch};
+
+/// The width of the search and of the list.
+const LIST_WIDTH_PX: f32 = 300.;
+/// The size of the picture of a row.
+const ICON_PX: f32 = 32.;
+/// The least width of the sections. A narrow page puts them below the card.
+const SECTIONS_MIN_PX: f32 = 420.;
+
+/// The picture of `row` in a square of `size`.
+pub(super) fn row_icon(row: &Row, size: f32, window: &Window, cx: &mut App) -> Option<AnyElement> {
+    match &row.icon {
+        RowIcon::Item(path) => render_item_art_thumb(path, size, window, cx),
+        RowIcon::Tree(icon) => Some(img(Arc::clone(icon)).size(px(size)).into_any_element()),
+        RowIcon::None => None,
+    }
+}
+
+/// The row `index` of the list.
+pub(super) fn render_row(
+    index: usize,
+    row: Option<&Row>,
+    window: &Window,
+    cx: &mut App,
+) -> AnyElement {
+    let Some(row) = row else {
+        return div().into_any_element();
+    };
+    let icon = row_icon(row, ICON_PX, window, cx);
+    let theme = Theme::get(cx);
+    let line = || div().overflow_hidden().text_ellipsis().whitespace_nowrap();
+    div()
+        .debug_selector(move || format!("database-row-{index}"))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .w_full()
+        .when(!matches!(row.icon, RowIcon::None), |line| {
+            line.child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(ICON_PX))
+                    .children(icon),
+            )
+        })
+        .child(
+            div()
+                .flex()
+                .flex_1()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    line()
+                        .text_color(row.color.unwrap_or(theme.colors.text))
+                        .child(row.entry.name.clone()),
+                )
+                .child(
+                    line()
+                        .text_size(theme.text.small)
+                        .text_color(theme.colors.text_muted)
+                        .child(row.entry.detail.clone()),
+                ),
+        )
+        .into_any_element()
+}
+
+impl DatabasePage {
+    /// The categories, with the number of matches while the user searches.
+    fn render_categories(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let shown = self.shown.place.category;
+        let categories = DatabaseCategory::for_game(self.shown.game);
+        view_switch(
+            categories.iter().map(|&category| {
+                let count = self
+                    .counts
+                    .iter()
+                    .find(|(counted, _)| *counted == category)
+                    .map(|(_, count)| localize_number(&count.to_string()));
+                let label = count.map_or_else(
+                    || category.label().to_owned(),
+                    |count| format!("{} ({count})", category.label()),
+                );
+                let button = Button::new(format!("database-category-{category:?}"), label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.choose_category(category, window, cx);
+                        // The user can type the search at once.
+                        window.focus(&this.focus_handle(cx), cx);
+                    }));
+                (button, category == shown)
+            }),
+            cx,
+        )
+    }
+
+    /// The filter and the entries.
+    fn render_list(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let has_groups = self
+            .shown
+            .category()
+            .is_some_and(|rows| rows.groups.len() > 1);
+        let note = (self.shown.place.category == DatabaseCategory::Monsters)
+            .then(|| muted("Only the monsters that you can raise as Spectres.", cx));
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap(px(8.))
+            .w(px(LIST_WIDTH_PX))
+            .min_h_0()
+            .when(has_groups, |column| column.child(self.group_select.clone()))
+            .children(note)
+            .child(div().flex_1().min_h_0().child(self.list.clone()))
+    }
+
+    /// The selected entry.
+    fn render_details(view: &EntryView, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let card = Self::render_card(view, window, cx);
+        let sections = view.sections.iter().enumerate();
+        let sections = div()
+            .flex()
+            .flex_1()
+            .flex_col()
+            .gap(px(20.))
+            .min_w(px(SECTIONS_MIN_PX))
+            .children(
+                sections.map(|(index, section)| Self::render_section(view, index, section, cx)),
+            );
+        div()
+            .flex()
+            .flex_wrap()
+            .items_start()
+            .gap(px(24.))
+            .child(div().flex_none().child(card))
+            .when(!view.sections.is_empty(), |row| row.child(sections))
+            .into_any_element()
+    }
+
+    /// The right side: the selected entry, with Back after a link.
+    fn render_entry(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let body = match &self.details.state {
+            DetailsState::Ready(view) => Self::render_details(view, window, cx),
+            DetailsState::Failed(error) => {
+                error_banner(format!("Couldn't show this entry: {error}")).into_any_element()
+            }
+            DetailsState::Empty => div().into_any_element(),
+        };
+        let back = (!self.shown.back.is_empty()).then(|| {
+            div().flex().child(
+                Button::new("database-back", "Back")
+                    .icon(IconName::ArrowLeft)
+                    .compact()
+                    .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
+            )
+        });
+        let scroll = &self.details.scroll;
+        div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .child(
+                div()
+                    .scroll_area("database-details", ScrollAxes::Vertical, scroll)
+                    .debug_selector(|| "database-details".to_owned())
+                    .size_full()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(12.))
+                            .pr(px(12.))
+                            .children(back)
+                            .child(body),
+                    ),
+            )
+            .child(
+                Scrollbar::vertical("database-details-y", scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
+            .into_any_element()
+    }
+
+    /// Why no entries show.
+    fn render_notice(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let game = self.shown.game;
+        let label = game_label(game);
+        let session = self.session.read(cx);
+        match &self.shown.catalog {
+            Catalog::Ready(_) => None,
+            Catalog::Loading(None)
+                if !session.is_loading_startup() && !session.is_data_loaded(game) =>
+            {
+                let text = format!("{label} game data isn't loaded. All builds shows the reason.");
+                Some(error_banner(text).into_any_element())
+            }
+            Catalog::Loading(_) => Some(muted("Loading...", cx).into_any_element()),
+            Catalog::Failed(error) => {
+                let text = format!("Couldn't load the {label} database: {error}");
+                Some(error_banner(text).into_any_element())
+            }
+        }
+    }
+}
+
+impl Render for DatabasePage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let categories = self.render_categories(cx);
+        let body = if let Some(notice) = self.render_notice(cx) {
+            notice
+        } else {
+            div()
+                .flex()
+                .flex_1()
+                .gap(px(24.))
+                .min_h_0()
+                .child(self.render_list(cx))
+                .child(self.render_entry(window, cx))
+                .into_any_element()
+        };
+        div()
+            .key_context(CONTEXT)
+            .debug_selector(|| "database-page".to_owned())
+            .on_action(cx.listener(|this, _: &SelectPreviousEntry, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(|this, _: &SelectNextEntry, _, cx| this.step(1, cx)))
+            .flex()
+            .flex_1()
+            .flex_col()
+            .gap(px(12.))
+            .min_w_0()
+            .min_h_0()
+            .p(px(16.))
+            .child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(24.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(LIST_WIDTH_PX))
+                            .child(self.search.clone()),
+                    )
+                    .child(div().flex_1().min_w_0().flex().child(categories)),
+            )
+            .child(body)
+    }
+}

@@ -2,4 +2,5 @@
 
 pub mod atlas;
 pub mod builds;
+pub mod database;
 pub mod document_home;

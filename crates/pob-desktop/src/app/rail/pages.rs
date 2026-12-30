@@ -1,5 +1,5 @@
-//! The pages on the rail: Build with the pages of the open build, Atlas, and Overlay. The app
-//! buttons are under them.
+//! The pages on the rail: Build with the pages of the open build, Atlas, Database, and Overlay.
+//! The app buttons are under them.
 
 use gpui::{
     AnyElement, Div, FontWeight, IntoElement, Role, SharedString, Stateful, Styled, WeakEntity, div,
@@ -15,7 +15,8 @@ use crate::widgets::context_menu::{mod_key, object_menu};
 /// The space before the line beside the pages of a build. It puts the line under the icon of Build.
 const LINE_INDENT_PX: f32 = 18.;
 
-/// Renders the two tools, with the pages of the build under the open Build tool, and the overlay.
+/// Renders the two tools, with the pages of the build under the open Build tool, and the pages
+/// without a document.
 pub(super) fn render_pages(
     state: &RailState<'_>,
     app: &WeakEntity<DesktopApp>,
@@ -26,8 +27,8 @@ pub(super) fn render_pages(
         rows.push(render_build_pages(state, app, theme).into_any_element());
     }
     rows.push(render_tool(ToolId::Atlas, state, app, theme));
-    let overlay = Page::OVERLAY.map(|page| render_page(page, state, app, theme));
-    rows.extend(overlay.map(IntoElement::into_any_element));
+    let pages = std::iter::once(Page::Database).chain(Page::OVERLAY);
+    rows.extend(pages.map(|page| render_page(page, state, app, theme).into_any_element()));
     rows
 }
 
@@ -161,8 +162,8 @@ fn render_page(
                 .bg(theme.colors.raised)
                 .font_weight(FontWeight::SEMIBOLD)
         })
-        // The overlay is beside the tools, and not one of the pages under them.
-        .when(page == Page::Overlay, |entry| {
+        // These pages are beside the tools, and not under them.
+        .when(matches!(page, Page::Database | Page::Overlay), |entry| {
             entry.font_weight(FontWeight::SEMIBOLD)
         })
         .on_click(move |_, window, cx| {

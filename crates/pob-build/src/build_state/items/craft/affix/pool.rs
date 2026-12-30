@@ -184,9 +184,14 @@ fn strip_mod_prefixes(line: &str) -> &str {
     rest
 }
 
-fn insert_influence_tags(base: &BaseItemDef, influences: &[String], tags: &mut EffectiveItemTags) {
+/// Adds the tags of `influences`, by display name, that `base` can have.
+pub(super) fn insert_influence_tags<S: AsRef<str>>(
+    base: &BaseItemDef,
+    influences: &[S],
+    tags: &mut EffectiveItemTags,
+) {
     for display in influences {
-        let Some(key) = influence_key(display) else {
+        let Some(key) = influence_key(display.as_ref()) else {
             continue;
         };
         if let Some(tag) = base.influence_tags.get(key) {

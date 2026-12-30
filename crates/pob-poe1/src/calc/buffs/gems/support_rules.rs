@@ -90,6 +90,14 @@ pub(in crate::calc) fn can_support(
             || eval_type_expr(&support.require_skill_types, has_type))
 }
 
+/// Whether `support` supports the skill `active` on its own, without the skill types that other
+/// supports add and without the weapons of a character.
+#[must_use]
+pub fn supports_skill(support: &SkillDef, active: &SkillDef) -> bool {
+    let types = active.skill_types.iter().cloned().collect();
+    can_support(support, active, &types, &[])
+}
+
 /// Links compatible supports in a fixpoint loop (`CalcActiveSkill.lua`) and returns the linked
 /// supports together with the active skill's effective `SkillType` set.
 pub(in crate::calc) fn link_supports<'a>(

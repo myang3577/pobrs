@@ -3,6 +3,7 @@
 pub(super) mod atlas;
 mod atlas_import;
 mod build_open;
+mod database;
 pub(super) mod game_page;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod overlay;
@@ -14,16 +15,17 @@ use pob_core::Game;
 use super::{DesktopApp, status};
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::game_metadata::GAMES;
-use crate::rail::{ToolId, menu::recent_paths};
+use crate::rail::{ToolId, View, menu::recent_paths};
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
 use crate::windows::quit::QuitRevision;
 
 impl DesktopApp {
-    /// Active top-level workspace tool in this window. `None` while the page of the overlay shows.
+    /// Active top-level workspace tool in this window. `None` while the database or the page
+    /// of the overlay shows.
     #[must_use]
     pub const fn active_tool(&self) -> Option<ToolId> {
-        self.active_tool
+        self.view.tool()
     }
 
     /// Whether `tool`'s home page is currently open.
@@ -95,20 +97,19 @@ impl DesktopApp {
         Some(DirtyDocument { game, tool, name })
     }
 
-    /// Makes `tool` the active tool, or shows the page of the overlay for `None`. The Gear page
-    /// stops its background work while another page hides it.
-    pub(super) fn set_tool(&mut self, tool: Option<ToolId>, cx: &mut Context<Self>) {
+    /// Shows `view`. The Gear page stops its background work while another page hides it.
+    pub(super) fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
         self.close_node_popups(cx);
-        self.active_tool = tool;
-        if tool != Some(ToolId::Builds) && self.active_tab == Some(TabId::Items) {
+        self.view = view;
+        if view != View::Tool(ToolId::Builds) && self.active_tab == Some(TabId::Items) {
             self.items.update(cx, ItemsTab::leave);
         }
     }
 
     /// Switches to `tool`, preserving every tool's open document, undo history, and home state.
     pub fn select_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active_tool != Some(tool) {
-            self.set_tool(Some(tool), cx);
+        if self.active_tool() != Some(tool) {
+            self.set_view(View::Tool(tool), cx);
             if tool == ToolId::Atlas {
                 self.reload_atlas_home(cx);
             }
@@ -136,9 +137,9 @@ impl DesktopApp {
     }
 
     /// Opens the home page of the currently active tool (`Mod+O` / `File > Open…`), or the library
-    /// of the builds from the page of the overlay.
+    /// of the builds from a page without a document.
     pub(super) fn open_active_tool_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_tool_home(self.active_tool.unwrap_or_default(), window, cx);
+        self.open_tool_home(self.active_tool().unwrap_or_default(), window, cx);
     }
 
     /// Starts a new document for `tool` (`Mod+N` semantics of that tool).
@@ -193,8 +194,8 @@ impl DesktopApp {
 
     /// Renders the active tool area beside the rail.
     pub(super) fn render_active_tool(&self, cx: &Context<Self>) -> AnyElement {
-        match self.active_tool {
-            Some(ToolId::Builds) => div()
+        match self.view {
+            View::Tool(ToolId::Builds) => div()
                 .flex()
                 .flex_1()
                 .flex_col()
@@ -230,8 +231,15 @@ impl DesktopApp {
                         .into_any_element()
                 })
                 .into_any_element(),
-            Some(ToolId::Atlas) => self.render_atlas_tool(cx),
-            None => {
+            View::Tool(ToolId::Atlas) => self.render_atlas_tool(cx),
+            View::Database => div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .children(self.database_page.clone())
+                .into_any_element(),
+            View::Overlay => {
                 let page = div().flex().flex_1().min_w_0().min_h_0();
                 #[cfg(any(target_os = "macos", target_os = "windows"))]
                 let page = page.children(self.overlay_page.clone());
