@@ -71,7 +71,7 @@ fn refused(keys: &[OverlayKey], cx: &App) -> Div {
         .child(
             div()
                 .text_color(theme.colors.text_muted)
-                .child("Close that app, or pick other keys on the Overlay page in pobrs."),
+                .child("Close it or pick other keys on the pobrs Overlay page."),
         )
 }
 
