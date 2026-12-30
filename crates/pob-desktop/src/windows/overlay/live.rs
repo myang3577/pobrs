@@ -6,12 +6,16 @@ use pob_session::settings::overlay::{OverlayAction, OverlayKey, OverlaySettings}
 use super::Overlay;
 use super::card::CardContent;
 
-/// What the notice tells. It has only the keys that the overlay got from the system.
+/// What the notice tells.
 pub(super) struct LiveNotice {
     /// The process of the game.
     pub(super) process: u32,
+    /// The key of the price check, if the overlay got it from the system.
     pub(super) check_price: Option<OverlayKey>,
+    /// The key of the settings, if the overlay got it from the system.
     pub(super) open_settings: Option<OverlayKey>,
+    /// The keys of the overlay in this game that the system refused.
+    pub(super) refused: Vec<OverlayKey>,
 }
 
 impl Overlay {
@@ -35,6 +39,12 @@ impl Overlay {
             process,
             check_price: key(OverlayAction::CheckPrice),
             open_settings: key(OverlayAction::OpenSettings),
+            refused: self
+                .keys
+                .iter()
+                .map(|entry| entry.key)
+                .filter(|key| self.refused_keys.contains(key))
+                .collect(),
         };
         self.open_card(CardContent::Live(notice), cx);
         // The game can have no window yet.
