@@ -36,6 +36,8 @@ pub(super) struct Details {
     requested: Option<EntryId>,
     /// The search whose text the variant of the item has.
     search: String,
+    /// The variant that the requested entry opens with, when a place has one.
+    pub(super) variant: Option<VariantChoice>,
     pub(super) state: DetailsState,
     pub(super) scroll: ScrollHandle,
     pub(super) task: Option<Task<()>>,
@@ -235,12 +237,9 @@ impl DatabasePage {
         self.details.search.clone_from(&search);
         let game = self.shown.game;
         let category = id.category;
-        let choice = self
-            .shown
-            .place
-            .variant
-            .take()
-            .unwrap_or(VariantChoice::Found(search));
+        self.details.variant = self.shown.place.variant.take();
+        let choice = self.details.variant.clone();
+        let choice = choice.unwrap_or(VariantChoice::Found(search));
         let request = self.query_entry(id, choice, cx);
         self.details.task = Some(cx.spawn_in(window, async move |this, cx| {
             let result = request.await;

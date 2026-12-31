@@ -81,6 +81,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         match event {
+            HeaderEvent::Go(direction) => self.go(*direction, window, cx),
             HeaderEvent::Undo => self.undo_document(cx),
             HeaderEvent::Redo => self.redo_document(cx),
             HeaderEvent::Save => self.save_document(window, cx),

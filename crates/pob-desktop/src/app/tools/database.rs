@@ -36,6 +36,8 @@ impl DesktopApp {
                 DatabaseEvent::ShowOnAtlas(node) => this.show_on_atlas(node, window, cx),
             })
             .detach();
+            cx.observe(&page, |this, _, cx| this.record_place(cx))
+                .detach();
             self.database_page = Some(page);
         }
         self.set_view(View::Database, cx);

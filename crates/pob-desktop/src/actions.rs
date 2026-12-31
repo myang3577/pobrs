@@ -50,6 +50,10 @@ actions!(
         SaveAs,
         /// Open the active tool's home page.
         OpenBuildList,
+        /// Show the page or the database entry before this one.
+        GoBack,
+        /// Show the page or the database entry that Back left.
+        GoForward,
         /// Show only the icons of the page list on the left, or also the names.
         ToggleSidebar,
         /// Compare the stats with the build as it is now.
@@ -158,6 +162,8 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-shift-s", SaveAs, shell),
             KeyBinding::new("cmd-o", OpenBuildList, shell),
             KeyBinding::new("cmd-b", ToggleSidebar, shell),
+            KeyBinding::new("cmd-[", GoBack, shell),
+            KeyBinding::new("cmd-]", GoForward, shell),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-+", MakeTextLarger, None),
             KeyBinding::new("cmd-=", MakeTextLarger, None),
@@ -178,6 +184,8 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("ctrl-shift-s", SaveAs, shell),
             KeyBinding::new("ctrl-o", OpenBuildList, shell),
             KeyBinding::new("ctrl-b", ToggleSidebar, shell),
+            KeyBinding::new("alt-left", GoBack, shell),
+            KeyBinding::new("alt-right", GoForward, shell),
             KeyBinding::new("ctrl-q", Quit, None),
             KeyBinding::new("ctrl-+", MakeTextLarger, None),
             KeyBinding::new("ctrl-=", MakeTextLarger, None),

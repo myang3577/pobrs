@@ -44,7 +44,7 @@ impl DesktopApp {
     }
 
     /// Closes the popover of the header and the list of problems, which belong to the page.
-    fn close_popovers(&self, cx: &mut Context<Self>) {
+    pub(super) fn close_popovers(&self, cx: &mut Context<Self>) {
         self.header.update(cx, HeaderView::close_popover);
         self.sidebar.update(cx, SidebarPanel::close_problems);
     }
@@ -165,8 +165,11 @@ impl DesktopApp {
             View::Overlay => HeaderSubject::Heading(Page::Overlay.label()),
         };
         let has_dialog = self.has_open_modal(cx);
-        self.header
-            .update(cx, |header, cx| header.set_subject(subject, cx));
+        let (can_go_back, can_go_forward) = self.history.can_go();
+        self.header.update(cx, |header, cx| {
+            header.set_navigation(can_go_back, can_go_forward);
+            header.set_subject(subject, cx);
+        });
         if has_dialog {
             self.close_popovers(cx);
         }

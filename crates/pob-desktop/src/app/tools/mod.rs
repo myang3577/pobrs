@@ -5,6 +5,7 @@ mod atlas_import;
 mod build_open;
 mod database;
 pub(super) mod game_page;
+pub(super) mod history;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod overlay;
 mod pages;

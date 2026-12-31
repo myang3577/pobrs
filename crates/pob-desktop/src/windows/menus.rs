@@ -4,8 +4,8 @@
 use gpui::{App, Menu, MenuItem};
 
 use crate::actions::{
-    MakeTextLarger, MakeTextSmaller, NewWindow, OpenBuildList, Quit, ResetTextSize, Save, SaveAs,
-    SelectPage, ToggleAbout, ToggleSidebar,
+    GoBack, GoForward, MakeTextLarger, MakeTextSmaller, NewWindow, OpenBuildList, Quit,
+    ResetTextSize, Save, SaveAs, SelectPage, ToggleAbout, ToggleSidebar,
 };
 use crate::rail::Page;
 
@@ -49,6 +49,9 @@ fn view_items() -> impl Iterator<Item = MenuItem> {
         .enumerate()
         .map(|(position, page)| MenuItem::action(page.label(), SelectPage(position)))
         .chain([
+            MenuItem::separator(),
+            MenuItem::action("Back", GoBack),
+            MenuItem::action("Forward", GoForward),
             MenuItem::separator(),
             MenuItem::action("Toggle Sidebar", ToggleSidebar),
             MenuItem::separator(),

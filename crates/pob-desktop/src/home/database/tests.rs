@@ -24,6 +24,7 @@ use pob_session::database::{DatabaseCategory, EntryCard, EntryFilter, EntryId};
 use serde_json::json;
 
 use super::details::DetailsState;
+use super::overview::viewed::VIEW_TIME;
 use super::{Catalog, DatabasePage};
 use crate::atlas::tests::{click, settle};
 use crate::tabs::test_support::open_shell;
@@ -303,15 +304,47 @@ fn a_link_opens_its_entry_and_back_returns_to_the_search(cx: &mut TestAppContext
     };
     test.search("headh");
     let unique = test.selected();
-    assert!(test.cx.debug_bounds("database-back").is_none());
     click(test.cx, "database-link-0");
     let base = test.selected();
     assert_eq!(
         base.map(|(category, _)| category),
         Some(DatabaseCategory::Bases)
     );
-    click(test.cx, "database-back");
+    click(test.cx, "header-back");
     assert_eq!(test.selected(), unique);
+    let search = test.page.read_with(test.cx, DatabasePage::search_text);
+    assert_eq!(search, "headh");
+}
+
+#[gpui::test]
+fn back_skips_the_entries_that_the_user_only_went_past(cx: &mut TestAppContext) {
+    let Some(mut test) = open_page("database_history", cx) else {
+        return;
+    };
+    let rest = |test: &mut PageTest<'_>| {
+        test.cx.executor().advance_clock(VIEW_TIME);
+        settle(test.cx);
+    };
+    click(test.cx, "database-category-Bases");
+    let first = test.selected();
+    rest(&mut test);
+    test.cx.simulate_keystrokes("down down");
+    let last = test.selected();
+    assert_ne!(last, first);
+    rest(&mut test);
+    test.search("headh");
+    let found = test.selected();
+    assert_ne!(found, last);
+
+    click(test.cx, "header-back");
+    assert_eq!(test.selected(), last);
+    let search = test.page.read_with(test.cx, DatabasePage::search_text);
+    assert_eq!(search, "");
+    click(test.cx, "header-back");
+    assert_eq!(test.selected(), first);
+    click(test.cx, "header-forward");
+    click(test.cx, "header-forward");
+    assert_eq!(test.selected(), found);
     let search = test.page.read_with(test.cx, DatabasePage::search_text);
     assert_eq!(search, "headh");
 }
@@ -445,7 +478,7 @@ fn the_quick_switcher_opens_an_entry(cx: &mut TestAppContext) {
         entry(DatabaseCategory::Uniques, "Headhunter, Leather Belt")
     );
     // Back returns to the place that showed before the quick switcher.
-    click(cx, "database-back");
+    click(cx, "header-back");
     let selected = app.read_with(cx, |app, cx| app.database_page()?.read(cx).selected_id());
     assert_eq!(selected, entry(DatabaseCategory::Bases, ", Leather Belt"));
 }
