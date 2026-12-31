@@ -230,3 +230,31 @@ fn the_slider_of_a_unique_item_has_the_sum_of_its_rolls() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn copies_of_a_legacy_are_one_filter_with_their_number() -> TestResult {
+    let legacies = ["Topaz", "Gold", "Topaz", "Topaz"];
+    let legacies = legacies
+        .map(|name| format!("{{ Unique Modifier }}\nLegacy of {name}(...) — Unscalable Value"));
+    let head = "Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt";
+    let belt = summary(&check_text(
+        Game::Poe2,
+        &item(head, 81, &legacies.join("\n")),
+    )?);
+    assert_eq!(
+        belt["filters"],
+        json!([
+            "[x] 3 × Legacy of Topaz | min 3 | slider 1 to 3",
+            "[x] Legacy of Gold",
+            "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
+        ])
+    );
+    assert_eq!(
+        belt["query"]["stats"][0]["filters"],
+        json!([
+            { "id": "explicit.stat_264262054|14", "value": { "min": 3 } },
+            { "id": "explicit.stat_264262054|5" },
+        ])
+    );
+    Ok(())
+}

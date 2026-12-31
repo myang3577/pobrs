@@ -16,6 +16,10 @@ use crate::views::items::clipboard::game_item::{
 /// higher one nor a lower one is better.
 const CLUSTER_SIZE: &str = "adds # passive skills";
 
+/// The start of the mods of a Mageblood of `PoE` 2. The belt can have the same one up to four
+/// times, and each copy makes all of them stronger. The trade site counts the copies.
+const LEGACY: &str = "legacy of ";
+
 /// The lines of a mod that the owner of the item can still choose: `PoE` 1 has the first two, and
 /// `PoE` 2 has the others.
 const VEILED: [&str; 4] = [
@@ -92,6 +96,8 @@ pub(super) struct FoundMod {
     pub(super) kind: GameItemModKind,
     text: String,
     pub(super) stat: StatMatch,
+    /// How many times the item has the mod. Only a [`LEGACY`] can have more than one.
+    count: u32,
     /// Whether the value differs between items with the mod.
     pub(super) rolls: bool,
     /// The lowest and the highest value of the mod on a unique item, when the item text tells them.
@@ -165,6 +171,7 @@ impl ItemMods {
                     kind: found.kind,
                     text,
                     stat,
+                    count: 1,
                     rolls: can_roll,
                     range,
                 });
@@ -184,6 +191,13 @@ impl ItemMods {
 
     /// Adds a mod. The trade site adds up the mods of one stat.
     fn add(&mut self, new: FoundMod) {
+        if new.stat.pattern.starts_with(LEGACY) {
+            let mut known = self.known.iter_mut();
+            if let Some(same) = known.find(|known| known.stat.ids == new.stat.ids) {
+                same.count += 1;
+                return;
+            }
+        }
         let same = self.known.iter_mut().find(|known| {
             known.stat.ids == new.stat.ids
                 && known.stat.option.is_none()
@@ -238,6 +252,10 @@ impl FoundMod {
                     Some(range) => filter.with_rolls(range),
                     None => filter,
                 }
+            }
+            None if self.count > 1 => {
+                let text = format!("{} × {}", self.count, self.text);
+                PriceFilter::count(text, on, self.count, target)
             }
             None => PriceFilter::fixed(self.text, on, target),
         }
