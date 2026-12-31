@@ -10,6 +10,10 @@ use crate::assets::item_art::render_art_icon;
 
 /// The smallest height of a stat.
 const STAT_HEIGHT: f32 = 32.;
+/// The space on the left side of a slider, which starts below the text of its stat.
+const SLIDER_INDENT: f32 = 24.;
+/// The opacity of the slider of a stat that is off.
+const OFF_OPACITY: f32 = 0.4;
 /// The width of the field of a value.
 const FIELD_WIDTH: f32 = 52.;
 /// The size of the icon of a fact.
@@ -91,7 +95,7 @@ impl PricePopup {
             .children(self.value_fields(index, FACT_FIELD_WIDTH))
     }
 
-    /// A stat of the item, with a line below it.
+    /// A stat of the item with the slider of its value, and a line below it.
     fn stat(&self, index: usize, cx: &Context<Self>) -> Div {
         let filter = &self.item.check.filters[index];
         let theme = Theme::get(cx);
@@ -99,6 +103,19 @@ impl PricePopup {
             .text_size(theme.text.small)
             .text_color(color(filter, cx))
             .on_change(cx.listener(move |popup, on, _, cx| popup.switch_filter(index, *on, cx)));
+        let opacity = if filter.on { 1. } else { OFF_OPACITY };
+        let slider = self.fields[index].slider.as_ref().map(|slider| {
+            div()
+                .opacity(opacity)
+                .pl(px(SLIDER_INDENT))
+                .pb(px(4.))
+                .flex()
+                .child(
+                    div()
+                        .debug_selector(move || format!("price-slider-track-{index}"))
+                        .child(slider.clone()),
+                )
+        });
         div()
             .flex()
             .items_center()
@@ -109,11 +126,15 @@ impl PricePopup {
             .border_color(theme.colors.hairline)
             .child(
                 div()
-                    .debug_selector(move || format!("price-filter-{index}"))
                     .flex_1()
                     .min_w_0()
                     .pr(px(4.))
-                    .child(check),
+                    .child(
+                        div()
+                            .debug_selector(move || format!("price-filter-{index}"))
+                            .child(check),
+                    )
+                    .children(slider),
             )
             .children(self.value_fields(index, FIELD_WIDTH))
     }

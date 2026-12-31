@@ -1,9 +1,9 @@
 {
   "filters": [
-    "[x] Armour | min 2767",
-    "[x] Total strength | min 28",
-    "[ ] 48% reduced Duration of Bleeding on You | min 43",
-    "[ ] Hits against you have 44% reduced Critical Damage Bonus | min 39",
+    "[x] Armour | min 3075 | slider 1538 to 3075",
+    "[x] Total strength | min 32 | slider 16 to 32",
+    "[ ] 48% reduced Duration of Bleeding on You | min 48 | slider 24 to 48",
+    "[ ] Hits against you have 44% reduced Critical Damage Bonus | min 44 | slider 22 to 44",
     "[ ] Base: Soldier Cuirass | fact",
     "[ ] Item level | min 80 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
@@ -15,7 +15,7 @@
       "equipment_filters": {
         "filters": {
           "ar": {
-            "min": 2767
+            "min": 3075
           }
         }
       },
@@ -36,7 +36,7 @@
           {
             "id": "pseudo.pseudo_total_strength",
             "value": {
-              "min": 28
+              "min": 32
             }
           }
         ],

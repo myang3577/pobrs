@@ -1,12 +1,12 @@
 {
   "filters": [
-    "[x] Evasion rating | min 432",
-    "[x] Total life | min 56",
-    "[x] Total elemental resistance | min 14",
-    "[x] Total chaos resistance | min 14",
-    "[x] Total dexterity | min 27",
+    "[x] Evasion rating | min 480 | slider 240 to 480",
+    "[x] Total life | min 63 | slider 32 to 63",
+    "[x] Total elemental resistance | min 16 | slider 8 to 16",
+    "[x] Total chaos resistance | min 16 | slider 8 to 16",
+    "[x] Total dexterity | min 31 | slider 16 to 31",
     "[ ] Damage Penetrates 1% Cold Resistance | min 1",
-    "[ ] 16% increased Attack Speed | min 14",
+    "[ ] 16% increased Attack Speed | min 16 | slider 8 to 16",
     "[ ] Base: Slink Gloves | fact",
     "[ ] Item level | min 85 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
@@ -17,7 +17,7 @@
       "armour_filters": {
         "filters": {
           "ev": {
-            "min": 432
+            "min": 480
           }
         }
       },
@@ -38,25 +38,25 @@
           {
             "id": "pseudo.pseudo_total_life",
             "value": {
-              "min": 56
+              "min": 63
             }
           },
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 14
+              "min": 16
             }
           },
           {
             "id": "pseudo.pseudo_total_chaos_resistance",
             "value": {
-              "min": 14
+              "min": 16
             }
           },
           {
             "id": "pseudo.pseudo_total_dexterity",
             "value": {
-              "min": 27
+              "min": 31
             }
           }
         ],

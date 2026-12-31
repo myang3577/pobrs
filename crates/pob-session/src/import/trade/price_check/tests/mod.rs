@@ -61,6 +61,9 @@ fn summary(check: &PriceCheck) -> Value {
                     let _ = write!(text, " | {name} {value}");
                 }
             }
+            if let Some(slider) = filter.slider {
+                let _ = write!(text, " | slider {} to {}", slider.min, slider.max);
+            }
             if filter.is_fact {
                 text.push_str(" | fact");
             }
@@ -126,9 +129,9 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
     assert_eq!(
         *filters,
         json!([
-            "[ ] Total elemental resistance | min -22",
-            "[x] +100 to Accuracy Rating + +20 to Accuracy Rating | min 108",
-            "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 11",
+            "[ ] Total elemental resistance | min -20 | slider -30 to -20",
+            "[x] +100 to Accuracy Rating + +20 to Accuracy Rating | min 120 | slider 60 to 120",
+            "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 10 | slider 10 to 15",
             "[ ] Base: Ruby Ring | fact",
             "[ ] Item level | min 80 | fact",
             "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",

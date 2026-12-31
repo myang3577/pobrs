@@ -1,12 +1,12 @@
 {
   "filters": [
-    "[x] Total DPS | min 155",
-    "[ ] Physical DPS | min 62",
-    "[ ] Elemental DPS | min 92",
-    "[ ] Critical hit chance | min 5",
-    "[ ] Attacks per second | min 1.08",
-    "[ ] +57 to Accuracy Rating | min 51",
-    "[ ] 15% increased Light Radius | min 13",
+    "[x] Total DPS | min 173 | slider 87 to 173",
+    "[ ] Physical DPS | min 69.8 | slider 34.9 to 69.8",
+    "[ ] Elemental DPS | min 103 | slider 52 to 103",
+    "[ ] Critical hit chance | min 5 | slider 2.5 to 5",
+    "[ ] Attacks per second | min 1.2 | slider 0.6 to 1.2",
+    "[ ] +57 to Accuracy Rating | min 57 | slider 29 to 57",
+    "[ ] 15% increased Light Radius | min 15 | slider 8 to 15",
     "[ ] Base: Rider Bow | fact",
     "[ ] Item level | min 80 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
@@ -17,7 +17,7 @@
       "equipment_filters": {
         "filters": {
           "dps": {
-            "min": 155
+            "min": 173
           }
         }
       },

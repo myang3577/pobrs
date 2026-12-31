@@ -2,6 +2,7 @@
 //! or with the filters of the item and the cheapest listings of the trade site.
 
 mod build;
+mod fields;
 mod filters;
 mod listings;
 mod search;
@@ -13,19 +14,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, ScrollHandle, SharedString, Subscription, Task,
-    Window,
+    App, AppContext, Context, EventEmitter, ScrollHandle, SharedString, Subscription, Task, Window,
 };
 use pob_build::{CancelToken, ItemComparison};
 use pob_core::Game;
 use pob_session::Sessions;
-use pob_session::import::trade::price_check::{PriceBound, PriceCheck, PriceFilter, PriceItemKind};
+use pob_session::import::trade::price_check::{PriceCheck, PriceItemKind};
 use pob_session::import::trade::{ExchangeItem, ExchangePrice};
 use pob_session::poe_ninja::prices::{NinjaItem, NinjaPrice, PoeNinjaPrices};
 use pob_session::views::items::clipboard::game_item::GameItem;
 use pob_trade::{Realm, TradeClient};
-use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 
+use self::fields::FilterFields;
 use self::search::{Found, Search, SearchFailure};
 use self::uniques::UniqueChoice;
 use super::Overlay;
@@ -79,12 +79,6 @@ enum Listings {
     Waiting(i64),
     Found(Found),
     Failed(SearchFailure),
-}
-
-/// The fields of a filter.
-struct FilterFields {
-    min: Option<Entity<NumberField>>,
-    max: Option<Entity<NumberField>>,
 }
 
 /// The price check of one item.
@@ -191,23 +185,10 @@ impl PricePopup {
                 popup.search(cx);
             }
         })];
-        let mut fields = Vec::new();
-        for (index, filter) in item.check.filters.iter().enumerate() {
-            let (has_min, has_max) = match filter.bound {
-                PriceBound::Fixed => (false, false),
-                PriceBound::Min if filter.is_fact => (true, false),
-                PriceBound::Min | PriceBound::Max | PriceBound::Both => (true, true),
-            };
-            let mut field = |is_min: bool, cx: &mut Context<Self>| {
-                let (field, changes) = Self::field(index, filter, is_min, window, cx);
-                subscriptions.extend(changes);
-                field
-            };
-            fields.push(FilterFields {
-                min: has_min.then(|| field(true, cx)),
-                max: has_max.then(|| field(false, cx)),
-            });
-        }
+        let filters = item.check.filters.iter().enumerate();
+        let fields = filters
+            .map(|(index, filter)| FilterFields::new(index, filter, &mut subscriptions, window, cx))
+            .collect();
         let item_is_searched = item.uniques.is_empty();
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
@@ -238,77 +219,6 @@ impl PricePopup {
         popup
     }
 
-    /// The field for the minimum or the maximum of `filter`, which is the filter `index`.
-    fn field(
-        index: usize,
-        filter: &PriceFilter,
-        is_min: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> (Entity<NumberField>, [Subscription; 2]) {
-        let (label, placeholder, value) = if is_min {
-            ("Minimum", "min", filter.min)
-        } else {
-            ("Maximum", "max", filter.max)
-        };
-        let label = format!("{label} {}", filter.text);
-        let field = cx.new(|cx| {
-            NumberField::new(value, window, cx)
-                .clearable()
-                .compact(cx)
-                .aria_label(label, cx)
-        });
-        let other = if is_min { filter.max } else { filter.min };
-        field.update(cx, |field, _| field.set_first_step(other));
-        let input = field.read(cx).input().clone();
-        input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
-        let typed = cx.subscribe(&input, move |popup, input, event, cx| {
-            if matches!(event, TextInputEvent::Change) {
-                let mut filter = popup.item.check.filters[index].clone();
-                let value = if is_min {
-                    &mut filter.min
-                } else {
-                    &mut filter.max
-                };
-                *value = None;
-                let has_text = !input.read(cx).text().trim().is_empty();
-                popup.set_filter(index, has_text || filter.has_effect(), cx);
-            }
-        });
-        // The arrow keys change the value without a change of the text by the user.
-        let committed = cx.subscribe(&field, move |popup, _, event, cx| {
-            let NumberFieldEvent::Commit(value) = *event;
-            popup.store_value(index, is_min, value, cx);
-        });
-        (field, [typed, committed])
-    }
-
-    /// Stores the new minimum or maximum of the filter `index`.
-    fn store_value(
-        &mut self,
-        index: usize,
-        is_min: bool,
-        value: Option<f64>,
-        cx: &mut Context<Self>,
-    ) {
-        let filter = &mut self.item.check.filters[index];
-        let fields = &self.fields[index];
-        let (stored, other) = if is_min {
-            (&mut filter.min, &fields.max)
-        } else {
-            (&mut filter.max, &fields.min)
-        };
-        if *stored == value {
-            return;
-        }
-        *stored = value;
-        if let Some(other) = other {
-            other.update(cx, |other, _| other.set_first_step(value));
-        }
-        let on = filter.has_effect();
-        self.set_filter(index, on, cx);
-    }
-
     const fn realm(&self) -> Realm {
         Realm::of_game(self.item.check.game)[0]
     }
@@ -336,39 +246,6 @@ impl PricePopup {
             Some(Listings::Failed(_)) => true,
             Some(Listings::Searching | Listings::Waiting(_)) | None => false,
         }
-    }
-
-    /// Reads the fields, also one that the user still edits. `false` when a filter that is on
-    /// has a field without a number. That field shows it.
-    fn read_fields(&mut self, cx: &mut Context<Self>) -> bool {
-        let mut valid = true;
-        let mut read = |field: &Option<Entity<NumberField>>,
-                        on: bool,
-                        value: &mut Option<f64>,
-                        cx: &mut App| {
-            if let Some(field) = field {
-                *value = field.update(cx, |field, cx| {
-                    field.commit(cx);
-                    valid &= !on || !field.input().read(cx).is_invalid();
-                    field.value()
-                });
-            }
-        };
-        for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
-            read(&fields.min, filter.on, &mut filter.min, cx);
-            read(&fields.max, filter.on, &mut filter.max, cx);
-            for (field, other) in [(&fields.min, filter.max), (&fields.max, filter.min)] {
-                if let Some(field) = field {
-                    field.update(cx, |field, _| field.set_first_step(other));
-                }
-            }
-        }
-        if valid {
-            for filter in &mut self.item.check.filters {
-                filter.on &= filter.has_effect();
-            }
-        }
-        valid
     }
 
     /// The league of the settings, else the current league. `None` while the list of the leagues

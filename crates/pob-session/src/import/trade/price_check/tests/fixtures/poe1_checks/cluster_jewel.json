@@ -5,8 +5,8 @@
     "[x] Added Small Passive Skills grant: 10% increased Damage while affected by a Herald",
     "[x] 1 Added Passive Skill is Endbringer",
     "[x] 1 Added Passive Skill is Empowered Envoy",
-    "[x] Added Small Passive Skills also grant: Regenerate 0.1% of Life per Second | min 0.09",
-    "[x] Added Small Passive Skills also grant: 5% increased Mana Regeneration Rate | min 5",
+    "[x] Added Small Passive Skills also grant: Regenerate 0.1% of Life per Second | min 0.1 | slider 0.05 to 0.1",
+    "[x] Added Small Passive Skills also grant: 5% increased Mana Regeneration Rate | min 5 | slider 3 to 5",
     "[ ] Item level | min 68 | max 74 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
@@ -52,7 +52,7 @@
           {
             "id": "explicit.stat_3721672021",
             "value": {
-              "min": 0.09
+              "min": 0.1
             }
           },
           {

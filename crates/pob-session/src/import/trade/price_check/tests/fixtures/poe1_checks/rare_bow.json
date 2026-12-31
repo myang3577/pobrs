@@ -1,11 +1,11 @@
 {
   "filters": [
-    "[x] Total DPS | min 541",
-    "[ ] Physical DPS | min 283",
-    "[ ] Elemental DPS | min 258",
-    "[ ] Critical strike chance | min 6.57",
-    "[ ] Attacks per second | min 1.62",
-    "[ ] 46% increased Projectile Speed | min 41",
+    "[x] Total DPS | min 602 | slider 301 to 602",
+    "[ ] Physical DPS | min 315 | slider 158 to 315",
+    "[ ] Elemental DPS | min 287 | slider 144 to 287",
+    "[ ] Critical strike chance | min 7.3 | slider 3.65 to 7.3",
+    "[ ] Attacks per second | min 1.8 | slider 0.9 to 1.8",
+    "[ ] 46% increased Projectile Speed | min 46 | slider 23 to 46",
     "[ ] Base: Thicket Bow | fact",
     "[ ] Item level | min 85 | fact",
     "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
@@ -34,7 +34,7 @@
       "weapon_filters": {
         "filters": {
           "dps": {
-            "min": 541
+            "min": 602
           }
         }
       }

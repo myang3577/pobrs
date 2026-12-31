@@ -344,7 +344,7 @@ fn memory_strands(kind: PriceItemKind, item: &GameItem) -> Option<PriceFilter> {
     let strands: u32 = item.property("Memory Strands")?.parse().ok()?;
     let target = FilterTarget::Property(FilterKey(MISC, "memory_level"));
     let on = kind == PriceItemKind::Base && strands >= MANY_STRANDS;
-    Some(PriceFilter::near(
+    Some(PriceFilter::as_good_as(
         "Memory strands",
         on,
         f64::from(strands),

@@ -38,8 +38,50 @@ pub struct PriceFilter {
     pub min: Option<f64>,
     /// The highest value.
     pub max: Option<f64>,
+    /// The slider of the minimum, or of the maximum when a lower value is better.
+    pub slider: Option<PriceSlider>,
     /// What the filter sets in the query.
     pub(super) target: FilterTarget,
+}
+
+/// The values of the slider of a filter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PriceSlider {
+    /// The value at the left end.
+    pub min: f64,
+    /// The value at the right end.
+    pub max: f64,
+    /// The distance between two values.
+    pub step: f64,
+}
+
+impl PriceSlider {
+    /// The slider from `min` to `max` with steps of 1 / `scale`. `None` when it has only one value.
+    fn new(min: f64, max: f64, scale: f64) -> Option<Self> {
+        let min = (min * scale - 1e-6).ceil() / scale;
+        let max = (max * scale + 1e-6).floor() / scale;
+        (min < max).then_some(Self {
+            min,
+            max,
+            step: 1.0 / scale,
+        })
+    }
+}
+
+/// The scale that makes a whole number of `value`: 1, 10, or 100. A fraction below 1 needs small
+/// steps.
+fn scale_of(value: f64) -> f64 {
+    let is_whole = |scale: f64| {
+        let scaled = value * scale;
+        (scaled - scaled.round()).abs() < 1e-6
+    };
+    if is_whole(1.0) {
+        1.0
+    } else if is_whole(10.0) && value.abs() > 1.0 {
+        10.0
+    } else {
+        100.0
+    }
 }
 
 /// What a filter sets in the query of the trade site.
@@ -71,8 +113,15 @@ impl PriceFilter {
             || self.max.is_some()
     }
 
-    /// A filter for `value` less 10%, or for `value` and 10% more when a lower value is better.
-    pub(super) fn near(
+    /// Whether the slider changes the minimum. It changes the maximum when a lower value is better.
+    #[must_use]
+    pub const fn slides_minimum(&self) -> bool {
+        matches!(self.bound, PriceBound::Min)
+    }
+
+    /// A filter for at least `value`, or for at most `value` when a lower value is better. The
+    /// slider goes to values that are up to 50% worse.
+    pub(super) fn as_good_as(
         text: impl Into<String>,
         on: bool,
         value: f64,
@@ -80,19 +129,51 @@ impl PriceFilter {
         target: FilterTarget,
     ) -> Self {
         let filter = Self::fixed(text, on, target);
+        let half = value.abs() / 2.0;
         if lower_is_better {
+            let value = -short_number(-value);
             Self {
                 bound: PriceBound::Max,
-                max: Some(-ten_percent_less(-value)),
+                max: Some(value),
+                slider: PriceSlider::new(value, value + half, scale_of(value)),
                 ..filter
             }
         } else {
+            let value = short_number(value);
             Self {
                 bound: PriceBound::Min,
-                min: Some(ten_percent_less(value)),
+                min: Some(value),
+                slider: PriceSlider::new(value - half, value, scale_of(value)),
                 ..filter
             }
         }
+    }
+
+    /// The filter with a slider for the values that a unique item can have. The value of the item
+    /// can be outside of `rolls`, for example after a corruption.
+    pub(super) fn with_rolls(self, (low, high): (f64, f64)) -> Self {
+        let Some(value) = self.min.or(self.max) else {
+            return self;
+        };
+        let scale = [low, high, value].map(scale_of).into_iter();
+        let scale = scale.fold(1.0, f64::max);
+        Self {
+            slider: PriceSlider::new(low.min(value), high.max(value), scale),
+            ..self
+        }
+    }
+
+    /// The filter with a slider for two decimals, also when the item has a whole number.
+    pub(super) fn with_decimals(self) -> Self {
+        let slider = self.min.or(self.max).and_then(|value| {
+            let half = value.abs() / 2.0;
+            if self.slides_minimum() {
+                PriceSlider::new(value - half, value, 100.0)
+            } else {
+                PriceSlider::new(value, value + half, 100.0)
+            }
+        });
+        Self { slider, ..self }
     }
 
     /// A filter for at least `value`, which is a level or a count.
@@ -128,10 +209,11 @@ impl PriceFilter {
         }
     }
 
-    /// The filter as a fact of the item.
+    /// The filter as a fact of the item, which has no slider.
     pub(super) fn fact(self) -> Self {
         Self {
             is_fact: true,
+            slider: None,
             ..self
         }
     }
@@ -155,46 +237,78 @@ impl PriceFilter {
             bound: PriceBound::Fixed,
             min: None,
             max: None,
+            slider: None,
             target,
         }
     }
 }
 
-/// `value` less 10%, rounded down to a whole number. A small whole number stays: +2 to the level
-/// of a skill is not similar to +1. A small number with decimals keeps two of them.
-fn ten_percent_less(value: f64) -> f64 {
-    let less = value - value.abs() / 10.0;
-    if value.abs() >= 10.0 {
-        less.floor()
-    } else if value.fract() == 0.0 {
-        value
-    } else {
-        (less * 100.0).floor() / 100.0
-    }
+/// `value`, rounded down so that it fits in its field: a small number keeps two decimals, a number
+/// from 10 keeps one, and a number from 100 has none.
+fn short_number(value: f64) -> f64 {
+    let scale = match value.abs() {
+        100.0.. => 1.0,
+        10.0.. => 10.0,
+        _ => 100.0,
+    };
+    (value * scale + 1e-6).floor() / scale
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ten_percent_less;
+    use super::{FilterKey, FilterTarget, PriceFilter, PriceSlider};
+
+    fn filter(value: f64, lower_is_better: bool) -> PriceFilter {
+        let target = FilterTarget::Property(FilterKey("group", "key"));
+        PriceFilter::as_good_as("", true, value, lower_is_better, target)
+    }
+
+    const fn slider(min: f64, max: f64, step: f64) -> PriceSlider {
+        PriceSlider { min, max, step }
+    }
 
     #[test]
-    fn the_first_minimum_is_ten_percent_lower() {
-        for (value, expected) in [
-            (70.0, 63.0),
-            (75.0, 67.0),
-            (10.0, 9.0),
-            (9.0, 9.0),
-            (1.0, 1.0),
-            (3.45, 3.1),
-            (540.4, 486.0),
-            (-20.0, -22.0),
-            (-4.0, -4.0),
+    fn the_first_minimum_is_the_value_of_the_item() {
+        for (value, min, slider) in [
+            (70.0, 70.0, Some(slider(35.0, 70.0, 1.0))),
+            (75.0, 75.0, Some(slider(38.0, 75.0, 1.0))),
+            (1.0, 1.0, None),
+            (2.0, 2.0, Some(slider(1.0, 2.0, 1.0))),
+            (1.15, 1.15, Some(slider(0.58, 1.15, 0.01))),
+            (0.1, 0.1, Some(slider(0.05, 0.1, 0.01))),
+            (12.5, 12.5, Some(slider(6.3, 12.5, 0.1))),
+            (540.36, 540.0, Some(slider(270.0, 540.0, 1.0))),
+            (-20.0, -20.0, Some(slider(-30.0, -20.0, 1.0))),
+            (0.0, 0.0, None),
         ] {
-            assert_eq!(
-                ten_percent_less(value).total_cmp(&expected),
-                std::cmp::Ordering::Equal,
-                "{value}"
-            );
+            let found = filter(value, false);
+            assert_eq!((found.min, found.max), (Some(min), None), "{value}");
+            assert_eq!(found.slider, slider, "{value}");
         }
+    }
+
+    #[test]
+    fn a_value_that_is_better_when_lower_is_the_maximum() {
+        let found = filter(11.0, true);
+        assert_eq!((found.min, found.max), (None, Some(11.0)));
+        assert_eq!(found.slider, Some(slider(11.0, 16.0, 1.0)));
+        assert_eq!(filter(540.36, true).max, Some(541.0));
+    }
+
+    #[test]
+    fn a_property_with_decimals_has_small_steps() {
+        let speed = filter(1.0, false).with_decimals();
+        assert_eq!(speed.slider, Some(slider(0.5, 1.0, 0.01)));
+        let time = filter(1.0, true).with_decimals();
+        assert_eq!(time.slider, Some(slider(1.0, 1.5, 0.01)));
+    }
+
+    #[test]
+    fn a_slider_has_each_roll_and_the_value_of_the_item() {
+        let rolls = |value, rolls| filter(value, false).with_rolls(rolls).slider;
+        assert_eq!(rolls(39.0, (25.0, 50.0)), Some(slider(25.0, 50.0, 1.0)));
+        assert_eq!(rolls(55.0, (25.0, 50.0)), Some(slider(25.0, 55.0, 1.0)));
+        assert_eq!(rolls(2.0, (1.4, 2.0)), Some(slider(1.4, 2.0, 0.1)));
+        assert_eq!(rolls(2.0, (2.0, 2.0)), None);
     }
 }

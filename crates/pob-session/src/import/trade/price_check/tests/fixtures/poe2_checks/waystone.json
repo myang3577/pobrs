@@ -1,16 +1,16 @@
 {
   "filters": [
     "[x] Waystone tier | min 14 | max 14 | fact",
-    "[ ] Item rarity | min 46",
-    "[ ] Pack size | min 9",
-    "[ ] Waystone drop chance | min 85",
-    "[ ] Revives | min 2",
-    "[ ] 20% more Monster Life | min 18",
-    "[ ] Monsters have 10% increased Attack, Cast and Movement Speed | min 9",
-    "[ ] Monsters deal 17% of Damage as Extra Chaos | min 15",
-    "[ ] +31% Monster Elemental Resistances | min 27",
+    "[ ] Item rarity | min 52 | slider 26 to 52",
+    "[ ] Pack size | min 9 | slider 5 to 9",
+    "[ ] Waystone drop chance | min 95 | slider 48 to 95",
+    "[ ] Revives | min 2 | slider 1 to 2",
+    "[ ] 20% more Monster Life | min 20 | slider 10 to 20",
+    "[ ] Monsters have 10% increased Attack, Cast and Movement Speed | min 10 | slider 5 to 10",
+    "[ ] Monsters deal 17% of Damage as Extra Chaos | min 17 | slider 9 to 17",
+    "[ ] +31% Monster Elemental Resistances | min 31 | slider 16 to 31",
     "[ ] Players are periodically Cursed with Elemental Weakness",
-    "[ ] 40% less effect of Curses on Monsters | max 44"
+    "[ ] 40% less effect of Curses on Monsters | max 40 | slider 40 to 60"
   ],
   "item": "Twisted Vector (Waystone (Tier 14)), Map, Rare",
   "query": {

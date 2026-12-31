@@ -1,11 +1,11 @@
 {
   "filters": [
-    "[x] 56% increased Energy Shield | min 50",
-    "[ ] 40% increased Mana Regeneration Rate while stationary | min 36",
-    "[x] +26% to Lightning Resistance | min 23",
-    "[ ] +5% to Maximum Lightning Resistance | min 5",
-    "[ ] 40% increased Mana Regeneration Rate | min 36",
-    "[ ] Energy shield | min 47",
+    "[x] 56% increased Energy Shield | min 56 | slider 50 to 70",
+    "[ ] 40% increased Mana Regeneration Rate while stationary | min 40 | slider 20 to 40",
+    "[x] +26% to Lightning Resistance | min 26 | slider 20 to 30",
+    "[ ] +5% to Maximum Lightning Resistance | min 5 | slider 3 to 5",
+    "[ ] 40% increased Mana Regeneration Rate | min 40 | slider 20 to 40",
+    "[ ] Energy shield | min 52 | slider 26 to 52",
     "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "The Eternal Spark (Crystal Focus), Unique, Unique",
@@ -26,13 +26,13 @@
           {
             "id": "explicit.stat_4015621042",
             "value": {
-              "min": 50
+              "min": 56
             }
           },
           {
             "id": "explicit.stat_1671376347",
             "value": {
-              "min": 23
+              "min": 26
             }
           }
         ],

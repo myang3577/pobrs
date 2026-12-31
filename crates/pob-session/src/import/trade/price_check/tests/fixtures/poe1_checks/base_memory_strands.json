@@ -1,7 +1,7 @@
 {
   "filters": [
     "[x] Item level | min 84 | fact",
-    "[x] Memory strands | min 54 | fact",
+    "[x] Memory strands | min 61 | fact",
     "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Diamond Ring (Diamond Ring), Base, Normal",
@@ -16,7 +16,7 @@
             "min": 84
           },
           "memory_level": {
-            "min": 54
+            "min": 61
           }
         }
       },

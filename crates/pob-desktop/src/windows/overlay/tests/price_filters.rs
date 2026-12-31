@@ -3,8 +3,8 @@
 use std::sync::atomic::Ordering;
 
 use gpui::{
-    MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext, VisualTestContext,
-    point, px,
+    Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
+    VisualTestContext, point, px,
 };
 use serde_json::{Value, json};
 
@@ -140,6 +140,66 @@ fn a_wrong_value_before_the_leagues_load_does_not_end_the_search(cx: &mut TestAp
     popup.simulate_input("50");
     click("price-search", &mut popup);
     assert_eq!(site.searches().len(), 1);
+}
+
+/// Clicks the slider of the first filter at `part` of its width.
+fn slide_to(part: f32, popup: &mut VisualTestContext) {
+    let track = popup.debug_bounds("price-slider-track-0");
+    let track = track.unwrap_or_else(|| unreachable!("the slider"));
+    let at = track.origin + point(track.size.width * part, track.size.height / 2.);
+    popup.simulate_click(at, Modifiers::default());
+}
+
+#[gpui::test]
+fn a_slider_changes_the_minimum_and_waits_for_a_search(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_slider", Vec::new(), cx);
+    slide_to(0., &mut popup);
+    assert_eq!(site.searches().len(), 1, "a slider sends nothing");
+    click("price-search", &mut popup);
+    let changed = stats(&site.searches()[1]);
+    assert!(changed.contains("\"min\":35"), "{changed}");
+}
+
+#[gpui::test]
+fn a_slider_starts_from_the_value_of_the_field(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_slider_field", Vec::new(), cx);
+    popup.update(|window, _| window.activate_window());
+    slide_to(0., &mut popup);
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a");
+    popup.simulate_input("50");
+    popup.simulate_keystrokes("enter");
+    slide_to(0.99, &mut popup);
+    popup.simulate_keystrokes("left");
+    click("price-search", &mut popup);
+    let changed = stats(&site.searches()[1]);
+    assert!(changed.contains("\"min\":69"), "{changed}");
+}
+
+#[gpui::test]
+fn a_slider_follows_a_value_that_the_checkbox_reads(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_slider_read", Vec::new(), cx);
+    popup.update(|window, _| window.activate_window());
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("cmd-a ctrl-a");
+    popup.simulate_input("50");
+    switch_filter(&mut popup);
+    slide_to(0.99, &mut popup);
+    // Without another change, the search is the first one, which the popup still has.
+    click("price-filter-1", &mut popup);
+    click("price-search", &mut popup);
+    let changed = stats(&site.searches()[1]);
+    assert!(changed.contains("\"min\":70"), "{changed}");
+}
+
+#[gpui::test]
+fn a_slider_turns_its_filter_on(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_slider_on", Vec::new(), cx);
+    switch_filter(&mut popup);
+    slide_to(0.5, &mut popup);
+    click("price-search", &mut popup);
+    let changed = stats(&site.searches()[1]);
+    assert!(changed.contains("pseudo_total_life"), "{changed}");
 }
 
 #[gpui::test]

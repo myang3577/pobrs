@@ -117,13 +117,16 @@ pub(super) fn property_filters(game: Game, item: &GameItem, selected: bool) -> V
     for (label, text, key) in DEFENCES {
         if let Some(value) = property(item, label) {
             let key = FilterKey(group, key);
-            filters.push(near(text, selected, value * quality, key));
+            // The trade site has whole numbers for the defences. A product such as 400 × 1.2 can be
+            // a little less than its whole number.
+            let value = (value * quality + 1e-6).floor();
+            filters.push(as_good_as(text, selected, value, key));
         }
     }
     for label in ["Chance to Block", "Block chance"] {
         if let Some(value) = property(item, label) {
             let key = FilterKey(group, "block");
-            filters.push(near("Block chance", false, value, key));
+            filters.push(as_good_as("Block chance", false, value, key));
         }
     }
     filters
@@ -138,7 +141,7 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
     // A sceptre of `PoE` 2 has no attack.
     if let Some(spirit) = property(item, "Spirit") {
         let key = FilterKey(group, "spirit");
-        filters.push(near("Spirit", selected, spirit, key));
+        filters.push(as_good_as("Spirit", selected, spirit, key));
     }
     let Some(speed) = property(item, ATTACK_SPEED) else {
         return filters;
@@ -151,7 +154,7 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
     let elemental = elemental * speed;
     let total = physical + elemental + damage(item, "Chaos Damage") * speed;
     let mut push = |text: &str, on: bool, value: f64, key: &'static str| {
-        filters.push(near(text, on, value, FilterKey(group, key)));
+        filters.push(as_good_as(text, on, value, FilterKey(group, key)));
     };
     push("Total DPS", selected, total, "dps");
     for (text, value, key) in [
@@ -168,12 +171,15 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
         Game::Poe2 => ("Critical Hit Chance", "Critical hit chance"),
     };
     if let Some(chance) = property(item, critical.0) {
-        push(critical.1, false, chance, "crit");
+        let key = FilterKey(group, "crit");
+        filters.push(as_good_as(critical.1, false, chance, key).with_decimals());
     }
-    push("Attacks per second", false, speed, "aps");
+    let key = FilterKey(group, "aps");
+    filters.push(as_good_as("Attacks per second", false, speed, key).with_decimals());
     if let Some(time) = property(item, "Reload Time") {
         let target = FilterTarget::Property(FilterKey(group, "reload_time"));
-        filters.push(PriceFilter::near("Reload time", false, time, true, target));
+        let filter = PriceFilter::as_good_as("Reload time", false, time, true, target);
+        filters.push(filter.with_decimals());
     }
     filters
 }
@@ -194,7 +200,7 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
         Game::Poe2 => &POE2_MAP[..],
     };
     let properties = properties.iter().filter_map(|(label, text, key)| {
-        Some(near(
+        Some(as_good_as(
             text,
             false,
             property(item, label)?,
@@ -212,10 +218,8 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
     tier.into_iter().chain(reward).chain(properties).collect()
 }
 
-fn near(text: &str, on: bool, value: f64, key: FilterKey) -> PriceFilter {
-    // A product such as 400 × 1.2 can be a little less than its whole number.
-    let value = (value * 100.0).round() / 100.0;
-    PriceFilter::near(text, on, value, false, FilterTarget::Property(key))
+fn as_good_as(text: &str, on: bool, value: f64, key: FilterKey) -> PriceFilter {
+    PriceFilter::as_good_as(text, on, value, false, FilterTarget::Property(key))
 }
 
 /// How much more physical damage and defences the item has with the quality of the trade site.

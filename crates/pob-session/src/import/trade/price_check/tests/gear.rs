@@ -182,14 +182,14 @@ fn the_item_level_of_agnerod_sets_its_value() -> TestResult {
 #[test]
 fn memory_strands_matter_only_for_an_item_to_craft() -> TestResult {
     for (names, expected) in [
-        ("Normal\nRuby Ring", "[x] Memory strands | min 72 | fact"),
+        ("Normal\nRuby Ring", "[x] Memory strands | min 80 | fact"),
         (
             "Rare\nGale Loop\nRuby Ring",
-            "[ ] Memory strands | min 72 | fact",
+            "[ ] Memory strands | min 80 | fact",
         ),
         (
             "Unique\nKaom's Sign\nCoral Ring",
-            "[ ] Memory strands | min 72 | fact",
+            "[ ] Memory strands | min 80 | fact",
         ),
     ] {
         let head = format!("Item Class: Rings\nRarity: {names}\n--------\nMemory Strands: 80");
@@ -205,6 +205,28 @@ fn a_normal_item_without_a_category_has_no_item_level() -> TestResult {
     assert_eq!(
         filter(Game::Poe1, &item(head, 85, "Open a portal"), "Item level")?,
         None
+    );
+    Ok(())
+}
+
+#[test]
+fn the_slider_of_a_unique_item_has_the_sum_of_its_rolls() -> TestResult {
+    let head = "Item Class: Belts\nRarity: Unique\nHeadhunter\nLeather Belt";
+    let mods = "{ Unique Modifier }\n40(30-50)% increased Attribute Requirements\n\
+        { Unique Modifier }\n10(20-5)% reduced Attribute Requirements\n\
+        { Unique Modifier }\n+20(10-30) to maximum Life\n\
+        { Unique Modifier }\n+5 to maximum Life\n\
+        { Unique Modifier }\n-20(-30--10)% to Fire Resistance";
+    let belt = summary(&check_text(Game::Poe1, &item(head, 80, mods))?);
+    assert_eq!(
+        belt["filters"],
+        json!([
+            "[x] 40% increased Attribute Requirements + 10% reduced Attribute Requirements \
+             | max 30 | slider 10 to 45",
+            "[x] +20 to maximum Life + +5 to maximum Life | min 25 | slider 15 to 35",
+            "[x] -20% to Fire Resistance | min -20 | slider -30 to -10",
+            "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
+        ])
     );
     Ok(())
 }

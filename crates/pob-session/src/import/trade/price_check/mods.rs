@@ -94,6 +94,9 @@ pub(super) struct FoundMod {
     pub(super) stat: StatMatch,
     /// Whether the value differs between items with the mod.
     pub(super) rolls: bool,
+    /// The lowest and the highest value of the mod on a unique item, when the item text tells them.
+    /// Another item can have the mod in a lower tier.
+    range: Option<(f64, f64)>,
 }
 
 /// The mods of an item.
@@ -152,11 +155,18 @@ impl ItemMods {
                 let can_roll = lines[..count]
                     .iter()
                     .any(|line| line.rolls || rolls.contains(&pattern(&line.text).0));
+                let range = (item.rarity == GameItemRarity::Unique)
+                    .then(|| {
+                        let types = types_of(game, item, found.kind);
+                        range_of(&lines[..count], &stat, |text| index.find(types, text))
+                    })
+                    .flatten();
                 mods.add(FoundMod {
                     kind: found.kind,
                     text,
                     stat,
                     rolls: can_roll,
+                    range,
                 });
                 lines = &lines[count..];
             }
@@ -184,12 +194,19 @@ impl ItemMods {
             return;
         };
         let value = new.stat.value.unwrap_or(0.0);
+        let same_value = same.stat.value.unwrap_or(0.0);
         let sign = if same.stat.invert == new.stat.invert {
             1.0
         } else {
             -1.0
         };
-        same.stat.value = same.stat.value.map(|sum| sum + sign * value);
+        if same.range.is_some() || new.range.is_some() {
+            let (low, high) = same.range.unwrap_or((same_value, same_value));
+            let (new_low, new_high) = new.range.unwrap_or((value, value));
+            let ends = (sign * new_low, sign * new_high);
+            same.range = Some((low + ends.0.min(ends.1), high + ends.0.max(ends.1)));
+        }
+        same.stat.value = Some(same_value + sign * value);
         same.rolls |= new.rolls;
         same.text = format!("{} + {}", same.text, new.text);
     }
@@ -215,7 +232,13 @@ impl FoundMod {
             Some(value) if pattern == CLUSTER_SIZE => {
                 PriceFilter::exactly(self.text, on, value, target)
             }
-            Some(value) => PriceFilter::near(self.text, on, value, is_lower_better, target),
+            Some(value) => {
+                let filter = PriceFilter::as_good_as(self.text, on, value, is_lower_better, target);
+                match self.range {
+                    Some(range) => filter.with_rolls(range),
+                    None => filter,
+                }
+            }
             None => PriceFilter::fixed(self.text, on, target),
         }
     }
@@ -224,6 +247,29 @@ impl FoundMod {
 fn join(lines: &[GameItemModLine]) -> String {
     let lines: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
     lines.join(" ")
+}
+
+/// The lowest and the highest value of `stat`, the trade stat of `lines`. `None` when the text has
+/// no range of numbers.
+fn range_of(
+    lines: &[GameItemModLine],
+    stat: &StatMatch,
+    find: impl Fn(&str) -> Option<StatMatch>,
+) -> Option<(f64, f64)> {
+    if lines.iter().all(|line| line.ends.is_none()) {
+        return None;
+    }
+    let value_at = |end: usize| {
+        let texts = lines.iter().map(|line| {
+            let ends = line.ends.as_ref();
+            ends.map_or(line.text.as_str(), |ends| ends[end].as_str())
+        });
+        let found = find(&texts.collect::<Vec<_>>().join(" "))?;
+        let is_same = found.ids == stat.ids && found.invert == stat.invert;
+        found.value.filter(|_| is_same)
+    };
+    let (first, last) = (value_at(0)?, value_at(1)?);
+    Some((first.min(last), first.max(last)))
 }
 
 /// The patterns of the lines of a unique item that have a range in the game data. The simple

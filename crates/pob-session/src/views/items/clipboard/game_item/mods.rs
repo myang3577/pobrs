@@ -62,6 +62,9 @@ pub struct GameItemModLine {
     pub text: String,
     /// Whether the text has the range of a value that can differ.
     pub rolls: bool,
+    /// The text with the first and with the last value of each range. `None` without a range of
+    /// numbers.
+    pub ends: Option<[String; 2]>,
 }
 
 /// A mod, or the neighboring mods of one kind when the text does not separate them.
@@ -184,31 +187,94 @@ fn read_line(line: &str) -> (GameItemModLine, Option<GameItemModKind>) {
         kind = kind.or(Some(found));
         rest = text;
     }
-    let (text, rolls) = without_ranges(rest);
-    (GameItemModLine { text, rolls }, kind)
+    (without_ranges(rest), kind)
 }
 
-/// `line` without the ranges of the advanced format, such as `57(41-60)`, and whether one of them
-/// has more than one value. The game writes a range directly after the value.
-fn without_ranges(line: &str) -> (String, bool) {
-    let mut text = String::with_capacity(line.len());
-    let mut rolls = false;
+/// `line` without the ranges of the advanced format, such as `57(41-60)`. The game writes a range
+/// directly after the value.
+fn without_ranges(line: &str) -> GameItemModLine {
+    let mut texts = LineTexts::default();
     let mut rest = line;
     while let Some(at) = rest.find('(') {
         let (before, range) = rest.split_at(at);
-        text.push_str(before);
+        texts.push(before);
         let is_range = before.chars().last().is_some_and(char::is_alphanumeric);
         let Some(end) = range.find(')').filter(|_| is_range) else {
-            text.push('(');
+            texts.push("(");
             rest = &range[1..];
             continue;
         };
-        rolls |= has_two_values(&range[1..end]);
+        texts.add_range(&range[1..end]);
         rest = &range[end + 1..];
     }
-    text.push_str(rest);
-    // Some names have this character without a width.
-    (text.replace('\u{200b}', ""), rolls)
+    texts.push(rest);
+    texts.into_line()
+}
+
+/// The text of a line, and its text with the ends of its ranges.
+#[derive(Default)]
+struct LineTexts {
+    text: String,
+    ends: [String; 2],
+    rolls: bool,
+    has_numbers: bool,
+}
+
+impl LineTexts {
+    fn push(&mut self, part: &str) {
+        self.text.push_str(part);
+        for end in &mut self.ends {
+            end.push_str(part);
+        }
+    }
+
+    /// Adds the range `values` of the value at the end of the text.
+    fn add_range(&mut self, values: &str) {
+        if !has_two_values(values) {
+            return;
+        }
+        self.rolls = true;
+        let Some(numbers) = numbers_of(values) else {
+            return;
+        };
+        self.has_numbers = true;
+        let is_signed = numbers.iter().any(|number| number.starts_with('-'));
+        for (text, number) in self.ends.iter_mut().zip(numbers) {
+            replace_last_number(text, number, is_signed);
+        }
+    }
+
+    fn into_line(self) -> GameItemModLine {
+        // Some names have this character without a width.
+        let clean = |text: String| text.replace('\u{200b}', "");
+        GameItemModLine {
+            text: clean(self.text),
+            rolls: self.rolls,
+            ends: self.has_numbers.then(|| self.ends.map(clean)),
+        }
+    }
+}
+
+/// The two numbers of a range such as `41-60` or `-30--10`.
+fn numbers_of(range: &str) -> Option<[&str; 2]> {
+    let first_digit = usize::from(range.starts_with('-'));
+    let split = first_digit + range[first_digit..].find('-')?;
+    let numbers = [&range[..split], &range[split + 1..]];
+    let is_number = |text: &&str| text.parse::<f64>().is_ok();
+    numbers.iter().all(is_number).then_some(numbers)
+}
+
+/// Replaces the number at the end of `text` with `number`. A number of a range with signs has its
+/// own sign.
+fn replace_last_number(text: &mut String, number: &str, is_signed: bool) {
+    let mut start = text
+        .trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','))
+        .len();
+    if is_signed && text[..start].ends_with(['-', '+']) {
+        start -= 1;
+    }
+    text.truncate(start);
+    text.push_str(number);
 }
 
 /// Whether a range such as `41-60`, `-30--10`, or `Amethyst-Topaz` has two different values. The
@@ -371,7 +437,26 @@ Note: ~price 1 chaos";
             ("Level 23 \u{200b}Despair", "Level 23 Despair", false),
             ("Two (or more) hits", "Two (or more) hits", false),
         ] {
-            assert_eq!(without_ranges(line), (text.to_owned(), rolls), "{line}");
+            let found = without_ranges(line);
+            assert_eq!((found.text.as_str(), found.rolls), (text, rolls), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_range_of_numbers_has_two_ends() {
+        for (line, ends) in [
+            ("+57(41-60) to Life", ["+41 to Life", "+60 to Life"]),
+            ("48(50-46)% reduced", ["50% reduced", "46% reduced"]),
+            ("-20(-30--10)% to Fire", ["-30% to Fire", "-10% to Fire"]),
+            ("+2(-5-5)% to Fire", ["-5% to Fire", "5% to Fire"]),
+            ("1.25(1.1-1.3)% (max)", ["1.1% (max)", "1.3% (max)"]),
+            ("Adds 5(3-6) to 9(9-9)", ["Adds 3 to 9", "Adds 6 to 9"]),
+        ] {
+            let ends = Some(ends.map(str::to_owned));
+            assert_eq!(without_ranges(line).ends, ends, "{line}");
+        }
+        for line in ["Has 1(1-1) Slot", "Legacy of Gold(...)", "+5 to Life"] {
+            assert_eq!(without_ranges(line).ends, None, "{line}");
         }
     }
 }
