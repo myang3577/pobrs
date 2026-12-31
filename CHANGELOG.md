@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.28.0](https://github.com/myang3577/pobrs/compare/v0.27.0...v0.28.0) (2026-12-31)
+
+
+### Features
+
+* **desktop:** [Price check 1/3] start at the values of the item and add a slider for each stat ([#851](https://github.com/myang3577/pobrs/issues/851)) ([5d97111](https://github.com/myang3577/pobrs/commit/5d971118d258907d710f8ad0dc89018a1d11cd41))
+* **desktop:** [Price check 2/3] search a Mageblood with the number of copies of each Legacy ([#852](https://github.com/myang3577/pobrs/issues/852)) ([0c5753d](https://github.com/myang3577/pobrs/commit/0c5753df886ca8deb74c9d70fefd1b8d5a1fb1ba))
+* **desktop:** [Price check 3/3] show a graph of the last 7 days with the price of poe.ninja ([#853](https://github.com/myang3577/pobrs/issues/853)) ([2b8cd98](https://github.com/myang3577/pobrs/commit/2b8cd989be3d2a6d7e78a3909fbad3fe1080a9a6))
+
 ## [0.27.0](https://github.com/myang3577/pobrs/compare/v0.26.0...v0.27.0) (2026-12-31)
 
 
