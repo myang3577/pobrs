@@ -1,7 +1,7 @@
 //! The keywords of a text are underlined, hovering one with Alt opens its popup, the links of a
 //! popup open the next popups without a limit but never a keyword that is already open, and
-//! releasing Alt, Escape, or leaving the window closes them. A focused text control and a drag
-//! stop it.
+//! releasing Alt, Escape, or leaving the window closes them. It also works while a text
+//! control has the focus. A drag stops it.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -257,24 +257,22 @@ fn releasing_alt_escape_or_leaving_the_window_closes_the_popups(cx: &mut TestApp
 }
 
 #[gpui::test]
-fn a_focused_text_control_or_a_drag_opens_no_popup(cx: &mut TestAppContext) {
+fn a_keyword_opens_its_popup_while_a_text_control_has_the_focus(cx: &mut TestAppContext) {
     let Some((view, cx)) = open(cx) else {
         return;
     };
-    let input = view.read_with(cx, |view, cx| view.input.focus_handle(cx));
-    cx.update(|window, cx| window.focus(&input, cx));
+    view.update_in(cx, |view, window, cx| view.focus_input(window, cx));
     settle(cx);
     hold_alt(cx);
     hover_text(ONE_AT, cx);
-    assert!(
-        popups(cx).is_empty(),
-        "no popup while a text control has the focus: Alt moves by words there"
-    );
-    release_alt(cx);
+    assert_eq!(popups(cx), ["One"]);
+}
 
-    let root = view.read_with(cx, |view, _| view.focus.clone());
-    cx.update(|window, cx| window.focus(&root, cx));
-    settle(cx);
+#[gpui::test]
+fn a_drag_opens_no_popup(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
     hold_alt(cx);
     let at = char_point("keyword-text", ONE_AT, px(TEXT_SIZE), cx);
     cx.simulate_mouse_move(at, MouseButton::Left, ALT);

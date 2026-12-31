@@ -8,6 +8,7 @@ use gpui::{
 use pob_data_gen::assets::GameAssetManifest;
 use pob_session::views::items::card::{ItemDisplay, flanking_badges, item_header_art_keys};
 
+use super::header_art::HeaderArt;
 use crate::assets::asset_path;
 
 /// Size of a flanking badge icon.
@@ -18,9 +19,7 @@ const SEPARATOR_MAX_WIDTH: f32 = 260.;
 
 /// The resolved header slices and badges of a card.
 pub(super) struct ItemHeaderSlices {
-    left: SharedString,
-    middle: SharedString,
-    right: SharedString,
+    art: HeaderArt,
     height: f32,
     badges: (Option<SharedString>, Option<SharedString>),
 }
@@ -56,9 +55,11 @@ impl CardArt {
             flanking_badges(manifest.game, &display.badge_markers, has_icon);
         let header = match (path(&art.left), path(&art.middle), path(&art.right)) {
             (Some(left), Some(middle), Some(right)) => Some(ItemHeaderSlices {
-                left,
-                middle,
-                right,
+                art: HeaderArt {
+                    left,
+                    middle,
+                    right,
+                },
                 height: art.height,
                 badges: (
                     left_badge.as_deref().and_then(path),
@@ -162,15 +163,7 @@ pub(super) fn render(
         .py(px(5.6))
         .overflow_hidden()
         .text_color(color)
-        .child(
-            img(art.middle.clone())
-                .absolute()
-                .inset_0()
-                .size_full()
-                .object_fit(ObjectFit::Fill),
-        )
-        .child(img(art.left.clone()).absolute().top_0().left_0().h_full())
-        .child(img(art.right.clone()).absolute().top_0().right_0().h_full())
+        .child(art.art.render())
         .children(badge(art.badges.0.clone(), true))
         .child(title(display))
         .children(badge(art.badges.1.clone(), false))

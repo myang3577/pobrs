@@ -36,17 +36,14 @@ use self::socket::{
 use crate::assets::asset_path;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
+use crate::widgets::item_card::HeaderArt;
 
 /// The height of the header art, in pixels.
 const HEADER_HEIGHT: f32 = 38.0;
 
-/// The three slices of a header: the left cap, the stretched middle, and the right cap.
+/// The header art of a passive node.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HeaderSlices {
-    left: SharedString,
-    middle: SharedString,
-    right: SharedString,
-}
+pub struct HeaderSlices(HeaderArt);
 
 impl HeaderSlices {
     /// The header art of `node` in `manifest`: the first art set of its kind that the manifest
@@ -64,11 +61,11 @@ impl HeaderSlices {
         header_prefixes(node, allocated_mastery)
             .iter()
             .find_map(|prefix| {
-                Some(Self {
+                Some(Self(HeaderArt {
                     left: slice(prefix, "left")?,
                     middle: slice(prefix, "middle")?,
                     right: slice(prefix, "right")?,
-                })
+                }))
             })
     }
 }
@@ -473,7 +470,6 @@ fn header_frame(art: Option<&HeaderSlices>, title: Div, theme: &Theme) -> Div {
     let Some(art) = art else {
         return div().px(px(7.7)).py(px(4.9)).child(title);
     };
-    let cap = |path: &SharedString| img(path.clone()).absolute().top_0().h_full();
     div()
         .relative()
         .flex()
@@ -483,15 +479,7 @@ fn header_frame(art: Option<&HeaderSlices>, title: Div, theme: &Theme) -> Div {
         .px(px(28.))
         .py(px(3.5))
         .overflow_hidden()
-        .child(
-            img(art.middle.clone())
-                .absolute()
-                .inset_0()
-                .size_full()
-                .object_fit(ObjectFit::Fill),
-        )
-        .child(cap(&art.left).left_0())
-        .child(cap(&art.right).right_0())
+        .child(art.0.render())
         .child(title)
         .text_color(theme.colors.accent)
 }

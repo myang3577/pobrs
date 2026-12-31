@@ -14,7 +14,6 @@ use pob_core::keywords::{KeywordGlossary, KeywordSpan};
 use rustc_hash::FxHashMap;
 
 use super::lock::LockedCard;
-use crate::actions::in_text_control;
 
 /// The most texts whose keywords the cache keeps for one game. A full cache starts again.
 const SPAN_CACHE_LIMIT: usize = 4096;
@@ -33,7 +32,7 @@ pub(super) struct KeywordPopup {
 struct KeywordInspect {
     /// The glossary of the game of each window.
     glossaries: FxHashMap<WindowId, Arc<KeywordGlossary>>,
-    /// The active window while Alt is held there outside a text control.
+    /// The active window while Alt is held there.
     held: Option<WindowId>,
     /// Counts each Alt hold that starts keyword inspection; a floating tooltip lock binds to one
     /// hold.
@@ -141,16 +140,16 @@ fn set_held(held: bool, window: &mut Window, cx: &mut App) {
     window.refresh();
 }
 
-/// Whether a press of Alt starts the inspection of the keywords in `window`. Not while a text
-/// control has the focus, where Alt moves by words, and not during a drag.
-fn starts_inspection(alt: bool, window: &Window, cx: &App) -> bool {
-    alt && !in_text_control(window) && !cx.has_active_drag()
+/// Whether a press of Alt starts the inspection of the keywords: not during a drag. A focused text
+/// control does not prevent it, because pages with a search field keep the focus there.
+fn starts_inspection(alt: bool, cx: &App) -> bool {
+    alt && !cx.has_active_drag()
 }
 
 /// Follows the Alt key from a modifier change in `window`.
 pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window, cx: &mut App) {
     super::pin::track_tap(event.modifiers.alt, window, cx);
-    let held = starts_inspection(event.modifiers.alt, window, cx);
+    let held = starts_inspection(event.modifiers.alt, cx);
     set_held(held, window, cx);
 }
 
@@ -159,7 +158,7 @@ pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window
 pub(crate) fn track_activation(window: &mut Window, cx: &mut App) {
     // Alt can come with the switch to or from the window, so its hold is not a tap.
     super::pin::cancel_tap(cx);
-    let held = window.is_window_active() && starts_inspection(window.modifiers().alt, window, cx);
+    let held = window.is_window_active() && starts_inspection(window.modifiers().alt, cx);
     set_held(held, window, cx);
 }
 
@@ -183,15 +182,11 @@ pub(super) fn close_popups(window: &mut Window, cx: &mut App) -> bool {
 }
 
 /// The active tooltip-lock epoch of `window`, or `None` when floating tooltips must not lock
-/// (Alt is not held, Escape unlocked them, a text control has focus, or no glossary is loaded).
+/// (Alt is not held, Escape unlocked them, or no glossary is loaded).
 pub(super) fn lock_token(window: &Window, cx: &App) -> Option<u64> {
     let inspect = cx.try_global::<KeywordInspect>()?;
     let id = window_id(window);
-    if inspect.held != Some(id)
-        || !inspect.lock_open
-        || in_text_control(window)
-        || !inspect.glossaries.contains_key(&id)
-    {
+    if inspect.held != Some(id) || !inspect.lock_open || !inspect.glossaries.contains_key(&id) {
         return None;
     }
     Some(inspect.lock_epoch)
@@ -226,12 +221,11 @@ pub(super) fn has_locked_tooltip(window: &Window, cx: &App) -> bool {
             .is_some_and(KeywordInspect::has_live_lock)
 }
 
-/// The glossary of `window` while the user inspects its keywords: Alt is held there and no text
-/// control has the focus.
+/// The glossary of `window` while the user inspects its keywords: Alt is held there.
 pub(super) fn inspected_glossary(window: &Window, cx: &App) -> Option<Arc<KeywordGlossary>> {
     let inspect = cx.try_global::<KeywordInspect>()?;
     let id = window_id(window);
-    if inspect.held != Some(id) || in_text_control(window) {
+    if inspect.held != Some(id) {
         return None;
     }
     inspect.glossaries.get(&id).cloned()
