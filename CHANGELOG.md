@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.27.0](https://github.com/myang3577/pobrs/compare/v0.26.0...v0.27.0) (2026-12-31)
+
+
+### Features
+
+* **desktop:** go back and forward through the pages and the database entries ([#850](https://github.com/myang3577/pobrs/issues/850)) ([f602250](https://github.com/myang3577/pobrs/commit/f602250d166b8c3a83a38b8ff4183099c370b57a))
+
+
+### Bug Fixes
+
+* **desktop:** open keyword popups while a text field has the focus ([#848](https://github.com/myang3577/pobrs/issues/848)) ([228a96c](https://github.com/myang3577/pobrs/commit/228a96c52c8f8ab47767781ce41c3cf29b54a5f6))
+
 ## [0.26.0](https://github.com/myang3577/pobrs/compare/v0.25.0...v0.26.0) (2026-12-30)
 
 
