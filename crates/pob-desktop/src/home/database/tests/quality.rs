@@ -1,6 +1,6 @@
 //! Tests for the quality effects of a gem and for the list of the additional effects.
 
-use gpui::TestAppContext;
+use gpui::{Focusable, TestAppContext, point, px};
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{complete_game_data, level_one_spell_skill};
@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::super::details::MAX_OPEN_LINKS;
 use super::{click, open_page};
+use crate::widgets::keywords::test_support::{bounds, hold_alt, hover_with_alt, release_alt};
 
 /// Game data with a blue gem that has an additional quality effect.
 pub(super) fn poe2_data() -> Result<GameDataBundle, serde_json::Error> {
@@ -30,7 +31,7 @@ pub(super) fn poe2_data() -> Result<GameDataBundle, serde_json::Error> {
         "stat_descriptions": {"value_names": {}, "scopes": {"spark": {"parent": null,
             "stat_index": {"projectiles": 0},
             "descriptions": [{"stats": ["projectiles"], "variants": [{"limits": [[1, null]],
-                "text": "Fires {0} Projectiles", "transforms": [], "gem_quality": false}]}]}}},
+                "text": "{0}% chance to Ignite", "transforms": [], "gem_quality": false}]}]}}},
     })))
 }
 
@@ -62,6 +63,31 @@ fn the_list_of_quality_effects_opens_a_gem_and_the_gem_opens_the_passive(cx: &mu
     );
     click(test.cx, "database-quality-passive");
     assert_eq!(test.selected(), passive);
+}
+
+#[gpui::test]
+fn a_keyword_in_the_list_opens_its_popup_while_the_search_has_the_focus(cx: &mut TestAppContext) {
+    let Some(mut test) = open_page("database_effect_keywords", cx) else {
+        return;
+    };
+    test.switch_game(Game::Poe2);
+    click(test.cx, "rail-item-database");
+    click(test.cx, "database-all-Passives");
+    click(test.cx, "database-row-1");
+    let search = test.page.read_with(test.cx, Focusable::focus_handle);
+    test.cx.update(|window, cx| window.focus(&search, cx));
+
+    hold_alt(test.cx);
+    let row = bounds("database-listed-0-0", test.cx);
+    let popup = "keyword-popup-0";
+    let mut at = point(row.left(), row.center().y);
+    while at.x < row.right() && test.cx.debug_bounds(popup).is_none() {
+        at.x += px(8.);
+        hover_with_alt(at, test.cx);
+    }
+    assert!(test.cx.debug_bounds(popup).is_some());
+    release_alt(test.cx);
+    assert!(test.cx.debug_bounds(popup).is_none());
 }
 
 #[gpui::test]

@@ -11,6 +11,7 @@ mod columns_tests;
 mod diffs;
 mod floating;
 mod header;
+mod header_art;
 #[cfg(test)]
 mod keywords_tests;
 mod lines;
@@ -38,6 +39,7 @@ pub use self::diffs::ItemDiffSection;
 pub(crate) use self::diffs::diff_badges;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
+pub(crate) use self::header_art::HeaderArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::{CardExtras, LineIcons, ModLineControls};
 pub(crate) use self::wide::WideItemCard;
