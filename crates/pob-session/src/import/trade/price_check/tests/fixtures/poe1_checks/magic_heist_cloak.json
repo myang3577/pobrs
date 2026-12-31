@@ -1,7 +1,7 @@
 {
   "filters": [
-    "[ ] 2% reduced raising of Alert Level | max 2",
-    "[x] 10% increased Job speed | min 9",
+    "[ ] 2% reduced raising of Alert Level | max 2 | slider 2 to 3",
+    "[x] 10% increased Job speed | min 10 | slider 5 to 10",
     "[ ] Item level | min 73 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
@@ -25,7 +25,7 @@
           {
             "id": "explicit.stat_2978905446",
             "value": {
-              "min": 9
+              "min": 10
             }
           }
         ],

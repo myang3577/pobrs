@@ -1,7 +1,7 @@
 {
   "filters": [
     "[x] Item level | min 84 | fact",
-    "[ ] +20% to Chaos Resistance | min 18",
+    "[ ] +20% to Chaos Resistance | min 20 | slider 10 to 20",
     "[ ] Unidentified | fact",
     "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],

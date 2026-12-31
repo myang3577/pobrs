@@ -1,10 +1,10 @@
 {
   "filters": [
-    "[ ] Total elemental resistance | min 26",
-    "[ ] Total dexterity | min 24",
+    "[ ] Total elemental resistance | min 29 | slider 15 to 29",
+    "[ ] Total dexterity | min 27 | slider 14 to 27",
     "[ ] Has 1 Socket",
-    "[ ] Adds 6 to 12 Physical Damage to Attacks | min 9",
-    "[ ] +60 to Evasion Rating | min 54",
+    "[ ] Adds 6 to 12 Physical Damage to Attacks | min 9 | slider 5 to 9",
+    "[ ] +60 to Evasion Rating | min 60 | slider 30 to 60",
     "[ ] Room for a suffix | min 1",
     "[ ] Base: Unset Ring | fact",
     "[x] Item level | min 74 | fact",

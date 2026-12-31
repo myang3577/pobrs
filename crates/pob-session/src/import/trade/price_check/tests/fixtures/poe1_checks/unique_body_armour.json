@@ -1,12 +1,12 @@
 {
   "filters": [
-    "[x] 170% increased Armour and Evasion | min 153",
-    "[x] 35% increased maximum Life | min 31",
-    "[ ] +15% to all Elemental Resistances | min 13",
-    "[ ] 50% increased Flask Life Recovery rate | min 45",
+    "[x] 170% increased Armour and Evasion | min 170 | slider 150 to 200",
+    "[x] 35% increased maximum Life | min 35 | slider 30 to 40",
+    "[ ] +15% to all Elemental Resistances | min 15 | slider 8 to 15",
+    "[ ] 50% increased Flask Life Recovery rate | min 50 | slider 25 to 50",
     "[ ] Extra Gore",
-    "[ ] Armour | min 1260",
-    "[ ] Evasion rating | min 1260",
+    "[ ] Armour | min 1400 | slider 700 to 1400",
+    "[ ] Evasion rating | min 1400 | slider 700 to 1400",
     "[x] Corrupted | fact | Currency(\"Vaal Orb\")",
     "[x] Linked sockets | min 6 | fact | Currency(\"Orb of Fusing\")"
   ],
@@ -41,13 +41,13 @@
           {
             "id": "explicit.stat_2451402625",
             "value": {
-              "min": 153
+              "min": 170
             }
           },
           {
             "id": "explicit.stat_983749596",
             "value": {
-              "min": 31
+              "min": 35
             }
           }
         ],

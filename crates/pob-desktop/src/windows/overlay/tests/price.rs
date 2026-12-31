@@ -196,7 +196,7 @@ fn a_price_check_searches_at_once_in_the_current_league(cx: &mut TestAppContext)
     assert_eq!(searches.len(), 1);
     assert_eq!(searches[0]["query"]["status"]["option"], "securable");
     assert!(
-        stats(&searches[0]).contains("63"),
+        stats(&searches[0]).contains("\"min\":70"),
         "{}",
         stats(&searches[0])
     );

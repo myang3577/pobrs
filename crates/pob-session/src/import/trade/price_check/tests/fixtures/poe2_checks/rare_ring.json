@@ -1,10 +1,10 @@
 {
   "filters": [
-    "[x] Total elemental resistance | min 35",
-    "[x] Total strength | min 10",
-    "[ ] +143 to Evasion Rating | min 128",
-    "[ ] 8% increased Mana Regeneration Rate | min 8",
-    "[ ] 5% increased Light Radius | min 5",
+    "[x] Total elemental resistance | min 39 | slider 20 to 39",
+    "[x] Total strength | min 12 | slider 6 to 12",
+    "[ ] +143 to Evasion Rating | min 143 | slider 72 to 143",
+    "[ ] 8% increased Mana Regeneration Rate | min 8 | slider 4 to 8",
+    "[ ] 5% increased Light Radius | min 5 | slider 3 to 5",
     "[ ] Base: Prismatic Ring | fact",
     "[ ] Item level | min 79 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
@@ -29,13 +29,13 @@
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 35
+              "min": 39
             }
           },
           {
             "id": "pseudo.pseudo_total_strength",
             "value": {
-              "min": 10
+              "min": 12
             }
           }
         ],

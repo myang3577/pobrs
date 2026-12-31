@@ -1,13 +1,13 @@
 {
   "filters": [
-    "[x] Total elemental resistance | min 48",
-    "[x] Total chaos resistance | min 15",
-    "[ ] Total mana | min 81",
+    "[x] Total elemental resistance | min 54 | slider 27 to 54",
+    "[x] Total chaos resistance | min 17 | slider 9 to 17",
+    "[ ] Total mana | min 90 | slider 45 to 90",
     "[ ] Allocates Cooked",
-    "[ ] 18% increased Rarity of Items found | min 16",
-    "[ ] +30 to Spirit | min 27",
-    "[ ] 29% increased Spell Damage | min 26",
-    "[ ] +3 to Level of all Spell Skills | min 3",
+    "[ ] 18% increased Rarity of Items found | min 18 | slider 9 to 18",
+    "[ ] +30 to Spirit | min 30 | slider 15 to 30",
+    "[ ] 29% increased Spell Damage | min 29 | slider 15 to 29",
+    "[ ] +3 to Level of all Spell Skills | min 3 | slider 2 to 3",
     "[ ] Base: Gold Amulet | fact",
     "[ ] Item level | min 81 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
@@ -33,13 +33,13 @@
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 48
+              "min": 54
             }
           },
           {
             "id": "pseudo.pseudo_total_chaos_resistance",
             "value": {
-              "min": 15
+              "min": 17
             }
           }
         ],

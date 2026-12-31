@@ -1,7 +1,7 @@
 {
   "filters": [
     "[x] Item level | min 54 | fact",
-    "[ ] +23% to Cold Resistance | min 20",
+    "[ ] +23% to Cold Resistance | min 23 | slider 12 to 23",
     "[ ] Unidentified tier | min 4 | fact",
     "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],

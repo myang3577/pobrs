@@ -1,10 +1,10 @@
 {
   "filters": [
-    "[x] Total life | min 70",
-    "[x] Total elemental resistance | min 52",
-    "[x] Total chaos resistance | min 17",
-    "[ ] Total mana | min 65",
-    "[ ] Adds 3 to 5 Physical Damage to Attacks | min 4",
+    "[x] Total life | min 78 | slider 39 to 78",
+    "[x] Total elemental resistance | min 58 | slider 29 to 58",
+    "[x] Total chaos resistance | min 19 | slider 10 to 19",
+    "[ ] Total mana | min 73 | slider 37 to 73",
+    "[ ] Adds 3 to 5 Physical Damage to Attacks | min 4 | slider 2 to 4",
     "[ ] Base: Amethyst Ring | fact",
     "[ ] Item level | min 85 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
@@ -29,19 +29,19 @@
           {
             "id": "pseudo.pseudo_total_life",
             "value": {
-              "min": 70
+              "min": 78
             }
           },
           {
             "id": "pseudo.pseudo_total_elemental_resistance",
             "value": {
-              "min": 52
+              "min": 58
             }
           },
           {
             "id": "pseudo.pseudo_total_chaos_resistance",
             "value": {
-              "min": 17
+              "min": 19
             }
           }
         ],

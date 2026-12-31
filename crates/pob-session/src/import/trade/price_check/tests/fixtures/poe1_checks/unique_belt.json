@@ -1,10 +1,10 @@
 {
   "filters": [
-    "[ ] +35 to maximum Life | min 31",
-    "[x] +49 to Strength | min 44",
-    "[x] +52 to Dexterity | min 46",
-    "[x] +58 to maximum Life | min 52",
-    "[x] 25% increased Damage with Hits against Rare monsters | min 22",
+    "[ ] +35 to maximum Life | min 35 | slider 18 to 35",
+    "[x] +49 to Strength | min 49 | slider 25 to 49",
+    "[x] +52 to Dexterity | min 52 | slider 26 to 52",
+    "[x] +58 to maximum Life | min 58 | slider 29 to 58",
+    "[x] 25% increased Damage with Hits against Rare monsters | min 25 | slider 13 to 25",
     "[ ] When you Kill a Rare monster, you gain its Modifiers for 60 seconds",
     "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
@@ -32,25 +32,25 @@
           {
             "id": "explicit.stat_4080418644",
             "value": {
-              "min": 44
+              "min": 49
             }
           },
           {
             "id": "explicit.stat_3261801346",
             "value": {
-              "min": 46
+              "min": 52
             }
           },
           {
             "id": "explicit.stat_3299347043",
             "value": {
-              "min": 52
+              "min": 58
             }
           },
           {
             "id": "explicit.stat_2137878565",
             "value": {
-              "min": 22
+              "min": 25
             }
           }
         ],

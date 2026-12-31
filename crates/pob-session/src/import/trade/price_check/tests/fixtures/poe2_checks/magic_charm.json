@@ -1,7 +1,7 @@
 {
   "filters": [
     "[ ] Used when you are affected by a Slow",
-    "[x] Recover 106 Life when Used | min 95",
+    "[x] Recover 106 Life when Used | min 106 | slider 53 to 106",
     "[ ] Item level | min 80 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
@@ -25,7 +25,7 @@
           {
             "id": "explicit.stat_2365392475",
             "value": {
-              "min": 95
+              "min": 106
             }
           }
         ],

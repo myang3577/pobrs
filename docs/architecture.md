@@ -351,6 +351,9 @@ flowchart TD
     not cover the item. Its order is the one of Awakened PoE Trade: the league, the item, the price
     of poe.ninja, the facts of the item (`PriceFilter::is_fact`) as buttons with the icon of their
     orb or symbol (`FactIcon`), its stats with their lowest and highest values, and the listings.
+    The minimum of a stat starts at the value of the item, and a slider below the stat changes it:
+    over all rolls of a unique item, else down to 50% of the value. A stat that is better when lower
+    has a maximum in place of the minimum.
     The button for the trade site is directly above the listings, beside the number of matches. The
     search button takes the place of that number after an edit. The parts below the name of the item
     scroll. The card searches the trade site at once, in the league of the settings or else in the

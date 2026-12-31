@@ -168,7 +168,7 @@ pub(super) fn take_totals(game: Game, mods: &mut Vec<FoundMod>) -> Vec<PriceFilt
             invert: false,
         };
         let on = total.selected && sum > 0.0;
-        filters.push(PriceFilter::near(total.text, on, sum, false, target));
+        filters.push(PriceFilter::as_good_as(total.text, on, sum, false, target));
         used.extend(parts);
     }
     mods.retain(|found| !used.contains(&found.stat.pattern.as_str()));
