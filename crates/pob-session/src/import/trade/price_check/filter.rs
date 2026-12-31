@@ -176,6 +176,22 @@ impl PriceFilter {
         Self { slider, ..self }
     }
 
+    /// A filter for at least `count` copies of a mod.
+    pub(super) fn count(
+        text: impl Into<String>,
+        on: bool,
+        count: u32,
+        target: FilterTarget,
+    ) -> Self {
+        let count = f64::from(count);
+        Self {
+            bound: PriceBound::Min,
+            min: Some(count),
+            slider: PriceSlider::new(1.0, count, 1.0),
+            ..Self::fixed(text, on, target)
+        }
+    }
+
     /// A filter for at least `value`, which is a level or a count.
     pub(super) fn at_least(text: &str, on: bool, value: f64, key: FilterKey) -> Self {
         Self {
