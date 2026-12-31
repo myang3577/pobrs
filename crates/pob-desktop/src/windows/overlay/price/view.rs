@@ -7,6 +7,7 @@ use gpui::{
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
 use rubigo::{Button, FocusableRow, Icon, IconName, Scrollbar, Theme, scroll_y};
 
+use super::graph::price_graph;
 use super::listings::loading_table;
 use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, text};
 use crate::assets::asset_path;
@@ -331,7 +332,7 @@ impl PricePopup {
             price.1
         );
         let price = self.price(price, PriceSize::Main, window, cx);
-        let change = found.change.and_then(text::change);
+        let change = found.change().and_then(text::change);
         let page = found.page.clone();
         let theme = Theme::get(cx);
         let icon = Icon::new(IconName::ExternalLink).size(px(12.));
@@ -349,6 +350,7 @@ impl PricePopup {
                 .hover(|row| row.bg(theme.colors.raised))
                 .on_click(move |_, _, cx| cx.open_url(&page))
                 .child(price)
+                .children(price_graph(&found.trend, cx))
                 .child(
                     div()
                         .flex()

@@ -44,11 +44,20 @@ const fn max_age(game: Game) -> i64 {
 pub struct NinjaPrice {
     /// The price of one item.
     pub price: CurrencyPrice,
-    /// The change of the price in the last 7 days, in percent. `None` when poe.ninja has no
-    /// earlier price.
-    pub change: Option<f64>,
+    /// The change of the price on each of the last 7 days since the first of them, in percent. A
+    /// day without a price is `None`. Empty when poe.ninja has no earlier price.
+    pub trend: Vec<Option<f64>>,
     /// The address of the page of the item.
     pub page: String,
+}
+
+impl NinjaPrice {
+    /// The change of the price in the last 7 days, in percent. `None` when poe.ninja has no earlier
+    /// price.
+    #[must_use]
+    pub fn change(&self) -> Option<f64> {
+        self.trend.iter().rev().find_map(|change| *change)
+    }
 }
 
 /// Why poe.ninja gave no answer about an item.
@@ -147,7 +156,7 @@ impl PoeNinjaPrices {
         let price = CurrencyPrice::readable(game, line.small, line.divines);
         Ok(price.map(|price| NinjaPrice {
             price,
-            change: line.change,
+            trend: line.trend.clone(),
             page: page(game, league, file, line),
         }))
     }

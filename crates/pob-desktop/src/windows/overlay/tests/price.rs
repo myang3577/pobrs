@@ -347,6 +347,7 @@ fn a_beast_gets_a_search_and_no_price_of_the_exchange(cx: &mut TestAppContext) {
 fn a_unique_item_has_the_price_of_poe_ninja_with_a_link(cx: &mut TestAppContext) {
     let (_overlay, site, mut popup) = check_price_of(BELT, "price_ninja", Vec::new(), cx);
     assert_eq!(site.searches().len(), 1);
+    assert!(popup.debug_bounds("price-graph").is_some());
     click("price-ninja", &mut popup);
     let page = "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt";
     assert_eq!(cx.opened_url().as_deref(), Some(page));
