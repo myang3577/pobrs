@@ -55,6 +55,6 @@ fn changing_the_variant_changes_the_reminder_and_the_passive_link(cx: &mut TestA
         card.zip(pane)
             .is_some_and(|(card, pane)| card.right() <= pane.right())
     );
-    click(test.cx, "database-back");
+    click(test.cx, "header-back");
     assert!(test.cx.debug_bounds(passive).is_some());
 }

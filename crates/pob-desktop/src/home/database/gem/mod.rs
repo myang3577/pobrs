@@ -1,5 +1,7 @@
 //! The level and the quality of the gem that shows.
 
+pub(super) mod levels;
+
 use gpui::{AnyElement, App, Context, Entity, Subscription, Task, Window, div, prelude::*, px};
 use pob_build::GemPick;
 use pob_core::Game;
@@ -14,21 +16,21 @@ use crate::widgets::gem_tooltip::{GemTooltipArt, GemTooltipCard, GemTooltipState
 const MAX_QUALITY: f64 = 100.;
 
 /// The tooltip of a gem, and the fields for its level and quality.
-pub(super) struct GemControls {
+pub(in crate::home::database) struct GemControls {
     game: Game,
     gem: GemCard,
     art: Option<GemTooltipArt>,
     level: Entity<NumberField>,
     quality: Entity<NumberField>,
     tooltip: GemTooltipState,
-    pub(super) minions: Vec<MinionStats>,
-    pub(super) shows_minions: bool,
+    pub(in crate::home::database) minions: Vec<MinionStats>,
+    pub(in crate::home::database) shows_minions: bool,
     task: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
 
 /// The value of a field as a level or a quality.
-pub(super) fn whole(field: &Entity<NumberField>, cx: &App) -> u32 {
+pub(in crate::home::database) fn whole(field: &Entity<NumberField>, cx: &App) -> u32 {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -39,7 +41,7 @@ pub(super) fn whole(field: &Entity<NumberField>, cx: &App) -> u32 {
 }
 
 impl GemControls {
-    pub(super) fn new(
+    pub(in crate::home::database) fn new(
         gem: &GemCard,
         art: Option<GemTooltipArt>,
         game: Game,
@@ -78,7 +80,7 @@ impl GemControls {
     }
 
     /// The fields and the tooltip.
-    pub(super) fn render(&self, cx: &App) -> AnyElement {
+    pub(in crate::home::database) fn render(&self, cx: &App) -> AnyElement {
         let field = |field: &Entity<NumberField>| div().w(px(96.)).child(field.clone());
         div()
             .flex()

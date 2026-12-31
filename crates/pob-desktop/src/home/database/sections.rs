@@ -7,7 +7,7 @@ use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
 use super::DatabasePage;
 use super::details::EntryView;
-use super::levels::render_gem_levels;
+use super::gem::levels::render_gem_levels;
 use super::modifiers::{render_affixes, render_influence, render_modifiers, symbol};
 use super::quality::{render_effect_list, render_quality};
 use super::unique::{render_conquered, render_foulborn};

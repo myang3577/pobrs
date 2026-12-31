@@ -19,8 +19,8 @@ mod tools;
 use std::collections::VecDeque;
 
 use gpui::{
-    App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
-    Subscription, Task, Window, div, prelude::*, px,
+    App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton,
+    NavigationDirection, Render, Stateful, Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_core::Game;
 use pob_session::settings::CloseGuard;
@@ -29,6 +29,7 @@ use guard::PendingGuard;
 use rail::UpdateButton;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 use tools::game_page::GamePage;
+use tools::history::History;
 
 use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
@@ -88,6 +89,8 @@ pub struct DesktopApp {
     /// The page of the other game.
     other_page: GamePage,
     active_tab: Option<TabId>,
+    /// The places that Back and Forward show.
+    history: History,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
     alloc_mode: u32,
@@ -152,6 +155,7 @@ impl DesktopApp {
         rail::expanded::restore(&build_session, cx);
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
         subscriptions.extend(Self::observe_window(window, cx));
+        subscriptions.push(cx.observe_self(Self::record_place));
 
         Self::guard_window_close(window, cx);
 
@@ -179,6 +183,7 @@ impl DesktopApp {
             page_game,
             other_page: GamePage::new(),
             active_tab: None,
+            history: History::default(),
             tab_focus: None,
             alloc_mode: 0,
             about_open: false,
@@ -488,6 +493,8 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_save_as))
             .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_select_page))
+            .on_action(cx.listener(Self::handle_go_back))
+            .on_action(cx.listener(Self::handle_go_forward))
             .on_action(cx.listener(Self::handle_toggle_sidebar))
             .on_action(cx.listener(Self::handle_pin_stats))
             .on_action(cx.listener(Self::handle_import_build))
@@ -497,6 +504,16 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
             .on_action(cx.listener(Self::handle_toggle_quick_switcher))
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.go(NavigationDirection::Back, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, window, cx| {
+                    this.go(NavigationDirection::Forward, window, cx);
+                }),
+            )
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {

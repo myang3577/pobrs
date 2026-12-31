@@ -1,8 +1,8 @@
 //! The header bar.
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Window,
-    div, prelude::*, px,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, NavigationDirection, Render, Role,
+    SharedString, Window, div, prelude::*, px,
 };
 use pob_session::BuildView;
 use rubigo::{Button, FocusableRow, Icon, IconName, TextTooltip, Theme};
@@ -110,6 +110,35 @@ impl HeaderView {
                 let content = self.render_character(build, cx);
                 button.child(self.render_popover(HeaderPopover::Character, content, window, cx))
             })
+    }
+
+    /// Back and Forward, on every page.
+    fn render_navigation(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (can_go_back, can_go_forward) = self.can_go;
+        let (back_key, forward_key) = if cfg!(target_os = "macos") {
+            ("⌘[", "⌘]")
+        } else {
+            ("Alt+Left", "Alt+Right")
+        };
+        let go = |direction| cx.listener(move |_, _, _, cx| cx.emit(HeaderEvent::Go(direction)));
+        div()
+            .flex()
+            .flex_none()
+            .gap(px(4.))
+            .child(
+                Button::new("header-back", "Back")
+                    .icon_only(IconName::ArrowLeft)
+                    .tooltip(format!("Back ({back_key})"))
+                    .disabled(!can_go_back)
+                    .on_click(go(NavigationDirection::Back)),
+            )
+            .child(
+                Button::new("header-forward", "Forward")
+                    .icon_only(IconName::ArrowRight)
+                    .tooltip(format!("Forward ({forward_key})"))
+                    .disabled(!can_go_forward)
+                    .on_click(go(NavigationDirection::Forward)),
+            )
     }
 
     fn render_history(state: DocumentCommands, cx: &Context<Self>) -> impl IntoElement {
@@ -283,7 +312,8 @@ impl Render for HeaderView {
             .border_color(theme.colors.hairline)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
-            .text_color(theme.colors.text);
+            .text_color(theme.colors.text)
+            .child(self.render_navigation(cx));
         let bar = match (&self.subject, build) {
             (HeaderSubject::Build, Some(build)) => bar
                 .child(self.render_character_button(build, window, cx))

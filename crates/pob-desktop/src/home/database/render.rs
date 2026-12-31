@@ -9,7 +9,7 @@ use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
-use super::levels::is_wide_level_tables;
+use super::gem::levels::is_wide_level_tables;
 use super::overview::{PAGE_WIDTH_PX, monster_note};
 use super::skills::{are_skills_last, render_minions, render_skills};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
@@ -209,7 +209,7 @@ impl DatabasePage {
             .into_any_element()
     }
 
-    /// The right side: the selected entry, with Back after a link.
+    /// The right side: the selected entry.
     fn render_entry(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let body = match &self.details.state {
             DetailsState::Ready(view) => Self::render_details(view, window, cx),
@@ -218,14 +218,6 @@ impl DatabasePage {
             }
             DetailsState::Empty => div().into_any_element(),
         };
-        let back = (!self.shown.back.is_empty()).then(|| {
-            div().flex().child(
-                Button::new("database-back", "Back")
-                    .icon(IconName::ArrowLeft)
-                    .compact()
-                    .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
-            )
-        });
         // The odds stay in view while the player goes through the modifiers.
         let odds = match &self.details.state {
             DetailsState::Ready(view) => {
@@ -258,7 +250,6 @@ impl DatabasePage {
             .gap(px(12.))
             .min_w_0()
             .min_h_0()
-            .children(back)
             .children(odds)
             .child(entry)
             .into_any_element()

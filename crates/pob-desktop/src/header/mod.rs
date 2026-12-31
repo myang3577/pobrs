@@ -13,7 +13,8 @@ mod portrait;
 pub mod share;
 
 use gpui::{
-    Context, Entity, EventEmitter, FocusHandle, ScrollHandle, Subscription, Window, prelude::*,
+    Context, Entity, EventEmitter, FocusHandle, NavigationDirection, ScrollHandle, Subscription,
+    Window, prelude::*,
 };
 use pob_build::is_bandit;
 use pob_session::BuildView;
@@ -36,6 +37,8 @@ const MAX_LEVEL: f64 = 100.0;
 /// Events emitted by [`HeaderView`] to the root shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HeaderEvent {
+    /// Show the previous or the next place of the window.
+    Go(NavigationDirection),
     /// Undo the last edit of the document.
     Undo,
     /// Redo the last undone edit of the document.
@@ -107,6 +110,8 @@ pub struct HeaderView {
     level_field: Entity<NumberField>,
     class_selects: ClassSelects,
     loadouts: LoadoutsDropdown,
+    /// Whether Back and Forward have a place to show.
+    can_go: (bool, bool),
     popover: Option<HeaderPopover>,
     popover_scroll: ScrollHandle,
     popover_focus: FocusHandle,
@@ -172,6 +177,7 @@ impl HeaderView {
             level_field,
             class_selects,
             loadouts,
+            can_go: (false, false),
             popover: None,
             popover_scroll: ScrollHandle::new(),
             popover_focus: cx.focus_handle(),
@@ -221,6 +227,12 @@ impl HeaderView {
             self.close_popover(cx);
         }
         self.subject = subject;
+    }
+
+    /// Sets whether Back and Forward have a place to show. The shell calls it before it draws the
+    /// header.
+    pub(crate) const fn set_navigation(&mut self, can_go_back: bool, can_go_forward: bool) {
+        self.can_go = (can_go_back, can_go_forward);
     }
 
     fn commit_level(&self, level: Option<u32>, cx: &mut Context<Self>) {

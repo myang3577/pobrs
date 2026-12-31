@@ -15,7 +15,7 @@ const CHAR_PX: f32 = 8.2;
 const HEADER_CHAR_PX: f32 = 7.4;
 
 /// Whether `tables` need the full details width below the gem card.
-pub(super) fn is_wide_level_tables(tables: &[LevelTable]) -> bool {
+pub(in crate::home::database) fn is_wide_level_tables(tables: &[LevelTable]) -> bool {
     tables.len() > 1
         || tables
             .iter()
@@ -23,7 +23,7 @@ pub(super) fn is_wide_level_tables(tables: &[LevelTable]) -> bool {
 }
 
 /// Renders one or more [`LevelTable`]s inside the gem's "Levels" section.
-pub(super) fn render_gem_levels(
+pub(in crate::home::database) fn render_gem_levels(
     tables: &[LevelTable],
     scrolls: &[ScrollHandle],
     theme: &Theme,

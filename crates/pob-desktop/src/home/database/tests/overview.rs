@@ -59,7 +59,7 @@ fn the_overview_finds_entries_of_every_category(cx: &mut TestAppContext) {
         test.selected(),
         Some((DatabaseCategory::Bases, ", Leather Belt".to_owned()))
     );
-    click(test.cx, "database-back");
+    click(test.cx, "header-back");
     click(test.cx, "database-result-Uniques-0");
     assert_eq!(
         test.selected().map(|(category, _)| category),
@@ -69,7 +69,7 @@ fn the_overview_finds_entries_of_every_category(cx: &mut TestAppContext) {
     test.cx.simulate_input("h");
     let search = |test: &PageTest<'_>| test.page.read_with(test.cx, DatabasePage::search_text);
     assert_eq!(search(&test), "h");
-    click(test.cx, "database-back");
+    click(test.cx, "header-back");
     assert_eq!(search(&test), "leather belt");
     test.cx.simulate_keystrokes("enter");
     settle(test.cx);

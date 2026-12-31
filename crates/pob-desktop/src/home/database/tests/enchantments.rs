@@ -126,7 +126,7 @@ fn a_link_and_back_keep_the_enchantment(cx: &mut TestAppContext) {
     let category = |test: &PageTest<'_>| test.selected().map(|(category, _)| category);
     assert_eq!(category(&test), Some(DatabaseCategory::Bases));
     assert_shown(&mut test, "Attack Damage", None);
-    click(test.cx, "database-back");
+    click(test.cx, "header-back");
     assert_eq!(category(&test), Some(DatabaseCategory::Modifiers));
     assert_shown(&mut test, "Attack Damage", Some(550));
     // The notable that a modifier adds opens from its tiers.

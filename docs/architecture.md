@@ -291,10 +291,16 @@ flowchart TD
     document, home page, the three most recently saved documents, and Open in new window.
   - An opened build shows the Tree page. An import without game data shows the Builds page. A build
     that an agent opens and an undo do not change the page.
-  - The header (`header/`) shows the document of the page: the portrait, name, level, and
-    class of the build, or the name and game of the atlas tree, with Undo, Redo, the quick
-    switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
-    level, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
+  - Back and Forward (`Cmd+[` and `Cmd+]`, or `Alt+Left` and `Alt+Right` on Windows and Linux, the
+    side buttons of the mouse, and the arrows in the header) go through the places that the window
+    showed (`app/tools/history.rs`). A place is a page, the home page of the atlas trees, or a place
+    in the database: an entry, a list, or the overview. The history follows what the window shows,
+    so no command has to add to it. An entry that the user went past in less than a second, a
+    search, an edit, and a dialog are no places. Another build or another game starts a new history.
+  - The header (`header/`) has Back and Forward and shows the document of the page: the portrait,
+    name, level, and class of the build, or the name and game of the atlas tree, with Undo, Redo,
+    the quick switcher, and Save. The build name opens the character popover: class, ascendancy,
+    bloodline, level, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
     (`atlas/`), Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
@@ -746,7 +752,7 @@ flowchart TD
     An exact name comes first, then the other names that match. Each category shows its number of matches,
     and a search without a match in the open category goes to the first category that has one.
   - The cards are the tooltips of the app. A gem card has a level and a quality, and a "Levels"
-    table (`details/gem_levels.rs`, `levels.rs`) of the level fields and stat descriptions that
+    table (`details/gem_levels.rs`, `gem/levels.rs`) of the level fields and stat descriptions that
     change with the level; constant lines stay in the card. `skill_level_stat_series` of
     `pob-build` evaluates each stat set with the instance stats and stat describer of the gem
     tooltip (`StatDescriptions::describe_series`), putting `#` in the column title and the numbers
@@ -754,8 +760,7 @@ flowchart TD
     with more than one skill with levels (such as Vaal gems) show one table per skill. Wide tables
     take the full width below the card and scroll horizontally in their own area. A base item shows
     the modifiers that it can have, by origin, with their tiers, the
-    prefixes beside the suffixes. Links go to related entries, and Back returns to the place before
-    the link. Each game keeps its place.
+    prefixes beside the suffixes. Links go to related entries. Each game keeps its place.
   - A gem shows the minions of all its skills, including the normal skill of a Vaal gem. The
     reference includes minion gems that the Skills picker hides. The session reads the tooltip
     and the minions together at the selected level and quality. The engines give the level, the

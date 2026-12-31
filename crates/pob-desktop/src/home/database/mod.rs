@@ -6,9 +6,9 @@ mod card;
 mod catalog;
 mod details;
 mod gem;
-mod levels;
 mod modifiers;
 mod overview;
+mod place;
 mod quality;
 mod render;
 mod sections;
@@ -20,6 +20,7 @@ mod unique;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Pixels, Point,
@@ -27,16 +28,15 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_format::localize_number;
-use pob_session::database::{
-    DatabaseCategory, EntryFilter, EntryId, Matches, VariantChoice, matching,
-};
+use pob_session::database::{DatabaseCategory, EntryFilter, EntryId, Matches, matching};
 use rubigo::{
     List, ListEvent, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement, TextInput,
     TextInputEvent,
 };
 
 use self::catalog::{CategoryRows, Row};
-use self::details::{Details, EntryView};
+use self::details::Details;
+pub(crate) use self::place::Place;
 use crate::session::SessionController;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
@@ -64,37 +64,6 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// Where the user is in the database of a game.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Place {
-    /// The category whose list shows. `None` shows the overview.
-    category: Option<DatabaseCategory>,
-    search: String,
-    /// The filter of the list. `None` shows all.
-    filter: Option<EntryFilter>,
-    /// The key of the selected entry.
-    selected: Option<String>,
-    /// The search of the overview that found the selected entry, or the one for the enchantment of
-    /// the entry that has the link to it.
-    found_by: String,
-    /// The chosen variant to restore when Back returns to this unique.
-    variant: Option<VariantChoice>,
-}
-
-impl Place {
-    /// The overview without a search.
-    const fn overview() -> Self {
-        Self {
-            category: None,
-            search: String::new(),
-            filter: None,
-            selected: None,
-            found_by: String::new(),
-            variant: None,
-        }
-    }
-}
-
 /// The entries of a game.
 enum Catalog {
     /// The entries load. `None` waits for the game data.
@@ -107,8 +76,6 @@ enum Catalog {
 struct GameDatabase {
     game: Game,
     place: Place,
-    /// The places that Back returns to.
-    back: Vec<Place>,
     catalog: Catalog,
 }
 
@@ -117,7 +84,6 @@ impl GameDatabase {
         Self {
             game,
             place: Place::overview(),
-            back: Vec::new(),
             catalog: Catalog::Loading(None),
         }
     }
@@ -163,6 +129,10 @@ pub struct DatabasePage {
     viewed: Vec<EntryId>,
     /// The entry that shows now, until the user viewed it.
     viewing: Option<(EntryId, Task<()>)>,
+    /// The number of the last visit of a place.
+    visits: usize,
+    /// When the selected entry changed.
+    selected_at: Instant,
     /// The width of the overview at the last paint.
     overview_width: Rc<Cell<Pixels>>,
     overview_scroll: ScrollHandle,
@@ -257,6 +227,8 @@ impl DatabasePage {
             details: Details::default(),
             viewed: Vec::new(),
             viewing: None,
+            visits: 0,
+            selected_at: cx.background_executor().now(),
             overview_width: Rc::default(),
             overview_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
@@ -318,6 +290,7 @@ impl DatabasePage {
         if self.shown.place.search == text {
             return;
         }
+        let left = self.selected_id();
         // The end of a search keeps the entry that it found.
         if !text.trim().is_empty() {
             self.shown.place.selected = None;
@@ -328,6 +301,7 @@ impl DatabasePage {
         }
         self.refilter(window, cx);
         self.show_match(window, cx);
+        self.count_visit(left.as_ref(), cx);
         if self.is_searching() {
             self.view_selected(cx);
         }
@@ -350,7 +324,7 @@ impl DatabasePage {
             return;
         }
         if let Some(&(category, _)) = matches.next() {
-            self.choose_category(category, window, cx);
+            self.switch_category(category, window, cx);
         }
     }
 
@@ -367,19 +341,28 @@ impl DatabasePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.shown.place.category == Some(category) {
-            return;
+        if self.shown.place.category != Some(category) {
+            self.start_visit(cx);
+            self.switch_category(category, window, cx);
         }
-        let search = std::mem::take(&mut self.shown.place.search);
-        self.go_to(
-            Place {
-                category: Some(category),
-                search,
-                ..Place::overview()
-            },
-            window,
-            cx,
-        );
+    }
+
+    /// Shows `category` with the current search in the same visit.
+    fn switch_category(
+        &mut self,
+        category: DatabaseCategory,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Place { visit, search, .. } = self.shown.place.clone();
+        self.shown.place = Place {
+            visit,
+            category: Some(category),
+            search,
+            ..Place::overview()
+        };
+        self.show_place(window, cx);
+        self.focus_search(window, cx);
     }
 
     /// Shows the entries of `category` that pass `filter`.
@@ -404,14 +387,6 @@ impl DatabasePage {
         self.go_to(Place::overview(), window, cx);
     }
 
-    /// Shows `place`. Back does not return from it.
-    fn go_to(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
-        self.shown.back.clear();
-        self.shown.place = place;
-        self.show_place(window, cx);
-        self.focus_search(window, cx);
-    }
-
     /// Gives the focus to the search. The button that the user clicked can go away with its place,
     /// and the keys of the page must work after the click.
     fn focus_search(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -420,8 +395,10 @@ impl DatabasePage {
 
     /// Shows only the entries that pass the choice `index` of the drop-down.
     fn choose_filter(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let left = self.selected_id();
         self.shown.place.filter = self.filter_choices.get(index).cloned().flatten();
         self.refilter(window, cx);
+        self.count_visit(left.as_ref(), cx);
     }
 
     /// Puts the place of the game in the controls.
@@ -535,8 +512,9 @@ impl DatabasePage {
             .get(index)
             .map(|row| row.entry.key.clone());
         if key.is_some() && key != self.shown.place.selected {
+            let left = self.selected_id();
             self.shown.place.selected = key;
-            self.shown.back.clear();
+            self.count_visit(left.as_ref(), cx);
             self.load_details(window, cx);
             self.view_selected(cx);
             cx.notify();
@@ -548,39 +526,21 @@ impl DatabasePage {
         self.list.update(cx, |list, cx| list.select_by(delta, cx));
     }
 
-    /// Opens the entry `id` from a link or from the quick switcher. Back returns to the place that
-    /// shows now.
+    /// Opens the entry `id` from a link or from the quick switcher.
     pub(crate) fn open_entry(&mut self, id: EntryId, window: &mut Window, cx: &mut Context<Self>) {
-        let mut from = self.shown.place.clone();
-        from.variant = self.entry().and_then(EntryView::chosen_variant);
-        let found_by = if from.category.is_none() {
-            from.search.clone()
-        } else if let Some(search) = self.enchantment_search() {
-            // Back returns to the enchantment too.
-            from.found_by.clone_from(&search);
-            search
+        let found_by = if self.shown.place.category.is_none() {
+            self.shown.place.search.clone()
         } else {
-            String::new()
+            self.enchantment_search().unwrap_or_default()
         };
-        self.shown.place = Place {
+        let place = Place {
             category: Some(id.category),
             selected: Some(id.key),
             found_by,
             ..Place::overview()
         };
-        self.shown.back.push(from);
-        self.show_place(window, cx);
+        self.go_to(place, window, cx);
         self.view_selected(cx);
-        self.focus_search(window, cx);
-    }
-
-    /// Returns to the place before the last link.
-    fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(place) = self.shown.back.pop() {
-            self.shown.place = place;
-            self.show_place(window, cx);
-            self.focus_search(window, cx);
-        }
     }
 
     /// The selected entry.
