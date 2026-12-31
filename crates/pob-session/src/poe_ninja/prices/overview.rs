@@ -66,8 +66,9 @@ pub(super) struct Line {
     /// The price in the currency of small prices of the game.
     pub(super) small: Option<f64>,
     pub(super) divines: Option<f64>,
-    /// The change in 7 days, in percent.
-    pub(super) change: Option<f64>,
+    /// The change on each of the last 7 days since the first of them, in percent. A day without a
+    /// price is `None`. Empty without the price of two days.
+    pub(super) trend: Vec<Option<f64>>,
 }
 
 #[derive(Deserialize)]
@@ -114,18 +115,20 @@ struct OverviewLine {
     spark_line: Option<SparkLine>,
 }
 
-/// The change of the price on each of the last 7 days.
+/// The change of the price on each of the last 7 days since the first of them, in percent.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct SparkLine {
-    total_change: f64,
     data: Vec<Option<f64>>,
 }
 
 impl SparkLine {
-    /// The change in 7 days. A change needs the price of two days.
-    fn change(&self) -> Option<f64> {
-        (self.data.iter().flatten().count() > 1).then_some(self.total_change)
+    /// The changes. They need the price of two days.
+    fn trend(self) -> Vec<Option<f64>> {
+        if self.data.iter().flatten().count() > 1 {
+            self.data
+        } else {
+            Vec::new()
+        }
     }
 }
 
@@ -153,7 +156,7 @@ impl OverviewLine {
             details_id: self.details_id,
             small,
             divines,
-            change: self.spark_line.and_then(|spark| spark.change()),
+            trend: self.spark_line.map_or_else(Vec::new, SparkLine::trend),
         }
     }
 }

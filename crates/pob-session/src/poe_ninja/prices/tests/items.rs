@@ -60,7 +60,9 @@ fn a_unique_item_has_a_price_a_change_and_a_page() -> TestResult {
             amount: 62.0,
             currency: PriceCurrency::Divine,
         },
-        change: Some(-13.26),
+        trend: [0.0, -1.61, -3.99, -7.54, -9.93, -10.04, -13.26]
+            .map(Some)
+            .to_vec(),
         page: "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt"
             .to_owned(),
     };
@@ -339,7 +341,20 @@ fn a_price_of_one_day_has_no_change() -> TestResult {
         "sparkLine": {"totalChange": 0, "data": [null, 0]}}]}"#;
     let kind = "?league=Covens&type=UniqueAccessory";
     let found = price(Game::Poe1, kind, body, &accessory("A", "B"))?;
-    assert_eq!(found.map(|found| found.change), Some(None));
+    let found = found.ok_or("no price")?;
+    assert_eq!((found.change(), found.trend), (None, Vec::new()));
+    Ok(())
+}
+
+#[test]
+fn the_change_is_the_one_of_the_last_day_with_a_price() -> TestResult {
+    let body = r#"{"lines": [{"name": "A", "chaosValue": 1, "detailsId": "a",
+        "sparkLine": {"totalChange": 4, "data": [0, null, 4, null]}}]}"#;
+    let kind = "?league=Covens&type=UniqueAccessory";
+    let found = price(Game::Poe1, kind, body, &accessory("A", "B"))?;
+    let found = found.ok_or("no price")?;
+    assert_eq!(found.change(), Some(4.0));
+    assert_eq!(found.trend, [Some(0.0), None, Some(4.0), None]);
     Ok(())
 }
 

@@ -4,6 +4,7 @@
 mod build;
 mod fields;
 mod filters;
+mod graph;
 mod listings;
 mod search;
 mod text;
