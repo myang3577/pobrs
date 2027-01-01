@@ -16,6 +16,7 @@ use pob_session::SessionId;
 
 use super::documents::{self, ShownDocuments};
 use super::{ActiveOverlay, Overlay, input::Screen};
+use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::session::SessionController;
 use view::{AppView, leave};
 
@@ -25,6 +26,10 @@ const MARGIN: f64 = 0.04;
 const WIDEST: f64 = 16.0 / 9.0;
 /// The smallest width of the window in pixels. The pages of the app need it.
 const NARROWEST: f64 = 1100.0;
+
+/// The game that the user plays, and what the app opens there. Without a target, it shows the page
+/// that the user left.
+type AppTarget = (Game, Option<SwitcherTarget>);
 
 /// The window of the app over the game.
 pub(super) struct OverlayApp {
@@ -128,7 +133,7 @@ impl Overlay {
         };
         if let Some(app) = self.app.as_mut().filter(|app| app.session == shown.id) {
             app.shown = Some(Shown::NEW);
-            self.show_app(None, place, game, cx);
+            self.show_app(None, place, (game, None), cx);
         } else {
             self.remove_app(cx);
             self.create_app(shown, screen, place, game, cx);
@@ -168,12 +173,13 @@ impl Overlay {
         let (number, title) = (app.number, app.title());
         self.app = Some(app);
         let overlay = cx.weak_entity();
-        let (page, sessions) = (self.app_page, self.sessions.clone());
+        let sessions = self.sessions.clone();
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
-            cx.new(|cx| AppView::new(number, shown, page, sessions, overlay, window, cx))
+            cx.new(|cx| AppView::new(number, shown, sessions, overlay, window, cx))
         });
-        self.show_app(Some(opening), place, game, cx);
+        let page = SwitcherTarget::Page(self.app_page);
+        self.show_app(Some(opening), place, (game, Some(page)), cx);
     }
 
     /// Shows the window at `place`, after it opened, and gives it the keyboard.
@@ -181,7 +187,7 @@ impl Overlay {
         &self,
         opening: Option<Task<gpui::Result<WindowHandle<AppView>>>>,
         place: Bounds<f64>,
-        game: Game,
+        (game, target): AppTarget,
         cx: &mut Context<Self>,
     ) {
         let Some(number) = self.app.as_ref().map(|app| app.number) else {
@@ -207,7 +213,9 @@ impl Overlay {
             };
             // The system can keep a window that it opens out of the menu bar.
             input.move_window(&title, place);
-            let _ = window.update(cx, |view, window, cx| view.enter(game, window, cx));
+            let _ = window.update(cx, |view, window, cx| {
+                view.enter(game, target, window, cx);
+            });
             input.show_window(&title);
             input.focus_window(&title, window.into(), cx);
         })

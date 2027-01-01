@@ -35,6 +35,7 @@ use tools::history::History;
 
 use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
+use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
@@ -90,6 +91,8 @@ pub struct DesktopApp {
     page_game: Game,
     /// The page of the other game.
     other_page: GamePage,
+    /// What the window opens when it shows this game, after a switch or the start.
+    target: Option<(Game, SwitcherTarget)>,
     active_tab: Option<TabId>,
     /// The places that Back and Forward show.
     history: History,
@@ -192,6 +195,7 @@ impl DesktopApp {
             overlay_page: None,
             page_game,
             other_page: GamePage::new(),
+            target: None,
             active_tab: None,
             history: History::default(),
             tab_focus: None,
@@ -212,18 +216,6 @@ impl DesktopApp {
         app.sync_with_session(window, cx);
         app.take_crash(window, cx);
         app
-    }
-
-    /// Follows the session: the page and the Atlas tree of the active game, the first page, and the
-    /// window title.
-    fn sync_with_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let game = self.session.read(cx).active_game();
-        self.follow_game(cx);
-        self.sync_startup_page(window, cx);
-        self.start_atlas_tree(cx);
-        self.sync_window_title(window, cx);
-        let glossary = self.session.read(cx).build_session().keywords(game).ok();
-        keywords::set_glossary(window, glossary, cx);
     }
 
     fn subscribe_shell_views(

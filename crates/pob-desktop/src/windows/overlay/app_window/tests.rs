@@ -220,6 +220,16 @@ fn the_app_shows_the_game_that_the_user_plays(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_first_page_shows_also_in_the_game_without_the_open_build(cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = in_game("overlay_app_first_page", cx) else {
+        return;
+    };
+    overlay.focus(Some(Game::Poe2), cx);
+    let app = open(&overlay, cx);
+    assert_eq!(app.page(), Some(Page::Overlay));
+}
+
+#[gpui::test]
 fn escape_closes_what_is_open_in_the_app_first(cx: &mut TestAppContext) {
     let Some((overlay, _window)) = in_game("overlay_app_escape", cx) else {
         return;
