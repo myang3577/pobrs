@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.29.0](https://github.com/myang3577/pobrs/compare/v0.28.0...v0.29.0) (2027-01-01)
+
+
+### Features
+
+* **desktop:** [Database icons 1/4] group the base items by type with the best base first ([#861](https://github.com/myang3577/pobrs/issues/861)) ([c6bb56a](https://github.com/myang3577/pobrs/commit/c6bb56a3464978b88d8c3ffd864f53c3d288ca71))
+* **desktop:** [Database icons 2/4] show pictures on the links and the monster types ([#862](https://github.com/myang3577/pobrs/issues/862)) ([5d2c702](https://github.com/myang3577/pobrs/commit/5d2c702331b49b7467471e47184c2feb72e43d2f))
+* **desktop:** [Database icons 3/4] show pictures in the results of the quick switcher ([#863](https://github.com/myang3577/pobrs/issues/863)) ([d003989](https://github.com/myang3577/pobrs/commit/d003989420a16e7a887f65f40ca23370a22e6ca1))
+* **desktop:** [Database icons 4/4] show the poe.ninja price of a unique ([#864](https://github.com/myang3577/pobrs/issues/864)) ([03b2fcb](https://github.com/myang3577/pobrs/commit/03b2fcbee04ea30650b18849283c64d2b7c9da28))
+* **desktop:** close the price check when the cursor leaves the item ([#859](https://github.com/myang3577/pobrs/issues/859)) ([5a487e2](https://github.com/myang3577/pobrs/commit/5a487e2af775f0a123c376e60e6303cab5925665))
+* **desktop:** show related items beside the price check ([#860](https://github.com/myang3577/pobrs/issues/860)) ([5e6f001](https://github.com/myang3577/pobrs/commit/5e6f00195a3aa49813c379dee07501b8a534187d))
+
+
+### Bug Fixes
+
+* **deps:** update zbus and zgvariant for two security advisories ([#858](https://github.com/myang3577/pobrs/issues/858)) ([1f74516](https://github.com/myang3577/pobrs/commit/1f74516ceed82058e413ae8d75e720022f328128))
+* **desktop:** compare a Mageblood by the duplicates of all its Legacies ([#856](https://github.com/myang3577/pobrs/issues/856)) ([b1c463c](https://github.com/myang3577/pobrs/commit/b1c463c0a9440adc13f4f5d59701cef849785fb9))
+
 ## [0.28.0](https://github.com/myang3577/pobrs/compare/v0.27.0...v0.28.0) (2026-12-31)
 
 
