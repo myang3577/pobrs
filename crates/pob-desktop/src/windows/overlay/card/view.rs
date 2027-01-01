@@ -1,13 +1,15 @@
 //! The window of a card.
 
 use gpui::{
-    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, ParentElement,
-    Pixels, Render, Styled, WeakEntity, Window, div, prelude::*,
+    App, AppContext, Context, Entity, FocusHandle, InputEvent, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Pixels, Render, Styled, WeakEntity,
+    Window, div, prelude::*,
 };
 use rubigo::Theme;
 
 use super::{CARD_WIDTH, CardContent, messages};
 use crate::widgets::input::lost_focus::restore_lost_focus;
+use crate::windows::overlay::input::HeldModifier;
 use crate::windows::overlay::live::LiveNotice;
 use crate::windows::overlay::price::{PriceClosed, PricePopup};
 use crate::windows::overlay::{Overlay, on_system_close};
@@ -28,6 +30,8 @@ pub(super) struct CardView {
     body: Body,
     overlay: WeakEntity<Overlay>,
     focus: FocusHandle,
+    /// Whether the last press of a mouse button was a click with `Ctrl` on macOS.
+    ctrl_click: bool,
 }
 
 impl CardView {
@@ -60,7 +64,7 @@ impl CardView {
             CardContent::Notice(text) => Body::Notice(text),
             CardContent::Live(notice) => Body::Live(notice),
             CardContent::Permission => Body::Permission,
-            CardContent::Price(item) => {
+            CardContent::Price { item, .. } => {
                 let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
                 cx.subscribe(&popup, |view, _, _: &PriceClosed, cx| view.close(cx))
                     .detach();
@@ -73,6 +77,7 @@ impl CardView {
             body,
             overlay,
             focus,
+            ctrl_click: false,
         }
     }
 
@@ -90,9 +95,43 @@ impl CardView {
         });
     }
 
+    /// Keeps the card open after a click. On macOS, GPUI makes a right click of a click with
+    /// `Ctrl`. Here the user still holds `Ctrl` from the way into the card, so it is a left click
+    /// again.
+    fn press_mouse(&mut self, event: &MouseDownEvent, window: &Window, cx: &mut Context<Self>) {
+        self.tell(cx, |overlay, number, _| overlay.click_card(number));
+        let holds_ctrl = self
+            .overlay
+            .read_with(cx, |overlay, _| overlay.input.is_held(HeldModifier::Ctrl));
+        self.ctrl_click = cfg!(target_os = "macos")
+            && event.button == MouseButton::Right
+            && holds_ctrl.unwrap_or(false);
+        if self.ctrl_click {
+            let button = MouseButton::Left;
+            replace_event(MouseDownEvent { button, ..*event }, window, cx);
+        }
+    }
+
+    fn release_mouse(&mut self, event: &MouseUpEvent, window: &Window, cx: &mut Context<Self>) {
+        // The button is the left one when the user released `Ctrl` first.
+        if std::mem::take(&mut self.ctrl_click) && event.button == MouseButton::Right {
+            let button = MouseButton::Left;
+            replace_event(MouseUpEvent { button, ..*event }, window, cx);
+        }
+    }
+
     pub(super) fn close(&self, cx: &mut App) {
         self.tell(cx, |overlay, _, cx| overlay.close_card(cx));
     }
+}
+
+/// Gives `event` to the window in place of the event that it handles now.
+fn replace_event(event: impl InputEvent, window: &Window, cx: &mut App) {
+    cx.stop_propagation();
+    let event = event.to_platform_input();
+    window.defer(cx, move |window, cx| {
+        window.dispatch_event(event, cx);
+    });
 }
 
 impl Render for CardView {
@@ -125,6 +164,12 @@ impl Render for CardView {
                 if !window.is_window_active() {
                     view.tell(cx, |overlay, number, cx| overlay.enter_card(number, cx));
                 }
+            }))
+            .capture_any_mouse_down(cx.listener(|view, event, window, cx| {
+                view.press_mouse(event, window, cx);
+            }))
+            .capture_any_mouse_up(cx.listener(|view, event, window, cx| {
+                view.release_mouse(event, window, cx);
             }))
             .child(content);
         div()

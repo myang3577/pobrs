@@ -103,6 +103,10 @@ wheel.
 - **Prices** come from the trade site (instant buyouts), the in-game currency exchange, and
   [poe.ninja](https://poe.ninja). The price check also shows what a rare or a unique item changes in
   your open build.
+- **Price check window:** it closes when you move the cursor off the item. To use the window, hold
+  `Ctrl` while you move the cursor into it. It then closes when the cursor leaves it, or, after a
+  click in it, on `Esc` or a click outside. If your price check key has `Alt` and no `Ctrl`, hold
+  `Alt`.
 - **What it sends:** one key press does one game action, and only in the window of the game. It does
   not read the memory, the files, or the screen of the game.
 - **Item language:** it reads items of the English client only.
