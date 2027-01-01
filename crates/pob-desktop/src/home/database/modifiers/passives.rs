@@ -2,9 +2,10 @@
 
 use gpui::{Context, Div, div, prelude::*, px};
 use pob_session::database::EntryEffect;
-use rubigo::{Button, Theme};
+use rubigo::Theme;
 
 use crate::home::database::DatabasePage;
+use crate::home::database::sections::links::{LinkedRows, entry_link};
 
 /// The stats of `passive`, below the text of its modifier.
 pub(super) fn passive_stats(passive: &EntryEffect, theme: &Theme) -> Div {
@@ -15,16 +16,12 @@ pub(super) fn passive_stats(passive: &EntryEffect, theme: &Theme) -> Div {
         .children(lines.map(|line| div().child(line.clone())))
 }
 
-/// The button that opens `passive`.
-pub(super) fn passive_link(passive: &EntryEffect, cx: &Context<DatabasePage>) -> Div {
-    let id = passive.entry.id.clone();
-    let open = Button::new("database-passive", passive.entry.name.clone())
-        .compact()
-        .on_click(cx.listener(move |this, _, window, cx| {
-            this.open_entry(id.clone(), window, cx);
-        }));
-    let open = div()
-        .debug_selector(|| "database-passive".to_owned())
-        .child(open);
+/// The button that opens `passive`, whose row is in `rows`.
+pub(super) fn passive_link(
+    passive: &EntryEffect,
+    rows: &LinkedRows,
+    cx: &Context<DatabasePage>,
+) -> Div {
+    let open = entry_link("database-passive", &passive.entry, rows, cx);
     div().flex().pt(px(4.)).px(px(6.)).child(open)
 }

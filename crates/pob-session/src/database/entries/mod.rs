@@ -25,7 +25,7 @@ use super::modifiers::pools;
 use super::special::{self, synthesis};
 use super::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
 use crate::views::items::crafting::affixes::is_base_pool;
-use crate::views::skill_views::monsters::monster_category_label;
+use crate::views::skill_views::monsters::{monster_category_icon, monster_category_label};
 use crate::{BuildSession, SessionError};
 
 /// The entries of `category`, in the order of the list.
@@ -342,7 +342,9 @@ fn monsters(
                 group: None,
                 level: None,
                 legacy_lines: Vec::new(),
-                art: EntryArt::None,
+                art: EntryArt::Kind(
+                    monster_category_icon(game_data.game, monster.category).to_owned(),
+                ),
             }
         })
         .collect())

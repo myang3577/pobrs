@@ -57,7 +57,7 @@ impl DatabasePage {
     /// The best matches of each category, the category with the best match first.
     pub(in crate::home::database) fn render_results(
         &self,
-        window: &Window,
+        _window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let results = self.results();
@@ -81,7 +81,7 @@ impl DatabasePage {
                             key: row.entry.key.clone(),
                         };
                         let button = format!("database-result-{category:?}-{index}");
-                        Self::render_entry_button(button, id, row, window, cx)
+                        Self::render_entry_button(button, id, row, cx)
                     })
                     .collect();
                 let total = localize_number(&matches.len().to_string());

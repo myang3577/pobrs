@@ -17,7 +17,8 @@ use super::DatabasePage;
 use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
 use super::modifiers::{OddsView, SectionSearches};
-use super::sections::quality::EffectList;
+use super::sections::links::LinkedRows;
+use super::sections::quality::closed_groups;
 use super::unique::MAX_OPEN_ROWS;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::items::controls::variants::VariantControls;
@@ -69,8 +70,10 @@ pub(super) struct EntryView {
     pub(super) open_sections: FxHashSet<usize>,
     /// The affixes whose tiers show, by section and position.
     pub(super) open_affixes: FxHashSet<(usize, usize)>,
-    /// The list of the effects of other entries.
-    pub(super) effects: EffectList,
+    /// The rows of the entries that the sections link to.
+    pub(super) linked: LinkedRows,
+    /// The groups of the effects of other entries that are closed.
+    pub(super) closed_effects: FxHashSet<usize>,
     /// Horizontal scroll handles for each gem level table.
     pub(super) level_scrolls: Vec<ScrollHandle>,
     /// The odds of the modifiers of a type of item.
@@ -165,7 +168,7 @@ impl LoadedEntry {
         mut self,
         category: DatabaseCategory,
         row: Arc<Row>,
-        effects: EffectList,
+        linked: LinkedRows,
         game: Game,
         window: &mut Window,
         cx: &mut Context<DatabasePage>,
@@ -192,6 +195,7 @@ impl LoadedEntry {
             });
         let odds = OddsView::new(category, &sections, window, cx);
         let searches = SectionSearches::new(&sections, window, cx);
+        let closed_effects = closed_groups(&sections);
         let mut view = EntryView {
             row,
             open_sections: open_at_first(&sections),
@@ -203,7 +207,8 @@ impl LoadedEntry {
             gem,
             variants: VariantControls::default(),
             open_affixes: FxHashSet::default(),
-            effects,
+            linked,
+            closed_effects,
             level_scrolls,
             odds,
             searches,
@@ -281,8 +286,8 @@ impl DatabasePage {
                 return;
             }
             (Ok(Some(entry)), _) => {
-                let effects = self.effect_list(&entry.details.sections);
-                let view = entry.into_view(category, row, effects, game, window, cx);
+                let linked = self.linked_rows(&entry.details.sections);
+                let view = entry.into_view(category, row, linked, game, window, cx);
                 DetailsState::Ready(Box::new(view))
             }
             (Ok(None), _) => DetailsState::Empty,

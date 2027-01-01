@@ -1,6 +1,6 @@
 //! The item types of the overview.
 
-use gpui::{AnyElement, Context, Div, Hsla, IntoElement, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, IntoElement, Window, div, prelude::*, px};
 use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, EntryFilter};
 use rubigo::{Button, IconName, Panel, Theme};
@@ -8,7 +8,7 @@ use rubigo::{Button, IconName, Panel, Theme};
 use super::{BUTTON_GAP_PX, GAP_PX, columns, counted, lines};
 use crate::home::database::DatabasePage;
 use crate::home::database::catalog::{CategoryRows, FilterRows, RowIcon};
-use crate::home::database::render::render_icon;
+use crate::home::database::render::{on_button, render_icon};
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
 
@@ -67,17 +67,6 @@ const GEAR: [(&str, &[&str]); 4] = [
     ("Jewellery", &["Amulet", "Ring", "Belt", "Quiver", "Jewel"]),
     ("Other", &["Flask", "Charm", "Tincture"]),
 ];
-
-/// The lightness of a colored text on a button.
-const TEXT_LIGHTNESS: f32 = 0.62;
-
-/// The color `color` of a name, light enough for small text on a button.
-fn on_button(color: Hsla) -> Hsla {
-    Hsla {
-        l: color.l.max(TEXT_LIGHTNESS),
-        ..color
-    }
-}
 
 /// The picture of an item type with the filters `uniques`, `bases`, and `modifiers`. A base shows
 /// the type better than a unique.

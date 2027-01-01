@@ -71,7 +71,7 @@ impl DatabasePage {
     /// The entries that the user viewed last, in one row.
     pub(in crate::home::database) fn render_viewed(
         &self,
-        window: &Window,
+        _window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let rows: Vec<(EntryId, Arc<Row>)> = self
@@ -90,7 +90,7 @@ impl DatabasePage {
             .enumerate()
             .map(|(index, (id, row))| {
                 let background = Theme::get(cx).colors.background;
-                Self::render_entry_button(format!("database-viewed-{index}"), id, &row, window, cx)
+                Self::render_entry_button(format!("database-viewed-{index}"), id, &row, cx)
                     .bg(background)
             })
             .collect();

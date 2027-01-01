@@ -2,10 +2,13 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, App, Context, Div, IntoElement, Render, Window, div, img, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Div, Hsla, IntoElement, Render, Role, SharedString, Stateful, Window,
+    div, img, prelude::*, px,
+};
 use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, DetailSection, SectionBody};
-use rubigo::{Button, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, FocusableRow, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::{Row, RowIcon};
 use super::details::{DetailsState, EntryView};
@@ -38,13 +41,59 @@ pub(super) fn render_icon(
         RowIcon::Portrait(portrait) => {
             Some(render_portrait(Some(portrait), size, Theme::get(cx)).into_any_element())
         }
+        RowIcon::Kind(path) => Some(img(path.clone()).size(px(size)).into_any_element()),
         RowIcon::None => None,
     }
 }
 
+/// The picture `icon` in a square of `size`, for a part of the page that has no window.
+#[derive(IntoElement)]
+pub(super) struct Picture {
+    pub(super) icon: RowIcon,
+    pub(super) size: f32,
+}
+
+impl RenderOnce for Picture {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(self.size))
+            .children(render_icon(&self.icon, self.size, window, cx))
+    }
+}
+
+/// A button of the size of its content.
+pub(super) fn tile(id: String, label: String, theme: &Theme) -> Stateful<Div> {
+    let selector = id.clone();
+    let hover = theme.controls.button.bg.hover;
+    div()
+        .id(SharedString::from(id))
+        .debug_selector(move || selector)
+        .role(Role::Button)
+        .aria_label(label)
+        .focusable_row(theme)
+        .rounded(theme.border.radius)
+        .cursor_pointer()
+        .bg(theme.colors.raised)
+        .hover(move |style| style.bg(hover))
+}
+
+/// The lightness of a colored text on a button.
+const TEXT_LIGHTNESS: f32 = 0.62;
+
+/// The color `color` of a name, light enough for small text on a button.
+pub(super) fn on_button(color: Hsla) -> Hsla {
+    Hsla {
+        l: color.l.max(TEXT_LIGHTNESS),
+        ..color
+    }
+}
+
 /// The picture, the name, and the detail of an entry.
-pub(super) fn row_content(row: &Row, window: &Window, cx: &mut App) -> Div {
-    let icon = render_icon(&row.icon, ICON_PX, window, cx);
+pub(super) fn row_content(row: &Row, cx: &App) -> Div {
     let theme = Theme::get(cx);
     let line = || div().overflow_hidden().text_ellipsis().whitespace_nowrap();
     div()
@@ -52,16 +101,11 @@ pub(super) fn row_content(row: &Row, window: &Window, cx: &mut App) -> Div {
         .items_center()
         .gap(px(10.))
         .w_full()
-        .when(!matches!(row.icon, RowIcon::None), |line| {
-            line.child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(ICON_PX))
-                    .children(icon),
-            )
+        .when(row.icon.is_of_entry(), |line| {
+            line.child(Picture {
+                icon: row.icon.clone(),
+                size: ICON_PX,
+            })
         })
         .child(
             div()

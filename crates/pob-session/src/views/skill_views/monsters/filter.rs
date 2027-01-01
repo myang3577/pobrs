@@ -30,6 +30,25 @@ pub const fn monster_category_label(category: MonsterCategory) -> &'static str {
     }
 }
 
+/// The key of the interface icon of a [`MonsterCategory`] of `game`.
+#[must_use]
+pub const fn monster_category_icon(game: Game, category: MonsterCategory) -> &'static str {
+    match (game, category) {
+        (Game::Poe1, MonsterCategory::Beast) => "monstercategory/categorybeasts",
+        (Game::Poe1, MonsterCategory::Construct) => "monstercategory/categoryconstruct",
+        (Game::Poe1, MonsterCategory::Demon) => "monstercategory/categorydemon",
+        (Game::Poe1, MonsterCategory::Eldritch) => "monstercategory/categoryeldritch",
+        (Game::Poe1, MonsterCategory::Humanoid) => "monstercategory/categoryhumanoid",
+        (Game::Poe1, MonsterCategory::Undead) => "monstercategory/categoryundead",
+        (Game::Poe2, MonsterCategory::Beast) => "monstercategory/beast",
+        (Game::Poe2, MonsterCategory::Construct) => "monstercategory/construct",
+        (Game::Poe2, MonsterCategory::Demon) => "monstercategory/demon",
+        (Game::Poe2, MonsterCategory::Eldritch) => "monstercategory/eldritch",
+        (Game::Poe2, MonsterCategory::Humanoid) => "monstercategory/humanoid",
+        (Game::Poe2, MonsterCategory::Undead) => "monstercategory/undead",
+    }
+}
+
 /// Search scope of the Monster Library search input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MonsterSearchMode {

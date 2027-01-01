@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, FontWeight, div, prelude::*, px};
 use pob_format::localize_number;
 use rubigo::{List, Theme};
 
@@ -66,9 +66,9 @@ pub(super) fn new_list(
         List::new(
             "database-list",
             0,
-            move |index, _, window, cx| {
+            move |index, _, _, cx| {
                 let row = rows.borrow().get(index).cloned();
-                render_row(index, row, window, cx)
+                render_row(index, row, cx)
             },
             cx,
         )
@@ -79,10 +79,10 @@ pub(super) fn new_list(
     })
 }
 
-fn render_row(index: usize, row: Option<ListRow>, window: &Window, cx: &mut App) -> AnyElement {
+fn render_row(index: usize, row: Option<ListRow>, cx: &App) -> AnyElement {
     match row {
         Some(ListRow::Title(title, count)) => render_title(index, title, count, cx),
-        Some(ListRow::Entry(row)) => row_content(&row, window, cx)
+        Some(ListRow::Entry(row)) => row_content(&row, cx)
             .debug_selector(move || format!("database-row-{index}"))
             .into_any_element(),
         None => div().into_any_element(),

@@ -11,6 +11,7 @@ use pob_session::database::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilt
 use pob_session::{BuildSession, SessionError};
 use pob_tree_model::art::TreeArt;
 
+use crate::assets::asset_path;
 use crate::assets::item_art::{base_art_path, item_art_asset, item_art_manifest};
 use crate::header::Portrait;
 use crate::tabs::tree::raster::ArtPixmaps;
@@ -28,8 +29,18 @@ pub(super) enum RowIcon {
     Tree(Arc<RenderImage>),
     /// The portrait of a class.
     Portrait(Portrait),
+    /// The icon at this GPUI asset path, which all entries of the same type have.
+    Kind(SharedString),
     /// The row has no picture.
     None,
+}
+
+impl RowIcon {
+    /// Whether the picture shows the entry itself. A list does not show the same picture in each
+    /// row.
+    pub(super) const fn is_of_entry(&self) -> bool {
+        !matches!(self, Self::Kind(_) | Self::None)
+    }
 }
 
 /// An entry of the list.
@@ -87,7 +98,11 @@ fn name_color(entry: &DatabaseEntry) -> Option<Hsla> {
             Some(colors::gem_color(Some(color), plain)).filter(|color| *color != plain)
         }
         EntryArt::Unique { raw, .. } => Some(item_name_color(raw)),
-        EntryArt::Base(_) | EntryArt::TreeIcon(_) | EntryArt::AtlasIcon(_) | EntryArt::None => None,
+        EntryArt::Base(_)
+        | EntryArt::TreeIcon(_)
+        | EntryArt::AtlasIcon(_)
+        | EntryArt::Kind(_)
+        | EntryArt::None => None,
     }
 }
 
@@ -129,6 +144,7 @@ pub(super) fn load(
             .and_then(|manifest| base_art_path(manifest, base_id))
             .map_or(RowIcon::None, RowIcon::Item)
     };
+    let assets = session.assets().game_asset_manifest(game).ok().flatten();
     let tree_art = tree_art(session, game, art_cache);
     let atlas_art = atlas_art(session, game, art_cache);
     let (mut tree_icons, mut atlas_icons) = (SpriteIcons::default(), SpriteIcons::default());
@@ -149,9 +165,14 @@ pub(super) fn load(
         }
         EntryArt::TreeIcon(key) => sprite(&mut tree_icons, tree_art.as_ref(), key),
         EntryArt::AtlasIcon(key) => sprite(&mut atlas_icons, atlas_art.as_ref(), key),
+        EntryArt::Kind(key) => assets
+            .as_deref()
+            .and_then(|assets| assets.ui_icons.get(key))
+            .map_or(RowIcon::None, |path| {
+                RowIcon::Kind(asset_path(game, path).into())
+            }),
         EntryArt::None => RowIcon::None,
     };
-    let portraits = session.assets().game_asset_manifest(game).ok().flatten();
     let categories = categories.into_iter().map(|category| {
         let filters = filters(&category.entries);
         let rows: Vec<Arc<Row>> = category
@@ -171,7 +192,7 @@ pub(super) fn load(
                 .into_iter()
                 .map(|(filter, passing)| {
                     let passing: Vec<&Row> = passing.iter().map(|&index| &*rows[index]).collect();
-                    filter_rows(filter, &passing, portraits.as_deref())
+                    filter_rows(filter, &passing, assets.as_deref())
                 })
                 .collect(),
             rows,
@@ -184,7 +205,7 @@ pub(super) fn load(
 fn filter_rows(
     filter: EntryFilter,
     rows: &[&Row],
-    portraits: Option<&GameAssetManifest>,
+    assets: Option<&GameAssetManifest>,
 ) -> FilterRows {
     // The last one of several maximums is the first one of the list.
     let example = rows
@@ -199,7 +220,7 @@ fn filter_rows(
             // of the class.
             let ascendancies = rows.iter().map(|row| row.entry.detail.as_str());
             let names = std::iter::once(class.as_str()).chain(ascendancies);
-            portraits
+            assets
                 .and_then(|manifest| Portrait::of(names, manifest))
                 .map_or(RowIcon::None, RowIcon::Portrait)
         }

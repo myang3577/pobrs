@@ -7,16 +7,15 @@ pub(super) mod viewed;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, Role, SharedString, Stateful, Window,
-    div, prelude::*, px,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, Stateful, Window, div, prelude::*, px,
 };
 use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
-use rubigo::{Button, FocusableRow, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::DatabasePage;
 use super::catalog::{CategoryRows, FilterRows, Row};
-use super::render::{render_icon, row_content};
+use super::render::{render_icon, row_content, tile};
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
@@ -101,22 +100,6 @@ pub(super) const fn category_icon(category: DatabaseCategory) -> (IconName, &'st
 pub(super) fn counted(count: usize, noun: &str) -> String {
     let plural = if count == 1 { "" } else { "s" };
     format!("{} {noun}{plural}", localize_number(&count.to_string()))
-}
-
-/// A button of the size of its content.
-fn tile(id: String, label: String, theme: &Theme) -> Stateful<Div> {
-    let selector = id.clone();
-    let hover = theme.controls.button.bg.hover;
-    div()
-        .id(SharedString::from(id))
-        .debug_selector(move || selector)
-        .role(Role::Button)
-        .aria_label(label)
-        .focusable_row(theme)
-        .rounded(theme.border.radius)
-        .cursor_pointer()
-        .bg(theme.colors.raised)
-        .hover(move |style| style.bg(hover))
 }
 
 /// The rows of a panel.
@@ -210,10 +193,9 @@ impl DatabasePage {
         button: String,
         id: EntryId,
         row: &Row,
-        window: &Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let content = row_content(row, window, cx);
+        let content = row_content(row, cx);
         let theme = Theme::get(cx);
         tile(button, row.entry.name.clone(), theme)
             .min_w_0()

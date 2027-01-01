@@ -785,7 +785,9 @@ flowchart TD
     with more than one skill with levels (such as Vaal gems) show one table per skill. Wide tables
     take the full width below the card and scroll horizontally in their own area. A base item shows
     the modifiers that it can have, by origin, with their tiers, the
-    prefixes beside the suffixes. Links go to related entries. Each game keeps its place.
+    prefixes beside the suffixes. Links go to related entries, and show the picture and the color of
+    the entry (`sections/links.rs`). A section with more than 200 links has no pictures. Each game
+    keeps its place.
   - A gem shows the minions of all its skills, including the normal skill of a Vaal gem. The
     reference includes minion gems that the Skills picker hides. The session reads the tooltip
     and the minions together at the selected level and quality. The engines give the level, the
