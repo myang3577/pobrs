@@ -282,8 +282,17 @@ fn two_actions_never_have_one_key() -> TestResult {
         ["Ctrl+Alt+W", "Ctrl+D"],
         "a swap"
     );
-    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "Ctrl+Alt+W"]);
-    assert_eq!(read("F6", "Ctrl+Alt+D")?, ["Ctrl+D", "Ctrl+Alt+W"]);
+    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "F6"]);
+    assert_eq!(
+        read("F6", "Ctrl+Alt+D")?,
+        ["F6", "Ctrl+Alt+W"],
+        "the default key of another action"
+    );
+    assert_eq!(
+        read("Ctrl+Alt+W", "Ctrl+Alt+D")?,
+        ["Ctrl+D", "Ctrl+Alt+W"],
+        "a default key that the other action has"
+    );
     Ok(())
 }
 

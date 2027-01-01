@@ -535,8 +535,8 @@ impl DatabasePage {
         self.view_selected(cx);
     }
 
-    /// Opens the entry `id` of `game`. An entry of the game that is not active shows after the
-    /// switch to that game.
+    /// Opens the entry `id` of `game`. During a game switch, the page can still show the other
+    /// game, and the entry then shows when the page follows.
     pub(crate) fn open_entry_of(
         &mut self,
         game: Game,

@@ -90,7 +90,13 @@ impl Overlay {
             return;
         }
         let Some(PointedItem { item, .. }) = item else {
-            self.open_card(CardContent::Notice("No item under the cursor"), cx);
+            // A price check can stay open while the cursor is not on its item.
+            match self.shown_price(cx) {
+                Some(CardContent::Price { item, .. }) => {
+                    self.open_entry(game, item.entry().cloned(), cx);
+                }
+                _ => self.open_card(CardContent::Notice("No item under the cursor"), cx),
+            }
             return;
         };
         match self.sessions.item_entry(game, &item) {

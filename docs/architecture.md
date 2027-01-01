@@ -427,8 +427,8 @@ flowchart TD
     - `Ctrl+Alt+D` on an item and a click on a name in a price check open the app at the entry of the
       item in the Database. `Sessions::item_entry` (`pob-session/src/database/item_entry.rs`) finds
       the entry, and a `RelatedItem` has its own. Some bases share a name, and then the defences and
-      the implicits in the text of the item decide. An entry of the game that the app does not show
-      yet goes to the page of that game before the switch to it.
+      the implicits in the text of the item decide. The app opens the entry, as its first page, only
+      after the switch to the game that the user plays (`open_waiting_target`).
     - When the user opens the app from a price check, the overlay keeps the check with its filters
       (`covered_price`) and opens its card again after the app closes. This card stays open when the
       cursor is not on the item. After a click on the game, the check does not show again. While the

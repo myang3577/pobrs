@@ -94,7 +94,11 @@ impl DesktopApp {
                     .update(cx, |config, cx| config.show_option(&id, &label, cx));
             }
             SwitcherTarget::Database(id) => {
-                self.show_entry_of(self.page_game, id, window, cx);
+                let game = self.page_game;
+                self.show_database_page(window, cx);
+                if let Some(page) = &self.database_page {
+                    page.update(cx, |page, cx| page.open_entry_of(game, id, window, cx));
+                }
             }
         }
     }

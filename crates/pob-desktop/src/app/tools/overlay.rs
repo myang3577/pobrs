@@ -2,10 +2,10 @@
 
 use gpui::{AnyView, AppContext, Context, Window};
 use pob_core::Game;
-use pob_session::database::EntryId;
 
 use super::{DesktopApp, Documents};
 use crate::app::title::Frame;
+use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::rail::View;
 use crate::windows::overlay::page::OverlayPage;
 use crate::windows::sessions;
@@ -22,18 +22,19 @@ impl DesktopApp {
     }
 
     /// Shows the documents of `game` in the window over the game, which shows again, and the notice
-    /// that came while it was hidden. With `entry`, the window shows this entry of the Database.
+    /// that came while it was hidden. It opens `target` after it shows the game.
     pub(crate) fn enter(
         &mut self,
         game: Game,
-        entry: Option<EntryId>,
+        target: Option<SwitcherTarget>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(entry) = entry {
-            self.show_entry_of(game, entry, window, cx);
+        if let Some(target) = target {
+            self.target = Some((game, target));
         }
         self.request_switch_game(game, cx);
+        self.open_waiting_target(window, cx);
         self.show_notice(window, cx);
     }
 

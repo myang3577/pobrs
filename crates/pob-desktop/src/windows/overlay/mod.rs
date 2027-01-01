@@ -49,6 +49,13 @@ struct ActiveOverlay {
 
 impl Global for ActiveOverlay {}
 
+/// A price check that shows again after the app closes.
+struct CoveredPrice {
+    content: CardContent,
+    /// Whether the game did not have the keyboard at the last look after the app closed.
+    left: bool,
+}
+
 /// The state of the overlay.
 struct Overlay {
     sessions: Sessions,
@@ -74,7 +81,7 @@ struct Overlay {
     /// The app over the game.
     app: Option<OverlayApp>,
     /// The price check from which the user opened the app. It shows again after the app closes.
-    covered_price: Option<CardContent>,
+    covered_price: Option<CoveredPrice>,
     /// The page on which the next window of the app opens: first the Overlay page, and then the
     /// page that the last window showed.
     app_page: Page,
@@ -225,8 +232,9 @@ impl Overlay {
         self.follow_app(settings.enabled(), cx);
         if !self.shows_app() {
             self.return_to_price(cx);
-            // The user went to another app.
-            self.covered_price = None;
+            // The keyboard can be between the app and the game at one look.
+            self.covered_price
+                .take_if(|price| std::mem::replace(&mut price.left, true));
         }
         self.follow_mouse();
         self.follow_keys();

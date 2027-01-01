@@ -29,13 +29,15 @@ impl Sessions {
         if item.is_beast() {
             return Ok(None);
         }
-        // An unidentified unique item shows only its base.
-        let rarity = match item.rarity {
-            GameItemRarity::Unique if item.title.is_none() => GameItemRarity::Normal,
-            rarity => rarity,
-        };
+        // An unidentified unique item shows only its base, which can have only one unique item.
+        if item.rarity == GameItemRarity::Unique && item.title.is_none() {
+            return Ok(match &self.possible_uniques(game, item)[..] {
+                [name] => unique(data, name, &item.base_type),
+                _ => thing(data, &item.base_type, &item.text),
+            });
+        }
         let name = item.wiki_page();
-        Ok(match rarity {
+        Ok(match item.rarity {
             GameItemRarity::Unique => unique(data, name, &item.base_type),
             GameItemRarity::Gem => gem(data, &item.base_type).or_else(|| gem(data, name)),
             _ => thing(data, name, &item.text),

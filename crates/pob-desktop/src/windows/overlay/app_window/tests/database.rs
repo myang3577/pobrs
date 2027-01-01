@@ -15,6 +15,7 @@ use crate::windows::overlay::tests::price::{
     BELT, RING, TestSite, check_price_in, currency, press, stats,
 };
 use crate::windows::overlay::tests::{GAME_LEFT, TestOverlay, click, press_on, wait};
+use crate::windows::overlay::tray::tests::{TestTray, close};
 use crate::windows::test_window::AppWindow;
 
 const LINK: &str = "price-open-entry";
@@ -64,6 +65,14 @@ fn app(cx: &TestAppContext) -> OverGame {
     over_game(cx).unwrap_or_else(|| unreachable!("the app over the game"))
 }
 
+/// Opens a rune in `PoE` 2.
+fn assert_rune_opens(overlay: &TestOverlay, cx: &mut TestAppContext) {
+    overlay.focus(Some(Game::Poe2), cx);
+    open_item(&currency("Desert Rune"), overlay, cx);
+    let rune = "Metadata/Items/SoulCores/RuneFire";
+    assert_eq!(shown_entry(cx).as_deref(), Some(rune));
+}
+
 #[gpui::test]
 fn the_key_opens_the_item_under_the_cursor(cx: &mut TestAppContext) {
     let Some((overlay, _window)) = with_shipped_data("overlay_entry_key", cx) else {
@@ -104,10 +113,7 @@ fn the_first_item_can_be_of_the_game_without_the_open_build(cx: &mut TestAppCont
     let Some((overlay, _window)) = with_shipped_data("overlay_entry_first", cx) else {
         return;
     };
-    overlay.focus(Some(Game::Poe2), cx);
-    open_item(&currency("Desert Rune"), &overlay, cx);
-    let rune = "Metadata/Items/SoulCores/RuneFire";
-    assert_eq!(shown_entry(cx).as_deref(), Some(rune));
+    assert_rune_opens(&overlay, cx);
 }
 
 #[gpui::test]
@@ -184,6 +190,55 @@ fn the_price_check_keeps_its_prices_and_the_edited_filters(cx: &mut TestAppConte
     let searches = site.searches();
     assert_eq!(searches.len(), 2);
     assert!(stats(&searches[1]).contains("\"min\":50"));
+}
+
+#[gpui::test]
+fn the_key_opens_the_item_of_a_price_check_away_from_the_cursor(cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = with_shipped_data("overlay_entry_away", cx) else {
+        return;
+    };
+    check(Game::Poe1, BELT, &overlay, cx);
+    overlay.press("Shift+Space", cx);
+    app(cx).cx.simulate_keystrokes("shift-space");
+    wait(FOCUS_INTERVAL, cx);
+    open_item("", &overlay, cx);
+    assert_eq!(shown_entry(cx).as_deref(), Some("Headhunter, Leather Belt"));
+}
+
+#[gpui::test]
+fn the_price_check_waits_one_look_for_the_keyboard_of_the_game(cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = with_shipped_data("overlay_entry_wait", cx) else {
+        return;
+    };
+    for (looks, returns) in [(1, true), (2, false)] {
+        check(Game::Poe1, BELT, &overlay, cx);
+        overlay.press("Shift+Space", cx);
+        overlay.input.game.set(None);
+        app(cx).cx.simulate_keystrokes("shift-space");
+        cx.run_until_parked();
+        assert!(card(cx).is_none());
+        for _ in 0..looks {
+            wait(FOCUS_INTERVAL, cx);
+        }
+        overlay.focus(Some(Game::Poe1), cx);
+        assert_eq!(card(cx).is_some(), returns, "{looks} looks");
+        overlay.event_escape(cx);
+    }
+}
+
+#[gpui::test]
+fn an_item_opens_from_the_tray_with_a_saved_build_of_the_other_game(cx: &mut TestAppContext) {
+    let Some((overlay, window)) = with_shipped_data("overlay_entry_tray", cx) else {
+        return;
+    };
+    let _tray = TestTray::start(&overlay.sessions, cx);
+    window.session.update(window.cx, |session, cx| {
+        session.save_build("PoE 1 build".to_owned(), |_, _| {}, cx);
+    });
+    window.cx.run_until_parked();
+    close(window.cx);
+    assert_eq!(cx.windows().len(), 0);
+    assert_rune_opens(&overlay, cx);
 }
 
 #[gpui::test]

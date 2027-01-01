@@ -8,6 +8,7 @@ use super::super::DesktopApp;
 use crate::home::{atlas::AtlasHome, builds::BuildsHome, document_home::DocumentHome};
 use crate::rail::{ToolId, View};
 use crate::tabs::TabId;
+use crate::widgets::keywords;
 
 /// What the window shows of a game. A game without a page yet opens on the startup tab.
 pub(in crate::app) struct GamePage {
@@ -25,11 +26,6 @@ impl GamePage {
             builds_home: None,
             atlas_home: None,
         }
-    }
-
-    /// Makes the page the Database.
-    pub(super) const fn show_database(&mut self) {
-        self.view = View::Database;
     }
 
     /// What of the page is visible.
@@ -55,6 +51,23 @@ impl DesktopApp {
         self.commit_party_draft(cx);
         self.session
             .update(cx, |session, cx| session.switch_game(game, cx));
+    }
+
+    /// Follows the session: the page and the Atlas tree of the active game, the first page, and the
+    /// window title.
+    pub(in crate::app) fn sync_with_session(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let game = self.session.read(cx).active_game();
+        self.follow_game(cx);
+        self.sync_startup_page(window, cx);
+        self.open_waiting_target(window, cx);
+        self.start_atlas_tree(cx);
+        self.sync_window_title(window, cx);
+        let glossary = self.session.read(cx).build_session().keywords(game).ok();
+        keywords::set_glossary(window, glossary, cx);
     }
 
     /// Shows the page and the atlas tree of the active game after a game switch.
@@ -93,6 +106,21 @@ impl DesktopApp {
         self.reload_atlas_home(cx);
         if is_other_view {
             self.tab_focus = Some(self.default_focus_handle(cx));
+        }
+    }
+
+    /// Opens the target that waits for its game. A game switch and the first page of a game would
+    /// else replace it.
+    pub(in crate::app) fn open_waiting_target(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let game = self.page_game;
+        let has_page = self.active_tab.is_some();
+        let target = self.target.take_if(|(of, _)| has_page && *of == game);
+        if let Some((_, target)) = target {
+            self.open_target(target, window, cx);
         }
     }
 

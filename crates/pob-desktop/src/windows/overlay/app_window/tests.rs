@@ -1,6 +1,7 @@
 //! Tests for the app over the game.
 
 mod database;
+mod first_page;
 
 use std::path::PathBuf;
 
@@ -194,26 +195,6 @@ fn the_key_escape_and_the_button_hide_the_app(cx: &mut TestAppContext) {
         wait(FOCUS_INTERVAL, cx);
         assert!(overlay.keys().contains(&"F5".to_owned()));
     }
-}
-
-#[gpui::test]
-fn the_app_opens_on_the_settings_and_then_as_the_user_left_it(cx: &mut TestAppContext) {
-    let Some((overlay, mut window)) = in_game("overlay_app_again", cx) else {
-        return;
-    };
-    let mut app = open(&overlay, cx);
-    assert_eq!(app.page(), Some(Page::Overlay));
-    app.show(Page::Database);
-    app.cx.simulate_keystrokes("shift-space");
-    window.make_dirty("A change in the window");
-
-    let app_again = open(&overlay, cx);
-    assert_eq!(app_again.window, app.window);
-    assert_eq!(app_again.page(), Some(Page::Database));
-    assert!(
-        app.session
-            .read_with(&app.cx, |session, _| session.is_dirty())
-    );
 }
 
 #[gpui::test]

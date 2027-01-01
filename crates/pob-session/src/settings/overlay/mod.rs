@@ -145,14 +145,17 @@ impl OverlaySettings {
     pub fn set_key(&mut self, action: OverlayAction, key: OverlayKey) -> Result<(), KeyInUse> {
         self.check_actions(key, Some(action))?;
         check_chat_keys(&self.chat_keys(), key, ChatGames::Both)?;
-        let saved = match action {
+        *self.saved_key(action) = Some(key).filter(|key| *key != action.default_key());
+        Ok(())
+    }
+
+    const fn saved_key(&mut self, action: OverlayAction) -> &mut Option<OverlayKey> {
+        match action {
             OverlayAction::CheckPrice => &mut self.check_price_key,
             OverlayAction::OpenWiki => &mut self.open_wiki_key,
             OverlayAction::OpenDatabase => &mut self.open_database_key,
             OverlayAction::OpenApp => &mut self.open_app_key,
-        };
-        *saved = Some(key).filter(|key| *key != action.default_key());
-        Ok(())
+        }
     }
 
     /// The chat keys in the order of the settings page.
@@ -198,23 +201,22 @@ impl OverlaySettings {
 
     /// Gives the actions their default keys, and restores the default chat keys.
     pub fn reset_keys(&mut self) {
-        self.reset_actions();
+        for action in OverlayAction::ALL {
+            *self.saved_key(action) = None;
+        }
         self.chat_keys = None;
     }
 
-    fn reset_actions(&mut self) {
-        self.check_price_key = None;
-        self.open_wiki_key = None;
-        self.open_database_key = None;
-        self.open_app_key = None;
-    }
-
     /// The settings with only the chat keys that the overlay can use. An action keeps its key, and
-    /// the first of two chat keys keeps it. Two actions with one key get their default keys.
+    /// the first of two chat keys keeps it. Of two actions with one key, one that the user changed
+    /// gets its default key.
     fn without_conflicts(mut self) -> Self {
-        let shares_key = |action| self.check_actions(self.key(action), Some(action)).is_err();
-        if OverlayAction::ALL.into_iter().any(shares_key) {
-            self.reset_actions();
+        // A default key can be one that the user chose for another action in an earlier version.
+        while let Some(action) = OverlayAction::ALL.into_iter().find(|action| {
+            let key = self.key(*action);
+            key != action.default_key() && self.check_actions(key, Some(*action)).is_err()
+        }) {
+            *self.saved_key(action) = None;
         }
         if let Some(keys) = self.chat_keys.take() {
             let mut usable: Vec<ChatKey> = Vec::new();
