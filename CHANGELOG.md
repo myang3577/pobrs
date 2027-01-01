@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.31.0](https://github.com/myang3577/pobrs/compare/v0.30.0...v0.31.0) (2027-01-01)
+
+
+### Features
+
+* **overlay:** [Overlay app 2/4] open the whole app over the game ([#870](https://github.com/myang3577/pobrs/issues/870)) ([e422937](https://github.com/myang3577/pobrs/commit/e422937b8f0cf5b43dd2c05d50a54a870897c80b))
+* **overlay:** [Overlay app 3/4] open the app over the game from the tray ([#871](https://github.com/myang3577/pobrs/issues/871)) ([ebb2713](https://github.com/myang3577/pobrs/commit/ebb2713f24ef37e97efb08b3f3be352b1f2f7403))
+* **overlay:** [Overlay app 4/4] open items in the Database over the game ([#873](https://github.com/myang3577/pobrs/issues/873)) ([732e213](https://github.com/myang3577/pobrs/commit/732e2130b5df7b2584c5bae104afeeb42f0a846d))
+
 ## [0.30.0](https://github.com/myang3577/pobrs/compare/v0.29.0...v0.30.0) (2027-01-01)
 
 
