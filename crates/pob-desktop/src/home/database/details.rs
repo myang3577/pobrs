@@ -19,7 +19,7 @@ use super::gem::GemControls;
 use super::modifiers::{OddsView, SectionSearches};
 use super::sections::links::LinkedRows;
 use super::sections::quality::closed_groups;
-use super::unique::MAX_OPEN_ROWS;
+use super::unique::{EntryPrice, MAX_OPEN_ROWS};
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::assets::row_icon::{PageTreeArt, tree_art};
 use crate::tabs::items::controls::variants::VariantControls;
@@ -67,6 +67,8 @@ pub(super) struct EntryView {
     pub(super) gem: Option<GemControls>,
     /// The variant and the version of an item.
     pub(super) variants: VariantControls,
+    /// The price of a unique item, when poe.ninja can have one.
+    pub(super) price: Option<EntryPrice>,
     /// The sections that are open.
     pub(super) open_sections: FxHashSet<usize>,
     /// The affixes whose tiers show, by section and position.
@@ -207,6 +209,7 @@ impl LoadedEntry {
             recipe,
             gem,
             variants: VariantControls::default(),
+            price: None,
             open_affixes: FxHashSet::default(),
             linked,
             closed_effects,
@@ -251,6 +254,7 @@ impl DatabasePage {
             let result = request.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.show_loaded(result, category, row, game, window, cx);
+                this.load_price(cx);
                 cx.notify();
             });
         }));

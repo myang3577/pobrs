@@ -4,6 +4,7 @@
 //! The dialogs send no login and no data about the user to the trade site.
 
 mod buy_similar;
+pub(crate) mod ninja;
 mod search;
 pub(crate) mod site;
 pub(crate) mod site_controls;

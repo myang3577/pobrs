@@ -15,6 +15,11 @@ const LOWEST_ITEM_LEVEL: u32 = 82;
 /// Unique items whose price depends on a mod that poe.ninja does not name in the line.
 const PRICED_BY_MOD: [&str; 2] = ["Forbidden Flame", "Forbidden Flesh"];
 
+/// Whether all unique items `name` can have one price.
+pub(super) fn has_one_price(name: &str) -> bool {
+    !PRICED_BY_MOD.contains(&name)
+}
+
 /// The states that give an item another price than the one of poe.ninja.
 const UNPRICED_STATES: [GameItemState; 6] = [
     GameItemState::TwiceCorrupted,
@@ -167,10 +172,7 @@ impl<'a> NinjaItem<'a> {
             _ if item.is_beast() => Some(Self::Beast { species: base_type }),
             (GameItemRarity::Unique, item_class, _) => Some(Self::Unique {
                 item_class,
-                name: item
-                    .title
-                    .as_deref()
-                    .filter(|name| !PRICED_BY_MOD.contains(name))?,
+                name: item.title.as_deref().filter(|name| has_one_price(name))?,
                 base_type,
                 links,
                 corrupted,
@@ -247,11 +249,11 @@ impl NinjaItem<'_> {
                 corrupted,
                 ..
             } => {
-                line.name == name
+                is_same_name(&line.name, name)
                     && line
                         .base_type
                         .as_deref()
-                        .is_none_or(|base| base == base_type)
+                        .is_none_or(|base| is_same_name(base, base_type))
                     && line.links == Some(links).filter(|links| *links >= PRICED_LINKS)
                     && is_corruption(corrupted)
             }
@@ -331,24 +333,8 @@ fn has_influences(variant: Option<&str>, states: &[GameItemState]) -> bool {
         && named.iter().all(is_known)
 }
 
-/// The type on poe.ninja of a unique item whose base has the type `item_type` of the game data,
-/// such as `Belt`.
-pub(crate) fn unique_kind(game: Game, item_type: &str) -> Option<&'static str> {
-    let item_class = match item_type {
-        "Amulet" | "Belt" | "Ring" => "Rings",
-        "Body Armour" | "Boots" | "Buckler" | "Crest Shield" | "Focus" | "Gloves" | "Helmet"
-        | "Quiver" | "Shield" | "Targe" | "Tower Shield" => "Boots",
-        "Flask" => "Life Flasks",
-        "Jewel" => "Jewels",
-        "Tincture" => "Tinctures",
-        "Charm" => "Charms",
-        _ => "Bows",
-    };
-    unique_file(game, item_class).map(|file| file.kind)
-}
-
 /// The file with the unique items of the class `item_class`.
-fn unique_file(game: Game, item_class: &str) -> Option<PriceFile> {
+pub(super) fn unique_file(game: Game, item_class: &str) -> Option<PriceFile> {
     let (poe1, poe2) = match item_class {
         "Amulets" | "Belts" | "Rings" => (
             Some(file("UniqueAccessory", "unique-accessories")),

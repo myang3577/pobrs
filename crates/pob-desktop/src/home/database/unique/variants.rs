@@ -194,7 +194,10 @@ impl DatabasePage {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 match result {
-                    Ok(Some(entry)) => this.show_variant(entry, cx),
+                    Ok(Some(entry)) => {
+                        this.show_variant(entry, cx);
+                        this.load_price(cx);
+                    }
                     Err(error) => this.details.state = DetailsState::Failed(error.to_string()),
                     Ok(None) => {}
                 }

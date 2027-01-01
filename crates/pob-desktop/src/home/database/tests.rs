@@ -10,6 +10,7 @@ mod minions;
 mod named_effects;
 mod overview;
 mod passives;
+mod price;
 mod quality;
 mod runes;
 mod special_modifiers;

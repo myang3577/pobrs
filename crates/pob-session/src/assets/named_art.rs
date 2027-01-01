@@ -2,9 +2,11 @@
 
 use pob_core::Game;
 
+use super::AssetStore;
 use super::item_art::{resolve_item_art_from_raw, unique_arts};
-use crate::Sessions;
+use crate::settings::data_load::LoadedGameData;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
+use crate::{BuildSession, Sessions};
 
 /// The orb that shows a captured beast.
 const BEAST_ID: &str = "Metadata/Items/Currency/CurrencyItemisedCapturedMonster";
@@ -83,17 +85,43 @@ impl Sessions {
     /// `None` for a currency that few prices use.
     #[must_use]
     pub fn currency_art(&self, game: Game, id: &str) -> Option<String> {
-        let (_, name) = PRICE_CURRENCIES.iter().find(|(known, _)| *known == id)?;
-        self.currency_name_art(game, name)
+        currency_art(self.assets(), self.game_data(), game, id)
     }
 
     /// The path of the art of the currency with `name` (under `assets/<game>/`).
     pub(crate) fn currency_name_art(&self, game: Game, name: &str) -> Option<String> {
-        let data_dir = self.assets().data_dir(game);
-        let trade = self.game_data().trade(game, data_dir.as_deref()).ok()?;
-        let manifest = self.assets().item_art_manifest(game).ok().flatten()?;
-        let mut names = trade.currency_names.iter();
-        let (id, _) = names.find(|(_, known)| *known == name)?;
-        manifest.bases.get(id).cloned()
+        currency_name_art(self.assets(), self.game_data(), game, name)
     }
+}
+
+impl BuildSession {
+    /// The path of the art of a currency, as [`Sessions::currency_art`] finds it.
+    #[must_use]
+    pub fn currency_art(&self, game: Game, id: &str) -> Option<String> {
+        currency_art(&self.assets, &self.game_data, game, id)
+    }
+}
+
+fn currency_art(
+    assets: &AssetStore,
+    game_data: &LoadedGameData,
+    game: Game,
+    id: &str,
+) -> Option<String> {
+    let (_, name) = PRICE_CURRENCIES.iter().find(|(known, _)| *known == id)?;
+    currency_name_art(assets, game_data, game, name)
+}
+
+fn currency_name_art(
+    assets: &AssetStore,
+    game_data: &LoadedGameData,
+    game: Game,
+    name: &str,
+) -> Option<String> {
+    let data_dir = assets.data_dir(game);
+    let trade = game_data.trade(game, data_dir.as_deref()).ok()?;
+    let manifest = assets.item_art_manifest(game).ok().flatten()?;
+    let mut names = trade.currency_names.iter();
+    let (id, _) = names.find(|(_, known)| *known == name)?;
+    manifest.bases.get(id).cloned()
 }

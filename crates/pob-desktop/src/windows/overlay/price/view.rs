@@ -1,19 +1,19 @@
 //! The view of a price check.
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render, Role,
+    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render,
     SharedString, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
-use rubigo::{Button, FocusableRow, Icon, IconName, Scrollbar, Theme, scroll_y};
+use rubigo::{Button, Icon, IconName, Scrollbar, Theme, scroll_y};
 
-use super::graph::price_graph;
 use super::listings::loading_table;
-use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, PricedItem, text};
+use super::{Exchange, Listings, PriceClosed, PricePopup, PricedItem, text};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
+use crate::dialogs::trade::ninja::row::{amount, large_price};
 use crate::widgets::colors;
 
 /// The space on the left and the right side of each part. The scrollbar is in the right one.
@@ -55,29 +55,25 @@ pub(super) enum PriceSize {
 pub(super) fn price(
     sessions: &Sessions,
     game: Game,
-    (amount, currency): (f64, &str),
+    price: (f64, &str),
     size: PriceSize,
     window: &Window,
     cx: &mut App,
 ) -> Div {
-    let is_main = size == PriceSize::Main;
-    let art = sessions.currency_art(game, currency);
+    let art = sessions.currency_art(game, price.1);
     let art = art.map(|path| SharedString::from(asset_path(game, &path)));
-    let art_size = if is_main { 30. } else { 20. };
-    let art = art.and_then(|path| render_item_art_thumb(&path, art_size, window, cx));
+    if size == PriceSize::Main {
+        return large_price(price, art.as_ref(), window, cx);
+    }
+    let art = art.and_then(|path| render_item_art_thumb(&path, 20., window, cx));
     // A price without the art needs the name.
-    let name = (size != PriceSize::Short || art.is_none()).then(|| currency.to_owned());
-    let text = &Theme::get(cx).text;
+    let name = (size != PriceSize::Short || art.is_none()).then(|| price.1.to_owned());
     let number = div()
         .font_weight(FontWeight::SEMIBOLD)
-        .child(text::amount(amount));
-    let number = if is_main {
-        number
-            .font_family(text.heading_family.clone())
-            .text_size(px(22.))
-    } else {
-        number.min_w(px(38.)).text_right().text_size(text.compact)
-    };
+        .min_w(px(38.))
+        .text_right()
+        .text_size(Theme::get(cx).text.compact)
+        .child(amount(price.0));
     div()
         .flex()
         .items_center()
@@ -328,58 +324,8 @@ impl PricePopup {
     fn ninja(&self, window: &Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let row = section()
             .id("price-ninja")
-            .debug_selector(|| "price-ninja".to_owned())
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .h(px(MAIN_HEIGHT));
-        let source = muted("poe.ninja", cx);
-        let found = match self.ninja.as_ref()? {
-            Ninja::Loading => {
-                let text = muted("Loading…", cx);
-                let text = text.debug_selector(|| "price-ninja-loading".to_owned());
-                return Some(row.child(text).child(source));
-            }
-            Ninja::Absent => {
-                return Some(row.child(muted("No price available", cx)).child(source));
-            }
-            Ninja::Found(found) => found,
-        };
-        let price = (found.price.amount, found.price.currency.id());
-        let label = format!(
-            "{} {} on poe.ninja, opens its page",
-            text::amount(price.0),
-            price.1
-        );
-        let price = self.price(price, PriceSize::Main, window, cx);
-        let change = found.change().and_then(text::change);
-        let page = found.page.clone();
-        let theme = Theme::get(cx);
-        let icon = Icon::new(IconName::ExternalLink).size(px(12.));
-        let source = div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .child(source)
-            .child(icon.color(theme.colors.text_muted));
-        Some(
-            row.role(Role::Link)
-                .aria_label(label)
-                .focusable_row(theme)
-                .cursor_pointer()
-                .hover(|row| row.bg(theme.colors.raised))
-                .on_click(move |_, _, cx| cx.open_url(&page))
-                .child(price)
-                .children(price_graph(&found.trend, cx))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .items_end()
-                        .children(change)
-                        .child(source),
-                ),
-        )
+            .debug_selector(|| "price-ninja".to_owned());
+        Some(self.ninja.as_ref()?.render(row, window, cx))
     }
 
     fn listings(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {

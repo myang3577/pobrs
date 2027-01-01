@@ -37,6 +37,7 @@ impl DatabasePage {
                     .item_art(view.item_art.clone())
                     .ranges(true)
                     .with_reminders()
+                    .price(view.price.as_ref().map(|price| price.shown.clone()))
                     .database(item.is_unique)
                     .base(item.base_name.clone(), item.base_lines.clone());
                 view.with_variants(card, cx)

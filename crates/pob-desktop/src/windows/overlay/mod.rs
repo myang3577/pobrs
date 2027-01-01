@@ -86,7 +86,7 @@ struct Overlay {
 /// Returns an error if the system has no global keys for the app.
 pub fn start(
     sessions: Sessions,
-    ninja: PoeNinjaPrices,
+    ninja: Arc<PoeNinjaPrices>,
     cx: &mut App,
 ) -> Result<(), NativeInputError> {
     let (input, events) = NativeInput::new()?;
@@ -97,7 +97,7 @@ pub fn start(
 
 fn start_with(
     sessions: Sessions,
-    ninja: PoeNinjaPrices,
+    ninja: Arc<PoeNinjaPrices>,
     input: Rc<dyn GameInput>,
     events: InputEvents,
     cx: &mut App,
@@ -154,7 +154,7 @@ fn on_system_close<V: 'static>(
 impl Overlay {
     fn new(
         sessions: Sessions,
-        ninja: PoeNinjaPrices,
+        ninja: Arc<PoeNinjaPrices>,
         input: Rc<dyn GameInput>,
         events: InputEvents,
         cx: &mut Context<Self>,
@@ -178,7 +178,7 @@ impl Overlay {
         });
         Self {
             sessions,
-            ninja: Arc::new(ninja),
+            ninja,
             input,
             game: None,
             keys: Vec::new(),

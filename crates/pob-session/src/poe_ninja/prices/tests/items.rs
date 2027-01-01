@@ -6,7 +6,7 @@ use super::*;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The price of `item` in Covens, from the overview `body` of the type `kind`.
-fn price(
+pub(super) fn price(
     game: Game,
     kind: &'static str,
     body: &str,
@@ -30,7 +30,7 @@ macro_rules! saved_item {
     };
 }
 
-fn amount(price: Option<NinjaPrice>) -> Option<(f64, PriceCurrency)> {
+pub(super) fn amount(price: Option<NinjaPrice>) -> Option<(f64, PriceCurrency)> {
     price.map(|found| (found.price.amount, found.price.currency))
 }
 

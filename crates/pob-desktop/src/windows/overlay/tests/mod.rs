@@ -82,6 +82,7 @@ impl TestOverlay {
         let input = Rc::new(RecordingInput::new());
         let (sender, events) = async_channel::unbounded();
         let ninja = PoeNinjaPrices::new(Arc::new(TestNinja), Arc::new(SystemClock), dir.root());
+        let ninja = Arc::new(ninja);
         cx.update(|cx| start_with(sessions.clone(), ninja, input.clone(), events, cx));
         let overlay = Self {
             dir,

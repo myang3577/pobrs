@@ -12,8 +12,9 @@ use pob_desktop::{DesktopApp, SessionController, StartupBuild, actions, windows}
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
 use pob_session::import::TransferError;
+use pob_session::poe_ninja::prices::{NinjaAnswer, PoeNinjaPrices, PoeNinjaSource};
 use pob_session::poe_ninja::{BuildLeague, BuildLeagueSource, BuildLeaguesError};
-use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
+use pob_trade::{SystemClock, TradeAnswer, TradeError, TradeRequest, TradeTransport};
 
 /// The trade site of the tests that do not search it: every request fails without the network.
 #[derive(Debug, Clone, Copy)]
@@ -25,14 +26,19 @@ impl TradeTransport for OfflineTrade {
     }
 }
 
-/// The poe.ninja league list of the tests that do not use it: every fetch fails without the
-/// network.
+/// The poe.ninja of the tests that do not use it: every fetch fails without the network.
 #[derive(Debug, Clone, Copy)]
-struct OfflineLeagues;
+struct OfflineNinja;
 
-impl BuildLeagueSource for OfflineLeagues {
+impl BuildLeagueSource for OfflineNinja {
     fn build_leagues(&self, _: Game) -> Result<Vec<BuildLeague>, BuildLeaguesError> {
         Err(TransferError::Timeout.into())
+    }
+}
+
+impl PoeNinjaSource for OfflineNinja {
+    fn get(&self, _: &str, _: Option<&str>) -> Result<NinjaAnswer, TransferError> {
+        Err(TransferError::Timeout)
     }
 }
 
@@ -118,7 +124,12 @@ pub(crate) fn open_shell<'a>(
 pub(crate) fn offline() -> Sites {
     Sites {
         trade: Arc::new(OfflineTrade),
-        build_leagues: Arc::new(OfflineLeagues),
+        build_leagues: Arc::new(OfflineNinja),
+        prices: Arc::new(PoeNinjaPrices::new(
+            Arc::new(OfflineNinja),
+            Arc::new(SystemClock),
+            &std::env::temp_dir().join("pobrs-offline"),
+        )),
     }
 }
 
