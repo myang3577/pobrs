@@ -3,6 +3,7 @@
 use pob_core::Game;
 
 use super::overview::Line;
+use crate::assets::item_art::is_same_name;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The item level from which poe.ninja has one price for all levels.
@@ -110,6 +111,31 @@ pub enum NinjaItem<'a> {
         /// Whether the tablet is corrupted.
         corrupted: bool,
     },
+}
+
+/// An item of a list, of which only the name is known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListedItem<'a> {
+    /// The type of the item on poe.ninja, such as `UniqueJewel`.
+    pub kind: &'a str,
+    /// The name.
+    pub name: &'a str,
+    /// The variant on poe.ninja, such as `4 Flasks`. `None` for an item with one variant, or when
+    /// the lowest price of all variants is right.
+    pub variant: Option<&'a str>,
+}
+
+impl ListedItem<'_> {
+    /// Whether `line` can have the price of the item. An item that a player can make magic or rare
+    /// is normal.
+    pub(super) fn matches(&self, line: &Line) -> bool {
+        let variant = line.variant.as_deref();
+        is_same_name(&line.name, self.name)
+            && self.variant.map_or_else(
+                || !matches!(variant, Some("Magic" | "Rare")),
+                |named| variant == Some(named),
+            )
+    }
 }
 
 /// A file of poe.ninja with the prices of one type of items.
@@ -303,6 +329,22 @@ fn has_influences(variant: Option<&str>, states: &[GameItemState]) -> bool {
         .iter()
         .all(|(state, name)| named.contains(name) == states.contains(state))
         && named.iter().all(is_known)
+}
+
+/// The type on poe.ninja of a unique item whose base has the type `item_type` of the game data,
+/// such as `Belt`.
+pub(crate) fn unique_kind(game: Game, item_type: &str) -> Option<&'static str> {
+    let item_class = match item_type {
+        "Amulet" | "Belt" | "Ring" => "Rings",
+        "Body Armour" | "Boots" | "Buckler" | "Crest Shield" | "Focus" | "Gloves" | "Helmet"
+        | "Quiver" | "Shield" | "Targe" | "Tower Shield" => "Boots",
+        "Flask" => "Life Flasks",
+        "Jewel" => "Jewels",
+        "Tincture" => "Tinctures",
+        "Charm" => "Charms",
+        _ => "Bows",
+    };
+    unique_file(game, item_class).map(|file| file.kind)
 }
 
 /// The file with the unique items of the class `item_class`.

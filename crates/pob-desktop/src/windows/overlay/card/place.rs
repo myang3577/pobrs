@@ -85,12 +85,31 @@ impl CardPlace {
         }
     }
 
+    /// Whether a card of the width `width` is on the left side of the cursor or of its panel.
+    pub(super) fn is_on_left(&self, width: Pixels) -> bool {
+        self.fits_left(self.units(width))
+    }
+
+    /// [`Self::is_on_left`] for a width in units. The card is on the right side when it has room
+    /// there. Beside the left panel, a card that is too wide covers a part of the panel.
+    fn fits_left(&self, width: f64) -> bool {
+        let (left, right, distance) = self.beside();
+        let Bounds { origin, size } = self.game;
+        let has_room = right + distance + width <= origin.x + size.width - self.edge();
+        !has_room && left > origin.x
+    }
+
+    /// `length` in whole units. A length that is a little too long by rounding does not need one
+    /// more unit.
+    fn units(&self, length: Pixels) -> f64 {
+        (f64::from(length) * self.pixel() - 0.01).ceil()
+    }
+
     /// The bounds of a card of the size `card`: on the right side of the cursor or of its panel, or
     /// on the left side when it has no room there. It is around the cursor, or it has the top edge
     /// `top`. It is always in the window of the game. Beside a panel, it has the full height.
     pub(super) fn bounds(&self, card: Size<Pixels>, top: Option<f64>) -> Bounds<f64> {
-        // A length that is a little too long by rounding does not need one more unit.
-        let mut card = card.map(|length| (f64::from(length) * self.pixel() - 0.01).ceil());
+        let mut card = card.map(|length| self.units(length));
         if self.spot == CardSpot::Panel {
             card.height = self.game.size.height;
         }
@@ -101,15 +120,12 @@ impl CardPlace {
             start.min(first + length - edge - card).max(first + edge)
         };
         let Bounds { origin, size } = self.game;
-        let right = right + distance;
-        let has_room = right + card.width <= origin.x + size.width - edge;
         let x = if self.spot == CardSpot::Bottom {
             origin.x + (size.width - card.width) / 2.0
-        } else if has_room || left <= origin.x {
-            // Beside the left panel, a card that is too wide covers a part of the panel.
-            right
-        } else {
+        } else if self.fits_left(card.width) {
             left - distance - card.width
+        } else {
+            right + distance
         };
         let y = top.unwrap_or(if self.spot == CardSpot::Bottom {
             size.height.mul_add(BOTTOM, origin.y) - card.height

@@ -19,7 +19,8 @@ use pob_trade::{CurrencyPrice, TradeClock};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-pub use self::item::NinjaItem;
+pub(crate) use self::item::unique_kind;
+pub use self::item::{ListedItem, NinjaItem};
 pub use self::source::{NinjaAnswer, PoeNinjaSource};
 
 use self::cache::{FileCache, Kept};
@@ -98,6 +99,13 @@ struct Download<T> {
     parse: fn(Game, &str) -> Result<T, serde_json::Error>,
 }
 
+/// The prices of one type of items in a league.
+struct LeagueLines {
+    /// The league as poe.ninja names it.
+    league: League,
+    lines: Arc<Vec<Line>>,
+}
+
 impl PoeNinjaPrices {
     /// The prices that `source` gets. They are kept in the folder `poe-ninja` of `app_data_dir`,
     /// the folder of the app for data that it can get again.
@@ -130,21 +138,9 @@ impl PoeNinjaPrices {
         let Some(file) = item.file(game) else {
             return Ok(None);
         };
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let State {
-            retry_at,
-            leagues,
-            lines,
-        } = &mut *state;
-        // A request for a league that poe.ninja does not have is an error, which would stop all
-        // requests.
-        let known = self.load(game, &self.leagues_download(game), leagues, retry_at)?;
-        let Some(league) = known.iter().find(|known| known.is(league)) else {
+        let Some(LeagueLines { league, lines }) = self.lines(game, league, file.kind)? else {
             return Ok(None);
         };
-        let download = self.lines_download(game, league, file);
-        let lines = self.load(game, &download, lines, retry_at)?;
-        drop(state);
         let mut found = lines.iter().filter(|line| item.matches(line));
         // Two lines with an unknown difference can have very different prices.
         let (Some(line), None) = (found.next(), found.next()) else {
@@ -157,7 +153,55 @@ impl PoeNinjaPrices {
         Ok(price.map(|price| NinjaPrice {
             price,
             trend: line.trend.clone(),
-            page: page(game, league, file, line),
+            page: page(game, &league, file, line),
+        }))
+    }
+
+    /// The lowest price in `league` of the items that `listed` can be. `None` when poe.ninja has no
+    /// price of them. The call blocks until the answer comes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails now or failed in the last 30 minutes.
+    pub fn lowest_price(
+        &self,
+        game: Game,
+        league: &str,
+        listed: &ListedItem<'_>,
+    ) -> Result<Option<CurrencyPrice>, NinjaPriceError> {
+        let Some(LeagueLines { lines, .. }) = self.lines(game, league, listed.kind)? else {
+            return Ok(None);
+        };
+        let matching = lines.iter().filter(|line| listed.matches(line));
+        let priced = matching.filter_map(|line| Some((line.small.or(line.divines)?, line)));
+        let lowest = priced.min_by(|(one, _), (other, _)| one.total_cmp(other));
+        Ok(lowest.and_then(|(_, line)| CurrencyPrice::readable(game, line.small, line.divines)))
+    }
+
+    /// The prices of the type `kind` in `league`. `None` when poe.ninja does not have the league.
+    fn lines(
+        &self,
+        game: Game,
+        league: &str,
+        kind: &str,
+    ) -> Result<Option<LeagueLines>, NinjaPriceError> {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let State {
+            retry_at,
+            leagues,
+            lines,
+        } = &mut *state;
+        // A request for a league that poe.ninja does not have is an error, which would stop all
+        // requests.
+        let known = self.load(game, &self.leagues_download(game), leagues, retry_at)?;
+        let Some(league) = known.iter().find(|known| known.is(league)) else {
+            return Ok(None);
+        };
+        let download = self.lines_download(game, league, kind);
+        let lines = self.load(game, &download, lines, retry_at)?;
+        Ok(Some(LeagueLines {
+            league: league.clone(),
+            lines,
         }))
     }
 
@@ -169,10 +213,9 @@ impl PoeNinjaPrices {
         }
     }
 
-    fn lines_download(&self, game: Game, league: &League, file: PriceFile) -> Download<Vec<Line>> {
+    fn lines_download(&self, game: Game, league: &League, kind: &str) -> Download<Vec<Line>> {
         // The encoded ID is also a safe name of a folder.
         let league = utf8_percent_encode(&league.id, NON_ALPHANUMERIC).to_string();
-        let kind = file.kind;
         Download {
             url: format!(
                 "https://poe.ninja/{game}/api/economy/stash/current/item/overview\

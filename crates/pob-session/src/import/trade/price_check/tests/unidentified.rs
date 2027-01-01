@@ -115,6 +115,22 @@ fn a_filter_needs_a_reason_to_be_on() -> TestResult {
             json!(["[x] Item level | min 87 | fact", "[x] Unidentified | fact"]),
         ),
         (
+            Game::Poe2,
+            "Jewels",
+            "Unique",
+            "Prism of Belief\nDiamond",
+            "Unidentified",
+            json!(["[x] Item level | min 87 | fact", "[x] Unidentified | fact"]),
+        ),
+        (
+            Game::Poe2,
+            "Jewels",
+            "Unique",
+            "Pale Sovereign's Demand\nDiamond",
+            "Unidentified",
+            json!(["[x] Item level | min 87 | fact", "[x] Unidentified | fact"]),
+        ),
+        (
             Game::Poe1,
             "Jewels",
             "Rare",

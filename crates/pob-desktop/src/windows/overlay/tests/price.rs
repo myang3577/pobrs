@@ -61,6 +61,14 @@ pub(super) fn answer(status: u16, body: &Value) -> TradeAnswer {
 }
 
 impl TestSite {
+    /// A site that gives `answers` first.
+    pub(super) fn with_answers(answers: Vec<TradeAnswer>) -> Self {
+        Self {
+            answers: Mutex::new(answers),
+            ..Self::default()
+        }
+    }
+
     /// The queries of the searches.
     pub(super) fn searches(&self) -> Vec<Value> {
         let requests = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
@@ -80,20 +88,31 @@ impl TradeTransport for TestSite {
                 return Ok(answer(503, &json!({})));
             }
             let leagues = json!([{ "id": "Standard", "realm": "pc" },
-                { "id": "Covens", "realm": "pc" }]);
+                { "id": "Covens", "realm": "pc" }, { "id": "Covens", "realm": "poe2" }]);
             return Ok(answer(200, &json!({ "result": leagues })));
         }
         if request.url.contains("currency-exchange") {
             if self.no_exchange.swap(false, Ordering::SeqCst) {
                 return Err(TradeError::Request("no connection".to_owned()));
             }
-            let (divine, chaos) = (
+            let (divine, chaos, exalted, chance, key) = (
                 "Metadata/Items/Currency/CurrencyModValues",
                 "Metadata/Items/Currency/CurrencyRerollRare",
+                "Metadata/Items/Currency/CurrencyAddModToRare",
+                "Metadata/Items/Currency/CurrencyUpgradeRandomly",
+                "Metadata/Items/Pinnacle/BurningMonolithKey1",
             );
-            let market = json!({ "league": "Covens", "market_pair": [divine, chaos],
-                "volume_traded": { divine: 10, chaos: 2036 } });
-            return Ok(answer(200, &json!({ "markets": [market] })));
+            let markets = [
+                (divine, chaos, 2036),
+                (divine, exalted, 3000),
+                (chance, chaos, 5),
+                (key, exalted, 9000),
+            ];
+            let markets = markets.map(|(item, quote, paid)| {
+                json!({ "league": "Covens", "market_pair": [item, quote],
+                    "volume_traded": { item: 10, quote: paid } })
+            });
+            return Ok(answer(200, &json!({ "markets": markets })));
         }
         if request.url.contains("/fetch/") {
             let listing = |id: &str, amount: u32| {
@@ -131,10 +150,7 @@ pub(super) fn check_price_of(
     answers: Vec<TradeAnswer>,
     cx: &mut TestAppContext,
 ) -> (TestOverlay, Arc<TestSite>, VisualTestContext) {
-    let site = TestSite {
-        answers: Mutex::new(answers),
-        ..TestSite::default()
-    };
+    let site = TestSite::with_answers(answers);
     let overlay = TestOverlay::start(label, cx);
     let (site, popup) = check_price_on(site, item, &overlay, cx);
     (overlay, site, popup)
@@ -146,11 +162,21 @@ pub(super) fn check_price_on(
     overlay: &TestOverlay,
     cx: &mut TestAppContext,
 ) -> (Arc<TestSite>, VisualTestContext) {
+    check_price_in(Game::Poe1, site, item, overlay, cx)
+}
+
+pub(super) fn check_price_in(
+    game: Game,
+    site: TestSite,
+    item: &str,
+    overlay: &TestOverlay,
+    cx: &mut TestAppContext,
+) -> (Arc<TestSite>, VisualTestContext) {
     overlay.sessions.load_game_data(&Ok(workspace_data_dir()));
     let site = Arc::new(site);
     let transport: Arc<dyn TradeTransport> = site.clone();
     cx.update(|cx| cx.set_global(TradeSite::new(transport, Arc::new(WaitClock::default()))));
-    overlay.focus(Some(Game::Poe1), cx);
+    overlay.focus(Some(game), cx);
     press(item, overlay, cx);
     (site, open_popup(cx))
 }
@@ -282,7 +308,7 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
 }
 
 /// Currency named `name` in a stack of 3.
-fn currency(name: &str) -> String {
+pub(super) fn currency(name: &str) -> String {
     format!(
         "Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\n\
          Stack Size: 3/20\r\n--------\r\n"

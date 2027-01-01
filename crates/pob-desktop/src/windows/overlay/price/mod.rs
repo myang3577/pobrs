@@ -6,6 +6,7 @@ mod fields;
 mod filters;
 mod graph;
 mod listings;
+mod related;
 mod search;
 mod text;
 mod uniques;
@@ -15,18 +16,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext, Context, EventEmitter, ScrollHandle, SharedString, Subscription, Task, Window,
+    App, AppContext, Context, Entity, EventEmitter, ScrollHandle, SharedString, Subscription, Task,
+    Window,
 };
 use pob_build::{CancelToken, ItemComparison};
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::import::trade::price_check::{PriceCheck, PriceItemKind};
+use pob_session::import::trade::related_items::RelatedGroup;
 use pob_session::import::trade::{ExchangeItem, ExchangePrice};
 use pob_session::poe_ninja::prices::{NinjaItem, NinjaPrice, PoeNinjaPrices};
 use pob_session::views::items::clipboard::game_item::GameItem;
 use pob_trade::{Realm, TradeClient};
 
 use self::fields::FilterFields;
+pub(super) use self::related::{RELATED_WIDTH, RelatedPanel};
 use self::search::{Found, Search, SearchFailure};
 use self::uniques::UniqueChoice;
 use super::Overlay;
@@ -53,6 +57,8 @@ pub(super) struct PricedItem {
     /// The unique items that an unidentified item can be, when there is more than one. The search
     /// starts after the user chose one.
     uniques: Vec<UniqueChoice>,
+    /// The groups of items that the item belongs to.
+    related: Vec<RelatedGroup>,
 }
 
 /// The user closed the price check.
@@ -103,6 +109,8 @@ pub(super) struct PricePopup {
     waits_for_league: bool,
     /// What the item changes in the open build.
     build_effect: Option<ItemComparison>,
+    /// The related items, which the card shows beside the popup.
+    related: Option<Entity<RelatedPanel>>,
     /// Whether the user opened **In your build**.
     shows_build: bool,
     scroll: ScrollHandle,
@@ -117,6 +125,11 @@ pub(super) struct PricePopup {
 impl EventEmitter<PriceClosed> for PricePopup {}
 
 impl PricedItem {
+    /// Whether the item belongs to a group of related items.
+    pub(super) const fn has_related(&self) -> bool {
+        !self.related.is_empty()
+    }
+
     /// The price check of `item`. `None` while the game data loads. The first icon can load the
     /// list of all art, which takes too long for the UI thread.
     fn new(
@@ -128,6 +141,7 @@ impl PricedItem {
         let (item, uniques) = uniques::find(&sessions, game, item);
         let check = sessions.price_check(game, &item).ok()?;
         let is_new = sessions.lacks_game_item(game, &item);
+        let related = sessions.related_items(game, &item);
         let filters = check.filters.iter();
         let fact_icons = filters.map(|filter| {
             let path = sessions.fact_icon_art(game, filter.icon?)?;
@@ -142,6 +156,7 @@ impl PricedItem {
             fact_icons,
             is_new,
             uniques,
+            related,
         })
     }
 }
@@ -194,7 +209,9 @@ impl PricePopup {
         let item_is_searched = item.uniques.is_empty();
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
+        let related = RelatedPanel::new(&item).map(|panel| cx.new(|_| panel));
         let mut popup = Self {
+            related,
             icon: icon.map(|path| asset_path(game, &path).into()),
             item,
             fields,
@@ -219,6 +236,11 @@ impl PricePopup {
             popup.search(cx);
         }
         popup
+    }
+
+    /// The related items. `None` for an item without a group.
+    pub(super) const fn related(&self) -> Option<&Entity<RelatedPanel>> {
+        self.related.as_ref()
     }
 
     const fn realm(&self) -> Realm {
@@ -271,6 +293,9 @@ impl PricePopup {
     /// Searches again, because the user asks for it.
     fn search_again(&mut self, cx: &mut Context<Self>) {
         TradeSite::retry_leagues(self.realm(), cx);
+        if let Some(related) = &self.related {
+            related.update(cx, |related, _| related.allow_reload());
+        }
         self.search(cx);
     }
 
@@ -286,20 +311,24 @@ impl PricePopup {
             }
             Some(Ok(league)) => league,
             Some(Err(failure)) => {
-                self.fail(failure);
+                self.fail(failure, cx);
                 return;
             }
         };
         self.league = Some(league.clone());
         let Some(client) = TradeSite::client(self.item.check.game, cx) else {
-            self.fail(SearchFailure::Offline);
+            self.fail(SearchFailure::Offline, cx);
             return;
         };
         if self.exchange.is_some() {
-            self.ask_exchange(client, league, cx);
+            self.ask_exchange(client.clone(), league.clone(), cx);
         } else {
             self.ask_ninja(league.clone(), cx);
-            self.search_trade_site(client, league, cx);
+            self.search_trade_site(client.clone(), league.clone(), cx);
+        }
+        // The price of the item itself comes first.
+        if let Some(related) = &self.related {
+            related.update(cx, |related, cx| related.load(client, league, cx));
         }
     }
 
@@ -315,7 +344,10 @@ impl PricePopup {
         }
     }
 
-    fn fail(&mut self, failure: SearchFailure) {
+    fn fail(&mut self, failure: SearchFailure, cx: &mut Context<Self>) {
+        if let Some(related) = &self.related {
+            related.update(cx, RelatedPanel::fail);
+        }
         if matches!(self.ninja, Some(Ninja::Loading)) {
             self.ninja = Some(Ninja::Absent);
         }

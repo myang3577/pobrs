@@ -115,12 +115,19 @@ flowchart TD
   item that matches exactly one line: the name, the base type, 5 or 6 links, the gem level and
   quality, the item level, the influences, and the corruption where poe.ninja states it. A unique
   item with a variant, such as the number of flasks of a Mageblood, has no price, because the item
-  text does not tell the variant. A request holds the User-Agent of the app and nothing about the
-  user. One request runs at a time. The answers are in `poe-ninja/<game>/` of the app data
+  text does not tell the variant. An item of a list, of which only the name is known (`ListedItem`),
+  has the lowest price of its variants. A request holds the User-Agent of the app and nothing about
+  the user. One request runs at a time. The answers are in `poe-ninja/<game>/` of the app data
   directory: `leagues.json`, and `<league>/<type>.json` with the parsed prices, the `ETag`, and the
   time of the check. A file is used without a request for 30 minutes (`PoE` 1) or 60 minutes (`PoE`
   2), and then requested with its `ETag`. After a failed request, there is no request for 30
   minutes. The folder can be deleted at any time.
+- **Related items** (`pob_session::import::trade::related_items`): the groups of items for the panel
+  beside a price check, such as the keys of a boss and its drops. They are in `poe1.json` and
+  `poe2.json` of the module, and a new group needs only an entry there. Each item of `items` opens
+  the group, and an item of `leads_to` does not. The file has names only: the price source, the
+  rarity, and the art come from the game data and the trade data. `others` names the poe.ninja type
+  of an item that these do not have. A test checks each name.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links and prices, and visual assets. It
   runs on `pob-build` and lets the desktop shell choose how to schedule work. One process can hold
@@ -377,6 +384,12 @@ flowchart TD
     later game update. The card tells this (`Sessions::lacks_game_item`) only for a kind of item
     that the data has completely, and it still searches: the trade site gets the name from the text
     of the item.
+  - An item with related items makes the card wider: a panel (`price/related.rs`) shows all groups
+    that the item opens, with the price of each item from the exchange or poe.ninja. The panel is on
+    the side of the price that is away from the stash or the inventory. The most expensive drops are
+    first. A drop with an `unidentified_level` also shows the price of the cheapest unidentified
+    copy from that item level, because the easier version of its boss drops a cheaper one. This
+    price needs one search of the trade site, which starts with the panel.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
     and a window over the game (`page_window/`) show. Each view and the overlay read the settings
     five times a second. A click on a key button records the next key (`record.rs`). The recording

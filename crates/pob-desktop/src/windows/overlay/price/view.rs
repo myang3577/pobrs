@@ -4,12 +4,14 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render, Role,
     SharedString, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
+use pob_core::Game;
+use pob_session::Sessions;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
 use rubigo::{Button, FocusableRow, Icon, IconName, Scrollbar, Theme, scroll_y};
 
 use super::graph::price_graph;
 use super::listings::loading_table;
-use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, text};
+use super::{Exchange, Listings, Ninja, PriceClosed, PricePopup, PricedItem, text};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::widgets::colors;
@@ -28,7 +30,7 @@ const LOADING_ROWS: usize = 10;
 const EXCHANGE: &str = "In-game exchange";
 
 /// The color of the name of an item.
-fn name_color(rarity: GameItemRarity, cx: &App) -> Hsla {
+pub(super) fn name_color(rarity: GameItemRarity, cx: &App) -> Hsla {
     let tone = match rarity {
         GameItemRarity::Normal => None,
         GameItemRarity::Magic => Some("magic"),
@@ -43,8 +45,46 @@ fn name_color(rarity: GameItemRarity, cx: &App) -> Hsla {
 /// How large a price is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum PriceSize {
+    /// A row of a narrow list, without the name of the currency.
+    Short,
     Row,
     Main,
+}
+
+/// A price of `amount` items of `currency`, a short trade ID.
+pub(super) fn price(
+    sessions: &Sessions,
+    game: Game,
+    (amount, currency): (f64, &str),
+    size: PriceSize,
+    window: &Window,
+    cx: &mut App,
+) -> Div {
+    let is_main = size == PriceSize::Main;
+    let art = sessions.currency_art(game, currency);
+    let art = art.map(|path| SharedString::from(asset_path(game, &path)));
+    let art_size = if is_main { 30. } else { 20. };
+    let art = art.and_then(|path| render_item_art_thumb(&path, art_size, window, cx));
+    // A price without the art needs the name.
+    let name = (size != PriceSize::Short || art.is_none()).then(|| currency.to_owned());
+    let text = &Theme::get(cx).text;
+    let number = div()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text::amount(amount));
+    let number = if is_main {
+        number
+            .font_family(text.heading_family.clone())
+            .text_size(px(22.))
+    } else {
+        number.min_w(px(38.)).text_right().text_size(text.compact)
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .child(number)
+        .children(art)
+        .children(name.map(|name| muted(name, cx)))
 }
 
 /// A part of the popup.
@@ -227,35 +267,15 @@ impl PricePopup {
     /// A price of `amount` items of `currency`, a short trade ID.
     pub(super) fn price(
         &self,
-        (amount, currency): (f64, &str),
+        price: (f64, &str),
         size: PriceSize,
         window: &Window,
-        cx: &mut Context<Self>,
+        cx: &mut App,
     ) -> Div {
-        let game = self.item.check.game;
-        let is_main = size == PriceSize::Main;
-        let art = self.item.sessions.currency_art(game, currency);
-        let art = art.map(|path| SharedString::from(asset_path(game, &path)));
-        let art_size = if is_main { 30. } else { 20. };
-        let art = art.and_then(|path| render_item_art_thumb(&path, art_size, window, cx));
-        let text = &Theme::get(cx).text;
-        let number = div()
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(text::amount(amount));
-        let number = if is_main {
-            number
-                .font_family(text.heading_family.clone())
-                .text_size(px(22.))
-        } else {
-            number.min_w(px(38.)).text_right().text_size(text.compact)
-        };
-        div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .child(number)
-            .children(art)
-            .child(muted(currency.to_owned(), cx))
+        let PricedItem {
+            sessions, check, ..
+        } = &self.item;
+        self::price(sessions, check.game, price, size, window, cx)
     }
 
     /// The prices of the exchange for one item and for the stack.

@@ -10,6 +10,7 @@ pub use pob_data_gen::assets::dds::RgbaImage;
 mod committed_art_tests;
 #[cfg(test)]
 mod item_art_tests;
+mod named_art;
 #[cfg(test)]
 mod resolve_tests;
 #[cfg(test)]
