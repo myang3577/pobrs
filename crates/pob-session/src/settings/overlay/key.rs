@@ -239,7 +239,17 @@ pub(super) const CTRL_ALT_W: OverlayKey = OverlayKey {
     base: BaseKey::Character('W'),
 };
 
-/// The default key of the overlay settings in the game.
+/// The default key of the Database.
+pub(super) const CTRL_ALT_D: OverlayKey = OverlayKey {
+    modifiers: KeyModifiers {
+        ctrl: true,
+        alt: true,
+        ..NO_MODIFIERS
+    },
+    base: BaseKey::Character('D'),
+};
+
+/// The default key of the app over the game.
 pub(super) const SHIFT_SPACE: OverlayKey = OverlayKey {
     modifiers: KeyModifiers {
         shift: true,

@@ -1,16 +1,16 @@
 //! The view of a price check.
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render,
+    AnyElement, App, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render, Role,
     SharedString, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::views::items::clipboard::game_item::GameItemRarity;
-use rubigo::{Button, Icon, IconName, Scrollbar, Theme, scroll_y};
+use rubigo::{Button, FocusableRow, Icon, IconName, Scrollbar, Theme, scroll_y};
 
 use super::listings::loading_table;
-use super::{Exchange, Listings, PriceClosed, PricePopup, PricedItem, text};
+use super::{Exchange, Listings, OpenEntry, PriceClosed, PricePopup, PricedItem, text};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::dialogs::trade::ninja::row::{amount, large_price};
@@ -81,6 +81,17 @@ pub(super) fn price(
         .child(number)
         .children(art)
         .children(name.map(|name| muted(name, cx)))
+}
+
+/// `name` as a link to the entry of its item in the Database.
+pub(super) fn entry_link(name: Div, id: String, label: &str, cx: &App) -> Stateful<Div> {
+    name.id(SharedString::from(id.clone()))
+        .debug_selector(move || id)
+        .role(Role::Link)
+        .aria_label(format!("{label}, open in Database"))
+        .focusable_row(Theme::get(cx))
+        .cursor_pointer()
+        .hover(gpui::Styled::underline)
 }
 
 /// A part of the popup.
@@ -202,6 +213,16 @@ impl PricePopup {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(color)
             .child(popup.check.name.clone());
+        let name = match popup.entry.clone() {
+            Some(entry) => {
+                let open = OpenEntry(popup.check.game, entry);
+                let id = "price-open-entry".to_owned();
+                entry_link(name.self_start(), id, &popup.check.name, cx)
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(open.clone())))
+                    .into_any_element()
+            }
+            None => name.into_any_element(),
+        };
         section().pt(px(12.)).child(
             div()
                 .debug_selector(|| "price-header".to_owned())

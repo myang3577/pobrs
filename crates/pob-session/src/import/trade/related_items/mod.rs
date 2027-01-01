@@ -11,9 +11,9 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use pob_build::GameData;
 use pob_build::trade::TradeStatus;
 use pob_core::Game;
-use pob_data_gen::game_data::GameDataBundle;
 use pob_trade::cheapest_search_body;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 pub use self::prices::RelatedPriceSites;
 use crate::Sessions;
 use crate::assets::item_art::is_same_name;
+use crate::database::{EntryId, named_entry};
 use crate::poe_ninja::prices::unique_kind;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 
@@ -110,6 +111,8 @@ pub struct RelatedItem {
     pub rarity: GameItemRarity,
     /// The path of the art (under `assets/<game>/`). `None` when the item has no art.
     pub art: Option<String>,
+    /// Its entry in the database. `None` when it has none, as most keys and fragments.
+    pub entry: Option<EntryId>,
     /// Whether it is the item of the price check.
     pub is_checked: bool,
     /// The unidentified copies with a price of their own. `None` for an item without such a price.
@@ -193,7 +196,7 @@ impl Sessions {
             .iter()
             .copied()
             .chain(others.into_iter().filter(of_set));
-        let related = |entry| self.related_item(game, &data.data, entry, checked);
+        let related = |entry| self.related_item(data, entry, checked);
         shown
             .map(|group| RelatedGroup {
                 title: &group.title,
@@ -213,12 +216,12 @@ impl Sessions {
 
     fn related_item(
         &self,
-        game: Game,
-        data: &GameDataBundle,
+        data: &GameData,
         (name, variant, unidentified): EntryParts,
         checked: &str,
     ) -> RelatedItem {
-        let mut uniques = data.uniques.iter();
+        let game = data.game;
+        let mut uniques = data.data.uniques.iter();
         let unique = uniques.find(|unique| is_same_name(&unique.name, name));
         let source = match (group_file(game).others.get(name), unique) {
             (Some(Some(kind)), _) => PriceSource::Ninja(kind),
@@ -229,7 +232,7 @@ impl Sessions {
         };
         let rarity = match source {
             PriceSource::Ninja(kind) if kind.starts_with("Unique") => GameItemRarity::Unique,
-            _ if data.gem_by_name(name).is_some() => GameItemRarity::Gem,
+            _ if data.data.gem_by_name(name).is_some() => GameItemRarity::Gem,
             _ => GameItemRarity::Other,
         };
         RelatedItem {
@@ -240,6 +243,7 @@ impl Sessions {
                 PriceSource::Ninja("Beast") => self.beast_art(game),
                 _ => self.named_item_art(game, rarity, name),
             },
+            entry: named_entry(data, rarity, name),
             is_checked: is_same_name(name, checked),
             unidentified,
             source,

@@ -3,7 +3,7 @@
 mod card;
 pub(in crate::windows::overlay) mod held;
 mod live;
-mod price;
+pub(in crate::windows::overlay) mod price;
 mod price_cursor;
 mod price_filters;
 mod price_view;
@@ -177,6 +177,19 @@ pub(in crate::windows::overlay) fn overlay_key(key: &str) -> OverlayKey {
     key.parse().unwrap_or_else(|_| unreachable!("{key}"))
 }
 
+/// Presses `key` with the cursor on `item`, which the game copies.
+pub(in crate::windows::overlay) fn press_on(
+    key: &str,
+    item: &str,
+    overlay: &TestOverlay,
+    cx: &mut TestAppContext,
+) {
+    overlay.press(key, cx);
+    overlay.input.copy(item);
+    wait_for_the_copy(cx);
+    cx.run_until_parked();
+}
+
 pub(in crate::windows::overlay) fn wait(time: Duration, cx: &mut TestAppContext) {
     cx.executor().advance_clock(time);
     cx.run_until_parked();
@@ -194,6 +207,7 @@ fn the_keys_are_global_only_while_their_game_has_the_keyboard(cx: &mut TestAppCo
         [
             "Shift+Space",
             "Ctrl+D",
+            "Ctrl+Alt+D",
             "Ctrl+Alt+W",
             "F4",
             "F5",
@@ -210,6 +224,7 @@ fn the_keys_are_global_only_while_their_game_has_the_keyboard(cx: &mut TestAppCo
         [
             "Shift+Space",
             "Ctrl+D",
+            "Ctrl+Alt+D",
             "Ctrl+Alt+W",
             "F5",
             "F7",
@@ -303,7 +318,13 @@ fn a_change_of_the_settings_applies_at_once(cx: &mut TestAppContext) {
     wait(FOCUS_INTERVAL, cx);
     assert_eq!(
         overlay.keys(),
-        ["Shift+Space", "Ctrl+D", "Ctrl+Alt+W", "Ctrl+1"]
+        [
+            "Shift+Space",
+            "Ctrl+D",
+            "Ctrl+Alt+D",
+            "Ctrl+Alt+W",
+            "Ctrl+1"
+        ]
     );
     overlay.press("Ctrl+1", cx);
     let strokes = vec![

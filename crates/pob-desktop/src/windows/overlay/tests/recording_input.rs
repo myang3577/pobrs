@@ -14,7 +14,7 @@ type Sent = (String, Vec<Stroke>);
 
 /// An input that records what the overlay does.
 pub(in crate::windows::overlay) struct RecordingInput {
-    pub(super) game: Cell<Option<Game>>,
+    pub(in crate::windows::overlay) game: Cell<Option<Game>>,
     pub(super) game_height: Cell<f64>,
     /// The process of the game. Without one, the overlay does not tell that it is on.
     pub(super) process: Cell<Option<u32>>,
@@ -26,7 +26,7 @@ pub(in crate::windows::overlay) struct RecordingInput {
     pub(super) mouse_passes: RefCell<Vec<String>>,
     pub(in crate::windows::overlay) permitted: Cell<bool>,
     pub(in crate::windows::overlay) asked: Cell<u32>,
-    pub(super) cursor: Cell<Point<f64>>,
+    pub(in crate::windows::overlay) cursor: Cell<Point<f64>>,
     /// The last place of a window of the overlay.
     pub(in crate::windows::overlay) window_place: Cell<Option<Bounds<f64>>>,
     /// The place of each window of the overlay when it showed.

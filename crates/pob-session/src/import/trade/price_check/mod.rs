@@ -8,7 +8,7 @@ mod category;
 mod facts;
 mod filter;
 mod icon;
-mod known;
+pub(crate) mod known;
 mod lower_is_better;
 mod mods;
 mod properties;

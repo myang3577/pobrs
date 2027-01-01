@@ -9,9 +9,10 @@ mod view;
 use std::time::Duration;
 
 use gpui::{
-    AppContext, Context, Pixels, Point, Size, WindowBackgroundAppearance, WindowBounds,
+    AppContext, Bounds, Context, Pixels, Point, Size, WindowBackgroundAppearance, WindowBounds,
     WindowHandle, WindowKind, WindowOptions, point, px, size,
 };
+use pob_session::settings::overlay::{OverlayAction, OverlayKey};
 use rubigo::zoom;
 
 use super::Overlay;
@@ -42,6 +43,8 @@ pub(super) enum CardContent {
         item: Box<PricedItem>,
         /// The cursor when the user pressed the key on the item.
         at: Point<f64>,
+        /// Whether the card stays when the cursor leaves the item.
+        stays: bool,
     },
     /// The system does not let the app send keys.
     Permission,
@@ -51,8 +54,8 @@ impl CardContent {
     const fn kind(&self) -> CardKind {
         match self {
             Self::Notice(_) | Self::Live(_) => CardKind::Notice,
-            Self::Price { .. } => CardKind::Price,
-            Self::Permission => CardKind::Dialog,
+            Self::Price { stays: false, .. } => CardKind::Price,
+            Self::Price { stays: true, .. } | Self::Permission => CardKind::Dialog,
         }
     }
 
@@ -135,6 +138,11 @@ impl Card {
     fn is_outside(&self, at: Point<f64>) -> bool {
         self.size
             .is_some_and(|size| !self.place.bounds(size, self.top).contains(&at))
+    }
+
+    /// The place of the window of the game on the screen.
+    pub(super) const fn game_window(&self) -> Bounds<f64> {
+        self.place.game
     }
 
     /// Whether `Esc` closes the card while the game has the keyboard.
@@ -257,6 +265,37 @@ impl Overlay {
     /// The open card, if it is the card `number`.
     fn open_card_mut(&mut self, number: u64) -> Option<&mut Card> {
         self.card.as_mut().filter(|card| card.number == number)
+    }
+
+    /// The price check in the card, with the filters as the user set them. It stays open when it
+    /// shows again. `None` for another card. Do not call this during an update of the window of the
+    /// card.
+    pub(super) fn shown_price(&self, cx: &mut Context<Self>) -> Option<CardContent> {
+        let card = self.card.as_ref()?;
+        let item = card.window?.update(cx, |view, _, cx| view.priced_item(cx));
+        Some(CardContent::Price {
+            item: Box::new(item.ok()??),
+            at: card.place.cursor,
+            stays: true,
+        })
+    }
+
+    /// Does the work of `key`, which the card of the price check got: the system gives the keys of
+    /// the overlay back while the game does not have the keyboard.
+    fn press_in_price(&mut self, key: OverlayKey, cx: &mut Context<Self>) {
+        let settings = self.sessions.overlay();
+        let opens_app = key == settings.key(OverlayAction::OpenApp);
+        if !opens_app && key != settings.key(OverlayAction::OpenDatabase) {
+            return;
+        }
+        let Some(CardContent::Price { item, .. }) = self.shown_price(cx) else {
+            return;
+        };
+        if opens_app {
+            self.open_app(item.game(), None, cx);
+        } else {
+            self.open_entry(item.game(), item.entry().cloned(), cx);
+        }
     }
 
     /// Closes the card. The game gets the keyboard back when the card had it. Do not call this

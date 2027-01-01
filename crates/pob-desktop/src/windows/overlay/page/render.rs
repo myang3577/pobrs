@@ -93,6 +93,7 @@ impl OverlayPage {
         let name = match action {
             OverlayAction::CheckPrice => "Check price",
             OverlayAction::OpenWiki => "Open wiki",
+            OverlayAction::OpenDatabase => "Open in Database",
             OverlayAction::OpenApp => "Open pobrs in game",
         };
         self.key_button(
@@ -163,6 +164,7 @@ impl OverlayPage {
         };
         let actions = [
             ("Check price", OverlayAction::CheckPrice),
+            ("Open in Database", OverlayAction::OpenDatabase),
             ("Open wiki", OverlayAction::OpenWiki),
         ];
         // The errors are under the fields, so that they do not move them.
@@ -197,18 +199,18 @@ impl OverlayPage {
                 error.then(|| "Couldn't load the leagues from the trade site.".to_owned()),
             )
         });
+        let row = || {
+            div()
+                .flex()
+                .flex_wrap()
+                .items_start()
+                .gap_x(px(24.))
+                .gap_y(px(14.))
+        };
         Panel::new("Items")
             .flex_none()
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_start()
-                    .gap_x(px(24.))
-                    .gap_y(px(14.))
-                    .children(actions)
-                    .children(leagues),
-            )
+            .child(row().children(actions))
+            .child(row().mt(px(14.)).children(leagues))
             .children(errors.into_iter().flatten())
     }
 

@@ -12,15 +12,15 @@ use pob_session::{BuildSession, ChangeSource, SessionId, SessionKind};
 use pob_trade::{TradeAnswer, TradeClock, TradeError, TradeRequest, TradeTransport};
 use serde_json::{Value, json};
 
-use super::{TestOverlay, wait, wait_for_the_copy};
+use super::{TestOverlay, press_on, wait};
 use crate::dialogs::trade::site::TradeSite;
 use crate::windows::overlay::FOCUS_INTERVAL;
 
-pub(super) const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\n\
+pub(in crate::windows::overlay) const RING: &str = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\n\
     Item Level: 84\r\n--------\r\n+30% to Fire Resistance (implicit)\r\n--------\r\n\
     +70 to maximum Life\r\n+40% to Cold Resistance\r\nTurns the wearer into a chicken\r\n";
 
-pub(super) const BELT: &str = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nLeather Belt\r\n--------\r\n\
+pub(in crate::windows::overlay) const BELT: &str = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nLeather Belt\r\n--------\r\n\
     Item Level: 84\r\n--------\r\n+58 to maximum Life\r\n";
 
 /// A clock that moves only when a request waits.
@@ -41,7 +41,7 @@ impl TradeClock for WaitClock {
 /// A trade site with one league. It answers each search with the next of `answers`, and then with
 /// two listings.
 #[derive(Default)]
-pub(super) struct TestSite {
+pub(in crate::windows::overlay) struct TestSite {
     answers: Mutex<Vec<TradeAnswer>>,
     requests: Mutex<Vec<TradeRequest>>,
     /// The next request to the exchange fails.
@@ -70,7 +70,7 @@ impl TestSite {
     }
 
     /// The queries of the searches.
-    pub(super) fn searches(&self) -> Vec<Value> {
+    pub(in crate::windows::overlay) fn searches(&self) -> Vec<Value> {
         let requests = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
         let bodies = requests.iter().filter_map(|request| request.body.as_ref());
         bodies
@@ -165,7 +165,7 @@ pub(super) fn check_price_on(
     check_price_in(Game::Poe1, site, item, overlay, cx)
 }
 
-pub(super) fn check_price_in(
+pub(in crate::windows::overlay) fn check_price_in(
     game: Game,
     site: TestSite,
     item: &str,
@@ -197,11 +197,12 @@ pub(super) fn check_price(
 }
 
 /// Presses the price check key with the cursor on `item`.
-pub(super) fn press(item: &str, overlay: &TestOverlay, cx: &mut TestAppContext) {
-    overlay.press("Ctrl+D", cx);
-    overlay.input.copy(item);
-    wait_for_the_copy(cx);
-    cx.run_until_parked();
+pub(in crate::windows::overlay) fn press(
+    item: &str,
+    overlay: &TestOverlay,
+    cx: &mut TestAppContext,
+) {
+    press_on("Ctrl+D", item, overlay, cx);
 }
 
 pub(super) fn click(id: &'static str, popup: &mut VisualTestContext) {
@@ -211,7 +212,7 @@ pub(super) fn click(id: &'static str, popup: &mut VisualTestContext) {
 }
 
 /// The trade stats and their lowest values in a search.
-pub(super) fn stats(search: &Value) -> String {
+pub(in crate::windows::overlay) fn stats(search: &Value) -> String {
     search["query"]["stats"].to_string()
 }
 
@@ -308,7 +309,7 @@ fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext)
 }
 
 /// Currency named `name` in a stack of 3.
-pub(super) fn currency(name: &str) -> String {
+pub(in crate::windows::overlay) fn currency(name: &str) -> String {
     format!(
         "Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\n\
          Stack Size: 3/20\r\n--------\r\n"

@@ -12,7 +12,10 @@ use super::{CARD_WIDTH, CardContent, card_width, messages};
 use crate::widgets::input::lost_focus::restore_lost_focus;
 use crate::windows::overlay::input::HeldModifier;
 use crate::windows::overlay::live::LiveNotice;
-use crate::windows::overlay::price::{PriceClosed, PricePopup, RELATED_WIDTH};
+use crate::windows::overlay::page::overlay_key;
+use crate::windows::overlay::price::{
+    OpenEntry, PriceClosed, PricePopup, PricedItem, RELATED_WIDTH,
+};
 use crate::windows::overlay::{Overlay, on_system_close};
 
 /// What the window shows.
@@ -69,6 +72,13 @@ impl CardView {
                 let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
                 cx.subscribe(&popup, |view, _, _: &PriceClosed, cx| view.close(cx))
                     .detach();
+                cx.subscribe(&popup, |view, _, OpenEntry(game, entry), cx| {
+                    let (game, entry) = (*game, entry.clone());
+                    view.tell(cx, move |overlay, _, cx| {
+                        overlay.open_app(game, Some(entry), cx);
+                    });
+                })
+                .detach();
                 Body::Price(popup)
             }
         };
@@ -155,6 +165,14 @@ impl CardView {
             .into_any_element()
     }
 
+    /// The item of the price check, with the filters as the user set them.
+    pub(super) fn priced_item(&self, cx: &mut App) -> Option<PricedItem> {
+        match &self.body {
+            Body::Price(popup) => Some(popup.update(cx, PricePopup::edited_item)),
+            _ => None,
+        }
+    }
+
     pub(super) fn close(&self, cx: &mut App) {
         self.tell(cx, |overlay, _, cx| overlay.close_card(cx));
     }
@@ -219,6 +237,10 @@ impl Render for CardView {
             .on_key_down(cx.listener(|view, event: &KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
                     view.close(cx);
+                } else if !event.is_held
+                    && let Ok(key) = overlay_key(&event.keystroke)
+                {
+                    view.tell(cx, move |overlay, _, cx| overlay.press_in_price(key, cx));
                 }
             }))
             .on_children_prepainted(move |children, _, cx| {

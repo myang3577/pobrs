@@ -535,6 +535,28 @@ impl DatabasePage {
         self.view_selected(cx);
     }
 
+    /// Opens the entry `id` of `game`. During a game switch, the page can still show the other
+    /// game, and the entry then shows when the page follows.
+    pub(crate) fn open_entry_of(
+        &mut self,
+        game: Game,
+        id: EntryId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if game == self.shown.game {
+            self.open_entry(id, window, cx);
+            return;
+        }
+        self.visits += 1;
+        self.other.place = Place {
+            category: Some(id.category),
+            selected: Some(id.key),
+            visit: self.visits,
+            ..Place::overview()
+        };
+    }
+
     /// The selected entry.
     pub(crate) fn selected_id(&self) -> Option<EntryId> {
         Some(EntryId {

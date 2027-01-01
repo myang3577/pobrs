@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gpui::{Context, Point};
 use pob_core::Game;
+use pob_session::database::EntryId;
 use pob_session::views::items::clipboard::game_item::{GameItem, is_game_item_text};
 
 use super::Overlay;
@@ -14,6 +15,9 @@ use crate::widgets::context_menu::wiki::wiki_url;
 
 /// The time between two looks at the clipboard.
 pub(super) const COPY_INTERVAL: Duration = Duration::from_millis(25);
+
+/// The notice for an item while the game data loads.
+pub(super) const STILL_LOADING: &str = "pobrs is still loading. Try again in a moment.";
 
 /// The number of looks at the clipboard, in which the game copies the item. The game copies
 /// nothing when no item is under the cursor.
@@ -71,6 +75,46 @@ impl Overlay {
         match item {
             Some(PointedItem { item, .. }) => cx.open_url(&wiki_url(game, item.wiki_page())),
             None => self.open_card(CardContent::Notice("No item under the cursor"), cx),
+        }
+    }
+
+    /// Opens `item` in the Database, in the app over the game.
+    pub(super) fn open_in_database(
+        &mut self,
+        game: Game,
+        item: Option<PointedItem>,
+        cx: &mut Context<Self>,
+    ) {
+        // The user can go to another window during the read of the item.
+        if self.focused_game() != Some(game) {
+            return;
+        }
+        let Some(PointedItem { item, .. }) = item else {
+            // A price check can stay open while the cursor is not on its item.
+            match self.shown_price(cx) {
+                Some(CardContent::Price { item, .. }) => {
+                    self.open_entry(game, item.entry().cloned(), cx);
+                }
+                _ => self.open_card(CardContent::Notice("No item under the cursor"), cx),
+            }
+            return;
+        };
+        match self.sessions.item_entry(game, &item) {
+            Ok(entry) => self.open_entry(game, entry, cx),
+            Err(_) => self.open_card(CardContent::Notice(STILL_LOADING), cx),
+        }
+    }
+
+    /// Opens `entry` of the Database in the app over `game`.
+    pub(super) fn open_entry(
+        &mut self,
+        game: Game,
+        entry: Option<EntryId>,
+        cx: &mut Context<Self>,
+    ) {
+        match entry {
+            Some(entry) => self.open_app(game, Some(entry), cx),
+            None => self.open_card(CardContent::Notice("This item isn't in the Database"), cx),
         }
     }
 }

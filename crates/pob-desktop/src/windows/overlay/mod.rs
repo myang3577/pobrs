@@ -49,6 +49,13 @@ struct ActiveOverlay {
 
 impl Global for ActiveOverlay {}
 
+/// A price check that shows again after the app closes.
+struct CoveredPrice {
+    content: CardContent,
+    /// Whether the game did not have the keyboard at the last look after the app closed.
+    left: bool,
+}
+
 /// The state of the overlay.
 struct Overlay {
     sessions: Sessions,
@@ -73,6 +80,8 @@ struct Overlay {
     cards_opened: u64,
     /// The app over the game.
     app: Option<OverlayApp>,
+    /// The price check from which the user opened the app. It shows again after the app closes.
+    covered_price: Option<CoveredPrice>,
     /// The page on which the next window of the app opens: first the Overlay page, and then the
     /// page that the last window showed.
     app_page: Page,
@@ -196,6 +205,7 @@ impl Overlay {
             card: None,
             cards_opened: 0,
             app: None,
+            covered_price: None,
             app_page: Page::Overlay,
             apps_opened: 0,
             awake: None,
@@ -220,6 +230,12 @@ impl Overlay {
         }
         self.follow_card(self.game.is_some(), cx);
         self.follow_app(settings.enabled(), cx);
+        if !self.shows_app() {
+            self.return_to_price(cx);
+            // The keyboard can be between the app and the game at one look.
+            self.covered_price
+                .take_if(|price| std::mem::replace(&mut price.left, true));
+        }
         self.follow_mouse();
         self.follow_keys();
         self.announce(&settings, cx);
@@ -336,7 +352,7 @@ impl Overlay {
         };
         // The app sends no key to the game, so it opens without the permission.
         if press == KeyPress::OpenApp {
-            self.open_app(game, cx);
+            self.open_app(game, None, cx);
             return;
         }
         if !self.input.may_send_keys() {
@@ -346,6 +362,7 @@ impl Overlay {
         match press {
             KeyPress::CheckPrice => self.read_item(game, Self::check_price, cx),
             KeyPress::OpenWiki => self.read_item(game, Self::open_wiki, cx),
+            KeyPress::OpenDatabase => self.read_item(game, Self::open_in_database, cx),
             KeyPress::Chat(text) => self.send_chat(text, cx),
             KeyPress::OpenApp | KeyPress::Close => {}
         }

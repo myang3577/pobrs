@@ -93,6 +93,7 @@ wheel.
 | --------------------------- | ------------------------------------------------ |
 | `Shift+Space`               | Opens pobrs over the game                        |
 | `Ctrl+D`                    | Checks the price of the item under the cursor    |
+| `Ctrl+Alt+D`                | Opens the item under the cursor in the Database  |
 | `Ctrl+Alt+W`                | Opens the wiki page of the item under the cursor |
 | `Ctrl` and the mouse wheel  | Goes to the next or the previous stash tab       |
 | `F5`                        | `/hideout`                                       |
@@ -103,6 +104,10 @@ wheel.
 - **pobrs over the game:** `Shift+Space` shows the whole app over the game, with the build that is
   open in pobrs. An edit there is an edit in the app. `Shift+Space` again, or a click on the game,
   takes you back. The first time, it opens on the Overlay page, and after that as you left it.
+- **Database over the game:** `Ctrl+Alt+D` opens the page of the item under the cursor. A unique item,
+  a gem, and a rune have their own page, and other items open the page of their base. In a price
+  check, you can also click the name of the item or of a related item. When you close pobrs, the
+  price check shows again. Most currency, keys, and fragments have no page.
 - **Prices** come from the trade site (instant buyouts), the in-game currency exchange, and
   [poe.ninja](https://poe.ninja). The price check also shows what a rare or a unique item changes in
   your open build.

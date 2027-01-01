@@ -1,10 +1,16 @@
 //! Tests for the app over the game.
 
+mod database;
+mod first_page;
+
+use std::path::PathBuf;
+
 use gpui::{
     AnyWindowHandle, Bounds, Entity, KeyDownEvent, Keystroke, TestAppContext, VisualTestContext,
     point, size,
 };
 use pob_core::Game;
+use pob_fixtures::DesktopFixture;
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{ChangeSource, SessionId};
 use rubigo::Toasts;
@@ -15,12 +21,13 @@ use crate::DesktopApp;
 use crate::rail::Page;
 use crate::session::{SessionController, StartupBuild};
 use crate::tabs::TabId;
+use crate::tabs::test_support::write_both_games;
 use crate::windows::overlay::FOCUS_INTERVAL;
 use crate::windows::overlay::tests::held::DELAY;
 use crate::windows::overlay::tests::{
     GAME_LEFT, TestOverlay, click, close_by_the_system, overlay_key, turn_on, wait,
 };
-use crate::windows::overlay::tray::tests::{TestTray, close, start_app};
+use crate::windows::overlay::tray::tests::{TestTray, close, start_app_with};
 use crate::windows::prompts::quit::{self, QuitPurpose};
 use crate::windows::test_window::AppWindow;
 use crate::windows::{active_window_game, is_quitting, open_window, toast_window};
@@ -57,7 +64,16 @@ impl OverGame {
 
 /// An overlay in a game, with one window of the app behind the game.
 fn in_game(label: &str, cx: &mut TestAppContext) -> Option<(TestOverlay, AppWindow)> {
-    let (fixture, sessions, app) = start_app(label, cx)?;
+    in_game_with(label, write_both_games, cx)
+}
+
+/// [`in_game`] with the game data in the folder that `data_dir` gives for the fixture.
+fn in_game_with(
+    label: &str,
+    data_dir: fn(&DesktopFixture) -> PathBuf,
+    cx: &mut TestAppContext,
+) -> Option<(TestOverlay, AppWindow)> {
+    let (fixture, sessions, app) = start_app_with(label, data_dir, cx)?;
     app.cx.deactivate_window();
     let overlay = TestOverlay::start_on(fixture, sessions, cx);
     overlay.focus(Some(Game::Poe1), cx);
@@ -182,26 +198,6 @@ fn the_key_escape_and_the_button_hide_the_app(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_app_opens_on_the_settings_and_then_as_the_user_left_it(cx: &mut TestAppContext) {
-    let Some((overlay, mut window)) = in_game("overlay_app_again", cx) else {
-        return;
-    };
-    let mut app = open(&overlay, cx);
-    assert_eq!(app.page(), Some(Page::Overlay));
-    app.show(Page::Database);
-    app.cx.simulate_keystrokes("shift-space");
-    window.make_dirty("A change in the window");
-
-    let app_again = open(&overlay, cx);
-    assert_eq!(app_again.window, app.window);
-    assert_eq!(app_again.page(), Some(Page::Database));
-    assert!(
-        app.session
-            .read_with(&app.cx, |session, _| session.is_dirty())
-    );
-}
-
-#[gpui::test]
 fn the_app_shows_the_game_that_the_user_plays(cx: &mut TestAppContext) {
     let Some((overlay, _window)) = in_game("overlay_app_game", cx) else {
         return;
@@ -217,16 +213,6 @@ fn the_app_shows_the_game_that_the_user_plays(cx: &mut TestAppContext) {
         app.cx.simulate_keystrokes("shift-space");
         app.cx.deactivate_window();
     }
-}
-
-#[gpui::test]
-fn the_first_page_shows_also_in_the_game_without_the_open_build(cx: &mut TestAppContext) {
-    let Some((overlay, _window)) = in_game("overlay_app_first_page", cx) else {
-        return;
-    };
-    overlay.focus(Some(Game::Poe2), cx);
-    let app = open(&overlay, cx);
-    assert_eq!(app.page(), Some(Page::Overlay));
 }
 
 #[gpui::test]

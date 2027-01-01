@@ -5,6 +5,7 @@ mod cards;
 mod enchantments;
 mod filters;
 mod gem_levels;
+mod item_entry;
 mod items;
 mod minions;
 mod named_effects;

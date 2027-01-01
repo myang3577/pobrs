@@ -6,6 +6,7 @@ mod base_items;
 mod details;
 mod entries;
 mod filters;
+mod item_entry;
 mod mechanics;
 mod modifiers;
 mod odds;
@@ -24,6 +25,7 @@ pub use self::details::{
     PoolPart, SectionBody, Table, TextBlock, VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
+pub(crate) use self::item_entry::named_entry;
 pub use self::mechanics::timeless::ConqueredPassive;
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
 pub use self::search::{MatchRank, Matches, matching};

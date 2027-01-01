@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, IntoElement, ParentElement, Render, ScrollHandle,
-    SharedString, Styled, Task, Window, div, prelude::*, px, relative,
+    AnyElement, App, AppContext, Context, Div, EventEmitter, IntoElement, ParentElement, Render,
+    ScrollHandle, SharedString, Styled, Task, Window, div, prelude::*, px, relative,
 };
 use pob_build::CancelToken;
 use pob_core::Game;
@@ -19,8 +19,8 @@ use pob_trade::{PriceCurrency, Realm, TradeClient};
 use rubigo::{Scrollbar, Theme, scroll_y};
 
 use super::search::Search;
-use super::view::{PriceSize, heading, muted, name_color, price};
-use super::{PricedItem, RELATED_RESULT_AGE};
+use super::view::{PriceSize, entry_link, heading, muted, name_color, price};
+use super::{OpenEntry, PricedItem, RELATED_RESULT_AGE};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::session::CancelableTask;
@@ -67,6 +67,8 @@ pub(in crate::windows::overlay) struct RelatedPanel {
     scroll: ScrollHandle,
     tasks: Vec<CancelableTask>,
 }
+
+impl EventEmitter<OpenEntry> for RelatedPanel {}
 
 impl RelatedPanel {
     /// The panel of `item`. `None` for an item without a group.
@@ -271,7 +273,13 @@ impl RelatedPanel {
     }
 
     /// An item with its price. The price of an unidentified copy is in a line below it.
-    fn item(&self, item: &RelatedItem, window: &Window, cx: &mut App) -> Div {
+    fn item(
+        &self,
+        group: &'static str,
+        item: &RelatedItem,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let id = item.name;
         let price_id = format!("related-price: {id}");
         let price = self.price(self.prices.get(&key(item)), price_id, window, cx);
@@ -301,7 +309,19 @@ impl RelatedPanel {
             .justify_center()
             .size(px(ART_SIZE))
             .children(art);
+        let label = name.clone();
         let name = div().flex_1().min_w_0().text_color(color).child(name);
+        let name = match item.entry.clone() {
+            Some(entry) => {
+                let open = OpenEntry(self.game, entry);
+                // The same item can be in two groups.
+                let link_id = format!("related-open: {group}: {label}");
+                entry_link(name, link_id, &label, cx)
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(open.clone())))
+                    .into_any_element()
+            }
+            None => name.into_any_element(),
+        };
         let row = div()
             .flex()
             .items_center()
@@ -336,14 +356,23 @@ impl RelatedPanel {
             .child(line(label, hidden))
     }
 
-    fn group(&self, group: &RelatedGroup, window: &Window, cx: &mut App) -> Vec<AnyElement> {
+    fn group(
+        &self,
+        group: &RelatedGroup,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let title = |title, cx: &App| {
             let title = heading(title, None, cx).px(px(SIDE)).pt(px(10.)).pb(px(4.));
             title.flex_none().into_any_element()
         };
         let mut parts = vec![title(group.title, cx)];
         let leads_to = (!group.leads_to.is_empty()).then(|| title("Leads to", cx));
-        let mut item = |item| self.item(item, window, cx).flex_none().into_any_element();
+        let mut item = |item| {
+            self.item(group.title, item, window, cx)
+                .flex_none()
+                .into_any_element()
+        };
         parts.extend(group.items.iter().map(&mut item));
         parts.extend(leads_to);
         parts.extend(group.leads_to.iter().map(item));

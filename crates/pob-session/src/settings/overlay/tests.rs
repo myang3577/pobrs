@@ -27,7 +27,7 @@ fn everyone_starts_with_the_same_keys() -> TestResult {
     assert!(!settings.enabled());
     assert_eq!(settings.league(Game::Poe1), None);
     let keys = OverlayAction::ALL.map(|action| settings.key(action).to_string());
-    assert_eq!(keys, ["Shift+Space", "Ctrl+D", "Ctrl+Alt+W"]);
+    assert_eq!(keys, ["Shift+Space", "Ctrl+D", "Ctrl+Alt+D", "Ctrl+Alt+W"]);
     assert_eq!(
         settings.chat_keys(),
         [
@@ -142,6 +142,10 @@ fn an_action_does_not_get_a_key_that_is_in_use() -> TestResult {
         Some("Shift+Space opens pobrs in game. Pick another key.")
     );
     assert_eq!(
+        error("Ctrl+Alt+D", OverlayAction::OpenWiki)?.as_deref(),
+        Some("Ctrl+Alt+D opens the item in the Database. Pick another key.")
+    );
+    assert_eq!(
         error("F4", OverlayAction::OpenApp)?.as_deref(),
         Some("F4 already sends /monastery. Pick another key."),
         "the actions work in both games"
@@ -210,6 +214,7 @@ fn the_overlay_settings_stay_for_the_next_launch() -> TestResult {
             "poe2_league": "Standard",
             "check_price_key": null,
             "open_wiki_key": "Ctrl+Shift+W",
+            "open_database_key": null,
             "open_settings_key": null,
             "chat_keys": [{ "key": "F6", "text": "gg", "game": "poe2" }]
         })
@@ -277,7 +282,17 @@ fn two_actions_never_have_one_key() -> TestResult {
         ["Ctrl+Alt+W", "Ctrl+D"],
         "a swap"
     );
-    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "Ctrl+Alt+W"]);
+    assert_eq!(read("F6", "F6")?, ["Ctrl+D", "F6"]);
+    assert_eq!(
+        read("F6", "Ctrl+Alt+D")?,
+        ["F6", "Ctrl+Alt+W"],
+        "the default key of another action"
+    );
+    assert_eq!(
+        read("Ctrl+Alt+W", "Ctrl+Alt+D")?,
+        ["Ctrl+D", "Ctrl+Alt+W"],
+        "a default key that the other action has"
+    );
     Ok(())
 }
 
