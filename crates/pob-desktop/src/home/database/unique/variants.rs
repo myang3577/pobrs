@@ -69,14 +69,16 @@ impl EntryView {
         }
     }
 
-    /// The drop-downs above `card`, as wide as the card.
+    /// The drop-downs above `card`, as wide as the card, and `below` under it. All are in one
+    /// column, because the lines of a card in a nested column do not wrap.
     pub(in crate::home::database) fn with_variants(
         &self,
         card: impl IntoElement,
+        below: Option<impl IntoElement>,
         cx: &App,
     ) -> AnyElement {
         let drop_downs = self.variants.drop_downs(cx);
-        if drop_downs.is_empty() {
+        if drop_downs.is_empty() && below.is_none() {
             return card.into_any_element();
         }
         let names = match &self.card {
@@ -93,6 +95,7 @@ impl EntryView {
                 .text_color(Theme::get(cx).colors.text_muted)
                 .child(text)
         };
+        let has_rows = !drop_downs.is_empty();
         let rows = names.into_iter().zip(drop_downs);
         let rows = rows.map(|(text, (_, select))| {
             div()
@@ -106,15 +109,16 @@ impl EntryView {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(
+            .children(has_rows.then(|| {
                 div()
                     .w(px(MAX_WIDTH))
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .children(rows),
-            )
+                    .children(rows)
+            }))
             .child(card)
+            .children(below)
             .into_any_element()
     }
 }

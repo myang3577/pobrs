@@ -9,6 +9,10 @@ use super::graph::price_graph;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::widgets::form::muted;
 
+/// The height of the row. It is the same in each state, so that the parts below do not move when
+/// the price comes.
+const HEIGHT: f32 = 44.;
+
 /// A price of poe.ninja with the art of its currency.
 #[derive(Debug, Clone)]
 pub(crate) struct NinjaFound {
@@ -70,10 +74,6 @@ pub(crate) fn large_price(
 }
 
 impl Ninja {
-    /// The height of the row. It is the same in each state, so that the parts below do not move
-    /// when the price comes.
-    pub(crate) const HEIGHT: f32 = 44.;
-
     /// Puts the price in `row`. A click on it opens the page of the item.
     pub(crate) fn render(
         &self,
@@ -86,7 +86,7 @@ impl Ninja {
             .flex_row()
             .items_center()
             .justify_between()
-            .h(px(Self::HEIGHT));
+            .h(px(HEIGHT));
         let source = small("poe.ninja", cx);
         match self {
             Self::Loading => {
