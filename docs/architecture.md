@@ -388,9 +388,11 @@ flowchart TD
   - An item with related items makes the card wider: a panel (`price/related.rs`) shows all groups
     that the item opens, with the price of each item from the exchange or poe.ninja. The panel is on
     the side of the price that is away from the stash or the inventory. The most expensive drops are
-    first. A drop with an `unidentified_level` also shows the price of the cheapest unidentified
-    copy from that item level, because the easier version of its boss drops a cheaper one. This
-    price needs one search of the trade site, which starts with the panel.
+    first. A drop with `unidentified` also shows the price of the cheapest unidentified copy, for
+    the uniques that cost more before someone identifies them. With `from_level`, only the copies
+    from that item level count, because the easier version of the boss drops a cheaper one. This
+    price needs one search of the trade site, which starts with the panel. The panel uses its
+    answer again for 30 minutes.
   - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
     and a window over the game (`page_window/`) show. Each view and the overlay read the settings
     five times a second. A click on a key button records the next key (`record.rs`). The recording

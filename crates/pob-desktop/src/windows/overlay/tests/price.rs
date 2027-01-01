@@ -181,7 +181,7 @@ pub(super) fn check_price_in(
     (site, open_popup(cx))
 }
 
-fn open_popup(cx: &TestAppContext) -> VisualTestContext {
+pub(super) fn open_popup(cx: &TestAppContext) -> VisualTestContext {
     let window = cx.windows().into_iter().next();
     let window = window.unwrap_or_else(|| unreachable!("the popup"));
     VisualTestContext::from_window(window, cx)

@@ -179,7 +179,11 @@
     {
       "title": "The Black Barya",
       "items": ["The Black Barya"],
-      "leads_to": ["The Sands of Time", "The Broken Elegy", "Screams of the Desiccated"]
+      "leads_to": [
+        "The Sands of Time",
+        "The Broken Elegy",
+        { "name": "Screams of the Desiccated", "unidentified": "any_level" }
+      ]
     },
     {
       "title": "Afarud uniques to Maraketh form",
@@ -261,7 +265,7 @@
         "Entropic Devastation",
         "The Tides of Time",
         "The Unblinking Eye",
-        "Sublime Vision",
+        { "name": "Sublime Vision", "unidentified": { "from_level": 87 } },
         "Cosmic Reliquary Key"
       ]
     },
@@ -276,7 +280,7 @@
       "leads_to": [
         "Orb of Dominance",
         "Elder's Exalted Orb",
-        "Watcher's Eye",
+        { "name": "Watcher's Eye", "unidentified": { "from_level": 85 } },
         "Fragment of Terror",
         "Fragment of Emptiness",
         { "name": "Impresence", "variant": "Chaos" },
@@ -299,7 +303,7 @@
         "Orb of Dominance",
         "Elder's Exalted Orb",
         "Shaper's Exalted Orb",
-        "Watcher's Eye",
+        { "name": "Watcher's Eye", "unidentified": { "from_level": 86 } },
         "Disintegrator",
         "Voidfletcher",
         "Indigon",
@@ -316,7 +320,7 @@
         "Call of the Void",
         "Soul Ascension",
         "The Devourer of Minds",
-        "Sublime Vision",
+        { "name": "Sublime Vision", "unidentified": { "from_level": 87 } },
         "Curio of Decay",
         "Decaying Reliquary Key"
       ]
@@ -503,7 +507,7 @@
       "title": "Incandescent Invitation (The Searing Exarch)",
       "items": ["Incandescent Invitation"],
       "leads_to": [
-        "Forbidden Flame",
+        { "name": "Forbidden Flame", "unidentified": { "from_level": 86 } },
         "Dissolution of the Flesh",
         "Dawnbreaker",
         "Dawnstrider",
@@ -531,7 +535,7 @@
       "title": "Screaming Invitation (The Eater of Worlds)",
       "items": ["Screaming Invitation"],
       "leads_to": [
-        "Forbidden Flesh",
+        { "name": "Forbidden Flesh", "unidentified": { "from_level": 86 } },
         "Melding of the Flesh",
         "The Gluttonous Tide",
         "Inextricable Fate",
@@ -566,7 +570,7 @@
       "title": "The Maven (Uber)",
       "items": ["Reality Fragment"],
       "leads_to": [
-        "Impossible Escape",
+        { "name": "Impossible Escape", "unidentified": { "from_level": 87 } },
         "Viridi's Veil",
         "Progenesis",
         "Grace of the Goddess",
@@ -580,7 +584,7 @@
       "leads_to": [
         "Pragmatism",
         "The Untouched Soul",
-        "The Light of Meaning",
+        { "name": "The Light of Meaning", "unidentified": { "from_level": 85 } },
         "The Burden of Shadows",
         "Perfect Forest Tiger"
       ]
@@ -741,6 +745,7 @@
       "leads_to": [
         "Split Personality",
         "Megalomaniac",
+        { "name": "Voices", "unidentified": "any_level" },
         { "name": "Voices", "variant": "5 passives" },
         { "name": "Voices", "variant": "7 passives" }
       ]
@@ -1104,7 +1109,7 @@
       "leads_to": [
         "Original Sin",
         "Eternal Damnation",
-        "The Balance of Terror",
+        { "name": "The Balance of Terror", "unidentified": { "from_level": 85 } },
         "Sandstorm Visage",
         "The Winds of Fate",
         "Volatile Vaal Orb",

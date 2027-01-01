@@ -22,7 +22,8 @@ const POE2_CASTER_WEAPONS: [&str; 3] = ["weapon.wand", "weapon.staff", "weapon.s
 const HIGH_TIER: u32 = 5;
 /// The unique items with a price that depends on their item level while they are not identified.
 /// The easier version of a boss drops a lower level, which cannot have the best mods.
-const PRICED_BY_LEVEL: [&str; 3] = [
+const PRICED_BY_LEVEL: [&str; 4] = [
+    "From Nothing",
     "Pale Sovereign's Demand",
     "Prism of Belief",
     "Watcher's Eye",

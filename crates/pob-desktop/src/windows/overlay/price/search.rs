@@ -1,7 +1,7 @@
 //! One search of the trade site for the price of an item.
 
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use async_channel::Sender;
 use gpui::{App, AppContext, Global, Task};
@@ -9,7 +9,7 @@ use pob_build::CancelToken;
 use pob_trade::{Realm, TradeClient, TradeError, TradeListing, TradeWatch};
 use serde_json::Value;
 
-use super::RESULT_AGE;
+use super::RELATED_RESULT_AGE;
 
 /// The number of listings that a search fetches: one request.
 const FETCHED: usize = 10;
@@ -73,13 +73,12 @@ impl Search {
         (self.realm, &self.league, &self.body) == (other.realm, &other.league, &other.body)
     }
 
-    /// The answer of the same search a short time ago.
-    pub(super) fn recent(&self, cx: &App) -> Option<Found> {
+    /// The answer of the same search less than `age` ago.
+    pub(super) fn recent(&self, age: Duration, cx: &App) -> Option<Found> {
         let now = cx.background_executor().now();
         let mut answers = cx.try_global::<RecentSearches>()?.0.iter();
-        let (_, _, found) = answers.find(|(search, time, _)| {
-            now.duration_since(*time) < RESULT_AGE && self.is_same(search)
-        })?;
+        let (_, _, found) = answers
+            .find(|(search, time, _)| now.duration_since(*time) < age && self.is_same(search))?;
         Some(found.clone())
     }
 
@@ -88,7 +87,7 @@ impl Search {
         let now = cx.background_executor().now();
         let answers = &mut cx.default_global::<RecentSearches>().0;
         answers.retain(|(search, time, _)| {
-            now.duration_since(*time) < RESULT_AGE && !self.is_same(search)
+            now.duration_since(*time) < RELATED_RESULT_AGE && !self.is_same(search)
         });
         answers.push((self, now, found.clone()));
     }
