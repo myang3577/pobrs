@@ -424,7 +424,10 @@ flowchart TD
     - The keys of the overlay are not registered while the app has the keyboard, so the app handles
       its own key. The notices of the documents show only where the user looks
       (`DesktopApp::tells_messages`).
-    - While no window of the app is open, the key does nothing.
+    - With no window of the app open, the overlay opens its own documents (`documents.rs`) with the
+      last saved build. They exist only while no window is open: the next window takes them, and a
+      quit opens a window for them when they have unsaved work. So each prompt about unsaved work
+      shows in a window of the app.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the

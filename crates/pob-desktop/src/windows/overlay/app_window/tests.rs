@@ -5,14 +5,15 @@ use gpui::{
     point, size,
 };
 use pob_core::Game;
-use pob_session::ChangeSource;
+use pob_session::edit::build_edits::BuildEdit;
+use pob_session::{ChangeSource, SessionId};
 use rubigo::Toasts;
 
 use super::view::AppView;
 use super::{KEYBOARD_LOOKS, place_in};
 use crate::DesktopApp;
 use crate::rail::Page;
-use crate::session::SessionController;
+use crate::session::{SessionController, StartupBuild};
 use crate::tabs::TabId;
 use crate::windows::overlay::FOCUS_INTERVAL;
 use crate::windows::overlay::tests::held::DELAY;
@@ -20,8 +21,9 @@ use crate::windows::overlay::tests::{
     GAME_LEFT, TestOverlay, click, close_by_the_system, overlay_key, turn_on, wait,
 };
 use crate::windows::overlay::tray::tests::{TestTray, close, start_app};
+use crate::windows::prompts::quit::{self, QuitPurpose};
 use crate::windows::test_window::AppWindow;
-use crate::windows::{active_window_game, toast_window};
+use crate::windows::{active_window_game, is_quitting, open_window, toast_window};
 
 /// The app over the game.
 struct OverGame {
@@ -46,6 +48,11 @@ impl OverGame {
     fn click(&mut self, selector: &'static str) {
         click(selector, &mut self.cx);
     }
+
+    fn session_id(&self) -> SessionId {
+        self.session
+            .read_with(&self.cx, |session, _| session.build_session().id())
+    }
 }
 
 /// An overlay in a game, with one window of the app behind the game.
@@ -55,6 +62,15 @@ fn in_game(label: &str, cx: &mut TestAppContext) -> Option<(TestOverlay, AppWind
     let overlay = TestOverlay::start_on(fixture, sessions, cx);
     overlay.focus(Some(Game::Poe1), cx);
     Some((overlay, app))
+}
+
+/// An overlay in a game while pobrs is only in the tray.
+fn in_tray(label: &str, cx: &mut TestAppContext) -> Option<(TestOverlay, TestTray)> {
+    let (overlay, window) = in_game(label, cx)?;
+    let tray = TestTray::start(&overlay.sessions, cx);
+    close(window.cx);
+    assert_eq!(cx.windows().len(), 0);
+    Some((overlay, tray))
 }
 
 /// The app over the game, if its window exists.
@@ -84,6 +100,19 @@ fn open(overlay: &TestOverlay, cx: &mut TestAppContext) -> OverGame {
 /// The number of times that the overlay hid a window.
 fn hides(overlay: &TestOverlay) -> usize {
     overlay.input.hidden.borrow().len()
+}
+
+/// The first window of the app that is not over the game.
+fn app_window(cx: &TestAppContext) -> Option<AppWindow> {
+    let mut windows = cx.windows().into_iter();
+    windows.find_map(|window| AppWindow::of(window, cx))
+}
+
+fn app_windows(cx: &TestAppContext) -> usize {
+    let windows = cx.windows().into_iter();
+    windows
+        .filter(|window| window.downcast::<DesktopApp>().is_some())
+        .count()
 }
 
 #[gpui::test]
@@ -402,11 +431,97 @@ fn the_app_closes_with_the_window_of_its_documents(cx: &mut TestAppContext) {
     };
     let _tray = TestTray::start(&overlay.sessions, cx);
     let mut app = open(&overlay, cx);
+    let first = app.session_id();
     app.cx.simulate_keystrokes("shift-space");
     close(window.cx);
     cx.run_until_parked();
     assert!(over_game(cx).is_none());
     assert_eq!(overlay.sessions.list().len(), 0);
+
+    wait(FOCUS_INTERVAL, cx);
+    let app = open(&overlay, cx);
+    assert_ne!(app.session_id(), first);
+}
+
+#[gpui::test]
+fn the_next_window_takes_the_documents_of_the_tray(cx: &mut TestAppContext) {
+    let Some((overlay, tray)) = in_tray("overlay_app_tray", cx) else {
+        return;
+    };
+    let mut app = open(&overlay, cx);
+    let session = app.session.clone();
+    session.update(&mut app.cx, |session, cx| {
+        session.set_build_header(Some(42), None, cx);
+    });
+    app.cx.simulate_keystrokes("shift-space");
+    tray.open(cx);
+    assert_eq!(app_windows(cx), 1);
+    assert_eq!(overlay.sessions.list().len(), 1, "no second session");
+    let window = app_window(cx);
+    assert!(window.is_some_and(|window| window.session == session));
+    let again = open(&overlay, cx);
+    assert_eq!(again.window, app.window, "the overlay keeps its window");
+}
+
+#[gpui::test]
+fn the_documents_of_the_tray_follow_the_edits_of_an_agent(cx: &mut TestAppContext) {
+    let Some((overlay, _tray)) = in_tray("overlay_app_tray_agent", cx) else {
+        return;
+    };
+    for level in [42, 43] {
+        let mut app = open(&overlay, cx);
+        if level == 43 {
+            app.cx.simulate_keystrokes("shift-space");
+        }
+        let session = app
+            .session
+            .read_with(&app.cx, |session, _| session.build_session().clone());
+        let applied = session
+            .revision()
+            .and_then(|expected| session.apply_edits(&[BuildEdit::SetLevel { level }], expected));
+        assert!(applied.is_ok());
+        session.notify_change(ChangeSource::Agent {
+            label: "Agent edit".to_owned(),
+            changes: Vec::new(),
+        });
+        cx.run_until_parked();
+        let shown = app.session.read_with(&app.cx, |session, _| {
+            session.build().map(|build| build.level)
+        });
+        assert_eq!(shown, Some(level));
+        app.cx.simulate_keystrokes("shift-space");
+    }
+}
+
+#[gpui::test]
+fn another_build_does_not_replace_the_documents_of_the_tray(cx: &mut TestAppContext) {
+    let Some((overlay, _tray)) = in_tray("overlay_app_tray_new", cx) else {
+        return;
+    };
+    let mut app = open(&overlay, cx);
+    app.cx.simulate_keystrokes("shift-space");
+    cx.update(|cx| open_window(Game::Poe1, StartupBuild::New, cx).detach());
+    cx.run_until_parked();
+    assert_eq!(app_windows(cx), 2);
+    assert_eq!(overlay.sessions.list().len(), 2);
+}
+
+#[gpui::test]
+fn a_quit_asks_about_the_work_that_only_the_overlay_shows(cx: &mut TestAppContext) {
+    let Some((overlay, _tray)) = in_tray("overlay_app_quit", cx) else {
+        return;
+    };
+    let mut app = open(&overlay, cx);
+    app.session.update(&mut app.cx, |session, cx| {
+        session.set_build_header(Some(42), None, cx);
+    });
+    app.cx.run_until_parked();
+    cx.update(|cx| quit::request(QuitPurpose::Quit, cx));
+    cx.run_until_parked();
+    assert_eq!(hides(&overlay), 1);
+    assert!(!cx.update(|cx| is_quitting(cx)));
+    let window = app_window(cx);
+    assert!(window.is_some_and(|mut window| window.prompt_open()));
 }
 
 #[gpui::test]

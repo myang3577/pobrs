@@ -39,6 +39,15 @@ fn show_in_window(id: SessionId, label: String, changes: Vec<PreviewStatDelta>, 
         });
         return;
     }
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if let Some(session) = overlay::documents::own_session(cx)
+        && session.read(cx).build_session().id() == id
+    {
+        session.update(cx, |session, cx| {
+            session.show_agent_change(label, changes, cx);
+        });
+        return;
+    }
     let Some(window) = cx
         .global::<WindowSessions>()
         .windows

@@ -128,7 +128,7 @@ impl Overlay {
             return;
         };
         let place = place_in(window, screen.scale);
-        let Some(shown) = documents::shown(cx) else {
+        let Some(shown) = documents::shown(game, cx) else {
             return;
         };
         if let Some(app) = self.app.as_mut().filter(|app| app.session == shown.id) {

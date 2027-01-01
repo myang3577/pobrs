@@ -73,12 +73,20 @@ pub fn is_quitting(cx: &App) -> bool {
     matches!(cx.try_global::<QuitRequest>(), Some(QuitRequest::Quitting))
 }
 
-/// Starts a quit for `purpose`. While a window shows its quit prompt, a second request brings that
-/// window to the front instead; a plain Quit keeps a pending Restart to Update.
+/// Starts a quit for `purpose`. Unsaved work that only the overlay shows gets a window first. While
+/// a window shows its quit prompt, a second request brings that window to the front instead; a
+/// plain Quit keeps a pending Restart to Update.
 pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
-    // The prompt shows in a window of the app, so the app over the game closes first.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    crate::windows::overlay::hide_app(cx);
+    {
+        use crate::windows::{overlay, with_window};
+        // The prompt shows in a window of the app, so the app over the game closes first.
+        overlay::hide_app(cx);
+        if overlay::documents::have_unsaved_work(cx) {
+            with_window(move |cx| request(purpose, cx), cx);
+            return;
+        }
+    }
     let asked = match cx.try_global::<QuitRequest>() {
         Some(QuitRequest::Quitting) => return,
         Some(QuitRequest::Asking { window, .. }) => Some(*window),
