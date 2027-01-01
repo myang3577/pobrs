@@ -16,8 +16,8 @@ pub(super) enum KeyPress {
     OpenWiki,
     /// Sends the text to the chat.
     Chat(ChatText),
-    /// Opens the settings page over the game, or closes it.
-    OpenSettings,
+    /// Opens the app over the game, or closes it.
+    OpenApp,
     /// Closes the window of the overlay.
     Close,
 }
@@ -38,7 +38,7 @@ pub(super) const CLOSE_KEY: GameKey = GameKey {
 /// The keys of `settings` that work in `game`.
 pub(super) fn game_keys(settings: &OverlaySettings, game: Game) -> Vec<GameKey> {
     let actions = [
-        (OverlayAction::OpenSettings, KeyPress::OpenSettings),
+        (OverlayAction::OpenApp, KeyPress::OpenApp),
         (OverlayAction::CheckPrice, KeyPress::CheckPrice),
         (OverlayAction::OpenWiki, KeyPress::OpenWiki),
     ];

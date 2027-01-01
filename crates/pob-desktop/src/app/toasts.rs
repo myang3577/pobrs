@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use gpui::{Context, SharedString, Window};
+use gpui::{App, Context, SharedString, Window};
 use pob_build::PreviewStatDelta;
 use rubigo::{ToastAction, ToastId, Toasts};
 
@@ -44,8 +44,26 @@ impl DesktopApp {
         self.show_toast(message.into(), Some(action), window, cx);
     }
 
+    /// Whether this window tells what happens to its documents. While the user sees them over the
+    /// game, only the window there does.
+    pub(crate) fn tells_messages(&self, cx: &App) -> bool {
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        {
+            let id = self.session.read(cx).build_session().id();
+            self.frame.is_window() != crate::windows::overlay::documents::are_over_game(id, cx)
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        {
+            let _ = cx;
+            self.frame.is_window()
+        }
+    }
+
     /// Shows the notice of the last operation, if it has one.
     pub(super) fn show_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.tells_messages(cx) {
+            return;
+        }
         let notice = self.session.update(cx, |session, _| session.take_notice());
         if let Some(notice) = notice {
             self.show_toast(notice.into(), None, window, cx);

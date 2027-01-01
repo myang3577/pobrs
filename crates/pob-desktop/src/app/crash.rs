@@ -8,9 +8,12 @@ use super::DesktopApp;
 use crate::windows::crash::{CrashReport, PendingCrashes};
 
 impl DesktopApp {
-    /// Shows the next pending report when the window is active and shows none.
+    /// Shows the next pending report when the window is active and shows none. While no window is
+    /// active, any window of the app takes it, but not the overlay, whose window can be hidden.
     pub(super) fn take_crash(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.crash.is_some() || !(window.is_window_active() || cx.active_window().is_none()) {
+        let may_take =
+            window.is_window_active() || (self.frame.is_window() && cx.active_window().is_none());
+        if self.crash.is_some() || !may_take {
             return;
         }
         if let Some(report) = PendingCrashes::take(cx) {

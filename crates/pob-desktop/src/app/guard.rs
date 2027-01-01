@@ -14,8 +14,7 @@ use crate::header::game_metadata::GAMES;
 use crate::rail::ToolId;
 use crate::session::ImportRequest;
 use crate::tabs::party::PartyTab;
-use crate::windows::QuitAnswer;
-use crate::windows::quit;
+use crate::windows::{QuitAnswer, bring_to_front, quit};
 
 /// The action that waits for the unsaved-changes prompt. `game` is the game of the document that
 /// the action opens.
@@ -150,7 +149,7 @@ impl DesktopApp {
         {
             return QuitAnswer::Agrees;
         }
-        window.activate_window();
+        bring_to_front(window, cx);
         let Some(prompt) = self.close_guard.open_prompt() else {
             return QuitAnswer::Refuses;
         };

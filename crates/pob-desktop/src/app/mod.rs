@@ -28,12 +28,14 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rail::UpdateButton;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
+use title::Frame;
 pub use tools::documents::Documents;
 use tools::game_page::GamePage;
 use tools::history::History;
 
 use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
+use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
@@ -64,7 +66,7 @@ const TOAST_WIDTH_PX: f32 = 312.;
 /// Root view of the `pobrs` GPUI desktop application.
 pub struct DesktopApp {
     session: Entity<SessionController>,
-    window_tabs: Entity<WindowTabBar>,
+    frame: Frame,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarPanel>,
     tree: Entity<TreeTab>,
@@ -89,6 +91,8 @@ pub struct DesktopApp {
     page_game: Game,
     /// The page of the other game.
     other_page: GamePage,
+    /// What the window opens when it shows this game, after a switch or the start.
+    target: Option<(Game, SwitcherTarget)>,
     active_tab: Option<TabId>,
     /// The places that Back and Forward show.
     history: History,
@@ -116,11 +120,21 @@ pub struct DesktopApp {
 impl DesktopApp {
     /// Creates the desktop shell for `documents` and registers the window close guard.
     pub fn new(documents: Documents, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let tabs = cx.new(|cx| WindowTabBar::new(window, cx));
+        Self::guard_window_close(window, cx);
+        Self::in_frame(Frame::Window(tabs), documents, window, cx)
+    }
+
+    fn in_frame(
+        frame: Frame,
+        documents: Documents,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let Documents {
             session,
             atlas: atlas_controller,
         } = documents;
-        let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
         let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
@@ -158,12 +172,10 @@ impl DesktopApp {
         subscriptions.extend(Self::observe_window(window, cx));
         subscriptions.push(cx.observe_self(Self::record_place));
 
-        Self::guard_window_close(window, cx);
-
         let page_game = session.read(cx).active_game();
         let mut app = Self {
             session,
-            window_tabs,
+            frame,
             header,
             sidebar,
             tree,
@@ -183,6 +195,7 @@ impl DesktopApp {
             overlay_page: None,
             page_game,
             other_page: GamePage::new(),
+            target: None,
             active_tab: None,
             history: History::default(),
             tab_focus: None,
@@ -203,18 +216,6 @@ impl DesktopApp {
         app.sync_with_session(window, cx);
         app.take_crash(window, cx);
         app
-    }
-
-    /// Follows the session: the page and the Atlas tree of the active game, the first page, and the
-    /// window title.
-    fn sync_with_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let game = self.session.read(cx).active_game();
-        self.follow_game(cx);
-        self.sync_startup_page(window, cx);
-        self.start_atlas_tree(cx);
-        self.sync_window_title(window, cx);
-        let glossary = self.session.read(cx).build_session().keywords(game).ok();
-        keywords::set_glossary(window, glossary, cx);
     }
 
     fn subscribe_shell_views(
@@ -367,9 +368,12 @@ impl DesktopApp {
         let root = self.route_items_events(root, cx);
         let root = self.route_page_events(root, cx);
         #[cfg(target_os = "macos")]
-        let root = crate::windows::native_tabs::handle_actions(root);
-        #[cfg(target_os = "macos")]
-        let root = crate::windows::menus::handle_window_actions(root, cx);
+        let root = if self.frame.is_window() {
+            let root = crate::windows::native_tabs::handle_actions(root);
+            crate::windows::menus::handle_window_actions(root, cx)
+        } else {
+            root
+        };
         #[cfg(not(target_os = "macos"))]
         let root = crate::widgets::input::key_repeat::end_on_release(root);
         root
@@ -524,7 +528,7 @@ impl Render for DesktopApp {
                     }
                 }),
             )
-            .child(self.window_tabs.clone())
+            .child(self.frame.bar())
             .child(
                 div()
                     .flex()

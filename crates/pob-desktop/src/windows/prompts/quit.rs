@@ -11,6 +11,7 @@ use rustc_hash::FxHashMap;
 use crate::actions::Quit;
 use crate::app::DesktopApp;
 use crate::session::BuildQuitRevision;
+use crate::windows::bring_to_front;
 
 /// Combined revision across every tool in a window so quit approval holds only until any tool
 /// in that window changes.
@@ -75,6 +76,9 @@ pub fn is_quitting(cx: &App) -> bool {
 /// Starts a quit for `purpose`. While a window shows its quit prompt, a second request brings that
 /// window to the front instead; a plain Quit keeps a pending Restart to Update.
 pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
+    // The prompt shows in a window of the app, so the app over the game closes first.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    crate::windows::overlay::hide_app(cx);
     let asked = match cx.try_global::<QuitRequest>() {
         Some(QuitRequest::Quitting) => return,
         Some(QuitRequest::Asking { window, .. }) => Some(*window),
@@ -82,10 +86,10 @@ pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
     };
     if let Some(window) = asked {
         let asking = window
-            .update(cx, |app, window, _| {
+            .update(cx, |app, window, cx| {
                 let asking = app.is_asking_to_quit();
                 if asking {
-                    window.activate_window();
+                    bring_to_front(window, cx);
                 }
                 asking
             })

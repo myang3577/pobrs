@@ -13,6 +13,7 @@ use crate::rail::{Page, RailState, ToolId, View, expanded, render_rail};
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::widgets::input::key_repeat;
+use crate::windows::bring_to_front;
 
 impl DesktopApp {
     /// The page that shows. `None` before the first tab opens.
@@ -61,7 +62,7 @@ impl DesktopApp {
             SwitcherTarget::Action(action) => window.dispatch_action(action, cx),
             SwitcherTarget::Page(page) => self.open_page(page, window, cx),
             SwitcherTarget::Window(other) => cx.defer(move |cx| {
-                let _ = other.update(cx, |_, window, _| window.activate_window());
+                let _ = other.update(cx, |_, window, cx| bring_to_front(window, cx));
             }),
             SwitcherTarget::Build(path) => self.open_recent_build(path, window, cx),
             SwitcherTarget::Loadout(selection) => {

@@ -28,6 +28,7 @@ impl DesktopApp {
                 self.set_alloc_mode(0, cx);
             }
             // Upstream returns to the build list when a build fails to load.
+            SessionEvent::LoadFailed if !self.tells_messages(cx) => {}
             SessionEvent::LoadFailed => {
                 if let Some(message) = self
                     .session

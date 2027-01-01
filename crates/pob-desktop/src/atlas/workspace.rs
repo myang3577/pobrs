@@ -237,6 +237,7 @@ impl AtlasWorkspace {
         }
     }
 
+    /// Closes what is open on the tree. A key that closes nothing goes on to the window.
     pub(super) fn clear_search_and_pointer(&mut self, cx: &mut Context<Self>) {
         if self.has_open_modal() {
             return;
@@ -245,15 +246,20 @@ impl AtlasWorkspace {
             self.set_choice_target(None, cx);
             return;
         }
-        if self.search.clear() {
+        let had_search = self.search.clear();
+        if had_search {
             self.search_input
                 .update(cx, |input, cx| input.set_text("", cx));
             if let Some(snapshot) = self.controller.read(cx).snapshot().cloned() {
                 self.update_marks(&snapshot, cx);
             }
         }
-        if let Some(canvas) = &self.canvas {
-            canvas.update(cx, AtlasTreeCanvas::clear_pointer);
+        let had_tooltip = self
+            .canvas
+            .as_ref()
+            .is_some_and(|canvas| canvas.update(cx, AtlasTreeCanvas::clear_pointer));
+        if !had_search && !had_tooltip {
+            cx.propagate();
         }
         cx.notify();
     }

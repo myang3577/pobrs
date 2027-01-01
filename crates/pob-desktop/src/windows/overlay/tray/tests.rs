@@ -77,6 +77,17 @@ impl TestTray {
     }
 }
 
+/// Starts an app with game data and one window.
+pub(in crate::windows) fn start_app(
+    label: &str,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, Sessions, AppWindow)> {
+    let fixture = new_fixture(label)?;
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
+    let _ = open_app_window(Game::Poe1, StartupBuild::New, cx);
+    Some((fixture, sessions, only_window(cx)?))
+}
+
 /// An app with an icon and one window.
 struct TestApp {
     fixture: DesktopFixture,
@@ -86,12 +97,8 @@ struct TestApp {
 
 impl TestApp {
     fn start(label: &str, cx: &mut TestAppContext) -> Option<(Self, AppWindow)> {
-        let fixture = new_fixture(label)?;
-        let data_dir = write_both_games(&fixture);
-        let sessions = init_app(&fixture, data_dir, offline(), cx);
-        let _ = open_app_window(Game::Poe1, StartupBuild::New, cx);
+        let (fixture, sessions, window) = start_app(label, cx)?;
         let tray = TestTray::start(&sessions, cx);
-        let window = only_window(cx)?;
         let app = Self {
             fixture,
             sessions,

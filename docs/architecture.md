@@ -393,22 +393,38 @@ flowchart TD
     from that item level count, because the easier version of the boss drops a cheaper one. This
     price needs one search of the trade site, which starts with the panel. The panel uses its
     answer again for 30 minutes.
-  - The overlay settings have one view (`windows/overlay/page/`), which the Overlay page of the app
-    and a window over the game (`page_window/`) show. Each view and the overlay read the settings
-    five times a second. A click on a key button records the next key (`record.rs`). The recording
-    takes the key before the bindings of the app do, and it registers the key for a moment to see if
-    the system refuses it. The overlay keeps the keys that the system refused at the last try
-    (`refused_keys`), and the page shows this at the saved keys. A chat text applies when the user
-    leaves its field, presses `Enter`, or closes the page. A text that is empty then changes back to
-    the last good one. A row that is not complete, or whose key belongs to another row, stays on the
-    page and is not saved. The league lists come from `TradeSite`, and only after a page opens. The
-    settings have no league while the user keeps the current one, so the choice follows the next
+  - The overlay settings have one view (`windows/overlay/page/`), which each window of the app shows
+    as the Overlay page. Each view and the overlay read the settings five times a second. A click on
+    a key button records the next key (`record.rs`). The recording takes the key before the bindings
+    of the app do, and it registers the key for a moment to see if the system refuses it. The
+    overlay keeps the keys that the system refused at the last try (`refused_keys`), and the page
+    shows this at the saved keys. A chat text applies when the user leaves its field, presses
+    `Enter`, or closes the page or the window over the game. A text that is empty then changes back
+    to the last good one. A row that is not complete, or whose key belongs to another row, stays on
+    the page and is not saved. The league lists come from `TradeSite`, and only after a page opens.
+    The settings have no league while the user keeps the current one, so the choice follows the next
     league.
-  - `Shift+Space` in the game opens the window of the page, which covers the game and takes the
-    keyboard. The same key, `Esc`, the close button, or a click beside the page closes it, and the
-    game gets the keyboard back. When the system asks a window of the overlay to close, for example
-    after `Alt+F4`, the overlay closes it in the same way. The keys of the overlay are not
-    registered while the page has the keyboard, so the page handles its own key.
+  - `Shift+Space` in the game shows the whole app over the game (`app_window/`) and gives it the
+    keyboard. The window has a second `DesktopApp` (`Frame::OverGame`) for the same `Documents` as
+    the last used window, so both show each edit and have one undo history. Each has its own page,
+    scroll position, and tree camera. The app shows the game that the user plays.
+    - The window is not larger than the app that it shows: a transparent backdrop over the game
+      would take its clicks and move the popovers of the app. It leaves a margin of the game free,
+      and is never wider than 16:9. In a game with no room for the margin it covers the game.
+    - The same key and the close button close it, and `Esc` when the app has nothing open that `Esc`
+      closes. Handlers of `Esc` in the shell therefore call `cx.propagate()` when they close
+      nothing. In a text field, the first `Esc` leaves the field. When the system asks a window of
+      the overlay to close, for example after `Alt+F4`, the overlay closes it in the same way. The
+      game then gets the keyboard back. After a click on the game or on another app, the window
+      closes and the keyboard stays where the user put it.
+    - The first window opens on the Overlay page. A closed window only hides, so that it opens again
+      at once and as the user left it, and a new window opens on the page of the last one. The
+      overlay drops it when the window of its documents closes, when the key opens the documents of
+      another window, and when the overlay goes off.
+    - The keys of the overlay are not registered while the app has the keyboard, so the app handles
+      its own key. The notices of the documents show only where the user looks
+      (`DesktopApp::tells_messages`).
+    - While no window of the app is open, the key does nothing.
   - While the overlay is on, pobrs has an icon in the macOS menu bar or the Windows tray
     (`windows/overlay/tray/`), and closing the last window does not quit the app. The overlay and
     the sessions of agents without a window continue. The icon follows the overlay setting, and the

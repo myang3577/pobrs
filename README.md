@@ -91,7 +91,7 @@ wheel.
 
 | Key                         | What it does                                     |
 | --------------------------- | ------------------------------------------------ |
-| `Shift+Space`               | Opens the Overlay page over the game             |
+| `Shift+Space`               | Opens pobrs over the game                        |
 | `Ctrl+D`                    | Checks the price of the item under the cursor    |
 | `Ctrl+Alt+W`                | Opens the wiki page of the item under the cursor |
 | `Ctrl` and the mouse wheel  | Goes to the next or the previous stash tab       |
@@ -100,6 +100,9 @@ wheel.
 | `F9`                        | `/exit`                                          |
 | `F4`, `F10`, `F11` in PoE 1 | `/monastery`, `/sanctum`, `/kingsmarch`          |
 
+- **pobrs over the game:** `Shift+Space` shows the whole app over the game, with the build that is
+  open in pobrs. An edit there is an edit in the app. `Shift+Space` again, or a click on the game,
+  takes you back. The first time, it opens on the Overlay page, and after that as you left it.
 - **Prices** come from the trade site (instant buyouts), the in-game currency exchange, and
   [poe.ninja](https://poe.ninja). The price check also shows what a rare or a unique item changes in
   your open build.

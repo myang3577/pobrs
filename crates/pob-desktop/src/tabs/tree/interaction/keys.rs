@@ -169,6 +169,7 @@ impl TreeTab {
         self.handle_stage_command(StageCommand::ResetView, window, cx);
     }
 
+    /// Closes what is open on the tree. A key that closes nothing goes on to the window.
     pub(crate) fn clear_pointer(
         &mut self,
         _: &ClearPointer,
@@ -181,13 +182,19 @@ impl TreeTab {
         if self.dismiss_popups(cx) {
             return;
         }
-        if self.search.clear() {
+        let had_search = self.search.clear();
+        if had_search {
             self.search_input
                 .update(cx, |input, cx| input.set_text("", cx));
             self.save_search(String::new(), cx);
         }
-        self.choices.close_all();
-        self.power_report.clear_focus();
+        let cleared = self.choices.close_all()
+            | self.power_report.clear_focus()
+            | self.tooltip_lock.is_locked()
+            | had_search;
+        if !cleared {
+            cx.propagate();
+        }
         self.refresh_overlay_marks();
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;

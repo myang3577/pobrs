@@ -312,6 +312,10 @@ impl GameInput for NativeInput {
         screen::show_window(title);
     }
 
+    fn hide_window(&self, title: &str) {
+        screen::hide_window(title);
+    }
+
     #[cfg(target_os = "macos")]
     fn focus_window(&self, _: &str, window: AnyWindowHandle, cx: &mut AsyncApp) {
         let _ = window.update(cx, |_, window, _| window.activate_window());

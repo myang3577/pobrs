@@ -1,7 +1,7 @@
 //! Tests for the keys of the overlay with a recording input, so no test sends a key.
 
 mod card;
-mod held;
+pub(in crate::windows::overlay) mod held;
 mod live;
 mod price;
 mod price_cursor;
@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{TestAppContext, VisualTestContext, point};
+use gpui::{Modifiers, TestAppContext, VisualTestContext, point};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
@@ -78,6 +78,15 @@ impl TestOverlay {
         assert!(cx.update(rubigo::init).is_ok());
         let dir = DesktopFixture::new(label).unwrap_or_else(|_| unreachable!("the user folder"));
         let sessions = Sessions::new(dir.root(), AssetStore::default());
+        Self::start_on(dir, sessions, cx)
+    }
+
+    /// Starts the overlay in an app that has `sessions` in the user folder `dir`.
+    pub(in crate::windows::overlay) fn start_on(
+        dir: DesktopFixture,
+        sessions: Sessions,
+        cx: &mut TestAppContext,
+    ) -> Self {
         turn_on(&sessions);
         let input = Rc::new(RecordingInput::new());
         let (sender, events) = async_channel::unbounded();
@@ -146,6 +155,14 @@ impl TestOverlay {
         let sent = self.input.sent.take();
         sent.into_iter().map(|(_, strokes)| strokes).collect()
     }
+}
+
+/// Clicks the middle of the element `selector`.
+pub(in crate::windows::overlay) fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    let bounds = cx.debug_bounds(selector);
+    let bounds = bounds.unwrap_or_else(|| unreachable!("{selector} shows"));
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
 }
 
 /// Closes the window of `cx` as `Alt+F4` does.
