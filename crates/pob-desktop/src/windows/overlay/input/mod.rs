@@ -55,6 +55,15 @@ pub enum Stroke {
     NextTab,
 }
 
+/// A modifier key that the user can hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldModifier {
+    /// The Ctrl key, also on macOS.
+    Ctrl,
+    /// The Alt key, which is Option on macOS.
+    Alt,
+}
+
 /// The times in which the system repeats a key that the user holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeyRepeat {
@@ -85,6 +94,9 @@ pub trait GameInput {
 
     /// How the system repeats a key that the user holds.
     fn key_repeat(&self) -> KeyRepeat;
+
+    /// Whether the user holds `modifier`. The keys that the overlay sends do not change this.
+    fn is_held(&self, modifier: HeldModifier) -> bool;
 
     /// Whether the system lets the app send keys.
     fn may_send_keys(&self) -> bool;

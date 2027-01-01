@@ -11,6 +11,9 @@ const CURSOR_DISTANCE: f64 = 24.0;
 /// The smallest distance of a card from the edges of the game window, in pixels with no zoom.
 const EDGE_DISTANCE: f64 = 12.0;
 
+/// The distance from the cursor at which it is off the item, in pixels with no zoom.
+const ITEM_DISTANCE: f64 = 40.0;
+
 /// The part of a game window that is above the live notice.
 const BOTTOM: f64 = 0.8;
 
@@ -31,7 +34,7 @@ pub(super) enum CardSpot {
 pub(super) struct CardPlace {
     /// The window of the game, in units of `screen`.
     pub(super) game: Bounds<f64>,
-    /// The cursor, in units of `screen`.
+    /// The cursor, in units of `screen`. For the price of an item, it is on the item.
     pub(super) cursor: Point<f64>,
     pub(super) screen: Screen,
     /// The zoom of the app.
@@ -52,6 +55,12 @@ impl CardPlace {
             CardSpot::Cursor | CardSpot::Bottom => EDGE_DISTANCE * self.screen.scale,
             CardSpot::Panel => 0.0,
         }
+    }
+
+    /// Whether a cursor at `at` is off the item that was under the cursor.
+    pub(super) fn is_off_item(&self, at: Point<f64>) -> bool {
+        let distance = (at.x - self.cursor.x).hypot(at.y - self.cursor.y);
+        distance > ITEM_DISTANCE * self.screen.scale
     }
 
     /// The units in one pixel of a card.
@@ -228,6 +237,17 @@ mod tests {
         place.zoom = f64::from(1.1_f32);
         let bounds = place.bounds(size(px(400.0), px(49.6)), None);
         assert_eq!(bounds.size, size(440.0, 55.0));
+    }
+
+    #[test]
+    fn a_cursor_near_the_item_is_still_on_it() {
+        let is_off = |scale: f64, x: f64, y: f64| {
+            let place = place(300.0, 450.0, scale);
+            place.is_off_item(point(300.0 + x, 450.0 + y))
+        };
+        assert!(!is_off(1.0, -24.0, 24.0));
+        assert!(is_off(1.0, -30.0, 30.0));
+        assert!(!is_off(2.0, -30.0, 30.0));
     }
 
     #[test]

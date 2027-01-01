@@ -6,7 +6,7 @@ use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, ClipboardItem, Point, point, 
 use pob_core::Game;
 use pob_session::settings::overlay::OverlayKey;
 
-use super::super::input::{GameInput, KeyRepeat, Screen, Stroke};
+use super::super::input::{GameInput, HeldModifier, KeyRepeat, Screen, Stroke};
 use super::{GAME_LEFT, held};
 
 /// The strokes of one press, with the text of the clipboard at that time.
@@ -20,6 +20,8 @@ pub(in crate::windows::overlay) struct RecordingInput {
     pub(super) process: Cell<Option<u32>>,
     /// The keys that the overlay released since the last look.
     pub(super) released: RefCell<Vec<OverlayKey>>,
+    /// The modifier that the user holds.
+    pub(super) held_modifier: Cell<Option<HeldModifier>>,
     /// The titles of the windows that let the mouse through.
     pub(super) mouse_passes: RefCell<Vec<String>>,
     pub(in crate::windows::overlay) permitted: Cell<bool>,
@@ -63,6 +65,10 @@ impl GameInput for RecordingInput {
             delay: held::DELAY,
             interval: held::INTERVAL,
         }
+    }
+
+    fn is_held(&self, modifier: HeldModifier) -> bool {
+        self.held_modifier.get() == Some(modifier)
     }
 
     fn pass_mouse(&self, title: &str) {
@@ -165,6 +171,7 @@ impl RecordingInput {
             game_height: Cell::new(900.0),
             process: Cell::default(),
             released: RefCell::default(),
+            held_modifier: Cell::default(),
             mouse_passes: RefCell::default(),
             permitted: Cell::new(true),
             asked: Cell::default(),

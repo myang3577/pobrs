@@ -337,7 +337,10 @@ flowchart TD
     to the mouse on a thread of its own (`input/mouse/`), and only while a game or a card has the
     keyboard. A card (`card/`) is a window over the game with the size of its content, beside the
     cursor. The game keeps the keyboard until the mouse moves into the card or clicks it. `Esc` or
-    a click outside closes the card, and the game gets the keyboard back. While the card has the
+    a click outside closes the card, and the game gets the keyboard back. The card of a price also
+    closes when the cursor leaves the item (`card/cursor.rs`), as in Awakened PoE Trade. While the
+    user holds the modifier of the price check key, it stays open, and the cursor can move into it.
+    It then closes when the cursor leaves it, but not after a click in it. While the card has the
     keyboard, the overlay sends no key, although macOS still names the game as the active app.
     On macOS, the first key press in the game shows a card that asks for the Accessibility
     permission.

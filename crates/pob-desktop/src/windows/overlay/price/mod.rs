@@ -31,6 +31,7 @@ use self::search::{Found, Search, SearchFailure};
 use self::uniques::UniqueChoice;
 use super::Overlay;
 use super::card::CardContent;
+use super::item::PointedItem;
 use crate::assets::asset_path;
 use crate::dialogs::trade::site::TradeSite;
 use crate::session::CancelableTask;
@@ -150,10 +151,10 @@ impl Overlay {
     pub(super) fn check_price(
         &mut self,
         game: Game,
-        item: Option<GameItem>,
+        item: Option<PointedItem>,
         cx: &mut Context<Self>,
     ) {
-        let Some(item) = item else {
+        let Some(PointedItem { item, at }) = item else {
             self.open_card(CardContent::Notice("No item under the cursor"), cx);
             return;
         };
@@ -168,7 +169,7 @@ impl Overlay {
                 overlay.work = None;
                 let content = priced.map_or(
                     CardContent::Notice("pobrs is still loading. Try again in a moment."),
-                    CardContent::Price,
+                    |item| CardContent::Price { item, at },
                 );
                 overlay.open_card(content, cx);
             });

@@ -60,7 +60,7 @@ impl CardView {
             CardContent::Notice(text) => Body::Notice(text),
             CardContent::Live(notice) => Body::Live(notice),
             CardContent::Permission => Body::Permission,
-            CardContent::Price(item) => {
+            CardContent::Price { item, .. } => {
                 let popup = cx.new(|cx| PricePopup::new(*item, window, cx));
                 cx.subscribe(&popup, |view, _, _: &PriceClosed, cx| view.close(cx))
                     .detach();
@@ -125,6 +125,9 @@ impl Render for CardView {
                 if !window.is_window_active() {
                     view.tell(cx, |overlay, number, cx| overlay.enter_card(number, cx));
                 }
+            }))
+            .capture_any_mouse_down(cx.listener(|view, _, _, cx| {
+                view.tell(cx, |overlay, number, _| overlay.click_card(number));
             }))
             .child(content);
         div()

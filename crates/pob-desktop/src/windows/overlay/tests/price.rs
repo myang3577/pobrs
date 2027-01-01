@@ -171,7 +171,7 @@ pub(super) fn check_price(
 }
 
 /// Presses the price check key with the cursor on `item`.
-fn press(item: &str, overlay: &TestOverlay, cx: &mut TestAppContext) {
+pub(super) fn press(item: &str, overlay: &TestOverlay, cx: &mut TestAppContext) {
     overlay.press("Ctrl+D", cx);
     overlay.input.copy(item);
     wait_for_the_copy(cx);

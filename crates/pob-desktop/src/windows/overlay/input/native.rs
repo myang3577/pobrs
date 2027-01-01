@@ -18,7 +18,7 @@ use winsafe::prelude::Handle;
 use super::key_code::key_code;
 use super::mouse::{ClickWatch, MouseWatch};
 use super::screen::{self, Screen};
-use super::{GameInput, InputEvent, InputEvents, KeyRepeat, Stroke};
+use super::{GameInput, HeldModifier, InputEvent, InputEvents, KeyRepeat, Stroke};
 
 /// The bundle ID of each game.
 #[cfg(target_os = "macos")]
@@ -247,6 +247,26 @@ impl GameInput for NativeInput {
             }),
             ..SLOWEST_REPEAT
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn is_held(&self, modifier: HeldModifier) -> bool {
+        use objc2_core_graphics::{CGEventFlags, CGEventSource, CGEventSourceStateID};
+        let flag = match modifier {
+            HeldModifier::Ctrl => CGEventFlags::MaskControl,
+            HeldModifier::Alt => CGEventFlags::MaskAlternate,
+        };
+        // The state of the keyboard itself does not have the keys that the overlay sends.
+        CGEventSource::flags_state(CGEventSourceStateID::HIDSystemState).contains(flag)
+    }
+
+    /// The overlay releases no `Ctrl` and no `Alt` that the user holds for a copy of an item.
+    #[cfg(target_os = "windows")]
+    fn is_held(&self, modifier: HeldModifier) -> bool {
+        winsafe::GetAsyncKeyState(match modifier {
+            HeldModifier::Ctrl => winsafe::co::VK::CONTROL,
+            HeldModifier::Alt => winsafe::co::VK::MENU,
+        })
     }
 
     fn may_send_keys(&self) -> bool {

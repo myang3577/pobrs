@@ -1,6 +1,7 @@
 //! The card of the overlay: a small window over the game, near the cursor. The game keeps the
 //! keyboard until the user moves the mouse into the card or clicks it.
 
+mod cursor;
 mod messages;
 mod place;
 mod view;
@@ -16,6 +17,8 @@ use rubigo::zoom;
 use super::Overlay;
 use super::live::LiveNotice;
 use super::price::PricedItem;
+#[cfg(test)]
+pub(super) use cursor::CURSOR_INTERVAL;
 use place::{CardPlace, CardSpot};
 use view::CardView;
 
@@ -35,12 +38,24 @@ pub(super) enum CardContent {
     /// The overlay is on in a game that just started. It goes away as a notice does.
     Live(LiveNotice),
     /// The price of an item.
-    Price(Box<PricedItem>),
+    Price {
+        item: Box<PricedItem>,
+        /// The cursor when the user pressed the key on the item.
+        at: Point<f64>,
+    },
     /// The system does not let the app send keys.
     Permission,
 }
 
 impl CardContent {
+    const fn kind(&self) -> CardKind {
+        match self {
+            Self::Notice(_) | Self::Live(_) => CardKind::Notice,
+            Self::Price { .. } => CardKind::Price,
+            Self::Permission => CardKind::Dialog,
+        }
+    }
+
     /// The time that the card stays when it is a notice.
     const fn notice_time(&self) -> Duration {
         match self {
@@ -57,6 +72,19 @@ enum CardKind {
     Notice,
     /// The user can use it.
     Dialog,
+    /// The user can use it, and it closes when the cursor leaves the item or the card.
+    Price,
+}
+
+/// How the user used a card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardUse {
+    /// The mouse was not in the card.
+    Unused,
+    /// The mouse moved into the card.
+    Entered,
+    /// The user clicked the card.
+    Clicked,
 }
 
 /// The open card.
@@ -75,8 +103,7 @@ pub(super) struct Card {
     window: Option<WindowHandle<CardView>>,
     /// Whether the card has the keyboard.
     pub(super) has_keyboard: bool,
-    /// Whether the mouse moved into the card.
-    entered: bool,
+    used: CardUse,
     /// Whether neither the game nor the card had the keyboard at the last look.
     left: bool,
 }
@@ -87,9 +114,15 @@ impl Card {
         format!("pobrs overlay {}", self.number)
     }
 
+    /// Whether `at` is outside the card. It is `false` until the card has a size.
+    fn is_outside(&self, at: Point<f64>) -> bool {
+        self.size
+            .is_some_and(|size| !self.place.bounds(size, self.top).contains(&at))
+    }
+
     /// Whether `Esc` closes the card while the game has the keyboard.
     pub(super) const fn takes_escape(&self) -> bool {
-        matches!(self.kind, CardKind::Dialog)
+        !matches!(self.kind, CardKind::Notice)
     }
 }
 
@@ -97,19 +130,21 @@ impl Overlay {
     /// Shows `content` in a card over the game. It replaces the open card.
     pub(super) fn open_card(&mut self, content: CardContent, cx: &mut Context<Self>) {
         self.close_card(cx);
-        let kind = match content {
-            CardContent::Notice(_) | CardContent::Live(_) => CardKind::Notice,
-            CardContent::Price(_) | CardContent::Permission => CardKind::Dialog,
-        };
-        let (spot, live_in) = match &content {
-            CardContent::Live(live) => (CardSpot::Bottom, Some(live.process)),
-            CardContent::Price(_) => (CardSpot::Panel, None),
-            CardContent::Notice(_) | CardContent::Permission => (CardSpot::Cursor, None),
+        let kind = content.kind();
+        let cursor = self.input.cursor();
+        let (spot, cursor, live_in) = match &content {
+            CardContent::Live(live) => (CardSpot::Bottom, cursor, Some(live.process)),
+            CardContent::Price { at, .. } => (CardSpot::Panel, Some(*at), None),
+            CardContent::Notice(_) | CardContent::Permission => (CardSpot::Cursor, cursor, None),
         };
         let notice_time = content.notice_time();
-        let Some(place) = self.card_place(spot, cx) else {
+        let place = cursor.and_then(|cursor| self.card_place(spot, cursor, cx));
+        let Some(place) = place else {
             return;
         };
+        if kind == CardKind::Price && self.left_item(&place) {
+            return;
+        }
         self.cards_opened += 1;
         let number = self.cards_opened;
         let card = Card {
@@ -121,7 +156,7 @@ impl Overlay {
             size: None,
             window: None,
             has_keyboard: false,
-            entered: false,
+            used: CardUse::Unused,
             left: false,
         };
         // The window has the largest size until the card has its size, and it is hidden until then.
@@ -143,8 +178,11 @@ impl Overlay {
         let title = card.title();
         let overlay = cx.weak_entity();
         self.card = Some(card);
-        self.input.watch_clicks(kind == CardKind::Dialog);
+        self.input.watch_clicks(kind != CardKind::Notice);
         self.follow_keys();
+        if kind == CardKind::Price {
+            Self::watch_cursor(number, cx);
+        }
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
             cx.new(|cx| CardView::new(number, max_height, content, overlay, window, cx))
@@ -167,22 +205,22 @@ impl Overlay {
                 let _ = window.update(cx, |_, window, _| window.remove_window());
             } else if kind == CardKind::Notice {
                 cx.background_executor().timer(notice_time).await;
-                let _ = overlay.update(cx, |overlay, cx| {
-                    if overlay.open_card_mut(number).is_some() {
-                        overlay.close_card(cx);
-                    }
-                });
+                let _ = overlay.update(cx, |overlay, cx| overlay.close_notice(number, cx));
             }
         })
         .detach();
     }
 
-    /// The place of a card. `None` when the game lost the keyboard, for example during the read of
-    /// an item.
-    fn card_place(&self, spot: CardSpot, cx: &Context<Self>) -> Option<CardPlace> {
+    /// The place of a card for the cursor at `cursor`. `None` when the game lost the keyboard, for
+    /// example during the read of an item.
+    fn card_place(
+        &self,
+        spot: CardSpot,
+        cursor: Point<f64>,
+        cx: &Context<Self>,
+    ) -> Option<CardPlace> {
         self.focused_game()?;
         let game = self.input.game_window()?;
-        let cursor = self.input.cursor()?;
         // The cursor can be on another display than the game while the game starts.
         let shown_at = match spot {
             CardSpot::Bottom => point(
@@ -216,6 +254,13 @@ impl Overlay {
         }
     }
 
+    /// Closes the notice `number`, if no other card replaced it.
+    fn close_notice(&mut self, number: u64, cx: &mut Context<Self>) {
+        if self.open_card_mut(number).is_some() {
+            self.close_card(cx);
+        }
+    }
+
     pub(super) fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
         let card = self.card.take()?;
         self.input.watch_clicks(false);
@@ -229,10 +274,7 @@ impl Overlay {
     /// Closes the card for a click outside it. The window that the user clicked gets the keyboard
     /// from the system.
     pub(super) fn click(&mut self, at: Point<f64>, cx: &mut Context<Self>) {
-        let outside = self.card.as_ref().is_some_and(|card| {
-            card.size
-                .is_some_and(|size| !card.place.bounds(size, card.top).contains(&at))
-        });
+        let outside = self.card.as_ref().is_some_and(|card| card.is_outside(at));
         if outside {
             self.remove_card(cx);
         }
@@ -284,17 +326,23 @@ impl Overlay {
     }
 
     /// Gives the keyboard to the card `number` after the mouse moved into it. A card that opened
-    /// under the cursor waits until the mouse moves.
+    /// under the cursor waits until the mouse moves. The price of an item needs the modifier that
+    /// keeps it open.
     fn enter_card(&mut self, number: u64, cx: &Context<Self>) {
         let input = self.input.clone();
         let cursor = input.cursor();
+        let keeps_price = self.keeps_price();
         let Some(card) = self.open_card_mut(number) else {
             return;
         };
-        let waits =
-            card.entered || card.kind == CardKind::Notice || cursor == Some(card.place.cursor);
+        let may_enter = match card.kind {
+            CardKind::Notice => false,
+            CardKind::Dialog => true,
+            CardKind::Price => keeps_price,
+        };
+        let waits = !may_enter || card.used != CardUse::Unused || cursor == Some(card.place.cursor);
         if let Some(window) = card.window.filter(|_| !waits) {
-            card.entered = true;
+            card.used = CardUse::Entered;
             let title = card.title();
             cx.spawn(async move |_, cx| input.focus_window(&title, window.into(), cx))
                 .detach();
