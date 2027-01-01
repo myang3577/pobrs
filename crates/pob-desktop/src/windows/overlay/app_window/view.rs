@@ -12,7 +12,7 @@ use rubigo::Theme;
 
 use super::bar::AppBar;
 use crate::app::DesktopApp;
-use crate::rail::Page;
+use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::windows::overlay::documents::ShownDocuments;
 use crate::windows::overlay::page::overlay_key;
 use crate::windows::overlay::{Overlay, on_system_close};
@@ -25,22 +25,17 @@ pub(in crate::windows) struct AppView {
 }
 
 impl AppView {
-    /// Shows `shown` on `page`.
+    /// Shows `shown`.
     pub(super) fn new(
         number: u64,
         shown: ShownDocuments,
-        page: Page,
         sessions: Sessions,
         overlay: WeakEntity<Overlay>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let bar = cx.new(|_| AppBar::new(sessions.clone(), overlay.clone()));
-        let app = cx.new(|cx| {
-            let mut app = DesktopApp::over_game(shown.documents, bar.into(), window, cx);
-            app.open_page(page, window, cx);
-            app
-        });
+        let app = cx.new(|cx| DesktopApp::over_game(shown.documents, bar.into(), window, cx));
         cx.observe_window_activation(window, |view, window, cx| {
             let active = window.is_window_active();
             let number = view.number;
@@ -61,9 +56,16 @@ impl AppView {
         }
     }
 
-    /// Shows the documents of `game`, which the user plays.
-    pub(super) fn enter(&self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
-        self.app.update(cx, |app, cx| app.enter(game, window, cx));
+    /// Shows the documents of `game`, which the user plays, and opens `target` there.
+    pub(super) fn enter(
+        &self,
+        game: Game,
+        target: Option<SwitcherTarget>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.app
+            .update(cx, |app, cx| app.enter(game, target, window, cx));
     }
 
     /// Shows a change that an agent made to the build.
