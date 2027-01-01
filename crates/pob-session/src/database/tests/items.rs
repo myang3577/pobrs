@@ -1,7 +1,10 @@
 //! Tests for the things that belong to an item without being on it: the items of a Viscera base,
 //! the empowerments of charms, and the affinities.
 
+use pob_data_gen::assets::GameAssetManifest;
+
 use super::*;
+use crate::views::skill_views::monsters::{MONSTER_CATEGORIES, monster_category_icon};
 
 /// The headings of the text card of `details`.
 fn headings(details: &EntryDetails) -> Vec<Option<&str>> {
@@ -263,5 +266,19 @@ fn a_base_item_shows_the_numbers_that_compare_it() -> TestResult {
     );
     assert_eq!(detail("Karui Chopper"), Some("Level 58, DPS 163"));
     assert_eq!(detail("Leather Belt"), Some("Level 8"));
+    Ok(())
+}
+
+/// The name of an icon can change when the art is exported again.
+#[test]
+fn each_type_of_monster_has_an_icon() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let path = development_data_dir().join(format!("assets/{game}/manifest.json"));
+        let manifest: GameAssetManifest = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+        for category in MONSTER_CATEGORIES {
+            let icon = monster_category_icon(game, *category);
+            assert!(manifest.ui_icons.contains_key(icon), "{game}: {icon}");
+        }
+    }
     Ok(())
 }

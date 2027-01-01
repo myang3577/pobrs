@@ -10,6 +10,7 @@ use pob_session::database::{
 use serde_json::json;
 
 use super::super::details::MAX_OPEN_LINKS;
+use super::super::sections::quality::closed_groups;
 use super::{click, open_page};
 use crate::widgets::keywords::test_support::{bounds, hold_alt, hover_with_alt, release_alt};
 
@@ -61,6 +62,7 @@ fn the_list_of_quality_effects_opens_a_gem_and_the_gem_opens_the_passive(cx: &mu
         test.selected(),
         Some((DatabaseCategory::Gems, "Gems/Spark".to_owned()))
     );
+    assert_eq!(test.linked(), ["Proxy"]);
     click(test.cx, "database-quality-passive");
     assert_eq!(test.selected(), passive);
 }
@@ -90,11 +92,8 @@ fn a_keyword_in_the_list_opens_its_popup_while_the_search_has_the_focus(cx: &mut
     assert!(test.cx.debug_bounds(popup).is_none());
 }
 
-#[gpui::test]
-fn a_long_list_of_quality_effects_starts_with_its_last_groups_closed(cx: &mut TestAppContext) {
-    let Some(test) = open_page("database_effect_groups", cx) else {
-        return;
-    };
+#[test]
+fn a_long_list_of_quality_effects_starts_with_its_last_groups_closed() {
     let effect = EntryEffect {
         entry: EntryLink {
             id: EntryId {
@@ -116,9 +115,7 @@ fn a_long_list_of_quality_effects_starts_with_its_last_groups_closed(cx: &mut Te
             groups: vec![group(MAX_OPEN_LINKS), group(1), group(1)],
         },
     }];
-    let mut closed: Vec<usize> = test.page.read_with(test.cx, |page, _| {
-        page.effect_list(&sections).closed.into_iter().collect()
-    });
+    let mut closed: Vec<usize> = closed_groups(&sections).into_iter().collect();
     closed.sort_unstable();
     assert_eq!(closed, [1, 2]);
 }

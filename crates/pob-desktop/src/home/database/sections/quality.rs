@@ -1,24 +1,22 @@
 //! The quality effects of a gem, and the lists of the effects of other entries.
 
-use std::sync::Arc;
-
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, Role, Window, div, prelude::*, px,
-    relative,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, Role, div, prelude::*, px, relative,
 };
 use pob_build::{GemTextColor, PREVIEW_QUALITY};
 use pob_format::localize_number;
 use pob_session::database::{
-    AdditionalQuality, DetailSection, EffectGroup, EntryEffect, EntryId, SectionBody, TextBlock,
+    AdditionalQuality, DetailSection, EffectGroup, EntryEffect, SectionBody, TextBlock,
 };
-use rubigo::{Button, FocusableRow, Theme};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rubigo::{FocusableRow, Theme};
+use rustc_hash::FxHashSet;
 
 use super::chevron;
+use super::links::entry_link;
 use crate::home::database::DatabasePage;
-use crate::home::database::catalog::{Row, RowIcon};
-use crate::home::database::details::{MAX_OPEN_LINKS, toggle};
-use crate::home::database::render::render_icon;
+use crate::home::database::catalog::RowIcon;
+use crate::home::database::details::{EntryView, MAX_OPEN_LINKS, toggle};
+use crate::home::database::render::Picture;
 use crate::widgets::form::muted;
 use crate::widgets::gem_tooltip::span_color;
 use crate::widgets::keywords::KeywordText;
@@ -26,31 +24,6 @@ use crate::widgets::keywords::KeywordText;
 /// The width of the names, which fits almost all of them on one line.
 const NAME_PX: f32 = 180.;
 const ICON_PX: f32 = 28.;
-
-/// What a list of effects needs besides its section.
-#[derive(Default)]
-pub(in crate::home::database) struct EffectList {
-    /// The row of each entry of the list.
-    rows: FxHashMap<EntryId, Arc<Row>>,
-    /// The groups that are closed.
-    pub(in crate::home::database) closed: FxHashSet<usize>,
-}
-
-/// The picture of a row. A section draws it without a window.
-#[derive(IntoElement)]
-struct Picture(RowIcon);
-
-impl RenderOnce for Picture {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(px(ICON_PX))
-            .children(render_icon(&self.0, ICON_PX, window, cx))
-    }
-}
 
 /// The lines of `effects` in the color that the tooltip of the gem gives them.
 fn render_effects(effects: &[TextBlock], color: GemTextColor, cx: &App) -> Div {
@@ -77,17 +50,18 @@ fn render_effects(effects: &[TextBlock], color: GemTextColor, cx: &App) -> Div {
 
 /// The quality effects of a gem.
 pub(super) fn render_quality(
+    view: &EntryView,
     normal: &[TextBlock],
     additional: Option<&AdditionalQuality>,
     cx: &Context<DatabasePage>,
 ) -> AnyElement {
     let additional = additional.map(|additional| {
-        let id = additional.passive.id.clone();
-        let passive = Button::new("database-quality-passive", additional.passive.name.clone())
-            .compact()
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_entry(id.clone(), window, cx);
-            }));
+        let passive = entry_link(
+            "database-quality-passive",
+            &additional.passive,
+            &view.linked,
+            cx,
+        );
         let label = div()
             .flex()
             .items_center()
@@ -117,14 +91,14 @@ pub(super) fn render_quality(
 
 /// The effects of other entries, in groups that open and close.
 pub(super) fn render_effect_list(
-    list: &EffectList,
+    view: &EntryView,
     note: Option<&str>,
     groups: &[EffectGroup],
     cx: &Context<DatabasePage>,
 ) -> AnyElement {
     let groups = groups.iter().enumerate().map(|(index, group)| {
         let has_title = !group.title.is_empty();
-        let is_open = !has_title || !list.closed.contains(&index);
+        let is_open = !has_title || !view.closed_effects.contains(&index);
         div()
             .id(("database-effects", index))
             .flex()
@@ -132,7 +106,7 @@ pub(super) fn render_effect_list(
             .children(has_title.then(|| render_group_title(index, group, is_open, cx)))
             .when(is_open, |body| {
                 let rows = group.rows.iter().enumerate();
-                body.children(rows.map(|(row, effect)| render_row((index, row), effect, list, cx)))
+                body.children(rows.map(|(row, effect)| render_row((index, row), effect, view, cx)))
             })
     });
     div()
@@ -178,11 +152,11 @@ fn render_group_title(
 fn render_row(
     (group, index): (usize, usize),
     effect: &EntryEffect,
-    list: &EffectList,
+    view: &EntryView,
     cx: &Context<DatabasePage>,
 ) -> AnyElement {
     let theme = Theme::get(cx);
-    let row = list.rows.get(&effect.entry.id);
+    let row = view.linked.get(&effect.entry.id);
     let icon = row.map_or(RowIcon::None, |row| row.icon.clone());
     let color = row.and_then(|row| row.color).unwrap_or(theme.colors.text);
     let id = effect.entry.id.clone();
@@ -200,7 +174,10 @@ fn render_row(
         .when(index % 2 == 1, |row| row.bg(theme.colors.surface))
         .cursor_pointer()
         .hover(|style| style.bg(theme.colors.raised))
-        .child(Picture(icon))
+        .child(Picture {
+            icon,
+            size: ICON_PX,
+        })
         .child(
             div()
                 .flex_none()
@@ -219,36 +196,28 @@ fn render_row(
         .into_any_element()
 }
 
-impl DatabasePage {
-    /// The rows of the entries whose effects `sections` list. The first groups are open, up to
-    /// [`MAX_OPEN_LINKS`] entries.
-    pub(in crate::home::database) fn effect_list(&self, sections: &[DetailSection]) -> EffectList {
-        let groups = sections.iter().flat_map(|section| match &section.body {
-            SectionBody::Effects { groups, .. } => groups.as_slice(),
-            _ => &[],
-        });
-        let mut shown = 0;
-        let closed = groups.clone().enumerate().filter_map(|(index, group)| {
+/// The groups of effects that are closed at first. The first groups are open, up to
+/// [`MAX_OPEN_LINKS`] entries.
+pub(in crate::home::database) fn closed_groups(sections: &[DetailSection]) -> FxHashSet<usize> {
+    let groups = sections.iter().flat_map(|section| match &section.body {
+        SectionBody::Effects { groups, .. } => groups.as_slice(),
+        _ => &[],
+    });
+    let mut shown = 0;
+    groups
+        .enumerate()
+        .filter_map(|(index, group)| {
             shown += group.rows.len();
             (shown > MAX_OPEN_LINKS).then_some(index)
-        });
-        let closed = closed.collect();
-        let effects = groups.flat_map(|group| &group.rows);
-        EffectList {
-            rows: effects
-                .filter_map(|effect| {
-                    let id = &effect.entry.id;
-                    Some((id.clone(), self.row(id)?))
-                })
-                .collect(),
-            closed,
-        }
-    }
+        })
+        .collect()
+}
 
+impl DatabasePage {
     /// Opens or closes the group `index` of the list of effects.
     fn toggle_effects(&mut self, index: usize, cx: &mut Context<Self>) {
         if let Some(view) = self.entry_mut() {
-            toggle(&mut view.effects.closed, index);
+            toggle(&mut view.closed_effects, index);
             cx.notify();
         }
     }

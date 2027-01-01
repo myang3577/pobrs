@@ -5,7 +5,7 @@ mod stats;
 
 pub use filter::{
     MONSTER_CATEGORIES, MonsterFilter, MonsterSearchMode, MonsterSortMode, filter_monsters,
-    monster_category_label, monster_sort_options,
+    monster_category_icon, monster_category_label, monster_sort_options,
 };
 pub use stats::{
     ComputedMonsterStats, DEFAULT_MONSTER_GEM_LEVEL, MonsterTooltipLine, compute_monster_stats,

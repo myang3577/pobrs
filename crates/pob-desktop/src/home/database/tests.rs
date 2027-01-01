@@ -59,6 +59,19 @@ impl PageTest<'_> {
         })
     }
 
+    /// The names of the rows that give the links of the entry their pictures and colors.
+    fn linked(&self) -> Vec<String> {
+        self.page.read_with(self.cx, |page, _| {
+            let rows = page
+                .entry()
+                .into_iter()
+                .flat_map(|view| view.linked.values());
+            let mut names: Vec<_> = rows.map(|row| row.entry.name.clone()).collect();
+            names.sort_unstable();
+            names
+        })
+    }
+
     /// The number of modifiers whose tiers show.
     fn open_affixes(&self) -> usize {
         self.page
@@ -305,6 +318,7 @@ fn a_link_opens_its_entry_and_back_returns_to_the_search(cx: &mut TestAppContext
     };
     test.search("headh");
     let unique = test.selected();
+    assert_eq!(test.linked(), ["Leather Belt"]);
     click(test.cx, "database-link-0");
     let base = test.selected();
     assert_eq!(

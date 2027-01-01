@@ -1,12 +1,14 @@
 //! The sections of an entry: their titles, the tables, and the links.
 
+pub(super) mod links;
 pub(super) mod quality;
 
 use gpui::{AnyElement, App, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px};
 use pob_format::localize_number;
-use pob_session::database::{DetailSection, EntryLink, SectionBody, Table};
-use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
+use pob_session::database::{DetailSection, SectionBody, Table};
+use rubigo::{FocusableRow, Icon, IconName, Theme};
 
+use self::links::render_links;
 use self::quality::{render_effect_list, render_quality};
 use super::DatabasePage;
 use super::details::EntryView;
@@ -52,14 +54,14 @@ impl DatabasePage {
             SectionBody::Lines(lines) => render_lines(lines, theme),
             SectionBody::Table(table) => render_table(table, theme),
             SectionBody::GemLevels(tables) => render_gem_levels(tables, &view.level_scrolls, theme),
-            SectionBody::Links(links) => render_links(links, cx),
+            SectionBody::Links(links) => render_links(links, &view.linked, cx),
             SectionBody::Foulborn(mods) => render_foulborn(mods, theme),
             SectionBody::Conquered(passives) => render_conquered(passives, theme),
             SectionBody::Quality { normal, additional } => {
-                render_quality(normal, additional.as_ref(), cx)
+                render_quality(view, normal, additional.as_ref(), cx)
             }
             SectionBody::Effects { note, groups } => {
-                render_effect_list(&view.effects, note.as_deref(), groups, cx)
+                render_effect_list(view, note.as_deref(), groups, cx)
             }
             SectionBody::Affixes { .. } => render_affixes(view, index, section, cx),
             SectionBody::Modifiers { .. } => render_modifiers(view, index, section, cx),
@@ -165,22 +167,6 @@ fn render_lines(lines: &[String], theme: &Theme) -> AnyElement {
                         .child(KeywordText::new(index, stats.to_owned())),
                 )
                 .into_any_element()
-        }))
-        .into_any_element()
-}
-
-fn render_links(links: &[EntryLink], cx: &Context<DatabasePage>) -> AnyElement {
-    div()
-        .flex()
-        .flex_wrap()
-        .gap(px(6.))
-        .children(links.iter().enumerate().map(|(index, link)| {
-            let id = link.id.clone();
-            Button::new(("database-link", index), link.name.clone())
-                .compact()
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_entry(id.clone(), window, cx);
-                }))
         }))
         .into_any_element()
 }

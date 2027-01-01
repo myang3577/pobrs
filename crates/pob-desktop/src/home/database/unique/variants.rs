@@ -7,6 +7,7 @@ use rubigo::Theme;
 
 use crate::home::database::DatabasePage;
 use crate::home::database::details::{DetailsState, EntryView, LoadedEntry, open_at_first};
+use crate::home::database::sections::quality::closed_groups;
 use crate::tabs::items::controls::variants::VariantOwner;
 use crate::widgets::item_card::MAX_WIDTH;
 
@@ -145,7 +146,9 @@ impl DatabasePage {
         entry: LoadedEntry,
         cx: &mut Context<Self>,
     ) {
-        let effects = self.effect_list(&entry.details.sections);
+        let sections = &entry.details.sections;
+        let is_other = self.entry().is_some_and(|view| view.sections != *sections);
+        let linked = is_other.then(|| self.linked_rows(sections));
         let Some(view) = self.entry_mut() else {
             return;
         };
@@ -156,10 +159,11 @@ impl DatabasePage {
         if titles(&view.sections) != titles(&entry.details.sections) {
             view.open_sections = open_at_first(&entry.details.sections);
         }
-        if view.sections != entry.details.sections {
+        if let Some(linked) = linked {
             // The positions of the modifiers are other ones.
             view.open_affixes.clear();
-            view.effects = effects;
+            view.linked = linked;
+            view.closed_effects = closed_groups(&entry.details.sections);
             if let Some(odds) = &mut view.odds {
                 odds.restart(&entry.details.sections);
             }

@@ -459,7 +459,10 @@ impl<'a> Rows<'a> {
             .text_size(theme.text.small)
             .child(header)
             .children(tiers)
-            .children(self.passive(group).map(|passive| passive_link(passive, cx)))
+            .children(
+                self.passive(group)
+                    .map(|passive| passive_link(passive, &self.view.linked, cx)),
+            )
     }
 
     /// The weight of `tier`, or its lowest and highest one.

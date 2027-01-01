@@ -131,6 +131,7 @@ fn a_link_and_back_keep_the_enchantment(cx: &mut TestAppContext) {
     assert_shown(&mut test, "Attack Damage", Some(550));
     // The notable that a modifier adds opens from its tiers.
     click(test.cx, "database-affix-0-0");
+    assert!(test.linked().contains(&"Brute".to_owned()));
     click(test.cx, "database-passive");
     assert_eq!(category(&test), Some(DatabaseCategory::Passives));
 }

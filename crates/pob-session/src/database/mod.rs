@@ -140,6 +140,8 @@ pub enum EntryArt {
     TreeIcon(String),
     /// An icon of the Atlas tree.
     AtlasIcon(String),
+    /// The interface icon with this key, which all entries of the same type have.
+    Kind(String),
     /// The entry has no picture.
     None,
 }
