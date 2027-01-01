@@ -261,6 +261,18 @@ fn a_blocked_search_can_run_again(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_search_that_is_too_complex_can_open_on_the_trade_site(cx: &mut TestAppContext) {
+    let message = "Query is too complex. Please reduce the amount of filters used.\n\
+                   Logging in will increase this limit.";
+    let error = json!({ "error": { "code": 2, "message": message } });
+    let (_overlay, _site, mut popup) = check_price("price_complex", vec![answer(400, &error)], cx);
+    assert!(popup.debug_bounds("price-listing-0").is_none());
+    click("price-trade-site", &mut popup);
+    let page = cx.opened_url().unwrap_or_default();
+    assert!(page.contains("/trade"), "{page}");
+}
+
+#[gpui::test]
 fn a_search_continues_after_the_wait_for_the_rate_limit(cx: &mut TestAppContext) {
     let mut limited = answer(429, &json!({}));
     limited.headers = vec![("retry-after".to_owned(), "42".to_owned())];

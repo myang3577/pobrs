@@ -3,6 +3,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use super::super::PriceCheck;
 use super::{TestResult, check, check_text, summary};
 
 /// An item with `mods` below its item level.
@@ -231,30 +232,97 @@ fn the_slider_of_a_unique_item_has_the_sum_of_its_rolls() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn copies_of_a_legacy_are_one_filter_with_their_number() -> TestResult {
-    let legacies = ["Topaz", "Gold", "Topaz", "Topaz"];
+/// The price check of a Mageblood with `legacies`.
+fn mageblood(legacies: [&str; 4]) -> Result<PriceCheck, Box<dyn std::error::Error>> {
     let legacies = legacies
         .map(|name| format!("{{ Unique Modifier }}\nLegacy of {name}(...) — Unscalable Value"));
     let head = "Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt";
-    let belt = summary(&check_text(
-        Game::Poe2,
-        &item(head, 81, &legacies.join("\n")),
-    )?);
+    check_text(Game::Poe2, &item(head, 81, &legacies.join("\n")))
+}
+
+#[test]
+fn a_mageblood_is_compared_by_the_duplicates_of_its_legacies() -> TestResult {
+    let belt = summary(&mageblood(["Topaz", "Topaz", "Gold", "Ruby"])?);
     assert_eq!(
         belt["filters"],
         json!([
-            "[x] 3 × Legacy of Topaz | min 3 | slider 1 to 3",
+            "[x] Legacy of Topaz",
             "[x] Legacy of Gold",
+            "[x] Legacy of Ruby",
+            "[x] Duplicate Legacies | min 1",
             "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
         ])
     );
+    let (topaz, gold, ruby) = (
+        "explicit.stat_264262054|14",
+        "explicit.stat_264262054|5",
+        "explicit.stat_264262054|9",
+    );
     assert_eq!(
-        belt["query"]["stats"][0]["filters"],
+        belt["query"]["stats"],
         json!([
-            { "id": "explicit.stat_264262054|14", "value": { "min": 3 } },
-            { "id": "explicit.stat_264262054|5" },
+            { "type": "and", "filters": [{ "id": topaz }, { "id": gold }, { "id": ruby }] },
+            {
+                "type": "count",
+                "value": { "min": 1 },
+                "filters": [
+                    { "id": topaz, "value": { "min": 2 } },
+                    { "id": gold, "value": { "min": 2 } },
+                    { "id": ruby, "value": { "min": 2 } },
+                ],
+            },
         ])
+    );
+    // It makes no difference which Legacy has the duplicate.
+    for legacies in [
+        ["Topaz", "Gold", "Gold", "Ruby"],
+        ["Topaz", "Gold", "Ruby", "Ruby"],
+    ] {
+        assert_eq!(summary(&mageblood(legacies)?)["query"], belt["query"]);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_third_copy_of_a_legacy_is_a_second_duplicate() -> TestResult {
+    let three = summary(&mageblood(["Topaz", "Topaz", "Topaz", "Gold"])?);
+    let filters = three["filters"].as_array().ok_or("no filters")?;
+    assert!(filters.contains(&json!("[x] Duplicate Legacies | min 2 | slider 1 to 2")));
+    let two_pairs = summary(&mageblood(["Topaz", "Topaz", "Gold", "Gold"])?);
+    assert_eq!(three["query"], two_pairs["query"]);
+    Ok(())
+}
+
+#[test]
+fn the_number_of_duplicates_can_have_a_maximum() -> TestResult {
+    let mut belt = mageblood(["Topaz", "Gold", "Topaz", "Ruby"])?;
+    let mut conditions = |min, max| {
+        let filters = belt.filters.iter_mut();
+        for filter in filters.filter(|filter| filter.text == "Duplicate Legacies") {
+            (filter.min, filter.max) = (min, max);
+        }
+        let group = &belt.query()["stats"][1];
+        (
+            group["filters"].as_array().map(Vec::len),
+            group["value"].clone(),
+        )
+    };
+    assert_eq!(conditions(Some(1.0), None), (Some(3), json!({ "min": 1 })));
+    let exactly_one = json!({ "min": 1, "max": 1 });
+    assert_eq!(conditions(Some(1.0), Some(1.0)), (Some(6), exactly_one));
+    assert_eq!(conditions(None, Some(0.0)), (Some(3), json!({ "max": 0 })));
+    assert_eq!(conditions(Some(0.0), None), (None, Value::Null));
+    assert_eq!(conditions(None, None), (None, Value::Null));
+    Ok(())
+}
+
+#[test]
+fn a_mageblood_without_a_duplicate_has_no_filter_for_them() -> TestResult {
+    let belt = mageblood(["Topaz", "Gold", "Jade", "Ruby"])?;
+    assert!(
+        belt.filters
+            .iter()
+            .all(|filter| filter.text != "Duplicate Legacies")
     );
     Ok(())
 }

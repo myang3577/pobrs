@@ -69,7 +69,7 @@ fn reports_the_errors_of_the_site() {
         (
             answer(
                 400,
-                &json!({ "error": { "code": 3, "message": "Rate limit exceeded. Logging in will increase this limit." } }),
+                &json!({ "error": { "code": 2, "message": "Query is too complex. Please reduce the amount of filters used.\nLogging in will increase this limit." } }),
                 &[],
             ),
             TradeError::LoginRequired,

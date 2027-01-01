@@ -131,8 +131,8 @@ pub(super) fn failure(failure: &SearchFailure) -> (&'static str, String) {
             "Open it on the trade site instead, or try again in a few minutes.",
         ),
         SearchFailure::Login => (
-            "The trade site needs a login for this search",
-            "Open it on the trade site instead.",
+            "This search is too complex without a login",
+            "Click Trade to open it in your browser. Log in there to see the results.",
         ),
         SearchFailure::Offline => (
             "Couldn't reach the trade site",

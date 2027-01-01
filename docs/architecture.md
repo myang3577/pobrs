@@ -353,8 +353,8 @@ flowchart TD
     orb or symbol (`FactIcon`), its stats with their lowest and highest values, and the listings.
     The minimum of a stat starts at the value of the item, and a slider below the stat changes it:
     over all rolls of a unique item, else down to 50% of the value. A stat that is better when lower
-    has a maximum in place of the minimum. The copies of a Legacy of a Mageblood (`PoE` 2) are one
-    stat with their number.
+    has a maximum in place of the minimum. The duplicates of the Legacies of a Mageblood
+    (`PoE` 2) are one number, because each duplicate makes all Legacies of the belt stronger.
     The button for the trade site is directly above the listings, beside the number of matches. The
     search button takes the place of that number after an edit. The parts below the name of the item
     scroll. The card searches the trade site at once, in the league of the settings or else in the

@@ -181,10 +181,31 @@ impl PriceFilter {
             FilterTarget::StatValue { id, value } => {
                 Some(vec![json!({ "id": id, "value": value })])
             }
-            FilterTarget::Property(_) | FilterTarget::Choice(..) | FilterTarget::BaseType(_) => {
-                None
-            }
+            FilterTarget::Property(_)
+            | FilterTarget::Choice(..)
+            | FilterTarget::BaseType(_)
+            | FilterTarget::Duplicates { .. } => None,
         }
+    }
+
+    /// The group of stats for a number of duplicates: a stat with three copies has two, because it
+    /// has at least two copies and at least three.
+    fn duplicates_group(&self) -> Option<Value> {
+        let FilterTarget::Duplicates { ids, slots } = &self.target else {
+            return None;
+        };
+        let value = range_value(self.min, self.max, false)?;
+        // A maximum needs one more, to see the items that have too many.
+        let highest = self.max.map(|max| max + 1.0).or(self.min)?;
+        let copies = (2..=*slots).filter(|copies| f64::from(copies - 2) < highest);
+        let filters: Vec<Value> = copies
+            .flat_map(|copies| {
+                let ids = ids.iter();
+                ids.map(move |id| json!({ "id": id, "value": { "min": copies } }))
+            })
+            .collect();
+        (!filters.is_empty())
+            .then(|| json!({ "type": "count", "value": value, "filters": filters }))
     }
 
     /// The key and the value of a filter of a property. `None` without a value.
@@ -194,7 +215,8 @@ impl PriceFilter {
             FilterTarget::Choice(key, option) => Some((*key, json!({ "option": option.as_ref() }))),
             FilterTarget::Stats { .. }
             | FilterTarget::StatValue { .. }
-            | FilterTarget::BaseType(_) => None,
+            | FilterTarget::BaseType(_)
+            | FilterTarget::Duplicates { .. } => None,
         }
     }
 }
@@ -204,9 +226,11 @@ impl PriceCheck {
     #[must_use]
     pub fn query(&self) -> Value {
         let on = || self.filters.iter().filter(|filter| filter.on);
+        let mut stats = stat_groups(on().filter_map(PriceFilter::stat_filters));
+        stats.extend(on().filter_map(PriceFilter::duplicates_group));
         let mut query = json!({
             "status": { "option": TradeStatus::Securable.id() },
-            "stats": stat_groups(on().filter_map(PriceFilter::stat_filters)),
+            "stats": stats,
         });
         for (key, value) in [
             ("name", &self.search.name),
