@@ -85,6 +85,8 @@ pub(super) fn entries(game_data: &GameData) -> Result<Vec<DatabaseEntry>, Sessio
                 .chain(subtree.map(|subtree| EntryFilter::Tree(subtree.to_owned())))
                 .collect(),
             lines,
+            group: None,
+            level: None,
             legacy_lines: Vec::new(),
             art: if is_gateway {
                 EntryArt::AtlasIcon(GATEWAY_ICON.to_owned())

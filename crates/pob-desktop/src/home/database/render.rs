@@ -42,21 +42,6 @@ pub(super) fn render_icon(
     }
 }
 
-/// The row `index` of the list.
-pub(super) fn render_row(
-    index: usize,
-    row: Option<&Row>,
-    window: &Window,
-    cx: &mut App,
-) -> AnyElement {
-    let Some(row) = row else {
-        return div().into_any_element();
-    };
-    row_content(row, window, cx)
-        .debug_selector(move || format!("database-row-{index}"))
-        .into_any_element()
-}
-
 /// The picture, the name, and the detail of an entry.
 pub(super) fn row_content(row: &Row, window: &Window, cx: &mut App) -> Div {
     let icon = render_icon(&row.icon, ICON_PX, window, cx);

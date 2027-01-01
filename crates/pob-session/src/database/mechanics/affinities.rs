@@ -93,6 +93,8 @@ pub(in crate::database) fn entries(
                 detail: format!("Items with {} modifiers", tag_name(affinity)),
                 filters: vec![EntryFilter::Kind("Affinity".to_owned())],
                 lines: affinity.lines.clone(),
+                group: None,
+                level: None,
                 legacy_lines: Vec::new(),
                 art: base.map_or(EntryArt::None, EntryArt::Base),
             }

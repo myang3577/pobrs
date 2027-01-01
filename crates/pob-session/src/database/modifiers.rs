@@ -1,12 +1,12 @@
 //! The base items with the same modifiers. A type of item can have several of these pools: the body
 //! armours of each attribute have their own modifiers.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use pob_build::{BaseAffixes, BaseItemOption, GameData, base_affixes};
 use pob_data_gen::game_data::{BaseItemDef, ClusterJewelSkillDef};
 
-use super::entries::base_key;
+use super::entries::{base_defs, base_key, group_name};
 use crate::{BuildSession, SessionError};
 
 /// The base items with the same modifiers.
@@ -60,11 +60,7 @@ pub(super) fn pools<'a>(
         })
         .map(String::as_str)
         .collect();
-    let defs: HashMap<String, &BaseItemDef> = data
-        .bases
-        .iter()
-        .map(|def| (base_key(def.base_id.as_deref(), &def.name), def))
-        .collect();
+    let defs = base_defs(game_data);
     let mut pools: BTreeMap<PoolKey<'a>, ModifierPool<'a>> = BTreeMap::new();
     for base in session.list_base_items(game_data.game)? {
         let Some(def) = defs.get(&base_key(base.base_id.as_deref(), &base.name)) else {
@@ -108,10 +104,7 @@ fn named<'a>(
     let is_only = pools.len() == 1;
     for (index, pool) in pools.iter_mut().enumerate() {
         pool.name = if index == 0 && (is_only || pool.bases.len() > 1) {
-            sub_type.map_or_else(
-                || item_type.to_owned(),
-                |sub_type| format!("{item_type} ({sub_type})"),
-            )
+            group_name(item_type, sub_type)
         } else {
             names_of(&pool.bases)
         };

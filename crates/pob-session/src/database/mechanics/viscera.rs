@@ -39,6 +39,8 @@ pub(in crate::database) fn entry(base: BaseItemOption, items: Vec<TextBlock>) ->
         key: base_key(base.base_id.as_deref(), &base.name),
         name: base.label,
         detail: base.default_slot.unwrap_or_default(),
+        group: Some(base.item_type.clone()),
+        level: None,
         filters: vec![EntryFilter::Kind(base.item_type)],
         lines: items
             .into_iter()

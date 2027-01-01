@@ -764,6 +764,10 @@ flowchart TD
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the
     overview shows the best entries of each category (`overview/results.rs`), and Enter opens the
     best one. A click on Database on the rail returns to the overview.
+  - The base items have a group for each item type and its defences, in the list too
+    (`entries/bases.rs`, `DatabaseEntry::group`, `list.rs`). The best base of a group comes first: the
+    sum of the defences compares armour, the damage for each second compares weapons, and the level
+    compares the other bases. The overview shows a type with a picture of its highest base.
   - A list has one filter at a time: the type, and for gems the attribute, the tag, and the tier of
     the uncut gem (PoE 2), for uniques the league, and for passives the class and the ascendancy.
   - "Viewed last" has the entries that the user opened, for each game. An entry counts after one

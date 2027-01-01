@@ -1,23 +1,26 @@
 //! The rows of each category.
 
+mod bases;
 mod gems;
 mod passives;
 mod uniques;
 
 use std::collections::{BTreeSet, HashSet};
 
-use pob_build::{AffixType, BaseItemOption, GameData, MonsterLibrary};
+use pob_build::{AffixType, GameData, MonsterLibrary};
 use pob_core::keywords::{Keyword, Segment};
 use pob_data_gen::game_data::{RuneDef, TattooDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use self::bases::bases;
+pub(super) use self::bases::{base_defs, base_key, best_first, group_name};
 pub(super) use self::gems::gem_options;
 use self::gems::gems;
 pub(super) use self::passives::{PassiveText, lines_with_options, option_nodes};
 use self::uniques::uniques;
 pub(super) use self::uniques::{has_line, item_lines, unique_key, uniques_with_line};
 use super::details::enchantments;
-use super::mechanics::{affinities, charms, runes, viscera};
+use super::mechanics::{affinities, runes, viscera};
 use super::modifiers::pools;
 use super::special::{self, synthesis};
 use super::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, atlas};
@@ -57,44 +60,6 @@ pub(super) fn entries(
 pub(super) fn sorted(mut entries: Vec<DatabaseEntry>) -> Vec<DatabaseEntry> {
     entries.sort_by(|a, b| (&a.name, &a.key).cmp(&(&b.name, &b.key)));
     entries
-}
-
-/// The key of a base. The kinds of a Two-Stone Ring share an ID, and some bases share a name.
-pub(super) fn base_key(base_id: Option<&str>, name: &str) -> String {
-    format!("{}, {name}", base_id.unwrap_or_default())
-}
-
-fn bases(session: &BuildSession, game_data: &GameData) -> Result<Vec<DatabaseEntry>, SessionError> {
-    let bases = session.list_base_items(game_data.game)?;
-    let mut viscera = viscera::items_by_base(session, game_data.game)?;
-    Ok(bases
-        .into_iter()
-        .filter_map(|base| {
-            if base.item_type == viscera::ITEM_TYPE {
-                let items = viscera.remove(&base.name)?;
-                return Some(viscera::entry(base, items));
-            }
-            Some(base_entry(game_data, base))
-        })
-        .collect())
-}
-
-fn base_entry(game_data: &GameData, base: BaseItemOption) -> DatabaseEntry {
-    DatabaseEntry {
-        key: base_key(base.base_id.as_deref(), &base.name),
-        detail: match &base.sub_type {
-            Some(sub_type) => format!("{sub_type}, level {}", base.req_level.max(1)),
-            None => format!("Level {}", base.req_level.max(1)),
-        },
-        lines: std::iter::once(base.search_text)
-            .chain(charms::empowerment(game_data, &base.name))
-            .chain(enchantments::search_lines(game_data, &base.name))
-            .collect(),
-        name: base.label,
-        filters: vec![EntryFilter::Kind(base.item_type)],
-        legacy_lines: Vec::new(),
-        art: base.base_id.map_or(EntryArt::None, EntryArt::Base),
-    }
 }
 
 /// The pools of modifiers. A search finds a pool by its modifiers and by its bases.
@@ -139,6 +104,8 @@ fn modifiers(
                 .chain(enchantments::search_lines(game_data, &first.name))
                 .chain(special.current)
                 .collect(),
+            group: None,
+            level: None,
             legacy_lines: special.legacy,
             key,
             name: pool.name,
@@ -206,6 +173,8 @@ fn passives(game_data: &GameData) -> Vec<DatabaseEntry> {
                     .unwrap_or_else(|| kind.to_owned()),
                 filters,
                 lines: lines.into_iter().chain(node.recipe.clone()).collect(),
+                group: None,
+                level: None,
                 legacy_lines: Vec::new(),
                 art: node
                     .active_icon
@@ -233,6 +202,8 @@ fn keyword(keyword: &Keyword) -> DatabaseEntry {
         detail: text.lines().next().unwrap_or_default().to_owned(),
         filters: Vec::new(),
         lines: vec![text],
+        group: None,
+        level: None,
         legacy_lines: Vec::new(),
         art: EntryArt::None,
     }
@@ -285,6 +256,8 @@ fn rune(game_data: &GameData, rune: &RuneDef) -> DatabaseEntry {
             .flat_map(|slot| slot.lines.iter().chain(&slot.bonded).cloned())
             .chain(runes::search_lines(game_data, rune))
             .collect(),
+        group: None,
+        level: None,
         legacy_lines: Vec::new(),
         art: EntryArt::Base(rune.base_id.clone()),
     }
@@ -313,6 +286,8 @@ fn tattoo(tattoo: &TattooDef) -> DatabaseEntry {
             .to_owned(),
         )],
         lines: tattoo.stats.clone(),
+        group: None,
+        level: None,
         legacy_lines: Vec::new(),
         art: EntryArt::TreeIcon(tattoo.icon.clone()),
     }
@@ -332,6 +307,8 @@ fn pantheon(game_data: &GameData) -> Vec<DatabaseEntry> {
                 .iter()
                 .flat_map(|soul| std::iter::once(&soul.name).chain(&soul.lines).cloned())
                 .collect(),
+            group: None,
+            level: None,
             legacy_lines: Vec::new(),
             art: EntryArt::None,
         }
@@ -362,6 +339,8 @@ fn monsters(
                     .into_iter()
                     .chain(monster.skill_names)
                     .collect(),
+                group: None,
+                level: None,
                 legacy_lines: Vec::new(),
                 art: EntryArt::None,
             }

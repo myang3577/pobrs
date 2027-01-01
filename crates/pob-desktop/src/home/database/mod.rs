@@ -6,10 +6,10 @@ mod card;
 mod catalog;
 mod details;
 mod gem;
+mod list;
 mod modifiers;
 mod overview;
 mod place;
-mod quality;
 mod render;
 mod sections;
 mod skills;
@@ -24,7 +24,7 @@ use std::time::Instant;
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Pixels, Point,
-    ScrollHandle, ScrollStrategy, Subscription, Task, Window, actions, prelude::*, px,
+    ScrollHandle, ScrollStrategy, Subscription, Task, Window, actions, prelude::*,
 };
 use pob_core::Game;
 use pob_format::localize_number;
@@ -36,14 +36,13 @@ use rubigo::{
 
 use self::catalog::{CategoryRows, Row};
 use self::details::Details;
+use self::list::{ListRow, grouped, new_list};
 pub(crate) use self::place::Place;
 use crate::session::SessionController;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
 /// Key context of the page.
 const CONTEXT: &str = "Database";
-/// Height of a row of the list.
-const ROW_HEIGHT_PX: f32 = 44.;
 /// The longest search.
 const SEARCH_LIMIT: usize = 200;
 actions!(
@@ -120,7 +119,7 @@ pub struct DatabasePage {
     /// The filter of each entry of the drop-down. `None` shows all.
     filter_choices: Vec<Option<EntryFilter>>,
     /// The rows of the list.
-    rows: Rc<RefCell<Vec<Arc<Row>>>>,
+    rows: Rc<RefCell<Vec<ListRow>>>,
     list: Entity<List>,
     /// The matches of each category while the user searches.
     matches: Vec<(DatabaseCategory, Matches)>,
@@ -166,22 +165,8 @@ impl DatabasePage {
                 .aria_label("Filter")
                 .placement(SelectPlacement::Below)
         });
-        let rows: Rc<RefCell<Vec<Arc<Row>>>> = Rc::default();
-        let list_rows = Rc::clone(&rows);
-        let list = cx.new(|cx| {
-            List::new(
-                "database-list",
-                0,
-                move |index, _, window, cx| {
-                    let row = list_rows.borrow().get(index).cloned();
-                    render::render_row(index, row.as_deref(), window, cx)
-                },
-                cx,
-            )
-            .row_height(px(ROW_HEIGHT_PX))
-            .aria_label("Entries")
-            .empty_text("Nothing matches your search.")
-        });
+        let rows = Rc::default();
+        let list = new_list(&rows, cx);
         let subscriptions = vec![
             cx.observe_in(&session, window, |this, _, window, cx| {
                 this.follow_session(window, cx);
@@ -472,23 +457,25 @@ impl DatabasePage {
                 })
                 .collect()
         };
-        let shown: Vec<Arc<Row>> = self.shown.category().map_or_else(Vec::new, |rows| {
-            matching(rows.entries(), &place.search, place.filter.as_ref())
-                .rows
-                .into_iter()
-                .filter_map(|index| rows.rows.get(index).cloned())
-                .collect()
+        let shown = self.shown.category().map_or_else(Vec::new, |rows| {
+            let matches = matching(rows.entries(), &place.search, place.filter.as_ref()).rows;
+            let matches = matches.into_iter();
+            grouped(
+                matches
+                    .filter_map(|index| rows.rows.get(index).cloned())
+                    .collect(),
+            )
         });
         let selected = place
             .selected
-            .as_ref()
-            .and_then(|key| shown.iter().position(|row| row.entry.key == *key))
-            .or_else(|| (!shown.is_empty()).then_some(0));
+            .as_deref()
+            .and_then(|key| shown.iter().position(|row| row.key() == Some(key)))
+            .or_else(|| shown.iter().position(|row| row.key().is_some()));
         // A place that the user opened before the entries loaded keeps its entry.
         if matches!(self.shown.catalog, Catalog::Ready(_)) {
             self.shown.place.selected = selected
-                .and_then(|index| shown.get(index))
-                .map(|row| row.entry.key.clone());
+                .and_then(|index| shown.get(index)?.key())
+                .map(str::to_owned);
         }
         self.check_viewing();
         let count = shown.len();
@@ -510,7 +497,7 @@ impl DatabasePage {
             .rows
             .borrow()
             .get(index)
-            .map(|row| row.entry.key.clone());
+            .and_then(|row| row.key().map(str::to_owned));
         if key.is_some() && key != self.shown.place.selected {
             let left = self.selected_id();
             self.shown.place.selected = key;

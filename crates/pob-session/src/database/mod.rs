@@ -153,6 +153,11 @@ pub struct DatabaseEntry {
     pub name: String,
     /// The text below the name.
     pub detail: String,
+    /// The group of entries under one title that the entry belongs to. `None` in a category
+    /// without groups. The entries of a group are next to each other, the best one first.
+    pub group: Option<String>,
+    /// The level that a base item needs. `None` in the other categories.
+    pub level: Option<u32>,
     /// The filters of its category that the entry passes.
     pub filters: Vec<EntryFilter>,
     /// More text that a search finds.

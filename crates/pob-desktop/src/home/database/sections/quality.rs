@@ -14,11 +14,11 @@ use pob_session::database::{
 use rubigo::{Button, FocusableRow, Theme};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::DatabasePage;
-use super::catalog::{Row, RowIcon};
-use super::details::{MAX_OPEN_LINKS, toggle};
-use super::render::render_icon;
-use super::sections::chevron;
+use super::chevron;
+use crate::home::database::DatabasePage;
+use crate::home::database::catalog::{Row, RowIcon};
+use crate::home::database::details::{MAX_OPEN_LINKS, toggle};
+use crate::home::database::render::render_icon;
 use crate::widgets::form::muted;
 use crate::widgets::gem_tooltip::span_color;
 use crate::widgets::keywords::KeywordText;
@@ -29,11 +29,11 @@ const ICON_PX: f32 = 28.;
 
 /// What a list of effects needs besides its section.
 #[derive(Default)]
-pub(super) struct EffectList {
+pub(in crate::home::database) struct EffectList {
     /// The row of each entry of the list.
     rows: FxHashMap<EntryId, Arc<Row>>,
     /// The groups that are closed.
-    pub(super) closed: FxHashSet<usize>,
+    pub(in crate::home::database) closed: FxHashSet<usize>,
 }
 
 /// The picture of a row. A section draws it without a window.
@@ -222,7 +222,7 @@ fn render_row(
 impl DatabasePage {
     /// The rows of the entries whose effects `sections` list. The first groups are open, up to
     /// [`MAX_OPEN_LINKS`] entries.
-    pub(super) fn effect_list(&self, sections: &[DetailSection]) -> EffectList {
+    pub(in crate::home::database) fn effect_list(&self, sections: &[DetailSection]) -> EffectList {
         let groups = sections.iter().flat_map(|section| match &section.body {
             SectionBody::Effects { groups, .. } => groups.as_slice(),
             _ => &[],

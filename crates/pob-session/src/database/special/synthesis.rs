@@ -38,6 +38,8 @@ pub(in crate::database) fn entry(game_data: &GameData) -> Option<DatabaseEntry> 
         detail: counted(rows.len(), "implicit"),
         filters: vec![EntryFilter::Kind("Synthesis".to_owned())],
         lines: rows.into_iter().flat_map(ModifierRow::text).collect(),
+        group: None,
+        level: None,
         legacy_lines: Vec::new(),
         art: EntryArt::None,
     })

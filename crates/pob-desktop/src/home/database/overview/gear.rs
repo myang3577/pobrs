@@ -7,7 +7,7 @@ use rubigo::{Button, IconName, Panel, Theme};
 
 use super::{BUTTON_GAP_PX, GAP_PX, columns, counted, lines};
 use crate::home::database::DatabasePage;
-use crate::home::database::catalog::{CategoryRows, RowIcon};
+use crate::home::database::catalog::{CategoryRows, FilterRows, RowIcon};
 use crate::home::database::render::render_icon;
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
@@ -77,6 +77,16 @@ fn on_button(color: Hsla) -> Hsla {
         l: color.l.max(TEXT_LIGHTNESS),
         ..color
     }
+}
+
+/// The picture of an item type with the filters `uniques`, `bases`, and `modifiers`. A base shows
+/// the type better than a unique.
+fn type_icon([uniques, bases, modifiers]: [Option<&FilterRows>; 3]) -> Option<&RowIcon> {
+    [bases, modifiers, uniques]
+        .into_iter()
+        .flatten()
+        .map(|choice| &choice.icon)
+        .find(|icon| !matches!(icon, RowIcon::None))
 }
 
 impl DatabasePage {
@@ -172,12 +182,7 @@ impl DatabasePage {
     ) -> Div {
         let filter = EntryFilter::Kind(name.to_owned());
         let choices = lists.map(|rows| (rows.category, rows.filter(&filter)));
-        // The picture of a base shows the type better than the picture of a unique.
-        let icon = choices
-            .iter()
-            .rev()
-            .filter_map(|(_, choice)| choice.map(|choice| &choice.icon))
-            .find(|icon| !matches!(icon, RowIcon::None))
+        let icon = type_icon(choices.map(|(_, choice)| choice))
             .and_then(|icon| render_icon(icon, GEAR_ICON_PX, window, cx));
         let theme = Theme::get(cx);
         let counts = choices.into_iter().filter_map(|(category, choice)| {
@@ -237,5 +242,33 @@ impl DatabasePage {
                             .children(counts),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_type_has_the_picture_of_a_base() {
+        let choice = |icon| FilterRows {
+            filter: EntryFilter::Kind("Shield".to_owned()),
+            count: 1,
+            icon,
+            color: None,
+        };
+        let item = |path: &'static str| choice(RowIcon::Item(path.into()));
+        let path = |choices| match type_icon(choices) {
+            Some(RowIcon::Item(path)) => Some(path.to_string()),
+            _ => None,
+        };
+        let (unique, base, pool) = (item("unique"), item("base"), item("pool"));
+        let shown = path([Some(&unique), Some(&base), Some(&pool)]);
+        assert_eq!(shown.as_deref(), Some("base"));
+        // A type without bases of its own, such as the affinities.
+        let shown = path([None, None, Some(&pool)]);
+        assert_eq!(shown.as_deref(), Some("pool"));
+        let shown = path([Some(&unique), Some(&choice(RowIcon::None)), None]);
+        assert_eq!(shown.as_deref(), Some("unique"));
     }
 }
