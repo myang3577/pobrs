@@ -1,11 +1,13 @@
 //! The documents that the overlay shows over the game: those of the window that the user used last.
 
-use gpui::App;
+use gpui::{App, Entity, WindowHandle};
 use pob_session::SessionId;
 
 use super::ActiveOverlay;
+use super::app_window::view::AppView;
 use crate::app::Documents;
 use crate::rail::Page;
+use crate::session::SessionController;
 use crate::windows::last_used_window;
 
 /// The documents for the overlay, and the page of their window.
@@ -38,4 +40,16 @@ pub(in crate::windows) fn forget(id: SessionId, cx: &mut App) {
 pub(crate) fn are_over_game(id: SessionId, cx: &App) -> bool {
     cx.try_global::<ActiveOverlay>()
         .is_some_and(|active| active.overlay.read(cx).shows_app_of(id))
+}
+
+/// The window with the app that the user sees over the game.
+pub(in crate::windows) fn window_over_game(cx: &App) -> Option<WindowHandle<AppView>> {
+    let active = cx.try_global::<ActiveOverlay>()?;
+    active.overlay.read(cx).shown_window()
+}
+
+/// The build that the user sees over the game.
+pub(in crate::windows) fn session_over_game(cx: &App) -> Option<&Entity<SessionController>> {
+    let active = cx.try_global::<ActiveOverlay>()?;
+    active.overlay.read(cx).shown_session()
 }

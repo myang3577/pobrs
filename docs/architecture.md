@@ -413,12 +413,13 @@ flowchart TD
       and is never wider than 16:9. In a game with no room for the margin it covers the game.
     - The same key and the close button close it, and `Esc` when the app has nothing open that `Esc`
       closes. Handlers of `Esc` in the shell therefore call `cx.propagate()` when they close
-      nothing. When the system asks a window of the overlay to close, for example after `Alt+F4`,
-      the overlay closes it in the same way. The game then gets the keyboard back. After a click on
-      the game or on another app, the window closes and the keyboard stays where the user put it.
+      nothing. In a text field, the first `Esc` leaves the field. When the system asks a window of
+      the overlay to close, for example after `Alt+F4`, the overlay closes it in the same way. The
+      game then gets the keyboard back. After a click on the game or on another app, the window
+      closes and the keyboard stays where the user put it.
     - A closed window only hides, so that it opens again at once and as the user left it. The
-      overlay drops it when the window of its documents closes, when another window becomes the last
-      used one, and when the overlay goes off.
+      overlay drops it when the window of its documents closes, when the key opens the documents of
+      another window, and when the overlay goes off.
     - The keys of the overlay are not registered while the app has the keyboard, so the app handles
       its own key. The notices of the documents show only where the user looks
       (`DesktopApp::tells_messages`).

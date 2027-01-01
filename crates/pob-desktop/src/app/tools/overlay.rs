@@ -27,14 +27,6 @@ impl DesktopApp {
         self.show_notice(window, cx);
     }
 
-    /// Keeps what the user typed in the editor that has the focus, before the window hides.
-    pub(crate) fn commit_drafts(&self, cx: &mut Context<Self>) {
-        self.commit_party_draft(cx);
-        if let Some(page) = &self.overlay_page {
-            page.update(cx, |page, cx| page.save_last_texts(cx));
-        }
-    }
-
     /// Shows the page of the overlay, which belongs to no tool: the open documents stay as they
     /// are. The page stays in the window, with the chat keys that the user did not complete.
     pub(super) fn open_overlay_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -32,7 +32,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, AppContext, Global, Task, TaskExt, TitlebarOptions, WindowHandle, WindowId, WindowOptions,
+    App, AppContext, Global, Task, TaskExt, TitlebarOptions, Window, WindowHandle, WindowId,
+    WindowOptions,
 };
 use pob_core::Game;
 use pob_session::poe_ninja::BuildLeagueSource;
@@ -268,8 +269,13 @@ fn with_window(work: impl FnOnce(&mut App) + 'static, cx: &mut App) {
     }
 }
 
-/// The window that shows a toast of the app: the active window, or else the first window.
+/// The window that shows a toast of the app: the window over the game, the active window, or else
+/// the first window.
 pub(crate) fn toast_window(cx: &App) -> Option<WindowId> {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if let Some(window) = overlay::documents::window_over_game(cx) {
+        return Some(window.window_id());
+    }
     let windows = cx.windows();
     cx.active_window()
         .into_iter()
@@ -322,13 +328,18 @@ fn window_options(place: Option<&WindowPlace>, cx: &App) -> WindowOptions {
     }
 }
 
-/// Opens a window with a clean build of the game of the active window, or of `PoE` 1 when no
+/// Opens a window with a clean build of the game of the window in front, or of `PoE` 1 when no
 /// window is active.
 pub fn open_new_window(cx: &mut App) {
     open_new_window_for_tool(ToolId::Builds, cx);
 }
 
+/// The game of the window over the game, or else of the active window.
 fn active_window_game(cx: &App) -> Game {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if let Some(session) = overlay::documents::session_over_game(cx) {
+        return session.read(cx).active_game();
+    }
     cx.active_window()
         .and_then(|window| window.downcast::<DesktopApp>())
         .and_then(|window| window.read(cx).ok())
@@ -337,8 +348,15 @@ fn active_window_game(cx: &App) -> Game {
 
 /// Opens a new window positioned on `tool`, using the game of the active window (or `PoE` 1).
 pub(crate) fn open_new_window_for_tool(tool: ToolId, cx: &mut App) {
-    open_window_with(active_window_game(cx), StartupBuild::New, tool, None, cx)
-        .detach_and_log_err(cx);
+    let opening = open_window_with(active_window_game(cx), StartupBuild::New, tool, None, cx);
+    activate_when_open(opening, cx);
+}
+
+/// Brings `window` of the app to the front, also while a game is the active app, as it is under the
+/// window of the overlay.
+pub(crate) fn bring_to_front(window: &Window, cx: &App) {
+    cx.activate(true);
+    window.activate_window();
 }
 
 /// Opens a new window (or native tab on macOS) with `request` imported into its session, and
@@ -359,7 +377,7 @@ fn activate_when_open(opening: Task<gpui::Result<WindowHandle<DesktopApp>>>, cx:
     cx.spawn(async move |cx| {
         opening
             .await?
-            .update(cx, |_, window, _| window.activate_window())
+            .update(cx, |_, window, cx| bring_to_front(window, cx))
     })
     .detach_and_log_err(cx);
 }
@@ -377,7 +395,7 @@ pub(crate) fn open_saved_build(path: String, cx: &mut App) {
         if let Ok(window) = opening.await {
             let _ = window.update(cx, |app, window, cx| {
                 app.open_recent_build(path, window, cx);
-                window.activate_window();
+                bring_to_front(window, cx);
             });
         }
     })

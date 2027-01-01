@@ -31,6 +31,8 @@ pub(in crate::windows::overlay) struct RecordingInput {
     pub(in crate::windows::overlay) window_place: Cell<Option<Bounds<f64>>>,
     /// The place of each window of the overlay when it showed.
     pub(super) shown_at: RefCell<Vec<Option<Bounds<f64>>>>,
+    /// Whether the system refuses the keyboard to the windows of the overlay.
+    pub(in crate::windows::overlay) refuses_focus: Cell<bool>,
     /// The titles of the windows that the overlay hid.
     pub(in crate::windows::overlay) hidden: RefCell<Vec<String>>,
     pub(super) watches_clicks: Cell<bool>,
@@ -138,7 +140,9 @@ impl GameInput for RecordingInput {
     }
 
     fn focus_window(&self, _: &str, window: AnyWindowHandle, cx: &mut AsyncApp) {
-        let _ = window.update(cx, |_, window, _| window.activate_window());
+        if !self.refuses_focus.get() {
+            let _ = window.update(cx, |_, window, _| window.activate_window());
+        }
     }
 
     fn focus_game(&self) {
@@ -184,6 +188,7 @@ impl RecordingInput {
             cursor: Cell::new(point(GAME_LEFT + 300.0, 450.0)),
             window_place: Cell::default(),
             shown_at: RefCell::default(),
+            refuses_focus: Cell::default(),
             hidden: RefCell::default(),
             watches_clicks: Cell::default(),
             focused_again: Cell::default(),
