@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.0](https://github.com/myang3577/pobrs/compare/v0.29.0...v0.30.0) (2027-01-01)
+
+
+### Features
+
+* **desktop:** show the price of a unique below its card in the database ([#867](https://github.com/myang3577/pobrs/issues/867)) ([b9a9d01](https://github.com/myang3577/pobrs/commit/b9a9d0180537572f72044813d77887960ba02df4))
+* **overlay:** show the unidentified price of more boss drops ([#866](https://github.com/myang3577/pobrs/issues/866)) ([56b9d89](https://github.com/myang3577/pobrs/commit/56b9d89bf2693a3375f7ca31918063b84c8e9b80))
+
 ## [0.29.0](https://github.com/myang3577/pobrs/compare/v0.28.0...v0.29.0) (2027-01-01)
 
 
