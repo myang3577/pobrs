@@ -98,6 +98,8 @@ pub(super) enum FilterTarget {
     Choice(FilterKey, Cow<'static, str>),
     /// The base type of the item.
     BaseType(String),
+    /// The number of duplicates of the trade stats `ids`, which fill `slots` mods of the item.
+    Duplicates { ids: Vec<String>, slots: u32 },
 }
 
 /// The group and the key of a filter of the trade site.
@@ -105,11 +107,14 @@ pub(super) enum FilterTarget {
 pub(super) struct FilterKey(pub(super) &'static str, pub(super) &'static str);
 
 impl PriceFilter {
-    /// Whether the filter changes the search when it is on. A filter of a property needs a value.
+    /// Whether the filter changes the search when it is on. A filter of a property or of a number
+    /// of duplicates needs a value.
     #[must_use]
     pub const fn has_effect(&self) -> bool {
-        !matches!(self.target, FilterTarget::Property(_))
-            || self.min.is_some()
+        !matches!(
+            self.target,
+            FilterTarget::Property(_) | FilterTarget::Duplicates { .. }
+        ) || self.min.is_some()
             || self.max.is_some()
     }
 
@@ -176,7 +181,7 @@ impl PriceFilter {
         Self { slider, ..self }
     }
 
-    /// A filter for at least `count` copies of a mod.
+    /// A filter for at least `count` mods, with a slider from one.
     pub(super) fn count(
         text: impl Into<String>,
         on: bool,

@@ -161,6 +161,7 @@ fn first_filters(
     };
     // Without a total, such as for a jewel or a wand, the mods themselves are the value.
     let has_no_total = !filters.iter().any(|filter| filter.on);
+    let duplicates = mods.duplicate_legacies();
     filters.extend(mods.known.into_iter().map(|found| {
         let on = match (kind, found.kind) {
             (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
@@ -172,6 +173,7 @@ fn first_filters(
         };
         found.into_filter(on)
     }));
+    filters.extend(duplicates);
     if kind == PriceItemKind::Unique {
         filters.extend(properties::property_filters(game, item, false));
     }

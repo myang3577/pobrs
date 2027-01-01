@@ -16,8 +16,9 @@ use crate::views::items::clipboard::game_item::{
 /// higher one nor a lower one is better.
 const CLUSTER_SIZE: &str = "adds # passive skills";
 
-/// The start of the mods of a Mageblood of `PoE` 2. The belt can have the same one up to four
-/// times, and each copy makes all of them stronger. The trade site counts the copies.
+/// The start of the mods of a Mageblood of `PoE` 2. The belt has four, and can have the same one
+/// more than once. Each duplicate makes all of them stronger, so it does not matter which one it
+/// is.
 const LEGACY: &str = "legacy of ";
 
 /// The lines of a mod that the owner of the item can still choose: `PoE` 1 has the first two, and
@@ -181,6 +182,22 @@ impl ItemMods {
         mods
     }
 
+    /// The filter for the duplicates of the [`LEGACY`] mods. `None` without a duplicate.
+    pub(super) fn duplicate_legacies(&self) -> Option<PriceFilter> {
+        let legacies = || {
+            let known = self.known.iter();
+            known.filter(|found| found.stat.pattern.starts_with(LEGACY))
+        };
+        let duplicates = legacies().map(|found| found.count - 1).sum();
+        let target = FilterTarget::Duplicates {
+            ids: legacies()
+                .flat_map(|found| found.stat.ids.clone())
+                .collect(),
+            slots: legacies().map(|found| found.count).sum(),
+        };
+        (duplicates > 0).then(|| PriceFilter::count("Duplicate Legacies", true, duplicates, target))
+    }
+
     /// Removes the mods with one of `patterns`, also those without a trade stat.
     pub(super) fn remove(&mut self, patterns: &[&str]) {
         self.known
@@ -252,10 +269,6 @@ impl FoundMod {
                     Some(range) => filter.with_rolls(range),
                     None => filter,
                 }
-            }
-            None if self.count > 1 => {
-                let text = format!("{} × {}", self.count, self.text);
-                PriceFilter::count(text, on, self.count, target)
             }
             None => PriceFilter::fixed(self.text, on, target),
         }
