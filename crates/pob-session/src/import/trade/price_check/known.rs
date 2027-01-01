@@ -29,7 +29,7 @@ fn has_base(data: &GameDataBundle, name: &str) -> bool {
 }
 
 /// Whether the game writes `name` for the base `base` of the game data.
-pub(super) fn is_base(base: &str, name: &str) -> bool {
+pub(crate) fn is_base(base: &str, name: &str) -> bool {
     let common = base.split_once(" (").map(|(common, _)| common);
     is_same_name(base, name) || common.is_some_and(|common| is_same_name(common, name))
 }

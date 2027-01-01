@@ -1,6 +1,7 @@
 //! Tests for the icon and the quit rule with a recording icon, so no test shows an icon.
 
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -82,8 +83,17 @@ pub(in crate::windows) fn start_app(
     label: &str,
     cx: &mut TestAppContext,
 ) -> Option<(DesktopFixture, Sessions, AppWindow)> {
+    start_app_with(label, write_both_games, cx)
+}
+
+/// Starts an app with the game data in the folder that `data_dir` gives for its fixture.
+pub(in crate::windows) fn start_app_with(
+    label: &str,
+    data_dir: fn(&DesktopFixture) -> PathBuf,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, Sessions, AppWindow)> {
     let fixture = new_fixture(label)?;
-    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
+    let sessions = init_app(&fixture, data_dir(&fixture), offline(), cx);
     let _ = open_app_window(Game::Poe1, StartupBuild::New, cx);
     Some((fixture, sessions, only_window(cx)?))
 }

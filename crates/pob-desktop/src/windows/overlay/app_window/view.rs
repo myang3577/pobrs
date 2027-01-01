@@ -7,6 +7,7 @@ use gpui::{
 use pob_build::PreviewStatDelta;
 use pob_core::Game;
 use pob_session::Sessions;
+use pob_session::database::EntryId;
 use pob_session::settings::overlay::OverlayAction;
 use rubigo::Theme;
 
@@ -61,9 +62,16 @@ impl AppView {
         }
     }
 
-    /// Shows the documents of `game`, which the user plays.
-    pub(super) fn enter(&self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
-        self.app.update(cx, |app, cx| app.enter(game, window, cx));
+    /// Shows the documents of `game`, which the user plays, and `entry` of its Database.
+    pub(super) fn enter(
+        &self,
+        game: Game,
+        entry: Option<EntryId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.app
+            .update(cx, |app, cx| app.enter(game, entry, window, cx));
     }
 
     /// Shows a change that an agent made to the build.

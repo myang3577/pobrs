@@ -139,7 +139,7 @@ fn the_modifier_is_the_one_of_the_price_check_key(cx: &mut TestAppContext) {
     for (key, modifier) in [
         ("Ctrl+D", HeldModifier::Ctrl),
         ("Alt+D", HeldModifier::Alt),
-        ("Ctrl+Alt+D", HeldModifier::Ctrl),
+        ("Ctrl+Alt+P", HeldModifier::Ctrl),
         ("F6", HeldModifier::Ctrl),
     ] {
         let mut settings = overlay.sessions.overlay();

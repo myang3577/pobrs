@@ -27,6 +27,11 @@ impl GamePage {
         }
     }
 
+    /// Makes the page the Database.
+    pub(super) const fn show_database(&mut self) {
+        self.view = View::Database;
+    }
+
     /// What of the page is visible.
     const fn visible(&self) -> (Option<TabId>, View, bool, bool) {
         (

@@ -2,6 +2,7 @@
 
 use gpui::{AnyView, AppContext, Context, Window};
 use pob_core::Game;
+use pob_session::database::EntryId;
 
 use super::{DesktopApp, Documents};
 use crate::app::title::Frame;
@@ -21,8 +22,17 @@ impl DesktopApp {
     }
 
     /// Shows the documents of `game` in the window over the game, which shows again, and the notice
-    /// that came while it was hidden.
-    pub(crate) fn enter(&mut self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
+    /// that came while it was hidden. With `entry`, the window shows this entry of the Database.
+    pub(crate) fn enter(
+        &mut self,
+        game: Game,
+        entry: Option<EntryId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(entry) = entry {
+            self.show_entry_of(game, entry, window, cx);
+        }
         self.request_switch_game(game, cx);
         self.show_notice(window, cx);
     }

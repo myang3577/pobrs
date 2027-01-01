@@ -37,7 +37,7 @@ pub(crate) struct OverlayPage {
     /// The keys that the system refused when the overlay tried them last.
     refused_keys: FxHashSet<OverlayKey>,
     /// The focus of the key button of each action, in the order of [`OverlayAction::ALL`].
-    key_focus: [FocusHandle; 3],
+    key_focus: [FocusHandle; 4],
     rows: Vec<ChatRow>,
     /// The number of rows that the page made, for the ID of the next one.
     rows_made: usize,

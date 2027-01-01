@@ -52,6 +52,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
                 "poe2_league": null,
                 "check_price_key": null,
                 "open_wiki_key": null,
+                "open_database_key": null,
                 "open_settings_key": null,
                 "chat_keys": null
             },

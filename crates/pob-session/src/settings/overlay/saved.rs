@@ -14,6 +14,7 @@ pub(super) struct SavedOverlay {
     poe2_league: Option<String>,
     check_price_key: Option<String>,
     open_wiki_key: Option<String>,
+    open_database_key: Option<String>,
     #[serde(rename = "open_settings_key")]
     open_app_key: Option<String>,
     chat_keys: Option<Vec<SavedChatKey>>,
@@ -45,6 +46,7 @@ impl From<SavedOverlay> for OverlaySettings {
             poe2_league: saved.poe2_league,
             check_price_key: key(saved.check_price_key),
             open_wiki_key: key(saved.open_wiki_key),
+            open_database_key: key(saved.open_database_key),
             open_app_key: key(saved.open_app_key),
             chat_keys: saved
                 .chat_keys

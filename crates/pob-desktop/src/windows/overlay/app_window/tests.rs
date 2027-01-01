@@ -1,10 +1,15 @@
 //! Tests for the app over the game.
 
+mod database;
+
+use std::path::PathBuf;
+
 use gpui::{
     AnyWindowHandle, Bounds, Entity, KeyDownEvent, Keystroke, TestAppContext, VisualTestContext,
     point, size,
 };
 use pob_core::Game;
+use pob_fixtures::DesktopFixture;
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{ChangeSource, SessionId};
 use rubigo::Toasts;
@@ -15,12 +20,13 @@ use crate::DesktopApp;
 use crate::rail::Page;
 use crate::session::{SessionController, StartupBuild};
 use crate::tabs::TabId;
+use crate::tabs::test_support::write_both_games;
 use crate::windows::overlay::FOCUS_INTERVAL;
 use crate::windows::overlay::tests::held::DELAY;
 use crate::windows::overlay::tests::{
     GAME_LEFT, TestOverlay, click, close_by_the_system, overlay_key, turn_on, wait,
 };
-use crate::windows::overlay::tray::tests::{TestTray, close, start_app};
+use crate::windows::overlay::tray::tests::{TestTray, close, start_app_with};
 use crate::windows::prompts::quit::{self, QuitPurpose};
 use crate::windows::test_window::AppWindow;
 use crate::windows::{active_window_game, is_quitting, open_window, toast_window};
@@ -57,7 +63,16 @@ impl OverGame {
 
 /// An overlay in a game, with one window of the app behind the game.
 fn in_game(label: &str, cx: &mut TestAppContext) -> Option<(TestOverlay, AppWindow)> {
-    let (fixture, sessions, app) = start_app(label, cx)?;
+    in_game_with(label, write_both_games, cx)
+}
+
+/// [`in_game`] with the game data in the folder that `data_dir` gives for the fixture.
+fn in_game_with(
+    label: &str,
+    data_dir: fn(&DesktopFixture) -> PathBuf,
+    cx: &mut TestAppContext,
+) -> Option<(TestOverlay, AppWindow)> {
+    let (fixture, sessions, app) = start_app_with(label, data_dir, cx)?;
     app.cx.deactivate_window();
     let overlay = TestOverlay::start_on(fixture, sessions, cx);
     overlay.focus(Some(Game::Poe1), cx);

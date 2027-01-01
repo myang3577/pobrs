@@ -21,6 +21,7 @@ use gpui::{
 use pob_build::{CancelToken, ItemComparison};
 use pob_core::Game;
 use pob_session::Sessions;
+use pob_session::database::EntryId;
 use pob_session::import::trade::price_check::{PriceCheck, PriceItemKind};
 use pob_session::import::trade::related_items::RelatedGroup;
 use pob_session::import::trade::{ExchangeItem, ExchangePrice};
@@ -34,7 +35,7 @@ use self::search::{Found, Search, SearchFailure};
 use self::uniques::UniqueChoice;
 use super::Overlay;
 use super::card::CardContent;
-use super::item::PointedItem;
+use super::item::{PointedItem, STILL_LOADING};
 use crate::assets::asset_path;
 use crate::dialogs::trade::ninja::{Ninja, NinjaFound, PriceLeague, price_league};
 use crate::dialogs::trade::site::TradeSite;
@@ -55,6 +56,8 @@ pub(super) struct PricedItem {
     check: PriceCheck,
     /// The paths of the icons of the filters.
     fact_icons: Vec<Option<SharedString>>,
+    /// The entry of the item in the Database.
+    entry: Option<EntryId>,
     /// The data of pobrs does not have the item.
     is_new: bool,
     /// The unique items that an unidentified item can be, when there is more than one. The search
@@ -66,6 +69,10 @@ pub(super) struct PricedItem {
 
 /// The user closed the price check.
 pub(super) struct PriceClosed;
+
+/// The user clicked the name of an item, which has this entry in the Database of the game.
+#[derive(Clone)]
+pub(super) struct OpenEntry(pub(super) Game, pub(super) EntryId);
 
 /// The price of the exchange in the game.
 enum Exchange {
@@ -118,11 +125,22 @@ pub(super) struct PricePopup {
 }
 
 impl EventEmitter<PriceClosed> for PricePopup {}
+impl EventEmitter<OpenEntry> for PricePopup {}
 
 impl PricedItem {
     /// Whether the item belongs to a group of related items.
     pub(super) const fn has_related(&self) -> bool {
         !self.related.is_empty()
+    }
+
+    /// The game of the item.
+    pub(super) const fn game(&self) -> Game {
+        self.check.game
+    }
+
+    /// The entry of the item in the Database.
+    pub(super) const fn entry(&self) -> Option<&EntryId> {
+        self.entry.as_ref()
     }
 
     /// The price check of `item`. `None` while the game data loads. The first icon can load the
@@ -135,6 +153,7 @@ impl PricedItem {
     ) -> Option<Self> {
         let (item, uniques) = uniques::find(&sessions, game, item);
         let check = sessions.price_check(game, &item).ok()?;
+        let entry = sessions.item_entry(game, &item).ok().flatten();
         let is_new = sessions.lacks_game_item(game, &item);
         let related = sessions.related_items(game, &item);
         let filters = check.filters.iter();
@@ -149,6 +168,7 @@ impl PricedItem {
             item,
             check,
             fact_icons,
+            entry,
             is_new,
             uniques,
             related,
@@ -177,10 +197,13 @@ impl Overlay {
             let priced = check.await;
             let _ = overlay.update(cx, |overlay, cx| {
                 overlay.work = None;
-                let content = priced.map_or(
-                    CardContent::Notice("pobrs is still loading. Try again in a moment."),
-                    |item| CardContent::Price { item, at },
-                );
+                let content = priced.map_or(CardContent::Notice(STILL_LOADING), |item| {
+                    CardContent::Price {
+                        item,
+                        at,
+                        stays: false,
+                    }
+                });
                 overlay.open_card(content, cx);
             });
         }));
@@ -205,6 +228,9 @@ impl PricePopup {
         let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
         let related = RelatedPanel::new(&item).map(|panel| cx.new(|_| panel));
+        subscriptions.extend(related.as_ref().map(|related| {
+            cx.subscribe(related, |_, _, open: &OpenEntry, cx| cx.emit(open.clone()))
+        }));
         let mut popup = Self {
             related,
             icon: icon.map(|path| asset_path(game, &path).into()),
@@ -231,6 +257,12 @@ impl PricePopup {
             popup.search(cx);
         }
         popup
+    }
+
+    /// The item, with the values that the user typed in the filters.
+    pub(super) fn edited_item(&mut self, cx: &mut Context<Self>) -> PricedItem {
+        self.read_fields(cx);
+        self.item.clone()
     }
 
     /// The related items. `None` for an item without a group.

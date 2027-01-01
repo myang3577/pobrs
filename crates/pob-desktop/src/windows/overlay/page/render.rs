@@ -93,6 +93,7 @@ impl OverlayPage {
         let name = match action {
             OverlayAction::CheckPrice => "Check price",
             OverlayAction::OpenWiki => "Open wiki",
+            OverlayAction::OpenDatabase => "Open in Database",
             OverlayAction::OpenApp => "Open pobrs in game",
         };
         self.key_button(
@@ -163,6 +164,7 @@ impl OverlayPage {
         };
         let actions = [
             ("Check price", OverlayAction::CheckPrice),
+            ("Open in Database", OverlayAction::OpenDatabase),
             ("Open wiki", OverlayAction::OpenWiki),
         ];
         // The errors are under the fields, so that they do not move them.

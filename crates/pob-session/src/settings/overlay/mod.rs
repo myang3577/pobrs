@@ -12,20 +12,27 @@ pub use key::{KeyModifiers, OverlayKey, OverlayKeyError};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
-/// What the overlay does when the user presses one of its three keys that are not chat keys.
+/// What the overlay does when the user presses one of its keys that are not chat keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OverlayAction {
     /// Checks the price of the item under the cursor.
     CheckPrice,
     /// Opens the wiki page of the item under the cursor.
     OpenWiki,
+    /// Opens the item under the cursor in the Database, over the game.
+    OpenDatabase,
     /// Opens or closes the app over the game.
     OpenApp,
 }
 
 impl OverlayAction {
     /// The actions in the order of the settings page.
-    pub const ALL: [Self; 3] = [Self::OpenApp, Self::CheckPrice, Self::OpenWiki];
+    pub const ALL: [Self; 4] = [
+        Self::OpenApp,
+        Self::CheckPrice,
+        Self::OpenDatabase,
+        Self::OpenWiki,
+    ];
 
     /// The key of the action until the user changes it.
     #[must_use]
@@ -33,6 +40,7 @@ impl OverlayAction {
         match self {
             Self::CheckPrice => key::CTRL_D,
             Self::OpenWiki => key::CTRL_ALT_W,
+            Self::OpenDatabase => key::CTRL_ALT_D,
             Self::OpenApp => key::SHIFT_SPACE,
         }
     }
@@ -63,6 +71,9 @@ fn action_in_use(key: OverlayKey, action: OverlayAction) -> String {
     match action {
         OverlayAction::CheckPrice => format!("{key} is the price check key. Pick another key."),
         OverlayAction::OpenWiki => format!("{key} opens the wiki. Pick another key."),
+        OverlayAction::OpenDatabase => {
+            format!("{key} opens the item in the Database. Pick another key.")
+        }
         OverlayAction::OpenApp => {
             format!("{key} opens pobrs in game. Pick another key.")
         }
@@ -79,6 +90,7 @@ pub struct OverlaySettings {
     poe2_league: Option<String>,
     check_price_key: Option<OverlayKey>,
     open_wiki_key: Option<OverlayKey>,
+    open_database_key: Option<OverlayKey>,
     #[serde(rename = "open_settings_key")]
     open_app_key: Option<OverlayKey>,
     chat_keys: Option<Vec<ChatKey>>,
@@ -119,6 +131,7 @@ impl OverlaySettings {
         match action {
             OverlayAction::CheckPrice => self.check_price_key,
             OverlayAction::OpenWiki => self.open_wiki_key,
+            OverlayAction::OpenDatabase => self.open_database_key,
             OverlayAction::OpenApp => self.open_app_key,
         }
         .unwrap_or_else(|| action.default_key())
@@ -135,6 +148,7 @@ impl OverlaySettings {
         let saved = match action {
             OverlayAction::CheckPrice => &mut self.check_price_key,
             OverlayAction::OpenWiki => &mut self.open_wiki_key,
+            OverlayAction::OpenDatabase => &mut self.open_database_key,
             OverlayAction::OpenApp => &mut self.open_app_key,
         };
         *saved = Some(key).filter(|key| *key != action.default_key());
@@ -184,20 +198,23 @@ impl OverlaySettings {
 
     /// Gives the actions their default keys, and restores the default chat keys.
     pub fn reset_keys(&mut self) {
+        self.reset_actions();
+        self.chat_keys = None;
+    }
+
+    fn reset_actions(&mut self) {
         self.check_price_key = None;
         self.open_wiki_key = None;
+        self.open_database_key = None;
         self.open_app_key = None;
-        self.chat_keys = None;
     }
 
     /// The settings with only the chat keys that the overlay can use. An action keeps its key, and
     /// the first of two chat keys keeps it. Two actions with one key get their default keys.
     fn without_conflicts(mut self) -> Self {
-        let [first, second, third] = OverlayAction::ALL.map(|action| self.key(action));
-        if first == second || first == third || second == third {
-            self.check_price_key = None;
-            self.open_wiki_key = None;
-            self.open_app_key = None;
+        let shares_key = |action| self.check_actions(self.key(action), Some(action)).is_err();
+        if OverlayAction::ALL.into_iter().any(shares_key) {
+            self.reset_actions();
         }
         if let Some(keys) = self.chat_keys.take() {
             let mut usable: Vec<ChatKey> = Vec::new();

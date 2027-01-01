@@ -13,7 +13,9 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_session::SessionId;
+use pob_session::database::EntryId;
 
+use super::card::Card;
 use super::documents::{self, ShownDocuments};
 use super::{ActiveOverlay, Overlay, input::Screen};
 use crate::session::SessionController;
@@ -25,6 +27,9 @@ const MARGIN: f64 = 0.04;
 const WIDEST: f64 = 16.0 / 9.0;
 /// The smallest width of the window in pixels. The pages of the app need it.
 const NARROWEST: f64 = 1100.0;
+
+/// The game that the user plays, and the entry of its Database that the app opens.
+type AppTarget = (Game, Option<EntryId>);
 
 /// The window of the app over the game.
 pub(super) struct OverlayApp {
@@ -109,10 +114,15 @@ fn place_in(game: Bounds<f64>, scale: f64) -> Bounds<f64> {
 }
 
 impl Overlay {
-    /// Shows the app over the window of `game`, in place of the card.
-    pub(super) fn open_app(&mut self, game: Game, cx: &mut Context<Self>) {
+    /// Shows the app over the window of `game`, in place of the card. With `entry`, the app shows
+    /// this entry of the Database.
+    pub(super) fn open_app(&mut self, game: Game, entry: Option<EntryId>, cx: &mut Context<Self>) {
+        // While the card has the keyboard, the system does not name the window of the game.
+        let card = self.card.as_ref().filter(|card| card.has_keyboard);
+        let below_card = card.map(Card::game_window);
+        self.covered_price = self.shown_price(cx);
         self.remove_card(cx);
-        let Some(window) = self.input.game_window() else {
+        let Some(window) = below_card.or_else(|| self.input.game_window()) else {
             return;
         };
         let middle = point(
@@ -128,10 +138,10 @@ impl Overlay {
         };
         if let Some(app) = self.app.as_mut().filter(|app| app.session == shown.id) {
             app.shown = Some(Shown::NEW);
-            self.show_app(None, place, game, cx);
+            self.show_app(None, place, (game, entry), cx);
         } else {
             self.remove_app(cx);
-            self.create_app(shown, screen, place, game, cx);
+            self.create_app(shown, screen, place, (game, entry), cx);
         }
     }
 
@@ -141,7 +151,7 @@ impl Overlay {
         shown: ShownDocuments,
         screen: Screen,
         place: Bounds<f64>,
-        game: Game,
+        target: AppTarget,
         cx: &mut Context<Self>,
     ) {
         let options = WindowOptions {
@@ -173,7 +183,7 @@ impl Overlay {
             window.set_window_title(&title);
             cx.new(|cx| AppView::new(number, shown, page, sessions, overlay, window, cx))
         });
-        self.show_app(Some(opening), place, game, cx);
+        self.show_app(Some(opening), place, target, cx);
     }
 
     /// Shows the window at `place`, after it opened, and gives it the keyboard.
@@ -181,7 +191,7 @@ impl Overlay {
         &self,
         opening: Option<Task<gpui::Result<WindowHandle<AppView>>>>,
         place: Bounds<f64>,
-        game: Game,
+        (game, entry): AppTarget,
         cx: &mut Context<Self>,
     ) {
         let Some(number) = self.app.as_ref().map(|app| app.number) else {
@@ -207,7 +217,9 @@ impl Overlay {
             };
             // The system can keep a window that it opens out of the menu bar.
             input.move_window(&title, place);
-            let _ = window.update(cx, |view, window, cx| view.enter(game, window, cx));
+            let _ = window.update(cx, |view, window, cx| {
+                view.enter(game, entry, window, cx);
+            });
             input.show_window(&title);
             input.focus_window(&title, window.into(), cx);
         })
@@ -243,7 +255,8 @@ impl Overlay {
             .is_some_and(|app| app.is_shown() && app.session == id)
     }
 
-    /// Closes the app. The game gets the keyboard back when the app had it.
+    /// Closes the app. The game gets the keyboard back when the app had it. The price check from
+    /// which the user opened the app shows again.
     pub(super) fn close_app(&mut self, cx: &mut Context<Self>) {
         let had_keyboard = self.app.as_ref().is_some_and(OverlayApp::has_keyboard);
         if had_keyboard {
@@ -251,11 +264,26 @@ impl Overlay {
             // window hides.
             self.input.focus_game();
         }
+        let price = self.covered_price.take();
         self.hide_app(cx);
+        self.covered_price = price;
+        self.return_to_price(cx);
     }
 
-    /// Hides the window of the app, and leaves the keyboard to the system.
+    /// Shows the price check again from which the user opened the app, when the game has the
+    /// keyboard.
+    pub(super) fn return_to_price(&mut self, cx: &mut Context<Self>) {
+        if self.focused_game().is_some()
+            && let Some(price) = self.covered_price.take()
+        {
+            self.open_card(price, cx);
+        }
+    }
+
+    /// Hides the window of the app, and leaves the keyboard to the system. The price check does not
+    /// show again.
     pub(super) fn hide_app(&mut self, cx: &mut Context<Self>) {
+        self.covered_price = None;
         let Some(app) = self.app.as_mut().filter(|app| app.is_shown()) else {
             return;
         };

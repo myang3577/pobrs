@@ -14,6 +14,8 @@ pub(super) enum KeyPress {
     CheckPrice,
     /// Opens the wiki page of the item under the cursor.
     OpenWiki,
+    /// Opens the item under the cursor in the Database.
+    OpenDatabase,
     /// Sends the text to the chat.
     Chat(ChatText),
     /// Opens the app over the game, or closes it.
@@ -40,6 +42,7 @@ pub(super) fn game_keys(settings: &OverlaySettings, game: Game) -> Vec<GameKey> 
     let actions = [
         (OverlayAction::OpenApp, KeyPress::OpenApp),
         (OverlayAction::CheckPrice, KeyPress::CheckPrice),
+        (OverlayAction::OpenDatabase, KeyPress::OpenDatabase),
         (OverlayAction::OpenWiki, KeyPress::OpenWiki),
     ];
     let actions = actions.map(|(action, press)| GameKey {
