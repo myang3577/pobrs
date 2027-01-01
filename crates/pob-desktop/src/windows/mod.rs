@@ -36,6 +36,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_session::poe_ninja::BuildLeagueSource;
+use pob_session::poe_ninja::prices::PoeNinjaPrices;
 use pob_session::settings::{LocationFile, WindowPlace};
 use pob_session::{SessionError, SessionId, SessionKind, Sessions};
 use pob_trade::TradeTransport;
@@ -44,6 +45,7 @@ use rustc_hash::FxHashMap;
 use crate::actions::NewWindow;
 use crate::app::DesktopApp;
 use crate::dialogs::similar_builds::leagues::PoeNinjaLeagues;
+use crate::dialogs::trade::ninja::NinjaPrices;
 use crate::dialogs::trade::site::TradeSite;
 use crate::home::builds::import::opened_link::OpenedLinkQueue;
 use crate::rail::ToolId;
@@ -81,6 +83,8 @@ pub struct Sites {
     pub trade: Arc<dyn TradeTransport>,
     /// The build leagues of poe.ninja.
     pub build_leagues: Arc<dyn BuildLeagueSource>,
+    /// The item prices of poe.ninja.
+    pub prices: Arc<PoeNinjaPrices>,
 }
 
 /// Sets up the windows of `sessions`, whose game data loads from `data_dir` when the first window
@@ -104,6 +108,7 @@ pub fn init(
     crate::widgets::input::key_repeat::init(cx);
     TradeSite::install(sites.trade, cx);
     PoeNinjaLeagues::install(sites.build_leagues, cx);
+    NinjaPrices::install(sites.prices, cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,

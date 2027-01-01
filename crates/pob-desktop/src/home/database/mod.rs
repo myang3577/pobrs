@@ -39,6 +39,7 @@ use self::details::Details;
 use self::list::{ListRow, grouped, new_list};
 pub(crate) use self::place::Place;
 use crate::assets::row_icon::CutIcons;
+use crate::dialogs::trade::site::TradeSite;
 use crate::session::SessionController;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
@@ -172,6 +173,8 @@ impl DatabasePage {
             cx.observe_in(&session, window, |this, _, window, cx| {
                 this.follow_session(window, cx);
             }),
+            // A price can wait for the list of the leagues.
+            cx.observe_global::<TradeSite>(Self::ask_price),
             cx.subscribe_in(
                 &search,
                 window,

@@ -1,7 +1,7 @@
 //! The price of an item on poe.ninja: one price, its change in 7 days, and the page of the item.
 //! Only the documented economy endpoints are used, and a request holds nothing about the user.
 //!
-//! The rules of poe.ninja ask for few requests. So a file loads only when a price check needs it,
+//! The rules of poe.ninja ask for few requests. So a file loads only when a price needs it,
 //! one request runs at a time, a file stays on the disk and is used without a request while it is
 //! new, and an error stops all requests for some time.
 
@@ -9,6 +9,7 @@ mod cache;
 mod item;
 mod overview;
 mod source;
+mod unique;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -19,9 +20,10 @@ use pob_trade::{CurrencyPrice, TradeClock};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-pub(crate) use self::item::unique_kind;
 pub use self::item::{ListedItem, NinjaItem};
 pub use self::source::{NinjaAnswer, PoeNinjaSource};
+pub use self::unique::DataUnique;
+pub(crate) use self::unique::unique_kind;
 
 use self::cache::{FileCache, Kept};
 use self::item::PriceFile;

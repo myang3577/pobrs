@@ -4,7 +4,6 @@
 mod build;
 mod fields;
 mod filters;
-mod graph;
 mod listings;
 mod related;
 mod search;
@@ -25,7 +24,7 @@ use pob_session::Sessions;
 use pob_session::import::trade::price_check::{PriceCheck, PriceItemKind};
 use pob_session::import::trade::related_items::RelatedGroup;
 use pob_session::import::trade::{ExchangeItem, ExchangePrice};
-use pob_session::poe_ninja::prices::{NinjaItem, NinjaPrice, PoeNinjaPrices};
+use pob_session::poe_ninja::prices::{NinjaItem, PoeNinjaPrices};
 use pob_session::views::items::clipboard::game_item::GameItem;
 use pob_trade::{Realm, TradeClient};
 
@@ -37,6 +36,7 @@ use super::Overlay;
 use super::card::CardContent;
 use super::item::PointedItem;
 use crate::assets::asset_path;
+use crate::dialogs::trade::ninja::{Ninja, NinjaFound, PriceLeague, price_league};
 use crate::dialogs::trade::site::TradeSite;
 use crate::session::CancelableTask;
 
@@ -69,14 +69,6 @@ enum Exchange {
     Loading,
     Found(ExchangePrice),
     Failed,
-}
-
-/// The price of poe.ninja. The popup shows each state in one line, so that the filters below it do
-/// not move.
-enum Ninja {
-    Loading,
-    Found(NinjaPrice),
-    Absent,
 }
 
 /// What the popup shows below the filters.
@@ -275,19 +267,14 @@ impl PricePopup {
     /// The league of the settings, else the current league. `None` while the list of the leagues
     /// loads.
     fn find_league(&self, cx: &mut App) -> Option<Result<String, SearchFailure>> {
+        let game = self.item.check.game;
         let settings = self.item.sessions.overlay();
-        let chosen = settings.league(self.item.check.game).map(str::to_owned);
-        let choices = TradeSite::leagues(self.realm(), cx);
-        if choices.loading {
-            return None;
+        let chosen = settings.league(game).map(str::to_owned);
+        match price_league(game, chosen, cx) {
+            PriceLeague::Loading => None,
+            PriceLeague::Known(league) => Some(Ok(league)),
+            PriceLeague::Unknown => Some(Err(SearchFailure::NoLeague)),
         }
-        if choices.error.is_some() {
-            return Some(chosen.ok_or(SearchFailure::NoLeague));
-        }
-        // A league that ended is not in the list, which has the current league first.
-        let chosen = chosen.filter(|league| choices.leagues.contains(league));
-        let league = chosen.or_else(|| choices.leagues.into_iter().next());
-        Some(league.ok_or(SearchFailure::NoLeague))
     }
 
     /// Searches again, because the user asks for it.
@@ -398,10 +385,18 @@ impl PricePopup {
         }
         self.ninja = Some(Ninja::Loading);
         let game = self.item.check.game;
-        let PricedItem { ninja, item, .. } = self.item.clone();
+        let PricedItem {
+            sessions,
+            ninja,
+            item,
+            ..
+        } = self.item.clone();
         let price = cx.background_spawn(async move {
             let item = NinjaItem::of(game, &item)?;
-            ninja.price(game, &league, &item).ok().flatten()
+            let price = ninja.price(game, &league, &item).ok().flatten()?;
+            let art = sessions.currency_art(game, price.price.currency.id());
+            let art = art.map(|path| SharedString::from(asset_path(game, &path)));
+            Some(NinjaFound { price, art })
         });
         self.ninja_task = Some(cx.spawn(async move |popup, cx| {
             let price = price.await;

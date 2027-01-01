@@ -492,6 +492,12 @@ impl BuildSession {
         self.settings_result(self.settings.remember_database_viewed(game, entry))
     }
 
+    /// The league that the user chose for the prices of `game`. `None` for the current league.
+    #[must_use]
+    pub fn price_league(&self, game: Game) -> Option<String> {
+        self.settings.overlay().league(game).map(str::to_owned)
+    }
+
     /// The folder of the build planner of the game that the user chose. `None` for the default
     /// folder of the game.
     #[must_use]
