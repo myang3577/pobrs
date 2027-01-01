@@ -85,7 +85,15 @@ fn a_unique_item_shows_its_price_with_a_link(cx: &mut TestAppContext) {
     };
     test.search("headh");
     wait_for_price(test.cx);
-    click(test.cx, "item-card-price");
+    let bottom = |selector, cx: &mut VisualTestContext| {
+        cx.debug_bounds(selector).map(|bounds| bounds.bottom())
+    };
+    assert_eq!(
+        bottom("database-price", test.cx),
+        bottom("database-card", test.cx),
+        "the price is below the item"
+    );
+    click(test.cx, "database-price");
     let page = "https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt";
     assert_eq!(test.cx.opened_url().as_deref(), Some(page));
 
@@ -93,7 +101,7 @@ fn a_unique_item_shows_its_price_with_a_link(cx: &mut TestAppContext) {
     let requests = ninja.requests.load(Ordering::SeqCst);
     test.search("twin buckle");
     wait_for_price(test.cx);
-    assert!(test.cx.debug_bounds("item-card-price").is_none());
+    assert!(test.cx.debug_bounds("database-price").is_none());
     assert_eq!(ninja.requests.load(Ordering::SeqCst), requests);
 }
 
@@ -107,6 +115,6 @@ fn only_a_unique_item_asks_for_a_price(cx: &mut TestAppContext) {
     click(test.cx, "database-category-Bases");
     test.search("leather");
     wait_for_price(test.cx);
-    assert!(test.cx.debug_bounds("item-card-price").is_none());
+    assert!(test.cx.debug_bounds("database-price").is_none());
     assert_eq!(ninja.requests.load(Ordering::SeqCst), before);
 }

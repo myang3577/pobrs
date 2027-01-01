@@ -2,17 +2,19 @@
 
 use std::time::Duration;
 
-use gpui::{Context, SharedString, Task};
+use gpui::{App, Context, Div, SharedString, Stateful, Task, Window, div, prelude::*, px};
 use pob_core::Game;
 use pob_session::database::{EntryCard, EntryFilter};
 use pob_session::poe_ninja::prices::DataUnique;
 use pob_trade::Realm;
+use rubigo::Theme;
 
 use crate::assets::asset_path;
 use crate::dialogs::trade::ninja::{Ninja, NinjaFound, NinjaPrices, PriceLeague, price_league};
 use crate::dialogs::trade::site::TradeSite;
 use crate::home::database::DatabasePage;
 use crate::home::database::details::EntryView;
+use crate::widgets::item_card::MAX_WIDTH;
 
 /// How long an entry is open before the page asks for its price, so that the arrow keys do not ask
 /// for each entry on their way.
@@ -21,7 +23,7 @@ const OPEN_TIME: Duration = Duration::from_millis(200);
 /// The price of the item that shows.
 pub(in crate::home::database) struct EntryPrice {
     item: DataUnique,
-    pub(in crate::home::database) shown: Ninja,
+    shown: Ninja,
     /// The request. `None` while the league is not known.
     task: Option<Task<()>>,
 }
@@ -39,6 +41,30 @@ fn is_older(label: &str) -> bool {
 }
 
 impl EntryView {
+    /// The price, which shows below the card. It is a panel of the page, because it is not a part
+    /// of the item, and it is below the card, so that the card does not move without a price.
+    pub(in crate::home::database) fn render_price(
+        &self,
+        window: &Window,
+        cx: &mut App,
+    ) -> Option<Stateful<Div>> {
+        let price = self.price.as_ref().map(|price| &price.shown);
+        let price = price.filter(|price| !matches!(price, Ninja::Absent))?;
+        let theme = Theme::get(cx);
+        let row = div()
+            .id("database-price")
+            .debug_selector(|| "database-price".to_owned())
+            .w(px(MAX_WIDTH))
+            .gap(px(12.))
+            .px(px(12.))
+            .text_size(theme.text.small)
+            .bg(theme.colors.surface)
+            .border_1()
+            .border_color(theme.colors.hairline)
+            .rounded(theme.border.panel_radius);
+        Some(price.render(row, window, cx))
+    }
+
     /// The item for a price of `game`. An older version of an item has another price.
     fn priced_item(&self, game: Game) -> Option<DataUnique> {
         let EntryCard::Item(item) = &self.card else {

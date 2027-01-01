@@ -44,7 +44,6 @@ pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query
 use self::sections::{CardExtras, LineIcons, ModLineControls};
 pub(crate) use self::wide::WideItemCard;
 use crate::assets::item_art::{ItemArtAsset, render_item_art_card, render_item_art_thumb};
-use crate::dialogs::trade::ninja::Ninja;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 use crate::widgets::keywords::{self, TooltipCard};
 use crate::widgets::passive_tooltip::columns::{
@@ -115,7 +114,6 @@ pub struct ItemCardView {
     bordered: bool,
     extras: CardExtras,
     skills: Vec<(String, GemTooltipState)>,
-    price: Option<Ninja>,
 }
 
 impl TooltipCard for ItemCardView {
@@ -145,7 +143,6 @@ impl ItemCardView {
             bordered: true,
             extras: CardExtras::default(),
             skills: Vec::new(),
-            price: None,
         }
     }
 
@@ -175,12 +172,6 @@ impl ItemCardView {
     /// The gem tooltips of the skills that the item grants, which show beside the card.
     pub fn skills(mut self, skills: Vec<(String, GemTooltipState)>) -> Self {
         self.skills = skills;
-        self
-    }
-
-    /// The price of the item on poe.ninja, below its name. An item without a price has no row.
-    pub(crate) fn price(mut self, price: Option<Ninja>) -> Self {
-        self.price = price.filter(|price| !matches!(price, Ninja::Absent));
         self
     }
 
@@ -291,15 +282,6 @@ impl RenderOnce for ItemCardView {
         let (art_height, art_banner) = self.art_banner(window, cx);
         let display = self.display();
         let icons = self.line_icons(&display, window, cx);
-        let price_height = self.price.as_ref().map_or(0.0, |_| Ninja::HEIGHT);
-        let price = self.price.as_ref().map(|price| {
-            let row = div()
-                .id("item-card-price")
-                .debug_selector(|| "item-card-price".to_owned())
-                .gap(px(12.))
-                .px(px(12.));
-            price.render(row, window, cx)
-        });
         let theme = Theme::get(cx);
         let color = rarity_color(display.rarity, display.art_rarity);
         let art = CardArt::of(self.manifest.as_deref(), &display);
@@ -322,7 +304,7 @@ impl RenderOnce for ItemCardView {
             blocks.push((estimate_block_height(lines), diffs));
         }
         let view_height = f32::from(window.viewport_size().height);
-        let max_height = (tooltip_max_height(view_height) - art_height - price_height).max(160.0);
+        let max_height = (tooltip_max_height(view_height) - art_height).max(160.0);
         let columns = split_into_columns(blocks, Some(max_height));
         let column_count = columns.len();
         let column = |contents: Vec<AnyElement>| {
@@ -372,7 +354,6 @@ impl RenderOnce for ItemCardView {
             .when(has_art, |el| el.pb(px(8.)).overflow_hidden())
             .when(!has_art, |el| el.px(px(12.)).py(px(8.)))
             .child(header)
-            .children(price)
             .children(art_banner)
             .children(body);
         match skills {

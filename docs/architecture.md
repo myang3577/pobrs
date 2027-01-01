@@ -802,12 +802,12 @@ flowchart TD
   - A unique has the drop-downs of the Gear page for its version and its variants (`VariantControls`).
     The newest version shows first. A search that only another variant matches opens the entry at
     that variant (`matching_variant`), and the choice of the user stays after the search ends.
-  - A unique shows its price on poe.ninja with the graph of the last 7 days below its name
-    (`unique/price.rs`), as the price check does and in the same league: the one of the overlay
-    settings, else the current one. The page asks only when the entry is open for a moment, and
-    one file has the prices of all uniques of a type. The row keeps its place while the price loads.
-    It goes away when there is no price: after an error, and for a unique with several prices. An
-    older version of an item has no row.
+  - A unique shows its price on poe.ninja with the graph of the last 7 days in a panel below its
+    card (`unique/price.rs`), as the price check does and in the same league: the one of the
+    overlay settings, else the current one. The page asks only when the entry is open for a
+    moment, and one file has the prices of all uniques of a type. The panel also shows while the
+    price loads. It goes away when there is no price: after an error, and for a unique with
+    several prices. An older version of an item has no panel.
   - A cluster jewel (PoE 1), in the base items and in the modifiers, has the drop-down "Enchantment"
     (`details/enchantments.rs`). The enchantments are the variants of its item text, so the card,
     the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all
