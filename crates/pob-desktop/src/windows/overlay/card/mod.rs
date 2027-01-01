@@ -101,7 +101,7 @@ pub(super) struct Card {
     size: Option<Size<Pixels>>,
     /// The window, after it opened.
     window: Option<WindowHandle<CardView>>,
-    /// Whether the card has the keyboard.
+    /// Whether the card has the keyboard, or takes it now.
     pub(super) has_keyboard: bool,
     used: CardUse,
     /// Whether neither the game nor the card had the keyboard at the last look.
@@ -343,9 +343,17 @@ impl Overlay {
         let waits = !may_enter || card.used != CardUse::Unused || cursor == Some(card.place.cursor);
         if let Some(window) = card.window.filter(|_| !waits) {
             card.used = CardUse::Entered;
+            // The window tells this only later, and the card can close before.
+            card.has_keyboard = true;
             let title = card.title();
-            cx.spawn(async move |_, cx| input.focus_window(&title, window.into(), cx))
-                .detach();
+            cx.spawn(async move |overlay, cx| {
+                let is_open =
+                    overlay.update(cx, |overlay, _| overlay.open_card_mut(number).is_some());
+                if is_open.unwrap_or(false) {
+                    input.focus_window(&title, window.into(), cx);
+                }
+            })
+            .detach();
         }
     }
 

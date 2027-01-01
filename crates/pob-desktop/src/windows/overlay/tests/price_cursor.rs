@@ -1,13 +1,15 @@
 //! Tests for the price check that closes when the cursor leaves the item or the card.
 
-use gpui::{Modifiers, TestAppContext, VisualTestContext, point, px};
+#[cfg(target_os = "macos")]
+use gpui::MouseButton;
+use gpui::{InputEvent, Modifiers, MouseMoveEvent, TestAppContext, VisualTestContext, point, px};
 use pob_session::settings::overlay::OverlayAction;
 
 use super::price::{RING, TestSite, check_price, check_price_on, press};
 use super::{GAME_LEFT, TestOverlay, overlay_key, wait};
-use crate::windows::overlay::ActiveOverlay;
 use crate::windows::overlay::card::CURSOR_INTERVAL;
 use crate::windows::overlay::input::HeldModifier;
+use crate::windows::overlay::{ActiveOverlay, Overlay};
 
 /// The cursor at the press of the key.
 const ITEM: f64 = 300.0;
@@ -159,4 +161,48 @@ fn the_price_stays_open_while_the_cursor_rests(cx: &mut TestAppContext) {
         wait(CURSOR_INTERVAL, cx);
     }
     assert!(is_open(cx));
+}
+
+/// GPUI makes a right click of this click on macOS.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn a_click_with_ctrl_uses_the_buttons_of_the_card(cx: &mut TestAppContext) {
+    for ctrl_stays in [true, false] {
+        let label = format!("price_cursor_ctrl_click_{ctrl_stays}");
+        let (overlay, _site, mut popup) = check_price(&label, Vec::new(), cx);
+        overlay.input.held_modifier.set(Some(HeldModifier::Ctrl));
+        move_into_card(&overlay, &mut popup);
+        let close = popup.debug_bounds("price-close");
+        let close = close.unwrap_or_else(|| unreachable!("the button")).center();
+        popup.simulate_mouse_down(close, MouseButton::Right, Modifiers::default());
+        let released = if ctrl_stays {
+            MouseButton::Right
+        } else {
+            overlay.input.held_modifier.set(None);
+            MouseButton::Left
+        };
+        popup.simulate_mouse_up(close, released, Modifiers::default());
+        assert!(!is_open(cx), "{ctrl_stays}");
+    }
+}
+
+#[gpui::test]
+fn a_card_that_closes_while_it_takes_the_keyboard_gives_it_back(cx: &mut TestAppContext) {
+    let (overlay, _site, mut popup) = check_price("price_cursor_fast", Vec::new(), cx);
+    overlay.input.held_modifier.set(Some(HeldModifier::Ctrl));
+    overlay.input.cursor.set(point(GAME_LEFT + CARD, 450.0));
+    let into_card = MouseMoveEvent {
+        position: point(px(20.), px(20.)),
+        ..MouseMoveEvent::default()
+    };
+    popup.update(|window, cx| {
+        window.dispatch_event(into_card.to_platform_input(), cx);
+    });
+    cx.update(|cx| {
+        let active = cx.global::<ActiveOverlay>().overlay.clone();
+        active.update(cx, Overlay::close_card);
+    });
+    cx.run_until_parked();
+    assert!(!is_open(cx));
+    assert_eq!(overlay.input.focused_again.get(), 1);
 }
