@@ -12,6 +12,7 @@ use rubigo::Theme;
 
 use super::bar::AppBar;
 use crate::app::DesktopApp;
+use crate::rail::Page;
 use crate::windows::overlay::documents::ShownDocuments;
 use crate::windows::overlay::page::overlay_key;
 use crate::windows::overlay::{Overlay, on_system_close};
@@ -24,10 +25,11 @@ pub(in crate::windows) struct AppView {
 }
 
 impl AppView {
-    /// Shows `shown` on the page that its window shows.
+    /// Shows `shown` on `page`.
     pub(super) fn new(
         number: u64,
         shown: ShownDocuments,
+        page: Page,
         sessions: Sessions,
         overlay: WeakEntity<Overlay>,
         window: &mut Window,
@@ -36,9 +38,7 @@ impl AppView {
         let bar = cx.new(|_| AppBar::new(sessions.clone(), overlay.clone()));
         let app = cx.new(|cx| {
             let mut app = DesktopApp::over_game(shown.documents, bar.into(), window, cx);
-            if let Some(page) = shown.page {
-                app.open_page(page, window, cx);
-            }
+            app.open_page(page, window, cx);
             app
         });
         cx.observe_window_activation(window, |view, window, cx| {

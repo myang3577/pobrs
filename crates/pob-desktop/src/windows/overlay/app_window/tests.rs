@@ -18,7 +18,7 @@ use crate::tabs::TabId;
 use crate::windows::overlay::FOCUS_INTERVAL;
 use crate::windows::overlay::tests::held::DELAY;
 use crate::windows::overlay::tests::{
-    GAME_LEFT, TestOverlay, click, close_by_the_system, overlay_key, wait,
+    GAME_LEFT, TestOverlay, click, close_by_the_system, overlay_key, turn_on, wait,
 };
 use crate::windows::overlay::tray::tests::{TestTray, close, start_app};
 use crate::windows::prompts::quit::{self, QuitPurpose};
@@ -182,21 +182,12 @@ fn the_key_escape_and_the_button_hide_the_app(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_app_opens_again_as_the_user_left_it(cx: &mut TestAppContext) {
+fn the_app_opens_on_the_settings_and_then_as_the_user_left_it(cx: &mut TestAppContext) {
     let Some((overlay, mut window)) = in_game("overlay_app_again", cx) else {
         return;
     };
-    window.cx.update(|handle, cx| {
-        window.app.update(cx, |app, cx| {
-            app.open_page(Page::Tab(TabId::Items), handle, cx);
-        });
-    });
     let mut app = open(&overlay, cx);
-    assert_eq!(
-        app.page(),
-        Some(Page::Tab(TabId::Items)),
-        "the page of the window"
-    );
+    assert_eq!(app.page(), Some(Page::Overlay));
     app.show(Page::Database);
     app.cx.simulate_keystrokes("shift-space");
     window.make_dirty("A change in the window");
@@ -529,10 +520,15 @@ fn the_hidden_window_goes_when_the_overlay_goes_off(cx: &mut TestAppContext) {
         return;
     };
     let mut app = open(&overlay, cx);
+    app.show(Page::Database);
     app.cx.simulate_keystrokes("shift-space");
     let mut settings = overlay.sessions.overlay();
     settings.set_enabled(false);
     assert!(overlay.sessions.set_overlay(settings).is_ok());
     wait(FOCUS_INTERVAL, cx);
     assert!(over_game(cx).is_none());
+
+    turn_on(&overlay.sessions);
+    wait(FOCUS_INTERVAL, cx);
+    assert_eq!(open(&overlay, cx).page(), Some(Page::Database));
 }

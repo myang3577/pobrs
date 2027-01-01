@@ -9,7 +9,6 @@ use pob_session::SessionId;
 use super::ActiveOverlay;
 use super::app_window::view::AppView;
 use crate::app::Documents;
-use crate::rail::Page;
 use crate::session::{SessionController, StartupBuild};
 use crate::windows::{WindowSessions, is_quitting, last_used_window, open_documents};
 
@@ -21,11 +20,10 @@ struct OwnDocuments {
 
 impl Global for OwnDocuments {}
 
-/// The documents for the overlay, and the page of their window.
+/// The documents for the overlay.
 pub(super) struct ShownDocuments {
     pub(super) id: SessionId,
     pub(super) documents: Documents,
-    pub(super) page: Option<Page>,
 }
 
 /// The documents that the overlay shows now. Without a window, it opens the last saved build, or a
@@ -36,7 +34,6 @@ pub(super) fn shown(game: Game, cx: &mut App) -> Option<ShownDocuments> {
         let documents = app.documents();
         return Some(ShownDocuments {
             id: documents.session.read(cx).build_session().id(),
-            page: app.active_page(),
             documents,
         });
     }
@@ -51,7 +48,6 @@ pub(super) fn shown(game: Game, cx: &mut App) -> Option<ShownDocuments> {
     Some(ShownDocuments {
         id: own.id,
         documents: own.documents.clone(),
-        page: None,
     })
 }
 

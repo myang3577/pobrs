@@ -168,10 +168,10 @@ impl Overlay {
         let (number, title) = (app.number, app.title());
         self.app = Some(app);
         let overlay = cx.weak_entity();
-        let sessions = self.sessions.clone();
+        let (page, sessions) = (self.app_page, self.sessions.clone());
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
-            cx.new(|cx| AppView::new(number, shown, sessions, overlay, window, cx))
+            cx.new(|cx| AppView::new(number, shown, page, sessions, overlay, window, cx))
         });
         self.show_app(Some(opening), place, game, cx);
     }
@@ -278,9 +278,13 @@ impl Overlay {
         .detach();
     }
 
-    /// Closes the window of the app for good.
+    /// Closes the window of the app for good. The next one opens on the same page.
     pub(super) fn remove_app(&mut self, cx: &mut Context<Self>) {
         if let Some(window) = self.app.take().and_then(|app| app.window) {
+            let view = window.read(cx).ok();
+            if let Some(page) = view.and_then(|view| view.app.read(cx).active_page()) {
+                self.app_page = page;
+            }
             cx.defer(move |cx| {
                 leave(window, cx);
                 let _ = window.update(cx, |_, window, _| window.remove_window());

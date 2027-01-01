@@ -102,7 +102,7 @@ wheel.
 
 - **pobrs over the game:** `Shift+Space` shows the whole app over the game, with the build that is
   open in pobrs. An edit there is an edit in the app. `Shift+Space` again, or a click on the game,
-  takes you back, and the app opens the next time as you left it.
+  takes you back. The first time, it opens on the Overlay page, and after that as you left it.
 - **Prices** come from the trade site (instant buyouts), the in-game currency exchange, and
   [poe.ninja](https://poe.ninja). The price check also shows what a rare or a unique item changes in
   your open build.
