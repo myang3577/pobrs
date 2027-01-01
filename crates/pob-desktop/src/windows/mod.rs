@@ -167,6 +167,31 @@ pub fn open_window(
     open_window_with(game, startup, ToolId::Builds, None, cx)
 }
 
+/// Opens a session with a clean build of `game` or the `startup` build, and its documents.
+fn open_documents(game: Game, startup: StartupBuild, cx: &mut App) -> (SessionId, Documents) {
+    let state = cx.global::<WindowSessions>();
+    let (id, session) = state.sessions.open(SessionKind::Window, game);
+    let game_data = state.game_data.clone();
+    let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
+    (id, Documents::new(controller, cx))
+}
+
+/// Opens a window for the documents that only the overlay shows. Returns whether it has some.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn open_overlay_documents(cx: &mut App) -> bool {
+    let Some(own) = overlay::documents::take(cx) else {
+        return false;
+    };
+    open_window_on(move |_| own, ToolId::Builds, None, cx).detach_and_log_err(cx);
+    true
+}
+
+/// Opens a window for the documents that only the overlay shows. Returns whether it has some.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const fn open_overlay_documents(_: &App) -> bool {
+    false
+}
+
 fn open_window_with(
     game: Game,
     startup: StartupBuild,
@@ -174,21 +199,36 @@ fn open_window_with(
     initial_import: Option<ImportRequest>,
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
+    // The new window can replace its build, so the documents of the overlay get their own.
+    open_overlay_documents(cx);
+    open_window_on(
+        move |cx| open_documents(game, startup, cx),
+        tool,
+        initial_import,
+        cx,
+    )
+}
+
+/// Opens a window for the documents that `open` gives when the window opens.
+fn open_window_on(
+    open: impl FnOnce(&mut App) -> (SessionId, Documents) + 'static,
+    tool: ToolId,
+    initial_import: Option<ImportRequest>,
+    cx: &mut App,
+) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
     let opening = Rc::clone(&cx.global::<WindowSessions>().opening);
     let place = cx.global::<WindowSessions>().sessions.window_place();
     cx.open_window(window_options(place.as_ref(), cx), move |window, cx| {
+        let (id, documents) = open(cx);
         let state = cx.global_mut::<WindowSessions>();
-        let (id, session) = state.sessions.open(SessionKind::Window, game);
         state.windows.insert(window.window_handle().window_id(), id);
         drop(opening);
         for work in std::mem::take(&mut state.waiting) {
             // The window can show the result when it is open.
             cx.defer(work);
         }
-        let state = cx.global::<WindowSessions>();
-        let sessions = state.sessions.clone();
-        let game_data = state.game_data.clone();
-        let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
+        let sessions = cx.global::<WindowSessions>().sessions.clone();
+        let controller = documents.session.clone();
         cx.new(|cx| {
             place::remember(sessions.clone(), window, cx);
             cx.observe_window_activation(window, move |_, window, cx| {
@@ -198,7 +238,6 @@ fn open_window_with(
                 }
             })
             .detach();
-            let documents = Documents::new(controller.clone(), cx);
             let mut app = DesktopApp::new(documents, window, cx);
             if tool != ToolId::Builds {
                 app.select_tool(tool, window, cx);
@@ -213,13 +252,15 @@ fn open_window_with(
     })
 }
 
-/// Opens a window when none is open, with the last saved build as the first window of a launch. It
-/// does nothing before [`init`], while the welcome window asks for the user folder.
+/// Opens a window when none is open, with the documents of the overlay, or else with the last saved
+/// build as the first window of a launch. It does nothing before [`init`], while the welcome window
+/// asks for the user folder.
 pub fn ensure_window(cx: &mut App) {
     if cx
         .try_global::<WindowSessions>()
         .is_some_and(|state| !state.has_window())
         && !is_quitting(cx)
+        && !open_overlay_documents(cx)
     {
         open_window(Game::Poe1, StartupBuild::LastBuild, cx).detach_and_log_err(cx);
     }
