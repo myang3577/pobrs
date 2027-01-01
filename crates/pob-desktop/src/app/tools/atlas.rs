@@ -23,16 +23,14 @@ use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::document_list::ListBanner;
 
-/// Creates the Atlas tool of the window of `session` and adds its subscriptions to
-/// `subscriptions`.
+/// Creates the Atlas tool of the window for the atlas trees of `controller` and adds its
+/// subscriptions to `subscriptions`.
 pub(in crate::app) fn new_atlas_tool(
-    session: &Entity<SessionController>,
+    controller: Entity<AtlasController>,
     subscriptions: &mut Vec<Subscription>,
     window: &mut Window,
     cx: &mut Context<DesktopApp>,
 ) -> AtlasTool {
-    let atlas_session = session.read(cx).build_session().atlas_session();
-    let controller = cx.new(|cx| AtlasController::new(atlas_session, cx));
     let workspace = cx.new(|cx| AtlasWorkspace::new(controller.clone(), window, cx));
     subscriptions.extend([
         cx.observe_in(&controller, window, |this, _, window, cx| {
@@ -148,7 +146,11 @@ impl DesktopApp {
     /// Starts a new atlas tree, after the unsaved-changes prompt when the open one is dirty.
     pub fn request_new_atlas_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let game = self.session.read(cx).active_game();
-        if self.dirty_document(ToolId::Atlas, game, cx).is_some() {
+        if self
+            .documents()
+            .dirty_document(ToolId::Atlas, game, cx)
+            .is_some()
+        {
             self.pending_guard = Some(PendingGuard::NewAtlasTree(game));
             cx.notify();
             return;
@@ -196,7 +198,11 @@ impl DesktopApp {
             .library()
             .load_atlas_tree(&path)
             .map_or_else(|_| self.session.read(cx).active_game(), |doc| doc.game);
-        if self.dirty_document(ToolId::Atlas, game, cx).is_some() {
+        if self
+            .documents()
+            .dirty_document(ToolId::Atlas, game, cx)
+            .is_some()
+        {
             self.pending_guard = Some(PendingGuard::LoadAtlasTree { path, game });
             cx.notify();
             return;

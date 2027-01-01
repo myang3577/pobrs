@@ -29,6 +29,7 @@ use serde_json::json;
 
 use super::TreeTab;
 use crate::app::DesktopApp;
+use crate::app::Documents;
 use crate::session::{SessionController, StartupBuild};
 use crate::tabs::test_support::{free_after_test, open_app_window};
 
@@ -118,8 +119,9 @@ fn open_window(
     session: Entity<SessionController>,
     cx: &mut TestAppContext,
 ) -> Opened<'_> {
-    let for_app = session.clone();
-    let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
+    let documents = cx.update(|cx| Documents::new(session.clone(), cx));
+    let (app, visual) =
+        cx.add_window_view(move |window, cx| DesktopApp::new(documents, window, cx));
     visual.update(|window, _| window.activate_window());
     settle(visual);
     free_after_test(visual);

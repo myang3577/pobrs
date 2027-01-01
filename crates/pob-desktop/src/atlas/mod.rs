@@ -22,11 +22,8 @@ mod tools;
 pub mod workspace;
 
 use gpui::{Entity, Subscription, actions};
-use pob_core::Game;
 
-use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::atlas::AtlasHome;
-use crate::rail::ToolId;
 use controller::AtlasController;
 use labels::document_label;
 use workspace::AtlasWorkspace;
@@ -61,25 +58,6 @@ impl AtlasTool {
     /// Whether the open atlas tree has unsaved changes.
     pub(crate) fn is_dirty(&self, cx: &gpui::App) -> bool {
         self.controller.read(cx).is_dirty()
-    }
-
-    /// The atlas tree of `game` for the unsaved-changes prompt, when it is dirty.
-    pub(crate) fn dirty_document(&self, game: Game, cx: &gpui::App) -> Option<DirtyDocument> {
-        let controller = self.controller.read(cx);
-        let (is_dirty, name) = if controller.game() == game {
-            (
-                controller.is_dirty(),
-                controller.saved_name().map(str::to_owned),
-            )
-        } else {
-            let kept = controller.session().kept_tree()?;
-            (kept.is_dirty, kept.name)
-        };
-        is_dirty.then_some(DirtyDocument {
-            game,
-            tool: ToolId::Atlas,
-            name,
-        })
     }
 
     /// The document of the window title: the open atlas tree. Before the game data loads, the

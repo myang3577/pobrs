@@ -44,6 +44,7 @@ use rustc_hash::FxHashMap;
 
 use crate::actions::NewWindow;
 use crate::app::DesktopApp;
+use crate::app::Documents;
 use crate::dialogs::similar_builds::leagues::PoeNinjaLeagues;
 use crate::dialogs::trade::ninja::NinjaPrices;
 use crate::dialogs::trade::site::TradeSite;
@@ -195,7 +196,8 @@ fn open_window_with(
                 }
             })
             .detach();
-            let mut app = DesktopApp::new(controller.clone(), window, cx);
+            let documents = Documents::new(controller.clone(), cx);
+            let mut app = DesktopApp::new(documents, window, cx);
             if tool != ToolId::Builds {
                 app.select_tool(tool, window, cx);
             }

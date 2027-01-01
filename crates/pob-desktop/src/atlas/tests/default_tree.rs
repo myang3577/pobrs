@@ -13,7 +13,7 @@ use crate::rail::ToolId;
 use crate::session::GameDataLoad;
 use crate::tabs::test_support::{new_fixture, write_atlas_data, write_both_games};
 use crate::widgets::context_menu::test_support::entry;
-use crate::{DesktopApp, SessionController, StartupBuild};
+use crate::{DesktopApp, Documents, SessionController, StartupBuild};
 
 /// The position of the Atlas page.
 const ATLAS: usize = 8;
@@ -72,7 +72,7 @@ fn the_atlas_tool_shows_the_load_status_until_the_game_data_loads(cx: &mut TestA
     let handle = cx.add_window(|window, cx| {
         let session =
             cx.new(|cx| SessionController::new(build_session, game_data, StartupBuild::New, cx));
-        DesktopApp::new(session, window, cx)
+        DesktopApp::new(Documents::new(session, cx), window, cx)
     });
     let Ok(app) = handle.root(cx) else {
         unreachable!("the window has its app");

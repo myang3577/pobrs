@@ -46,7 +46,11 @@ impl DesktopApp {
         if game == self.session.read(cx).active_game() {
             self.select_tool(ToolId::Atlas, window, cx);
         }
-        if self.dirty_document(ToolId::Atlas, game, cx).is_some() {
+        if self
+            .documents()
+            .dirty_document(ToolId::Atlas, game, cx)
+            .is_some()
+        {
             self.pending_guard = Some(PendingGuard::ImportAtlas { input, game });
             cx.notify();
             return;

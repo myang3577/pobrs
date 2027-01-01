@@ -4,6 +4,7 @@ pub(super) mod atlas;
 mod atlas_import;
 mod build_open;
 mod database;
+pub(super) mod documents;
 pub(super) mod game_page;
 pub(super) mod history;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -11,11 +12,8 @@ mod overlay;
 mod pages;
 
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
-use pob_core::Game;
 
-use super::{DesktopApp, status};
-use crate::dialogs::unsaved_changes::DirtyDocument;
-use crate::header::game_metadata::GAMES;
+use super::{DesktopApp, Documents, status};
 use crate::rail::{ToolId, View, menu::recent_paths};
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
@@ -47,20 +45,13 @@ impl DesktopApp {
         }
     }
 
-    /// Whether the open build or atlas tree of `game` has unsaved work. The game does not have to
-    /// be active.
+    /// The open documents that the window shows.
     #[must_use]
-    pub fn has_unsaved_work_in(&self, game: Game, cx: &App) -> bool {
-        ToolId::ALL
-            .into_iter()
-            .any(|tool| self.dirty_document(tool, game, cx).is_some())
-    }
-
-    /// Whether any open document of either game has unsaved work.
-    pub(super) fn has_any_unsaved_work(&self, cx: &App) -> bool {
-        GAMES
-            .into_iter()
-            .any(|game| self.has_unsaved_work_in(game, cx))
+    pub fn documents(&self) -> Documents {
+        Documents {
+            session: self.session.clone(),
+            atlas: self.atlas.controller.clone(),
+        }
     }
 
     /// Combined revision of every open document of this window for quit-approval invalidation.
@@ -69,33 +60,6 @@ impl DesktopApp {
             builds: self.session.read(cx).quit_revision(),
             atlas: self.atlas.quit_revision(cx),
         }
-    }
-
-    /// The open document of `tool` and `game`, when it has unsaved work.
-    pub(super) fn dirty_document(
-        &self,
-        tool: ToolId,
-        game: Game,
-        cx: &App,
-    ) -> Option<DirtyDocument> {
-        if tool == ToolId::Atlas {
-            return self.atlas.dirty_document(game, cx);
-        }
-        let session = self.session.read(cx);
-        let name = if session.active_game() == game {
-            if !session.has_unsaved_work() {
-                return None;
-            }
-            session
-                .build()
-                .and_then(|build| build.session.active_build_name.clone())
-        } else {
-            session
-                .kept_build()
-                .filter(|kept| kept.has_unsaved_work)?
-                .name
-        };
-        Some(DirtyDocument { game, tool, name })
     }
 
     /// Shows `view`. The Gear page stops its background work while another page hides it.

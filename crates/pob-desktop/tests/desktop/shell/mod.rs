@@ -237,8 +237,11 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
         session.read_with(visual, |s, _| s.active_game()),
         Game::Poe1
     );
-    let has_unsaved_work =
-        |game| app.read_with(visual, |app, cx| app.has_unsaved_work_in(game, cx));
+    let has_unsaved_work = |game| {
+        app.read_with(visual, |app, cx| {
+            app.documents().has_unsaved_work_in(game, cx)
+        })
+    };
     assert!(!has_unsaved_work(Game::Poe1));
     assert!(has_unsaved_work(Game::Poe2));
 }

@@ -14,6 +14,7 @@ use super::{
     open_rich, settle,
 };
 use crate::app::DesktopApp;
+use crate::app::Documents;
 use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::{TreeTab, bind_keys};
 
@@ -330,8 +331,9 @@ fn check_tool_buttons_set_poe2_alloc_mode_and_alt_wheel_zooms_instead(
     let data = fixture.write_game_data(Game::Poe1, "data")?;
     fixture.write_game_data(Game::Poe2, "data")?;
     let session = make_session(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe2, cx)?;
-    let for_app = session.clone();
-    let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
+    let documents = cx.update(|cx| Documents::new(session.clone(), cx));
+    let (app, visual) =
+        cx.add_window_view(move |window, cx| DesktopApp::new(documents, window, cx));
     settle(visual);
 
     let tree = app.read_with(visual, |app, _| app.tree_tab().clone());

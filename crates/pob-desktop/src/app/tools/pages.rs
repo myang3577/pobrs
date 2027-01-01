@@ -139,9 +139,10 @@ impl DesktopApp {
     }
 
     pub(in crate::app) fn render_rail(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let documents = self.documents();
         let state = RailState {
             game: self.session.read(cx).active_game(),
-            dirty_games: GAMES.map(|game| self.has_unsaved_work_in(game, cx)),
+            dirty_games: GAMES.map(|game| documents.has_unsaved_work_in(game, cx)),
             active: self.active_page(),
             tool: self.active_tool(),
             builds_dirty: self.is_tool_dirty(ToolId::Builds, cx),
