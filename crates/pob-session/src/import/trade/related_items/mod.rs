@@ -60,9 +60,18 @@ struct DetailedEntry {
     name: String,
     /// The variant of a unique item on poe.ninja, such as `4 Flasks`.
     variant: Option<String>,
-    /// The lowest item level of an unidentified copy from the boss. The item then also gets the
-    /// price of an unidentified copy.
-    unidentified_level: Option<u32>,
+    /// Set for an item whose unidentified copies have a price of their own.
+    unidentified: Option<Unidentified>,
+}
+
+/// The unidentified copies of an item that the trade site searches for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unidentified {
+    /// Each copy, because the item level does not change the price.
+    AnyLevel,
+    /// The copies from this item level, which is the lowest one that the boss of the group drops.
+    FromLevel(u32),
 }
 
 /// Reads a file of this module. A test reads both files, so a file with an error does not ship.
@@ -103,9 +112,8 @@ pub struct RelatedItem {
     pub art: Option<String>,
     /// Whether it is the item of the price check.
     pub is_checked: bool,
-    /// The lowest item level of an unidentified copy from the boss of the group. `None` for an item
-    /// whose unidentified copies have no price of their own.
-    pub unidentified_level: Option<u32>,
+    /// The unidentified copies with a price of their own. `None` for an item without such a price.
+    pub unidentified: Option<Unidentified>,
     source: PriceSource,
 }
 
@@ -120,22 +128,19 @@ enum PriceSource {
 }
 
 impl RelatedItem {
-    /// The search of the trade site for the cheapest unidentified copies from the boss.
+    /// The search of the trade site for the cheapest unidentified copies.
     #[must_use]
     pub fn unidentified_search(&self, game: Game) -> Option<Value> {
-        let level = json!({ "ilvl": { "min": self.unidentified_level? } });
-        let hidden = json!({ "identified": { "option": "false" } });
-        let filters = match game {
-            Game::Poe1 => {
-                json!({ "misc_filters": { "filters": {
-                    "ilvl": level["ilvl"], "identified": hidden["identified"],
-                } } })
-            }
-            Game::Poe2 => json!({
-                "type_filters": { "filters": level },
-                "misc_filters": { "filters": hidden },
-            }),
-        };
+        let mut filters = json!({
+            "misc_filters": { "filters": { "identified": { "option": "false" } } },
+        });
+        if let Unidentified::FromLevel(level) = self.unidentified? {
+            let group = match game {
+                Game::Poe1 => "misc_filters",
+                Game::Poe2 => "type_filters",
+            };
+            filters[group]["filters"]["ilvl"] = json!({ "min": level });
+        }
         let query = json!({
             "status": { "option": TradeStatus::Securable.id() },
             "name": self.name,
@@ -210,7 +215,7 @@ impl Sessions {
         &self,
         game: Game,
         data: &GameDataBundle,
-        (name, variant, unidentified_level): EntryParts,
+        (name, variant, unidentified): EntryParts,
         checked: &str,
     ) -> RelatedItem {
         let mut uniques = data.uniques.iter();
@@ -236,24 +241,20 @@ impl Sessions {
                 _ => self.named_item_art(game, rarity, name),
             },
             is_checked: is_same_name(name, checked),
-            unidentified_level,
+            unidentified,
             source,
         }
     }
 }
 
-/// The name, the variant, and the lowest level of an unidentified copy.
-type EntryParts = (&'static str, Option<&'static str>, Option<u32>);
+/// The name, the variant, and the unidentified copies.
+type EntryParts = (&'static str, Option<&'static str>, Option<Unidentified>);
 
 impl ItemEntry {
     fn parts(&'static self) -> EntryParts {
         match self {
             Self::Name(name) => (name, None, None),
-            Self::Detailed(entry) => (
-                &entry.name,
-                entry.variant.as_deref(),
-                entry.unidentified_level,
-            ),
+            Self::Detailed(entry) => (&entry.name, entry.variant.as_deref(), entry.unidentified),
         }
     }
 }

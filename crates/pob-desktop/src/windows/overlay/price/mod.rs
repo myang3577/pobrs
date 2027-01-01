@@ -42,6 +42,9 @@ use crate::session::CancelableTask;
 
 /// The time in which the same search gets the listings that it found before.
 const RESULT_AGE: Duration = Duration::from_mins(3);
+/// The same time for the prices of related items. It is longer, because their searches start
+/// without a click of the user, and the trade site permits only a number of searches in six hours.
+const RELATED_RESULT_AGE: Duration = Duration::from_mins(30);
 
 /// An item with its price check, before the search.
 #[derive(Clone)]
@@ -425,7 +428,7 @@ impl PricePopup {
             body: self.item.check.body(),
             has_filters: self.item.check.filters.iter().any(|filter| filter.on),
         };
-        if let Some(found) = search.recent(cx) {
+        if let Some(found) = search.recent(RESULT_AGE, cx) {
             self.listings = Some(Listings::Found(found));
             return;
         }

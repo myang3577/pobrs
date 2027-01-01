@@ -11,14 +11,16 @@ use gpui::{
 use pob_build::CancelToken;
 use pob_core::Game;
 use pob_session::Sessions;
-use pob_session::import::trade::related_items::{RelatedGroup, RelatedItem, RelatedPriceSites};
+use pob_session::import::trade::related_items::{
+    RelatedGroup, RelatedItem, RelatedPriceSites, Unidentified,
+};
 use pob_session::poe_ninja::prices::PoeNinjaPrices;
 use pob_trade::{PriceCurrency, Realm, TradeClient};
 use rubigo::{Scrollbar, Theme, scroll_y};
 
-use super::PricedItem;
 use super::search::Search;
 use super::view::{PriceSize, heading, muted, name_color, price};
+use super::{PricedItem, RELATED_RESULT_AGE};
 use crate::assets::asset_path;
 use crate::assets::item_art::render_item_art_thumb;
 use crate::session::CancelableTask;
@@ -147,7 +149,7 @@ impl RelatedPanel {
                 }
                 _ => (false, 0.0),
             };
-            (item.unidentified_level.is_some(), in_divines, amount)
+            (item.unidentified.is_some(), in_divines, amount)
         };
         for group in &mut self.groups {
             group.leads_to.sort_by(|one, other| {
@@ -199,7 +201,8 @@ impl RelatedPanel {
     /// Gets the price of the cheapest unidentified copy of `item`.
     fn search_unidentified(&mut self, item: ItemKey, search: Search, cx: &mut Context<Self>) {
         let cancel = CancelToken::new();
-        let recent = search.recent(cx);
+        let recent = search.recent(RELATED_RESULT_AGE, cx);
+        let is_new = recent.is_none();
         let (waits, waited) = async_channel::unbounded();
         let result = match recent {
             Some(found) => Task::ready(Ok(found)),
@@ -224,7 +227,10 @@ impl RelatedPanel {
                         .listings
                         .iter()
                         .find_map(|listing| listing.price.clone());
-                    search.keep(&found, cx);
+                    // A known answer keeps its time, so that it becomes too old.
+                    if is_new {
+                        search.keep(&found, cx);
+                    }
                     cheapest
                 });
                 let price = price.map_or(RelatedPrice::Absent, |price| {
@@ -273,10 +279,14 @@ impl RelatedPanel {
             let path = asset_path(self.game, path).into();
             render_item_art_thumb(&path, ART_SIZE, window, cx)
         });
-        let hidden = item.unidentified_level.map(|level| {
+        let hidden = item.unidentified.map(|copies| {
             let hidden_id = format!("related-unidentified-price: {id}");
             let hidden = self.price(self.unidentified.get(&key(item)), hidden_id, window, cx);
-            (level, hidden)
+            let label = match copies {
+                Unidentified::AnyLevel => "Unidentified".to_owned(),
+                Unidentified::FromLevel(level) => format!("Unidentified, item level {level}+"),
+            };
+            (label, hidden)
         });
         let color = name_color(item.rarity, cx);
         let name = match item.variant {
@@ -300,7 +310,7 @@ impl RelatedPanel {
             .px(px(SIDE))
             .child(art)
             .child(name);
-        let Some((level, hidden)) = hidden else {
+        let Some((label, hidden)) = hidden else {
             return row
                 .debug_selector(move || format!("related: {id}"))
                 .when(item.is_checked, |row| row.bg(theme.colors.selection_fill))
@@ -323,7 +333,7 @@ impl RelatedPanel {
             .bg(theme.colors.background)
             .child(row)
             .child(line("Identified".to_owned(), price))
-            .child(line(format!("Unidentified, item level {level}+"), hidden))
+            .child(line(label, hidden))
     }
 
     fn group(&self, group: &RelatedGroup, window: &Window, cx: &mut App) -> Vec<AnyElement> {

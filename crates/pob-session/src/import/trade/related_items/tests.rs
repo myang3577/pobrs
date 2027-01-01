@@ -124,7 +124,7 @@ fn a_boss_key_shows_the_other_keys_and_the_drops() -> TestResult {
     let prism = drops.iter().find(|drop| drop.name == "Prism of Belief");
     let prism = prism.ok_or("no Prism of Belief")?;
     assert_eq!(prism.rarity, GameItemRarity::Unique);
-    assert_eq!(prism.unidentified_level, Some(84));
+    assert_eq!(prism.unidentified, Some(Unidentified::FromLevel(84)));
     assert!(prism.art.is_some());
     let gem = drops.iter().find(|drop| drop.name == "Arbiter's Ignition");
     assert_eq!(gem.map(|gem| gem.rarity), Some(GameItemRarity::Gem));
@@ -181,25 +181,56 @@ fn a_foulborn_unique_item_has_the_groups_of_the_normal_one() -> TestResult {
 }
 
 #[test]
-fn an_unidentified_copy_is_searched_from_the_level_of_the_boss() -> TestResult {
+fn unidentified_copies_are_searched_from_the_level_of_the_boss() -> TestResult {
     let folder = DesktopFixture::new("related_search")?;
     let sessions = sessions(&folder);
-    let found = groups(&sessions, Game::Poe2, currency("Sevira's First Signet"))?;
-    let drops = found.iter().flat_map(|group| &group.leads_to);
-    let searches: Vec<Value> = drops
-        .filter_map(|drop| drop.unidentified_search(Game::Poe2))
-        .collect();
-    assert_eq!(searches.len(), 1);
-    let query = &searches[0]["query"];
-    assert_eq!(query["name"], "Pale Sovereign's Demand");
-    assert_eq!(query["status"]["option"], "securable");
-    assert_eq!(
-        query["filters"],
-        json!({
-            "type_filters": { "filters": { "ilvl": { "min": 82 } } },
-            "misc_filters": { "filters": { "identified": { "option": "false" } } },
-        })
-    );
+    let hidden = json!({ "option": "false" });
+    let only_hidden = json!({ "misc_filters": { "filters": { "identified": hidden } } });
+    for (game, key, drop, filters) in [
+        (
+            Game::Poe2,
+            "Sevira's First Signet",
+            "Pale Sovereign's Demand",
+            json!({
+                "type_filters": { "filters": { "ilvl": { "min": 82 } } },
+                "misc_filters": { "filters": { "identified": hidden } },
+            }),
+        ),
+        // The Elder drops a cheaper one than the Uber Elder.
+        (
+            Game::Poe1,
+            "Fragment of Eradication",
+            "Watcher's Eye",
+            json!({ "misc_filters": { "filters": {
+                "identified": hidden, "ilvl": { "min": 85 },
+            } } }),
+        ),
+        (
+            Game::Poe1,
+            "Fragment of Knowledge",
+            "Watcher's Eye",
+            json!({ "misc_filters": { "filters": {
+                "identified": hidden, "ilvl": { "min": 86 },
+            } } }),
+        ),
+        // The item level does not change the price.
+        (Game::Poe2, "Simulacrum", "Voices", only_hidden.clone()),
+        // An unidentified copy can become each variant, so it is not a price of one variant.
+        (Game::Poe1, "Simulacrum", "Voices", only_hidden.clone()),
+    ] {
+        let found = groups(&sessions, game, currency(key))?;
+        let drops = found.iter().flat_map(|group| &group.leads_to);
+        let searches: Vec<_> = drops
+            .filter_map(|drop| Some((drop.variant, drop.unidentified_search(game)?)))
+            .collect();
+        let [(None, search)] = &searches[..] else {
+            return Err(format!("{key}: {searches:?}").into());
+        };
+        let query = &search["query"];
+        assert_eq!(query["name"], drop, "{key}");
+        assert_eq!(query["status"]["option"], "securable");
+        assert_eq!(query["filters"], filters, "{key}");
+    }
     Ok(())
 }
 

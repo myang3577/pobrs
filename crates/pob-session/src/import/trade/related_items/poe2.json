@@ -24,12 +24,12 @@
       "leads_to": [
         "Arbiter's Ignition",
         "The Arbiter's Reliquary Key",
-        { "name": "Prism of Belief", "unidentified_level": 84 },
+        { "name": "Prism of Belief", "unidentified": { "from_level": 84 } },
         "Sacred Flame",
         "Ab Aeterno",
         "Sine Aequo",
         "Solus Ipse",
-        "Morior Invictus"
+        { "name": "Morior Invictus", "unidentified": "any_level" }
       ]
     },
     {
@@ -38,7 +38,7 @@
       "leads_to": [
         "Ixchel's Torment",
         "The Trialmaster's Reliquary Key",
-        "The Adorned",
+        { "name": "The Adorned", "unidentified": "any_level" },
         "Hateforge",
         "Mahuxotl's Machination",
         "Zerphi's Genesis",
@@ -72,7 +72,7 @@
         "Olrovasara",
         "Keeper of the Arc",
         "Svalinn",
-        "Heroic Tragedy",
+        { "name": "Heroic Tragedy", "unidentified": "any_level" },
         "Olroth's Resolve",
         "Shattered Triskelion"
       ]
@@ -92,7 +92,7 @@
         "Choir of the Storm",
         "Hand of Wisdom and Action",
         "Skin of the Loyal",
-        "Controlled Metamorphosis"
+        { "name": "Controlled Metamorphosis", "unidentified": "any_level" }
       ]
     },
     {
@@ -103,7 +103,7 @@
         "Pragmatism",
         "The Burden of Shadows",
         "Ingenuity",
-        "From Nothing",
+        { "name": "From Nothing", "unidentified": { "from_level": 83 } },
         "Head of the King"
       ]
     },
@@ -119,7 +119,7 @@
         "Perfidy",
         "Assailum",
         "Raven's Reflection",
-        "Voices"
+        { "name": "Voices", "unidentified": "any_level" }
       ]
     },
     {
@@ -147,7 +147,7 @@
         "The Auspex",
         "Horror's Flight",
         "The Raven's Flock",
-        "Split Personality",
+        { "name": "Split Personality", "unidentified": "any_level" },
         "Trickster's Shard",
         "Tangmazu's Thurible",
         "Raven-Touched Shard"
@@ -567,7 +567,7 @@
       "title": "Sevira",
       "items": ["Sevira's First Signet", "Sevira's Second Signet", "Sevira's Third Signet"],
       "leads_to": [
-        { "name": "Pale Sovereign's Demand", "unidentified_level": 82 },
+        { "name": "Pale Sovereign's Demand", "unidentified": { "from_level": 82 } },
         "Belmund's Bane",
         "Penance",
         "Sable Edge",

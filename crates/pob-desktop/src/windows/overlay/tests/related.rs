@@ -1,15 +1,17 @@
 //! Tests for the related items beside a price check.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{Bounds, Pixels, TestAppContext, VisualTestContext, point, px};
 use pob_core::Game;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::price::{
     BELT, TestSite, answer, check_price, check_price_in, check_price_of, click, currency,
+    open_popup, press,
 };
-use super::{GAME_LEFT, TestOverlay};
+use super::{GAME_LEFT, TestOverlay, wait};
 
 /// The width of a price check, without and with related items.
 const WIDTH: f64 = 400.0;
@@ -108,25 +110,44 @@ fn check_key(
 fn an_unidentified_drop_has_its_own_price(cx: &mut TestAppContext) {
     let (_overlay, site, mut popup) = check_key("related_hidden", TestSite::default(), cx);
     let searches = site.searches();
-    assert_eq!(searches.len(), 1);
-    let query = &searches[0]["query"];
-    assert_eq!(query["name"], "Prism of Belief");
-    assert_eq!(
-        query["filters"]["type_filters"]["filters"]["ilvl"]["min"],
-        84
-    );
+    let level_of = |name: &str| {
+        let mut queries = searches.iter().map(|search| &search["query"]);
+        let query = queries.find(|query| query["name"] == name);
+        query.map(|query| query["filters"]["type_filters"]["filters"]["ilvl"]["min"].clone())
+    };
+    assert_eq!(searches.len(), 2);
+    assert_eq!(level_of("Prism of Belief"), Some(json!(84)));
+    assert_eq!(level_of("Morior Invictus"), Some(Value::Null));
     let drop = bounds("related: Prism of Belief", &mut popup);
     let price = bounds("related-unidentified-price: Prism of Belief", &mut popup);
     assert!(drop.top() < price.top() && price.bottom() <= drop.bottom());
+    let other = "related-unidentified-price: Morior Invictus";
+    assert!(popup.debug_bounds(other).is_some());
     let first = bounds("related: Arbiter's Ignition", &mut popup);
     assert!(drop.bottom() <= first.top());
-    let other = "related-unidentified-price: Morior Invictus";
-    assert!(popup.debug_bounds(other).is_none());
+    let without = "related-unidentified-price: Arbiter's Ignition";
+    assert!(popup.debug_bounds(without).is_none());
+}
+
+#[gpui::test]
+fn the_price_of_an_unidentified_drop_stays_for_half_an_hour(cx: &mut TestAppContext) {
+    let (overlay, site, mut popup) = check_key("related_age", TestSite::default(), cx);
+    popup.simulate_keystrokes("escape");
+    for (minutes, searches) in [(29, 2), (2, 4)] {
+        wait(Duration::from_mins(minutes), cx);
+        press(&currency("Ancient Crisis Fragment"), &overlay, cx);
+        assert_eq!(site.searches().len(), searches, "{minutes} more minutes");
+        let mut popup = open_popup(cx);
+        let price = "related-unidentified-price: Morior Invictus";
+        assert!(popup.debug_bounds(price).is_some());
+        popup.simulate_keystrokes("escape");
+    }
 }
 
 #[gpui::test]
 fn a_refused_search_leaves_the_other_prices(cx: &mut TestAppContext) {
-    let site = TestSite::with_answers(vec![answer(403, &Value::Null)]);
+    let refused = || answer(403, &Value::Null);
+    let site = TestSite::with_answers(vec![refused(), refused()]);
     let (_overlay, _site, mut popup) = check_key("related_refused", site, cx);
     let price = "related-unidentified-price: Prism of Belief";
     assert!(popup.debug_bounds(price).is_none());
