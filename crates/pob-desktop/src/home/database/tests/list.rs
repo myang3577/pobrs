@@ -5,7 +5,8 @@ use std::sync::Arc;
 use pob_session::database::{DatabaseEntry, EntryArt};
 
 use super::*;
-use crate::home::database::catalog::{Row, RowIcon};
+use crate::assets::row_icon::RowIcon;
+use crate::home::database::catalog::Row;
 use crate::home::database::list::{ListRow, grouped};
 
 /// The titles with their counts, and the names of the entries.

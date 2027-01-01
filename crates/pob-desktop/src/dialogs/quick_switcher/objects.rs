@@ -2,7 +2,11 @@
 //! and notables, stats of the Calcs tab, and configuration options, from the views that the header
 //! and the tabs show.
 
+use std::sync::Arc;
+
 use pob_session::BuildView;
+use pob_session::database::EntryArt;
+use pob_session::views::skill_views::display::main_skill_gem;
 
 use super::rows::{SwitcherGroup, SwitcherRow, SwitcherTarget};
 use crate::header::loadouts::loadout_selection;
@@ -16,6 +20,8 @@ pub struct NamedNode {
     pub name: String,
     /// "Keystone" or "Notable".
     pub kind: &'static str,
+    /// The key of the icon in the tree art.
+    pub icon: Option<String>,
 }
 
 /// A configuration option of the Config tab.
@@ -78,33 +84,49 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
         )
     });
     let skills = build.skills.iter().enumerate().map(|(index, group)| {
-        row(
-            format!("skill:{index}"),
-            group.display_label.clone(),
-            group.slot.clone(),
-            SwitcherGroup::Skill,
-            SwitcherTarget::SkillGroup(index),
-        )
+        let gem = main_skill_gem(group).and_then(|gem| {
+            Some(EntryArt::Gem {
+                base_id: gem.base_id.clone()?,
+                color: gem.color.clone()?,
+            })
+        });
+        SwitcherRow {
+            art: gem.map(Arc::new),
+            ..row(
+                format!("skill:{index}"),
+                group.display_label.clone(),
+                group.slot.clone(),
+                SwitcherGroup::Skill,
+                SwitcherTarget::SkillGroup(index),
+            )
+        }
     });
     // The name of the Items tab, else the title of the slot; a slot without either has no row.
     let items = build.items.iter().filter_map(|item| {
-        let name = build
-            .all_items
-            .iter()
-            .find(|built| built.id == item.id)
-            .map(|built| built.name.clone())
+        let saved = build.all_items.iter().find(|saved| saved.id == item.id);
+        let name = saved
+            .map(|saved| saved.name.clone())
             .filter(|name| !name.is_empty())
             .or_else(|| Some(item.title.clone()).filter(|title| !title.is_empty()))?;
-        Some(row(
-            format!("item:{}", item.id),
-            name,
-            Some(item.slot.clone()),
-            SwitcherGroup::Item,
-            SwitcherTarget::Item(item.id),
-        ))
+        let art = saved.map(|saved| EntryArt::Item {
+            raw: saved.raw.clone(),
+            base_name: saved.craft_state.base_name.clone(),
+            base_id: saved.base_id.clone(),
+        });
+        Some(SwitcherRow {
+            art: art.map(Arc::new),
+            ..row(
+                format!("item:{}", item.id),
+                name,
+                Some(item.slot.clone()),
+                SwitcherGroup::Item,
+                SwitcherTarget::Item(item.id),
+            )
+        })
     });
-    let nodes = objects.nodes.into_iter().map(|node| {
-        row(
+    let nodes = objects.nodes.into_iter().map(|node| SwitcherRow {
+        art: node.icon.map(|icon| Arc::new(EntryArt::TreeIcon(icon))),
+        ..row(
             format!("passive:{}", node.id),
             node.name,
             Some(node.kind.to_owned()),
@@ -159,6 +181,7 @@ fn row(
         title: title.into(),
         detail: detail.map(Into::into),
         keys: None,
+        art: None,
         group,
         target,
     }

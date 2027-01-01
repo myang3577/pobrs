@@ -114,6 +114,7 @@ impl crate::tabs::tree::TreeTab {
                     id,
                     name: node.name,
                     kind,
+                    icon: node.active_icon.or(node.icon),
                 })
             })
             .collect();

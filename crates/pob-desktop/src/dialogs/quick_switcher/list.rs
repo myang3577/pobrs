@@ -4,16 +4,23 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use rubigo::{Icon, IconName, List, Theme};
+use rustc_hash::FxHashMap;
 
 use super::QuickSwitcher;
 use super::rows::{SwitcherGroup, SwitcherRow};
+use crate::assets::row_icon::{Picture, RowIcon};
 use crate::rail::Page;
 use crate::widgets::colors;
 
 const ROW_HEIGHT: f32 = 28.;
 const ICON_SIZE: f32 = 14.;
+/// The width of the pictures of the rows. Each row and header keeps the space, so the names align.
+const PICTURE_SIZE: f32 = 20.;
+
+/// The pictures of the rows, by row key.
+pub(super) type RowIcons = FxHashMap<SharedString, RowIcon>;
 
 /// An entry of the shown list.
 #[derive(Debug, Clone)]
@@ -71,17 +78,21 @@ fn group_icon(group: SwitcherGroup, theme: &Theme) -> (IconName, Hsla) {
 /// The list of the shown entries. Each entry reads the shared entries when it draws.
 pub(super) fn new_list(
     shown: &Rc<RefCell<Vec<ShownEntry>>>,
+    icons: &Rc<RefCell<RowIcons>>,
     cx: &mut Context<QuickSwitcher>,
 ) -> Entity<List> {
     let render = Rc::clone(shown);
     let headers = Rc::clone(shown);
+    let icons = Rc::clone(icons);
     cx.new(|cx| {
         List::new(
             "quick-switcher-list",
             0,
             move |index, _, _, cx| match render.borrow().get(index) {
                 Some(ShownEntry::Header(group)) => render_header(*group, cx),
-                Some(ShownEntry::Row(row)) => render_row(index, row, cx),
+                Some(ShownEntry::Row(row)) => {
+                    render_row(index, row, icons.borrow().get(&row.key), cx)
+                }
                 None => div().into_any_element(),
             },
             cx,
@@ -106,7 +117,14 @@ fn render_header(group: SwitcherGroup, cx: &App) -> AnyElement {
         .w_full()
         .pt(px(4.))
         .text_size(theme.text.small)
-        .child(Icon::new(icon).size(px(ICON_SIZE)).color(color))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .justify_center()
+                .w(px(PICTURE_SIZE))
+                .child(Icon::new(icon).size(px(ICON_SIZE)).color(color)),
+        )
         .child(
             div()
                 .flex_1()
@@ -123,9 +141,10 @@ fn render_header(group: SwitcherGroup, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// A row, indented under the name of its group header.
-fn render_row(index: usize, row: &SwitcherRow, cx: &App) -> AnyElement {
+/// A row under the name of its group header, with its picture under the icon of the header.
+fn render_row(index: usize, row: &SwitcherRow, icon: Option<&RowIcon>, cx: &App) -> AnyElement {
     let theme = Theme::get(cx);
+    let icon = icon.filter(|icon| icon.is_of_entry());
     div()
         .debug_selector(move || format!("quick-switcher-row-{index}"))
         .flex()
@@ -133,9 +152,19 @@ fn render_row(index: usize, row: &SwitcherRow, cx: &App) -> AnyElement {
         .gap(theme.space.md)
         .w_full()
         .min_w_0()
-        .pl(px(ICON_SIZE) + theme.space.sm)
         .whitespace_nowrap()
-        .child(div().flex_none().child(row.title.clone()))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(theme.space.sm)
+                .child(Picture {
+                    icon: icon.cloned().unwrap_or(RowIcon::None),
+                    size: PICTURE_SIZE,
+                })
+                .child(row.title.clone()),
+        )
         .child(
             div()
                 .flex_1()

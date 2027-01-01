@@ -110,6 +110,7 @@ pub(super) fn command_rows(window: &Window, cx: &App) -> Vec<SwitcherRow> {
                 title: title(name).into(),
                 detail: docs.get(name).map(|doc| (*doc).into()),
                 keys,
+                art: None,
                 group: SwitcherGroup::Command,
                 target: SwitcherTarget::Action(action),
             }
@@ -131,6 +132,7 @@ pub fn game_row(active: Game) -> SwitcherRow {
         title: format!("Switch to {label}").into(),
         detail: Some(format!("Start a new {label} build").into()),
         keys: None,
+        art: None,
         group: SwitcherGroup::Command,
         target: SwitcherTarget::Game(other),
     }

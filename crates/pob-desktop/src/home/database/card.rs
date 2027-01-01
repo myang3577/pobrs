@@ -6,8 +6,8 @@ use pob_session::views::tree::nodes::TreeNodeView;
 use rubigo::{Button, IconName, Theme};
 
 use super::details::EntryView;
-use super::render::render_icon;
 use super::{DatabaseEvent, DatabasePage};
+use crate::assets::row_icon::render_icon;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::keywords::{KeywordText, keyword_card};
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};

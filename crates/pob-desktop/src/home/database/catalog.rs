@@ -2,46 +2,17 @@
 
 use std::sync::Arc;
 
-use gpui::{Hsla, RenderImage, SharedString};
+use gpui::Hsla;
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_data_gen::{default_atlas_tree_version, default_tree_version};
-use pob_session::assets::item_art::ItemArtSource;
 use pob_session::database::{DatabaseCategory, DatabaseEntry, EntryArt, EntryFilter, filters};
 use pob_session::{BuildSession, SessionError};
-use pob_tree_model::art::TreeArt;
 
-use crate::assets::asset_path;
-use crate::assets::item_art::{base_art_path, item_art_asset, item_art_manifest};
+use crate::assets::row_icon::{CutIcons, IconReader, RowIcon};
 use crate::header::Portrait;
-use crate::tabs::tree::raster::ArtPixmaps;
-use crate::tabs::tree::raster::art_cache::{TreeArtCache, VersionArt};
-use crate::tabs::tree::recipe::SpriteIcons;
+use crate::tabs::tree::raster::art_cache::TreeArtCache;
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
-
-/// The picture of a row or of a filter.
-#[derive(Debug, Clone)]
-pub(super) enum RowIcon {
-    /// The item art at this GPUI asset path.
-    Item(SharedString),
-    /// An icon of the tree art.
-    Tree(Arc<RenderImage>),
-    /// The portrait of a class.
-    Portrait(Portrait),
-    /// The icon at this GPUI asset path, which all entries of the same type have.
-    Kind(SharedString),
-    /// The row has no picture.
-    None,
-}
-
-impl RowIcon {
-    /// Whether the picture shows the entry itself. A list does not show the same picture in each
-    /// row.
-    pub(super) const fn is_of_entry(&self) -> bool {
-        !matches!(self, Self::Kind(_) | Self::None)
-    }
-}
 
 /// An entry of the list.
 #[derive(Debug)]
@@ -97,7 +68,7 @@ fn name_color(entry: &DatabaseEntry) -> Option<Hsla> {
             let plain = Hsla::default();
             Some(colors::gem_color(Some(color), plain)).filter(|color| *color != plain)
         }
-        EntryArt::Unique { raw, .. } => Some(item_name_color(raw)),
+        EntryArt::Item { raw, .. } => Some(item_name_color(raw)),
         EntryArt::Base(_)
         | EntryArt::TreeIcon(_)
         | EntryArt::AtlasIcon(_)
@@ -106,73 +77,17 @@ fn name_color(entry: &DatabaseEntry) -> Option<Hsla> {
     }
 }
 
-/// The art of a tree and its images.
-pub(super) type PageTreeArt = (Arc<TreeArt>, Arc<ArtPixmaps>);
-
-/// The art of the tree that has the passives of the database. The open build can have another
-/// tree. `None` when the export has no art of it.
-pub(super) fn tree_art(
-    session: &BuildSession,
-    game: Game,
-    cache: &TreeArtCache,
-) -> Option<PageTreeArt> {
-    let version = default_tree_version(game);
-    let VersionArt { art, pixmaps } = cache.art(session.assets(), game, version).ok()?;
-    Some((art?, pixmaps))
-}
-
-/// The art of the Atlas tree that has the Atlas passives of the database.
-fn atlas_art(session: &BuildSession, game: Game, cache: &TreeArtCache) -> Option<PageTreeArt> {
-    let version = default_atlas_tree_version(game)?;
-    let VersionArt { art, pixmaps } = cache.atlas_art(session.assets(), game, version).ok()?;
-    Some((art?, pixmaps))
-}
-
 /// The entries of each category of `game`. `None` while its game data is not loaded.
 pub(super) fn load(
     session: &BuildSession,
     game: Game,
     art_cache: &TreeArtCache,
+    cut: &CutIcons,
 ) -> Result<Option<Vec<CategoryRows>>, SessionError> {
     let Some(categories) = session.database_entries(game)? else {
         return Ok(None);
     };
-    let manifest = item_art_manifest(session, game);
-    let base_icon = |base_id: &str| {
-        manifest
-            .as_deref()
-            .and_then(|manifest| base_art_path(manifest, base_id))
-            .map_or(RowIcon::None, RowIcon::Item)
-    };
-    let assets = session.assets().game_asset_manifest(game).ok().flatten();
-    let tree_art = tree_art(session, game, art_cache);
-    let atlas_art = atlas_art(session, game, art_cache);
-    let (mut tree_icons, mut atlas_icons) = (SpriteIcons::default(), SpriteIcons::default());
-    let sprite = |icons: &mut SpriteIcons, art: Option<&PageTreeArt>, key: &str| {
-        art.and_then(|(art, pixmaps)| icons.passive_or_tattoo((art, pixmaps), key))
-            .map_or(RowIcon::None, RowIcon::Tree)
-    };
-    let mut icon = |entry: &DatabaseEntry| match &entry.art {
-        EntryArt::Gem { base_id, .. } | EntryArt::Base(base_id) => base_icon(base_id),
-        EntryArt::Unique { raw, base_id } => {
-            let source = ItemArtSource {
-                base_name: Some(&entry.detail),
-                base_id: base_id.as_deref(),
-                ..ItemArtSource::text(raw)
-            };
-            item_art_asset(session, game, source)
-                .map_or(RowIcon::None, |art| RowIcon::Item(art.path))
-        }
-        EntryArt::TreeIcon(key) => sprite(&mut tree_icons, tree_art.as_ref(), key),
-        EntryArt::AtlasIcon(key) => sprite(&mut atlas_icons, atlas_art.as_ref(), key),
-        EntryArt::Kind(key) => assets
-            .as_deref()
-            .and_then(|assets| assets.ui_icons.get(key))
-            .map_or(RowIcon::None, |path| {
-                RowIcon::Kind(asset_path(game, path).into())
-            }),
-        EntryArt::None => RowIcon::None,
-    };
+    let icons = IconReader::new(session, game, art_cache, cut);
     let categories = categories.into_iter().map(|category| {
         let filters = filters(&category.entries);
         let rows: Vec<Arc<Row>> = category
@@ -180,7 +95,7 @@ pub(super) fn load(
             .into_iter()
             .map(|entry| {
                 Arc::new(Row {
-                    icon: icon(&entry),
+                    icon: icons.icon(&entry.art),
                     color: name_color(&entry),
                     entry,
                 })
@@ -192,7 +107,7 @@ pub(super) fn load(
                 .into_iter()
                 .map(|(filter, passing)| {
                     let passing: Vec<&Row> = passing.iter().map(|&index| &*rows[index]).collect();
-                    filter_rows(filter, &passing, assets.as_deref())
+                    filter_rows(filter, &passing, icons.assets())
                 })
                 .collect(),
             rows,

@@ -438,7 +438,9 @@ flowchart TD
     excluded words stay exact (`SearchQuery::distance`). A stat row shows the subject of the stat on
     the Calcs page, expands its sub-section, scrolls to it, and outlines it for a moment. The list
     shows the rows under a header per group (icon, name, and `is:` flag); the groups come in the
-    order of their best row. List header rows (`List::header_rows`) are not selectable.
+    order of their best row. List header rows (`List::header_rows`) are not selectable. An item, a
+    gem, a socket group, and a passive have their picture, which loads after the rows
+    (`assets/row_icon.rs`, which the Database page also uses).
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action
