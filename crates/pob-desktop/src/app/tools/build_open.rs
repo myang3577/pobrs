@@ -22,7 +22,9 @@ impl DesktopApp {
     /// Whether replacing the open build of `game` needs the unsaved-changes prompt.
     fn needs_build_guard(&self, game: Game, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
-        self.dirty_document(ToolId::Builds, game, cx).is_some()
+        self.documents()
+            .dirty_document(ToolId::Builds, game, cx)
+            .is_some()
     }
 
     /// Opens the saved build at `path`, after the unsaved-changes prompt when it is needed. The

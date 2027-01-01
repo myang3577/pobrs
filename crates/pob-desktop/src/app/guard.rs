@@ -70,7 +70,7 @@ impl DesktopApp {
         self.commit_party_draft(cx);
         if !self
             .close_guard
-            .must_prompt_for_dirty(self.has_any_unsaved_work(cx))
+            .must_prompt_for_dirty(self.documents().has_unsaved_work(cx))
         {
             return true;
         }
@@ -87,12 +87,16 @@ impl DesktopApp {
             return Vec::new();
         };
         if let Some((tool, game)) = pending.replaced_document() {
-            return self.dirty_document(tool, game, cx).into_iter().collect();
+            return self
+                .documents()
+                .dirty_document(tool, game, cx)
+                .into_iter()
+                .collect();
         }
         GAMES
             .into_iter()
             .flat_map(|game| ToolId::ALL.map(|tool| (tool, game)))
-            .filter_map(|(tool, game)| self.dirty_document(tool, game, cx))
+            .filter_map(|(tool, game)| self.documents().dirty_document(tool, game, cx))
             .collect()
     }
 
@@ -142,7 +146,7 @@ impl DesktopApp {
     ) -> QuitAnswer {
         if !self
             .close_guard
-            .must_prompt_for_dirty(self.has_any_unsaved_work(cx))
+            .must_prompt_for_dirty(self.documents().has_unsaved_work(cx))
         {
             return QuitAnswer::Agrees;
         }

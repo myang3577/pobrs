@@ -28,6 +28,7 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rail::UpdateButton;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
+pub use tools::documents::Documents;
 use tools::game_page::GamePage;
 use tools::history::History;
 
@@ -113,12 +114,12 @@ pub struct DesktopApp {
 }
 
 impl DesktopApp {
-    /// Creates the desktop shell bound to `session` and registers the window close guard.
-    pub fn new(
-        session: Entity<SessionController>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    /// Creates the desktop shell for `documents` and registers the window close guard.
+    pub fn new(documents: Documents, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let Documents {
+            session,
+            atlas: atlas_controller,
+        } = documents;
         let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
         let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
@@ -153,7 +154,7 @@ impl DesktopApp {
         let build_session = session.read(cx).build_session().clone();
         crate::atlas::panel::restore(&build_session, cx);
         rail::expanded::restore(&build_session, cx);
-        let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
+        let atlas = tools::atlas::new_atlas_tool(atlas_controller, &mut subscriptions, window, cx);
         subscriptions.extend(Self::observe_window(window, cx));
         subscriptions.push(cx.observe_self(Self::record_place));
 

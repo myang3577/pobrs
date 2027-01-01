@@ -18,7 +18,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_desktop::actions::bind_keys;
 use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::calcs::{CalcsOverlays, CalcsTab};
-use pob_desktop::{DesktopApp, SessionController};
+use pob_desktop::{DesktopApp, Documents, SessionController};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, level_one_spell_skill};
 use pob_session::views::calcs_tab::CalcSubject;
 use pob_session::{BuildSession, SessionKind, Sessions};
@@ -203,9 +203,9 @@ fn open_calcs_shell(
     cx.update(rubigo::init)?;
     cx.update(bind_keys);
     let session = cx.new(|_| SessionController::from_session(session));
-    let window_session = session.clone();
+    let documents = cx.update(|cx| Documents::new(session.clone(), cx));
     let (app, visual) =
-        cx.add_window_view(move |window, cx| DesktopApp::new(window_session, window, cx));
+        cx.add_window_view(move |window, cx| DesktopApp::new(documents, window, cx));
     visual.update(|window, _| window.activate_window());
     free_after_test(visual);
     app.update(visual, |app, cx| app.select_tab(TabId::Calcs, cx));

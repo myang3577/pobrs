@@ -163,7 +163,9 @@ fn a_close_lists_and_saves_the_documents_of_both_games(cx: &mut TestAppContext) 
     };
     let visual = &mut visual;
     let has_unsaved_work = |game, visual: &VisualTestContext| {
-        app.read_with(visual, |app, cx| app.has_unsaved_work_in(game, cx))
+        app.read_with(visual, |app, cx| {
+            app.documents().has_unsaved_work_in(game, cx)
+        })
     };
     change_named_documents(&app, &session, visual);
     assert!(has_unsaved_work(Game::Poe1, visual) && !has_unsaved_work(Game::Poe2, visual));
