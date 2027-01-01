@@ -60,6 +60,14 @@ pub(in crate::windows::overlay::input) fn show_window(title: &str) {
     }
 }
 
+/// Hides the window of the app with the title `title`. Windows does not animate it.
+pub(in crate::windows::overlay::input) fn hide_window(title: &str) {
+    if let Ok(Some(window)) = HWND::FindWindow(None, Some(title)) {
+        let _ = window.DwmSetWindowAttribute(DwmAttr::TransitionsForceDisabled(true));
+        window.ShowWindow(co::SW::HIDE);
+    }
+}
+
 /// Lets the mouse through the window of the app with the title `title`. Windows does this only for
 /// a layered window.
 pub(in crate::windows::overlay::input) fn pass_mouse(title: &str) {

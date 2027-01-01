@@ -121,13 +121,13 @@ fn a_change_that_another_row_blocks_applies_when_the_row_goes_away(cx: &mut Test
 #[gpui::test]
 fn reset_gives_all_keys_their_defaults_and_keeps_the_rest(cx: &mut TestAppContext) {
     let mut page = TestPage::open("overlay_rows_reset", cx);
-    page.record("overlay-key-settings", "alt-o");
+    page.record("overlay-key-app", "alt-o");
     page.record("overlay-key-wiki", "ctrl-c");
     page.click("overlay-remove-0");
     page.click("overlay-enabled");
     page.click("overlay-add-key");
     page.cx.simulate_keystrokes("f2");
-    assert_eq!(page.key(OverlayAction::OpenSettings), "Alt+O");
+    assert_eq!(page.key(OverlayAction::OpenApp), "Alt+O");
 
     page.click("overlay-reset-keys");
     let mut defaults = OverlaySettings::default();

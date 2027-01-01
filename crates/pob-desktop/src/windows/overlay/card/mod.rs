@@ -376,7 +376,7 @@ impl Overlay {
     /// Makes the system ask the user to let the app send keys, and opens the page for it.
     pub(super) fn ask_for_permission(&mut self, cx: &mut Context<Self>) {
         self.remove_card(cx);
-        self.remove_page(cx);
+        self.hide_app(cx);
         self.input.ask_to_send_keys();
         cx.open_url(messages::PERMISSION_PAGE);
     }

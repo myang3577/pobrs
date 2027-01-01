@@ -175,6 +175,7 @@ impl DesktopApp {
         }
     }
 
+    /// Closes the open popover or home page. An `Esc` that closes nothing goes on to the window.
     pub(in crate::app) fn handle_dismiss_popover(
         &mut self,
         _: &DismissPopover,
@@ -198,18 +199,20 @@ impl DesktopApp {
                     }
                     return;
                 }
-                self.sidebar.update(cx, |sidebar, cx| {
-                    sidebar.dismiss_popover(cx);
-                });
+                if !self.sidebar.update(cx, SidebarPanel::dismiss_popover) {
+                    cx.propagate();
+                }
             }
             Some(ToolId::Atlas) => {
-                if let Some(home) = self.atlas_home()
-                    && !cancel_home_form(&home, window, cx)
-                {
+                let Some(home) = self.atlas_home() else {
+                    cx.propagate();
+                    return;
+                };
+                if !cancel_home_form(&home, window, cx) {
                     self.close_atlas_home(cx);
                 }
             }
-            None => {}
+            None => cx.propagate(),
         }
     }
 }

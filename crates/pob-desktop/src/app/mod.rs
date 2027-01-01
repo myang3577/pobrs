@@ -28,6 +28,7 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rail::UpdateButton;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
+use title::Frame;
 pub use tools::documents::Documents;
 use tools::game_page::GamePage;
 use tools::history::History;
@@ -64,7 +65,7 @@ const TOAST_WIDTH_PX: f32 = 312.;
 /// Root view of the `pobrs` GPUI desktop application.
 pub struct DesktopApp {
     session: Entity<SessionController>,
-    window_tabs: Entity<WindowTabBar>,
+    frame: Frame,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarPanel>,
     tree: Entity<TreeTab>,
@@ -116,11 +117,21 @@ pub struct DesktopApp {
 impl DesktopApp {
     /// Creates the desktop shell for `documents` and registers the window close guard.
     pub fn new(documents: Documents, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let tabs = cx.new(|cx| WindowTabBar::new(window, cx));
+        Self::guard_window_close(window, cx);
+        Self::in_frame(Frame::Window(tabs), documents, window, cx)
+    }
+
+    fn in_frame(
+        frame: Frame,
+        documents: Documents,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let Documents {
             session,
             atlas: atlas_controller,
         } = documents;
-        let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
         let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
@@ -158,12 +169,10 @@ impl DesktopApp {
         subscriptions.extend(Self::observe_window(window, cx));
         subscriptions.push(cx.observe_self(Self::record_place));
 
-        Self::guard_window_close(window, cx);
-
         let page_game = session.read(cx).active_game();
         let mut app = Self {
             session,
-            window_tabs,
+            frame,
             header,
             sidebar,
             tree,
@@ -367,9 +376,12 @@ impl DesktopApp {
         let root = self.route_items_events(root, cx);
         let root = self.route_page_events(root, cx);
         #[cfg(target_os = "macos")]
-        let root = crate::windows::native_tabs::handle_actions(root);
-        #[cfg(target_os = "macos")]
-        let root = crate::windows::menus::handle_window_actions(root, cx);
+        let root = if self.frame.is_window() {
+            let root = crate::windows::native_tabs::handle_actions(root);
+            crate::windows::menus::handle_window_actions(root, cx)
+        } else {
+            root
+        };
         #[cfg(not(target_os = "macos"))]
         let root = crate::widgets::input::key_repeat::end_on_release(root);
         root
@@ -524,7 +536,7 @@ impl Render for DesktopApp {
                     }
                 }),
             )
-            .child(self.window_tabs.clone())
+            .child(self.frame.bar())
             .child(
                 div()
                     .flex()

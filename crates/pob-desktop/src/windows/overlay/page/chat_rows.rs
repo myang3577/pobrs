@@ -193,7 +193,7 @@ impl OverlayPage {
 
     /// Saves the texts that the user still typed when the page closed. Chat keys that another place
     /// changed since the last look stay, because the rows do not have them.
-    pub(super) fn save_last_texts(&mut self, cx: &gpui::App) {
+    pub(crate) fn save_last_texts(&mut self, cx: &gpui::App) {
         let settings = self.sessions.overlay();
         if settings.chat_keys() == self.settings.chat_keys() {
             self.settings = settings;

@@ -93,7 +93,7 @@ impl OverlayPage {
         let name = match action {
             OverlayAction::CheckPrice => "Check price",
             OverlayAction::OpenWiki => "Open wiki",
-            OverlayAction::OpenSettings => "Open this page in game",
+            OverlayAction::OpenApp => "Open pobrs in game",
         };
         self.key_button(
             KeyTarget::Action(action),
@@ -103,7 +103,7 @@ impl OverlayPage {
         )
     }
 
-    /// The switch of the overlay, and the key that opens this page in game.
+    /// The switch of the overlay, and the key that opens pobrs in game.
     fn overlay_card(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let label = "Show the overlay in game";
@@ -135,19 +135,19 @@ impl OverlayPage {
                 },
                 cx,
             ));
-        let error = self.action_error(OverlayAction::OpenSettings);
+        let error = self.action_error(OverlayAction::OpenApp);
         let open = row()
             .py(px(10.))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child("Open this page in game")
+                    .child("Open pobrs in game")
                     .children(
                         error.map(|error| error_text(error, cx).font_weight(FontWeight::NORMAL)),
                     ),
             )
-            .child(self.action_button(OverlayAction::OpenSettings, cx));
+            .child(self.action_button(OverlayAction::OpenApp, cx));
         card(cx).flex().flex_col().child(enabled).child(open)
     }
 

@@ -129,7 +129,9 @@ pub fn init(
             return;
         };
         let _ = state.sessions.close(&id);
-        if state.windows.is_empty() && !runs_without_window(cx) {
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        overlay::documents::forget(id, cx);
+        if cx.global::<WindowSessions>().windows.is_empty() && !runs_without_window(cx) {
             quit::commit(cx);
         }
     })

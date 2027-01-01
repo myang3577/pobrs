@@ -1,8 +1,8 @@
 //! The window title, which is also the label of the window tab. It names the active tool's
 //! document and the session ID of the window, so that the user can tell which window an agent
-//! means.
+//! means. Also what holds the shell: a window of the app, or the window over the game.
 
-use gpui::{App, SystemWindowTabController, Window};
+use gpui::{AnyView, App, Entity, SystemWindowTabController, Window};
 use pob_core::Game;
 use pob_session::SessionId;
 
@@ -12,6 +12,31 @@ use crate::rail::{Page, ToolId, View};
 use crate::session::SessionController;
 use crate::sidebar::main_skill::main_skill_name;
 use crate::widgets::document_list::rules::name_of;
+use crate::windows::window_tabs::WindowTabBar;
+
+/// What holds a shell, with the bar above it.
+pub(super) enum Frame {
+    /// A window of the app, with the tabs of its window group.
+    Window(Entity<WindowTabBar>),
+    /// The window of the overlay over the game. The overlay closes it, and it has no title.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    OverGame(AnyView),
+}
+
+impl Frame {
+    pub(super) const fn is_window(&self) -> bool {
+        matches!(self, Self::Window(_))
+    }
+
+    /// The bar above the shell.
+    pub(super) fn bar(&self) -> AnyView {
+        match self {
+            Self::Window(tabs) => tabs.clone().into(),
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            Self::OverGame(bar) => bar.clone(),
+        }
+    }
+}
 
 impl DesktopApp {
     /// The title of the window, which names its document and its session.
@@ -33,13 +58,17 @@ impl DesktopApp {
             View::Database => tool_window_label(id, Some(Page::Database.label()), false),
             View::Overlay => tool_window_label(id, Some(Page::Overlay.label()), false),
         };
-        if title != self.window_title {
+        if title == self.window_title {
+            return;
+        }
+        // The system finds the window of the overlay by its own title.
+        if self.frame.is_window() {
             window.set_window_title(&title);
             // GPUI does not pass a new window title to the tabs that the app draws.
             let id = window.window_handle().window_id();
             SystemWindowTabController::update_tab_title(cx, id, title.clone().into());
-            self.window_title = title;
         }
+        self.window_title = title;
     }
 }
 

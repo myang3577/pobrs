@@ -12,7 +12,7 @@ use pob_trade::TradeTransport;
 
 use super::{OverlayPage, SETTINGS_INTERVAL};
 use crate::dialogs::trade::site::TradeSite;
-use crate::windows::overlay::tests::{TestOverlay, overlay_key, wait};
+use crate::windows::overlay::tests::{TestOverlay, click, overlay_key, wait};
 use leagues::LeagueSite;
 
 /// The page in a window, with an overlay that runs.
@@ -46,11 +46,7 @@ impl<'a> TestPage<'a> {
     }
 
     fn click(&mut self, selector: &'static str) {
-        let bounds = self.cx.debug_bounds(selector);
-        let bounds = bounds.unwrap_or_else(|| unreachable!("{selector} shows"));
-        self.cx
-            .simulate_click(bounds.center(), Modifiers::default());
-        self.cx.run_until_parked();
+        click(selector, self.cx);
     }
 
     /// Clicks the key button `selector` and presses `keys`.

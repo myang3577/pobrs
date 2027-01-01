@@ -19,13 +19,13 @@ pub enum OverlayAction {
     CheckPrice,
     /// Opens the wiki page of the item under the cursor.
     OpenWiki,
-    /// Opens or closes the overlay settings over the game.
-    OpenSettings,
+    /// Opens or closes the app over the game.
+    OpenApp,
 }
 
 impl OverlayAction {
     /// The actions in the order of the settings page.
-    pub const ALL: [Self; 3] = [Self::OpenSettings, Self::CheckPrice, Self::OpenWiki];
+    pub const ALL: [Self; 3] = [Self::OpenApp, Self::CheckPrice, Self::OpenWiki];
 
     /// The key of the action until the user changes it.
     #[must_use]
@@ -33,7 +33,7 @@ impl OverlayAction {
         match self {
             Self::CheckPrice => key::CTRL_D,
             Self::OpenWiki => key::CTRL_ALT_W,
-            Self::OpenSettings => key::SHIFT_SPACE,
+            Self::OpenApp => key::SHIFT_SPACE,
         }
     }
 }
@@ -63,8 +63,8 @@ fn action_in_use(key: OverlayKey, action: OverlayAction) -> String {
     match action {
         OverlayAction::CheckPrice => format!("{key} is the price check key. Pick another key."),
         OverlayAction::OpenWiki => format!("{key} opens the wiki. Pick another key."),
-        OverlayAction::OpenSettings => {
-            format!("{key} opens this page in game. Pick another key.")
+        OverlayAction::OpenApp => {
+            format!("{key} opens pobrs in game. Pick another key.")
         }
     }
 }
@@ -79,7 +79,8 @@ pub struct OverlaySettings {
     poe2_league: Option<String>,
     check_price_key: Option<OverlayKey>,
     open_wiki_key: Option<OverlayKey>,
-    open_settings_key: Option<OverlayKey>,
+    #[serde(rename = "open_settings_key")]
+    open_app_key: Option<OverlayKey>,
     chat_keys: Option<Vec<ChatKey>>,
 }
 
@@ -118,7 +119,7 @@ impl OverlaySettings {
         match action {
             OverlayAction::CheckPrice => self.check_price_key,
             OverlayAction::OpenWiki => self.open_wiki_key,
-            OverlayAction::OpenSettings => self.open_settings_key,
+            OverlayAction::OpenApp => self.open_app_key,
         }
         .unwrap_or_else(|| action.default_key())
     }
@@ -134,7 +135,7 @@ impl OverlaySettings {
         let saved = match action {
             OverlayAction::CheckPrice => &mut self.check_price_key,
             OverlayAction::OpenWiki => &mut self.open_wiki_key,
-            OverlayAction::OpenSettings => &mut self.open_settings_key,
+            OverlayAction::OpenApp => &mut self.open_app_key,
         };
         *saved = Some(key).filter(|key| *key != action.default_key());
         Ok(())
@@ -185,7 +186,7 @@ impl OverlaySettings {
     pub fn reset_keys(&mut self) {
         self.check_price_key = None;
         self.open_wiki_key = None;
-        self.open_settings_key = None;
+        self.open_app_key = None;
         self.chat_keys = None;
     }
 
@@ -196,7 +197,7 @@ impl OverlaySettings {
         if first == second || first == third || second == third {
             self.check_price_key = None;
             self.open_wiki_key = None;
-            self.open_settings_key = None;
+            self.open_app_key = None;
         }
         if let Some(keys) = self.chat_keys.take() {
             let mut usable: Vec<ChatKey> = Vec::new();

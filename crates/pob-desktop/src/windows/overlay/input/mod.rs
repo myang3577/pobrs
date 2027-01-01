@@ -142,6 +142,10 @@ pub trait GameInput {
     /// app.
     fn show_window(&self, title: &str);
 
+    /// Hides the window of the overlay with the title `title`, with no animation. The window can
+    /// tell the app at once, so do not call this during an update of the app.
+    fn hide_window(&self, title: &str);
+
     /// Gives the keyboard to `window` of the overlay, which has the title `title`. The window can
     /// tell the app at once, so do not call this during an update of the app.
     fn focus_window(&self, title: &str, window: AnyWindowHandle, cx: &mut AsyncApp);

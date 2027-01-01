@@ -139,10 +139,10 @@ fn an_action_does_not_get_a_key_that_is_in_use() -> TestResult {
     );
     assert_eq!(
         error("Shift+Space", OverlayAction::CheckPrice)?.as_deref(),
-        Some("Shift+Space opens this page in game. Pick another key.")
+        Some("Shift+Space opens pobrs in game. Pick another key.")
     );
     assert_eq!(
-        error("F4", OverlayAction::OpenSettings)?.as_deref(),
+        error("F4", OverlayAction::OpenApp)?.as_deref(),
         Some("F4 already sends /monastery. Pick another key."),
         "the actions work in both games"
     );

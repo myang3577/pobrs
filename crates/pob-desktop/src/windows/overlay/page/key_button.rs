@@ -16,7 +16,7 @@ fn selector(target: KeyTarget) -> String {
     match target {
         KeyTarget::Action(OverlayAction::CheckPrice) => "overlay-key-price".to_owned(),
         KeyTarget::Action(OverlayAction::OpenWiki) => "overlay-key-wiki".to_owned(),
-        KeyTarget::Action(OverlayAction::OpenSettings) => "overlay-key-settings".to_owned(),
+        KeyTarget::Action(OverlayAction::OpenApp) => "overlay-key-app".to_owned(),
         KeyTarget::Chat(id) => format!("overlay-key-chat-{id}"),
     }
 }

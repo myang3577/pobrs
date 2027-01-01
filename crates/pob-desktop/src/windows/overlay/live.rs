@@ -12,8 +12,8 @@ pub(super) struct LiveNotice {
     pub(super) process: u32,
     /// The key of the price check, if the overlay got it from the system.
     pub(super) check_price: Option<OverlayKey>,
-    /// The key of the settings, if the overlay got it from the system.
-    pub(super) open_settings: Option<OverlayKey>,
+    /// The key of the app, if the overlay got it from the system.
+    pub(super) open_app: Option<OverlayKey>,
     /// The keys of the overlay in this game that the system refused.
     pub(super) refused: Vec<OverlayKey>,
 }
@@ -22,7 +22,7 @@ impl Overlay {
     /// Tells that the overlay is on when a game gets the keyboard for the first time after the game
     /// started or the overlay went on.
     pub(super) fn announce(&mut self, settings: &OverlaySettings, cx: &mut Context<Self>) {
-        if self.game.is_none() || self.card.is_some() || self.page.is_some() {
+        if self.game.is_none() || self.card.is_some() || self.shows_app() {
             return;
         }
         let Some(process) = self.input.focused_process() else {
@@ -38,7 +38,7 @@ impl Overlay {
         let notice = LiveNotice {
             process,
             check_price: key(OverlayAction::CheckPrice),
-            open_settings: key(OverlayAction::OpenSettings),
+            open_app: key(OverlayAction::OpenApp),
             refused: self
                 .keys
                 .iter()

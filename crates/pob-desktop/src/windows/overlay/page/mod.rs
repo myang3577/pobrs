@@ -1,6 +1,6 @@
-//! The settings page of the overlay. The app shows it as the Overlay page, and the overlay shows it
-//! in a window over the game. A change applies at once: the page writes the settings, and the other
-//! page and the overlay read them.
+//! The settings page of the overlay, which each window of the app shows as the Overlay page. A
+//! change applies at once: the page writes the settings, and the other pages and the overlay read
+//! them.
 
 mod chat_rows;
 mod key_button;
@@ -24,7 +24,7 @@ use leagues::LeagueChoice;
 use record::Recording;
 pub(super) use record::overlay_key;
 
-/// The time between two looks at the settings, which the other page and the tray can change.
+/// The time between two looks at the settings, which another window and the tray can change.
 const SETTINGS_INTERVAL: Duration = Duration::from_millis(200);
 
 /// The settings page.

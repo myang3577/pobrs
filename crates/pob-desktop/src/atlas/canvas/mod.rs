@@ -229,9 +229,12 @@ impl AtlasTreeCanvas {
         self.on_camera_changed(cx);
     }
 
-    /// Clears the hover and locked tooltip without moving the camera.
-    pub fn clear_pointer(&mut self, cx: &mut Context<Self>) {
+    /// Clears the hover and the locked tooltip without moving the camera. Returns whether a tooltip
+    /// was locked or a popup was open.
+    pub fn clear_pointer(&mut self, cx: &mut Context<Self>) -> bool {
+        let was_open = self.tooltip_lock.is_locked() || self.popup_node.is_some();
         self.on_camera_changed(cx);
+        was_open
     }
 
     /// Fits the whole tree in the view.

@@ -58,6 +58,15 @@ pub(in crate::windows::overlay::input) fn show_window(title: &str) {
     }
 }
 
+/// Hides the window of the app with the title `title`. macOS gives the keyboard back to the game,
+/// which stays the active app.
+pub(in crate::windows::overlay::input) fn hide_window(title: &str) {
+    if let Some(window) = own_window(title) {
+        window.setAnimationBehavior(NSWindowAnimationBehavior::None);
+        window.orderOut(None);
+    }
+}
+
 /// Lets the mouse through the window of the app with the title `title`.
 pub(in crate::windows::overlay::input) fn pass_mouse(title: &str) {
     if let Some(window) = own_window(title) {

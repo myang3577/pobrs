@@ -5,15 +5,16 @@
 //! press does one thing in the game. [`input::GameInput`] has the system calls, so that the tests
 //! need no game and no keyboard.
 
+mod app_window;
 mod card;
 mod chat;
 mod clipboard;
+pub(crate) mod documents;
 pub mod input;
 mod item;
 mod keys;
 mod live;
 pub(crate) mod page;
-mod page_window;
 mod price;
 mod stash;
 #[cfg(test)]
@@ -31,10 +32,11 @@ use pob_session::poe_ninja::prices::PoeNinjaPrices;
 use pob_session::settings::overlay::OverlayKey;
 use rustc_hash::FxHashSet;
 
+use app_window::OverlayApp;
+pub(super) use app_window::hide_app;
 use card::{Card, CardContent};
 use input::{GameInput, InputEvent, InputEvents, NativeInput, NativeInputError};
 use keys::{CLOSE_KEY, GameKey, HeldKey, KeyPress, game_keys};
-use page_window::PageWindow;
 
 /// The time between two looks at the window that has the keyboard.
 const FOCUS_INTERVAL: Duration = Duration::from_millis(200);
@@ -68,10 +70,10 @@ struct Overlay {
     card: Option<Card>,
     /// The number of cards that the overlay opened.
     cards_opened: u64,
-    /// The settings page over the game.
-    page: Option<PageWindow>,
-    /// The number of windows that the overlay opened for the page.
-    pages_opened: u64,
+    /// The app over the game.
+    app: Option<OverlayApp>,
+    /// The number of windows that the overlay opened for the app.
+    apps_opened: u64,
     /// Keeps macOS from slowing down the timers while a game covers the windows of the app.
     awake: Option<ActivityGuard>,
     _focus: Task<()>,
@@ -189,8 +191,8 @@ impl Overlay {
             work: None,
             card: None,
             cards_opened: 0,
-            page: None,
-            pages_opened: 0,
+            app: None,
+            apps_opened: 0,
             awake: None,
             _focus: focus,
             _events: receiver,
@@ -212,7 +214,7 @@ impl Overlay {
             self.close_card(cx);
         }
         self.follow_card(self.game.is_some(), cx);
-        self.follow_page(self.game.is_some(), cx);
+        self.follow_app(settings.enabled(), cx);
         self.follow_mouse();
         self.follow_keys();
         self.announce(&settings, cx);
@@ -223,7 +225,7 @@ impl Overlay {
         let settings = self.sessions.overlay();
         let mut keys = self.game.map_or_default(|game| game_keys(&settings, game));
         if self.game.is_some()
-            && (self.card.as_ref().is_some_and(Card::takes_escape) || self.page.is_some())
+            && (self.card.as_ref().is_some_and(Card::takes_escape) || self.shows_app())
         {
             keys.push(CLOSE_KEY);
         }
@@ -259,7 +261,7 @@ impl Overlay {
     /// the keyboard.
     fn focused_game(&self) -> Option<Game> {
         let own_window = self.card.as_ref().is_some_and(|card| card.has_keyboard)
-            || self.page.as_ref().is_some_and(|page| page.has_keyboard);
+            || self.app.as_ref().is_some_and(OverlayApp::has_keyboard);
         self.input.focused_game().filter(|_| !own_window)
     }
 
@@ -315,11 +317,11 @@ impl Overlay {
         match press {
             KeyPress::Close => {
                 self.close_card(cx);
-                self.close_page(cx);
+                self.close_app(cx);
                 return;
             }
-            KeyPress::OpenSettings if self.page.is_some() => {
-                self.close_page(cx);
+            KeyPress::OpenApp if self.shows_app() => {
+                self.close_app(cx);
                 return;
             }
             _ => {}
@@ -327,9 +329,9 @@ impl Overlay {
         let Some(game) = self.ready_game() else {
             return;
         };
-        // The page tells how to give the permission, so it opens without it.
-        if press == KeyPress::OpenSettings {
-            self.open_page(cx);
+        // The app sends no key to the game, so it opens without the permission.
+        if press == KeyPress::OpenApp {
+            self.open_app(game, cx);
             return;
         }
         if !self.input.may_send_keys() {
@@ -340,7 +342,7 @@ impl Overlay {
             KeyPress::CheckPrice => self.read_item(game, Self::check_price, cx),
             KeyPress::OpenWiki => self.read_item(game, Self::open_wiki, cx),
             KeyPress::Chat(text) => self.send_chat(text, cx),
-            KeyPress::OpenSettings | KeyPress::Close => {}
+            KeyPress::OpenApp | KeyPress::Close => {}
         }
     }
 }

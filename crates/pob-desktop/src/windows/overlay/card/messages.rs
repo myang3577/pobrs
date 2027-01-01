@@ -88,10 +88,10 @@ fn refused_text(keys: &[OverlayKey]) -> String {
 pub(super) fn live(notice: &LiveNotice, cx: &App) -> AnyElement {
     let theme = Theme::get(cx);
     let price = notice.check_price.map(|key| (key, "Price check"));
-    let settings = notice.open_settings.map(|key| (key, "Settings"));
+    let app = notice.open_app.map(|key| (key, "Open pobrs"));
     let keys: Vec<Div> = price
         .into_iter()
-        .chain(settings)
+        .chain(app)
         .map(|(key, action)| key_help(key, action, cx))
         .collect();
     let keys = (!keys.is_empty()).then(|| {
