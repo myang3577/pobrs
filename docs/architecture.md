@@ -417,7 +417,8 @@ flowchart TD
       the overlay to close, for example after `Alt+F4`, the overlay closes it in the same way. The
       game then gets the keyboard back. After a click on the game or on another app, the window
       closes and the keyboard stays where the user put it.
-    - A closed window only hides, so that it opens again at once and as the user left it. The
+    - The first window opens on the Overlay page. A closed window only hides, so that it opens again
+      at once and as the user left it, and a new window opens on the page of the last one. The
       overlay drops it when the window of its documents closes, when the key opens the documents of
       another window, and when the overlay goes off.
     - The keys of the overlay are not registered while the app has the keyboard, so the app handles

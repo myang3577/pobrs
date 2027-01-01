@@ -32,6 +32,7 @@ use pob_session::poe_ninja::prices::PoeNinjaPrices;
 use pob_session::settings::overlay::OverlayKey;
 use rustc_hash::FxHashSet;
 
+use crate::rail::Page;
 use app_window::OverlayApp;
 pub(super) use app_window::hide_app;
 use card::{Card, CardContent};
@@ -72,6 +73,9 @@ struct Overlay {
     cards_opened: u64,
     /// The app over the game.
     app: Option<OverlayApp>,
+    /// The page on which the next window of the app opens: first the Overlay page, and then the
+    /// page that the last window showed.
+    app_page: Page,
     /// The number of windows that the overlay opened for the app.
     apps_opened: u64,
     /// Keeps macOS from slowing down the timers while a game covers the windows of the app.
@@ -192,6 +196,7 @@ impl Overlay {
             card: None,
             cards_opened: 0,
             app: None,
+            app_page: Page::Overlay,
             apps_opened: 0,
             awake: None,
             _focus: focus,

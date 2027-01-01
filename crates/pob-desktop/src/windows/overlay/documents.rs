@@ -6,15 +6,13 @@ use pob_session::SessionId;
 use super::ActiveOverlay;
 use super::app_window::view::AppView;
 use crate::app::Documents;
-use crate::rail::Page;
 use crate::session::SessionController;
 use crate::windows::last_used_window;
 
-/// The documents for the overlay, and the page of their window.
+/// The documents for the overlay.
 pub(super) struct ShownDocuments {
     pub(super) id: SessionId,
     pub(super) documents: Documents,
-    pub(super) page: Option<Page>,
 }
 
 /// The documents that the overlay shows now. `None` while no window is open.
@@ -23,7 +21,6 @@ pub(super) fn shown(cx: &App) -> Option<ShownDocuments> {
     let documents = app.documents();
     Some(ShownDocuments {
         id: documents.session.read(cx).build_session().id(),
-        page: app.active_page(),
         documents,
     })
 }
