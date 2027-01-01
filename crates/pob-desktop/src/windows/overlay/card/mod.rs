@@ -16,13 +16,13 @@ use rubigo::zoom;
 
 use super::Overlay;
 use super::live::LiveNotice;
-use super::price::PricedItem;
+use super::price::{PricedItem, RELATED_WIDTH};
 #[cfg(test)]
 pub(super) use cursor::CURSOR_INTERVAL;
 use place::{CardPlace, CardSpot};
 use view::CardView;
 
-/// The largest width of a card.
+/// The largest width of a card without related items.
 const CARD_WIDTH: Pixels = px(400.);
 
 /// The time that a notice stays.
@@ -56,12 +56,29 @@ impl CardContent {
         }
     }
 
+    /// The largest width of the card.
+    const fn width(&self) -> Pixels {
+        match self {
+            Self::Price { item, .. } => card_width(item.has_related()),
+            _ => CARD_WIDTH,
+        }
+    }
+
     /// The time that the card stays when it is a notice.
     const fn notice_time(&self) -> Duration {
         match self {
             Self::Live(live) if !live.refused.is_empty() => REFUSED_NOTICE_TIME,
             _ => NOTICE_TIME,
         }
+    }
+}
+
+/// The width of a price check, with its related items beside it.
+const fn card_width(has_related: bool) -> Pixels {
+    if has_related {
+        px(400. + RELATED_WIDTH)
+    } else {
+        CARD_WIDTH
     }
 }
 
@@ -160,8 +177,7 @@ impl Overlay {
             left: false,
         };
         // The window has the largest size until the card has its size, and it is hidden until then.
-        let max_height = place.max_height();
-        let largest = place.bounds(size(CARD_WIDTH, max_height), None);
+        let largest = place.bounds(size(content.width(), place.max_height()), None);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
             titlebar: None,
@@ -185,7 +201,7 @@ impl Overlay {
         }
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
-            cx.new(|cx| CardView::new(number, max_height, content, overlay, window, cx))
+            cx.new(|cx| CardView::new(number, place, content, overlay, window, cx))
         });
         cx.spawn(async move |overlay, cx| {
             let Ok(window) = opening.await else {

@@ -76,6 +76,33 @@ fn a_unique_item_has_a_price_a_change_and_a_page() -> TestResult {
 }
 
 #[test]
+fn an_item_of_a_list_has_the_lowest_price_of_its_variants() -> TestResult {
+    let lowest = |name, variant| {
+        let body = include_str!("../fixtures/poe1-accessories.json");
+        let ninja = FakeNinja::new(&[
+            ("/economy/leagues", LEAGUES),
+            ("?league=Covens&type=UniqueAccessory", body),
+        ]);
+        let listed = ListedItem {
+            kind: "UniqueAccessory",
+            name,
+            variant,
+        };
+        let found = Folder::new()
+            .prices(&ninja)
+            .lowest_price(Game::Poe1, "Covens", &listed)?;
+        Ok::<_, NinjaPriceError>(found.map(|found| (found.amount, found.currency)))
+    };
+    let divines = |amount| Some((amount, PriceCurrency::Divine));
+    assert_eq!(lowest("Headhunter", None)?, divines(62.0));
+    assert_eq!(lowest("Mageblood", None)?, divines(40.0));
+    assert_eq!(lowest("Mageblood", Some("4 Flasks"))?, divines(230.0));
+    assert_eq!(lowest("Mageblood", Some("9 Flasks"))?, None);
+    assert_eq!(lowest("Not An Item", None)?, None);
+    Ok(())
+}
+
+#[test]
 fn a_unique_item_with_unknown_differences_has_no_price() -> TestResult {
     // The price of a Mageblood depends on its number of flasks.
     assert_eq!(poe1_accessory("Mageblood", "Heavy Belt")?, None);

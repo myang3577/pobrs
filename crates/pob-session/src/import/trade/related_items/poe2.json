@@ -1,0 +1,1010 @@
+{
+  "others": {
+    "Abyss Tablet": "PrecursorTablets",
+    "Breach Tablet": "PrecursorTablets",
+    "Delirium Tablet": "PrecursorTablets",
+    "Djinn Barya": null,
+    "Expedition Tablet": "PrecursorTablets",
+    "Idol of Estazunti": null,
+    "Inscribed Ultimatum": null,
+    "Irradiated Tablet": "PrecursorTablets",
+    "Overseer Tablet": "PrecursorTablets",
+    "Ritual Tablet": "PrecursorTablets",
+    "Temple Tablet": "PrecursorTablets",
+    "The Burden of Leadership": "UniqueSanctumRelics",
+    "The Changing Seasons": "UniqueSanctumRelics",
+    "The Desperate Alliance": "UniqueSanctumRelics",
+    "The Last Flame": "UniqueSanctumRelics",
+    "The Peacemaker's Draught": "UniqueSanctumRelics"
+  },
+  "groups": [
+    {
+      "title": "The Arbiter of Ash",
+      "items": ["Ancient Crisis Fragment", "Weathered Crisis Fragment", "Faded Crisis Fragment"],
+      "leads_to": [
+        "Arbiter's Ignition",
+        "The Arbiter's Reliquary Key",
+        { "name": "Prism of Belief", "unidentified_level": 84 },
+        "Sacred Flame",
+        "Ab Aeterno",
+        "Sine Aequo",
+        "Solus Ipse",
+        "Morior Invictus"
+      ]
+    },
+    {
+      "title": "The Trialmaster",
+      "items": ["Deadly Fate", "Victorious Fate", "Cowardly Fate"],
+      "leads_to": [
+        "Ixchel's Torment",
+        "The Trialmaster's Reliquary Key",
+        "The Adorned",
+        "Hateforge",
+        "Mahuxotl's Machination",
+        "Zerphi's Genesis",
+        "Glimpse of Chaos"
+      ]
+    },
+    {
+      "title": "Vessel of Kulemak",
+      "items": ["Kulemak's Invitation"],
+      "leads_to": [
+        "Tecrod's Revenge",
+        "Undying Hate",
+        "Darkness Enthroned",
+        "The Master's Reach",
+        "Ancient Collarbone",
+        "Ancient Jawbone",
+        "Ancient Rib",
+        "The Unborn Lich",
+        "Grip of Kulemak",
+        "The Watcher in the Dark"
+      ]
+    },
+    {
+      "title": "Olroth",
+      "items": ["Expedition Logbook", "Olroth's Saga"],
+      "leads_to": [
+        "Uhtred's Augury",
+        "Uhtred's Exodus",
+        "Uhtred's Omen",
+        "Olroth's Reliquary Key",
+        "Olrovasara",
+        "Keeper of the Arc",
+        "Svalinn",
+        "Heroic Tragedy",
+        "Olroth's Resolve",
+        "Shattered Triskelion"
+      ]
+    },
+    {
+      "title": "Xesht (Breachlord Sac)",
+      "items": ["Breachlord Sac"],
+      "leads_to": [
+        "Xoph's Pyre",
+        "Tul's Stillness",
+        "Esh's Radiance",
+        "Uul-Netol's Embrace",
+        "Xesht's Reliquary Key",
+        "Beyond Reach",
+        "Xoph's Blood",
+        "The Pandemonius",
+        "Choir of the Storm",
+        "Hand of Wisdom and Action",
+        "Skin of the Loyal",
+        "Controlled Metamorphosis"
+      ]
+    },
+    {
+      "title": "The King in the Mists",
+      "items": ["An Audience with the King"],
+      "leads_to": [
+        "Ritualistic Reliquary Key",
+        "Pragmatism",
+        "The Burden of Shadows",
+        "Ingenuity",
+        "From Nothing",
+        "Head of the King"
+      ]
+    },
+    {
+      "title": "Simulacrum",
+      "items": ["Simulacrum", "Simulacrum Splinter"],
+      "leads_to": [
+        "Tangmazu's Reliquary Key",
+        "Megalomaniac",
+        "Strugglescream",
+        "Melting Maelstrom",
+        "Collapsing Horizon",
+        "Perfidy",
+        "Assailum",
+        "Raven's Reflection",
+        "Voices"
+      ]
+    },
+    {
+      "title": "Origin Core (Tower of Origins)",
+      "items": ["Origin Core", "Origin Cradle", "Origin Spark"],
+      "leads_to": [
+        "The Ordained",
+        "Decree of Acuity",
+        "Decree of Flight",
+        "Decree of Loyalty",
+        "Immaculate Adherence",
+        "Opportunity",
+        "Seraph's Heart",
+        "Her Declaration",
+        "Arbiter's Reach",
+        "Prototype Seventeen"
+      ]
+    },
+    {
+      "title": "Raven's Reflection",
+      "items": ["Raven's Reflection"],
+      "leads_to": [
+        "Veilpiercer",
+        "Sadist's Mercy",
+        "The Auspex",
+        "Horror's Flight",
+        "The Raven's Flock",
+        "Split Personality",
+        "Trickster's Shard",
+        "Tangmazu's Thurible",
+        "Raven-Touched Shard"
+      ]
+    },
+    {
+      "title": "Call of the Shadows",
+      "items": ["Call of the Shadows"],
+      "leads_to": [
+        "Vestige of Darkness",
+        "Forgotten Warden",
+        "Sylvan's Effigy",
+        "Liminal Coil",
+        "Periphery",
+        "Catha's Brilliance",
+        "Mórrigan's Insight",
+        "Carved Cunning",
+        "Carved Majesty",
+        "Carved Mischief",
+        "Carved Tenacity"
+      ]
+    },
+    {
+      "title": "Breachstone",
+      "items": ["Breachstone"],
+      "leads_to": [
+        "Breachlord Sac",
+        "Nightfall",
+        "Esh's Prowess",
+        "Tul's Avalanche",
+        "Breachlord's Rift",
+        "Breachlord's Amalgam"
+      ]
+    },
+    {
+      "title": "The Aberration",
+      "items": ["The Triskelion Reforged", "Shattered Triskelion"],
+      "leads_to": [
+        "Eyes of the Runefather",
+        "Duality",
+        "Eventide Petals",
+        "The Unleashed",
+        "Twisted Empyrean",
+        "Olroth's Conviction",
+        "Olroth's Hubris",
+        "Emergent Instinct",
+        "Emergent Possibility",
+        "Emergent Protection",
+        "Emergent Vigour",
+        "Venerable Starlit Ore",
+        "Warding Starlit Ore",
+        "Veridical Starlit Ore",
+        "Revered Starlit Ore"
+      ]
+    },
+    {
+      "title": "Guatelitzi and Hayoxi gems",
+      "items": ["Guatelitzi's Ablation", "Hayoxi's Fulmination"]
+    },
+    {
+      "title": "Atziri and Zerphi gems",
+      "items": ["Atziri's Impatience", "Zerphi's Infamy"]
+    },
+    {
+      "title": "Abyss lich gems",
+      "items": ["Tecrod's Revenge", "Kulemak's Dominion", "Kurgal's Leash"]
+    },
+    {
+      "title": "Uhtred gems",
+      "items": ["Uhtred's Augury", "Uhtred's Exodus", "Uhtred's Omen"]
+    },
+    {
+      "title": "Breachlord gems",
+      "items": ["Xoph's Pyre", "Tul's Stillness", "Esh's Radiance", "Uul-Netol's Embrace"]
+    },
+    {
+      "title": "Catha and Mórrigan gems",
+      "items": ["Catha's Brilliance", "Mórrigan's Insight"]
+    },
+    {
+      "title": "Carved augments",
+      "items": ["Carved Cunning", "Carved Majesty", "Carved Mischief", "Carved Tenacity"]
+    },
+    {
+      "title": "Vruun gems",
+      "items": ["Vruun's Aftermath", "Vruun's Inevitability"]
+    },
+    {
+      "title": "Breachstone gems",
+      "items": ["Breachlord's Amalgam", "Breachlord's Rift", "Tul's Avalanche", "Esh's Prowess"]
+    },
+    {
+      "title": "Olroth gems",
+      "items": ["Olroth's Conviction", "Olroth's Hubris"]
+    },
+    {
+      "title": "Emergent augments",
+      "items": [
+        "Emergent Instinct",
+        "Emergent Possibility",
+        "Emergent Protection",
+        "Emergent Vigour"
+      ]
+    },
+    {
+      "title": "Tangmazu's Reliquary Key",
+      "items": ["Tangmazu's Reliquary Key"],
+      "leads_to": [
+        "Megalomaniac",
+        "Strugglescream",
+        "Melting Maelstrom",
+        "Collapsing Horizon",
+        "Perfidy",
+        "Assailum"
+      ]
+    },
+    {
+      "title": "The Arbiter's Reliquary Key",
+      "items": ["The Arbiter's Reliquary Key"],
+      "leads_to": [
+        "Prism of Belief",
+        "Sacred Flame",
+        "Ab Aeterno",
+        "Sine Aequo",
+        "Solus Ipse",
+        "Morior Invictus"
+      ]
+    },
+    {
+      "title": "The Trialmaster's Reliquary Key",
+      "items": ["The Trialmaster's Reliquary Key"],
+      "leads_to": [
+        "The Adorned",
+        "Hateforge",
+        "Mahuxotl's Machination",
+        "Zerphi's Genesis",
+        "Glimpse of Chaos"
+      ]
+    },
+    {
+      "title": "Olroth's Reliquary Key",
+      "items": ["Olroth's Reliquary Key"],
+      "leads_to": [
+        "Olrovasara",
+        "Keeper of the Arc",
+        "Svalinn",
+        "Heroic Tragedy",
+        "Olroth's Resolve"
+      ]
+    },
+    {
+      "title": "Xesht's Reliquary Key",
+      "items": ["Xesht's Reliquary Key"],
+      "leads_to": [
+        "Beyond Reach",
+        "Xoph's Blood",
+        "The Pandemonius",
+        "Choir of the Storm",
+        "Hand of Wisdom and Action",
+        "Skin of the Loyal",
+        "Controlled Metamorphosis"
+      ]
+    },
+    {
+      "title": "Ritualistic Reliquary Key",
+      "items": ["Ritualistic Reliquary Key"],
+      "leads_to": ["Pragmatism", "The Burden of Shadows", "Ingenuity", "From Nothing", "Beetlebite"]
+    },
+    {
+      "title": "Liquid emotions",
+      "items": [
+        "Concentrated Liquid Isolation",
+        "Concentrated Liquid Suffering",
+        "Concentrated Liquid Fear",
+        "Liquid Despair",
+        "Liquid Disgust",
+        "Liquid Envy",
+        "Liquid Paranoia",
+        "Diluted Liquid Greed",
+        "Diluted Liquid Guilt",
+        "Diluted Liquid Ire",
+        "Potent Liquid Contempt",
+        "Potent Liquid Ferocity",
+        "Potent Liquid Melancholy"
+      ],
+      "leads_to": ["Simulacrum Splinter"]
+    },
+    {
+      "title": "Catalysts",
+      "items": [
+        "Adaptive Catalyst",
+        "Carapace Catalyst",
+        "Chayula's Catalyst",
+        "Esh's Catalyst",
+        "Flesh Catalyst",
+        "Neural Catalyst",
+        "Reaver Catalyst",
+        "Sibilant Catalyst",
+        "Skittering Catalyst",
+        "Tul's Catalyst",
+        "Uul-Netol's Catalyst",
+        "Xoph's Catalyst",
+        "Necrotic Catalyst"
+      ]
+    },
+    {
+      "title": "The Taming",
+      "items": ["Berek's Grip", "Berek's Respite", "Berek's Pass"],
+      "leads_to": ["The Taming"]
+    },
+    {
+      "title": "Venerable Starlit Ore",
+      "items": ["Venerable Starlit Ore"],
+      "leads_to": ["Eyes of the Runefather"]
+    },
+    {
+      "title": "Revered Starlit Ore",
+      "items": ["Revered Starlit Ore"],
+      "leads_to": ["The Unleashed"]
+    },
+    {
+      "title": "Veridical Starlit Ore",
+      "items": ["Veridical Starlit Ore"],
+      "leads_to": ["Eventide Petals"]
+    },
+    {
+      "title": "Warding Starlit Ore",
+      "items": ["Warding Starlit Ore"],
+      "leads_to": ["Duality"]
+    },
+    {
+      "title": "Chaos Orbs",
+      "items": ["Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb"]
+    },
+    {
+      "title": "Exalted Orbs",
+      "items": ["Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb"]
+    },
+    {
+      "title": "Regal Orbs",
+      "items": ["Regal Orb", "Greater Regal Orb", "Perfect Regal Orb"]
+    },
+    {
+      "title": "Orbs of Augmentation",
+      "items": ["Orb of Augmentation", "Greater Orb of Augmentation", "Perfect Orb of Augmentation"]
+    },
+    {
+      "title": "Orbs of Transmutation",
+      "items": [
+        "Orb of Transmutation",
+        "Greater Orb of Transmutation",
+        "Perfect Orb of Transmutation"
+      ]
+    },
+    {
+      "title": "Jeweller's Orbs",
+      "items": ["Lesser Jeweller's Orb", "Greater Jeweller's Orb", "Perfect Jeweller's Orb"]
+    },
+    {
+      "title": "Omen of Abyssal Echoes",
+      "items": ["Omen of Abyssal Echoes"],
+      "leads_to": ["Omen of Light", "Orb of Annulment"]
+    },
+    {
+      "title": "Omens for one side",
+      "items": [
+        "Omen of Sinistral Exaltation",
+        "Omen of Dextral Exaltation",
+        "Omen of Sinistral Necromancy",
+        "Omen of Dextral Necromancy"
+      ]
+    },
+    {
+      "title": "Annulment and its omens",
+      "items": [
+        "Orb of Annulment",
+        "Omen of Light",
+        "Omen of Dextral Annulment",
+        "Omen of Sinistral Annulment"
+      ]
+    },
+    {
+      "title": "Omen of Sanctification",
+      "items": ["Omen of Sanctification"],
+      "leads_to": ["Divine Orb", "Hinekora's Lock"]
+    },
+    {
+      "title": "Orb of Chance",
+      "items": ["Orb of Chance", "Omen of Chance", "Omen of the Ancients"],
+      "leads_to": ["Mageblood", "Headhunter", "The Vertex"]
+    },
+    {
+      "title": "Chaos Orb omens",
+      "items": ["Omen of Whittling", "Omen of Sinistral Erasure", "Omen of Dextral Erasure"],
+      "leads_to": ["Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb"]
+    },
+    {
+      "title": "Exalted Orb omens",
+      "items": ["Omen of Catalysing Exaltation", "Omen of Greater Exaltation"],
+      "leads_to": ["Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb"]
+    },
+    {
+      "title": "Crystallisation omens",
+      "items": ["Omen of Sinistral Crystallisation", "Omen of Dextral Crystallisation"]
+    },
+    {
+      "title": "Corruption",
+      "items": [
+        "Vaal Orb",
+        "Omen of Corruption",
+        "Architect's Orb",
+        "Crystallised Corruption",
+        "Vaal Cultivation Orb"
+      ]
+    },
+    {
+      "title": "Core Destabiliser and Theses",
+      "items": [
+        "Core Destabiliser",
+        "Citaqualotl's Thesis",
+        "Guatelitzi's Thesis",
+        "Jiquani's Thesis",
+        "Quipolatl's Thesis"
+      ]
+    },
+    {
+      "title": "Regal Shard",
+      "items": ["Regal Shard"],
+      "leads_to": ["Regal Orb"]
+    },
+    {
+      "title": "Artificer's Shard",
+      "items": ["Artificer's Shard"],
+      "leads_to": ["Artificer's Orb"]
+    },
+    {
+      "title": "Chance Shard",
+      "items": ["Chance Shard"],
+      "leads_to": ["Orb of Chance"]
+    },
+    {
+      "title": "Preserved bones",
+      "items": [
+        "Preserved Cranium",
+        "Preserved Jawbone",
+        "Preserved Collarbone",
+        "Preserved Rib",
+        "Preserved Vertebrae"
+      ]
+    },
+    {
+      "title": "Gnawed bones",
+      "items": ["Gnawed Jawbone", "Gnawed Collarbone", "Gnawed Rib"]
+    },
+    {
+      "title": "Ancient bones",
+      "items": ["Ancient Jawbone", "Ancient Collarbone", "Ancient Rib"]
+    },
+    {
+      "title": "Inscribed Ultimatum",
+      "items": ["Inscribed Ultimatum"],
+      "leads_to": ["Deadly Fate", "Victorious Fate", "Cowardly Fate"]
+    },
+    {
+      "title": "Djinn Barya",
+      "items": ["Djinn Barya"],
+      "leads_to": [
+        "The Last Flame",
+        "The Changing Seasons",
+        "The Desperate Alliance",
+        "The Peacemaker's Draught",
+        "The Burden of Leadership"
+      ]
+    },
+    {
+      "title": "The Last Flame",
+      "items": ["The Last Flame"],
+      "leads_to": ["Temporalis", "Zarokh's Reliquary Key: Temporalis"]
+    },
+    {
+      "title": "The Changing Seasons",
+      "items": ["The Changing Seasons"],
+      "leads_to": ["Sandstorm Visage", "Zarokh's Reliquary Key: Sandstorm Visage"]
+    },
+    {
+      "title": "The Desperate Alliance",
+      "items": ["The Desperate Alliance"],
+      "leads_to": ["Against the Darkness", "Zarokh's Reliquary Key: Against the Darkness"]
+    },
+    {
+      "title": "The Burden of Leadership",
+      "items": ["The Burden of Leadership"],
+      "leads_to": [
+        "Eshtera's Path",
+        "Safrin's Resolve",
+        "Zaida's Longevity",
+        "Zarokh's Reliquary Key: Sekhema's Resolve"
+      ]
+    },
+    {
+      "title": "High-level uncut skill gems",
+      "items": [
+        "Uncut Skill Gem (Level 18)",
+        "Uncut Skill Gem (Level 19)",
+        "Uncut Skill Gem (Level 20)"
+      ]
+    },
+    {
+      "title": "High-level uncut spirit gems",
+      "items": [
+        "Uncut Spirit Gem (Level 18)",
+        "Uncut Spirit Gem (Level 19)",
+        "Uncut Spirit Gem (Level 20)"
+      ]
+    },
+    {
+      "title": "Sevira",
+      "items": ["Sevira's First Signet", "Sevira's Second Signet", "Sevira's Third Signet"],
+      "leads_to": [
+        { "name": "Pale Sovereign's Demand", "unidentified_level": 82 },
+        "Belmund's Bane",
+        "Penance",
+        "Sable Edge",
+        "Cradle of Blood",
+        "Reins of the Lord",
+        "Belmund's Bandolier",
+        "Silas' Hunger",
+        "Sevira's Devotion",
+        "Greatwolf's Bane",
+        "Sevira's Malice",
+        "Bloodvial of Sevira"
+      ]
+    },
+    {
+      "title": "Breach Splinter",
+      "items": ["Breach Splinter"],
+      "leads_to": ["Breachstone"]
+    },
+    {
+      "title": "Expedition Sagas",
+      "items": ["Uhtred's Saga", "Olroth's Saga", "Medved's Saga", "Vorana's Saga"],
+      "leads_to": ["Expedition Logbook"]
+    },
+    {
+      "title": "Abyss lich Gazes",
+      "items": ["Tecrod's Gaze", "Ulaman's Gaze", "Amanamu's Gaze", "Kurgal's Gaze"]
+    },
+    {
+      "title": "Essence of Abrasion",
+      "items": [
+        "Lesser Essence of Abrasion",
+        "Essence of Abrasion",
+        "Greater Essence of Abrasion",
+        "Perfect Essence of Abrasion"
+      ]
+    },
+    {
+      "title": "Essence of Alacrity",
+      "items": [
+        "Lesser Essence of Alacrity",
+        "Essence of Alacrity",
+        "Greater Essence of Alacrity",
+        "Perfect Essence of Alacrity"
+      ]
+    },
+    {
+      "title": "Essence of Battle",
+      "items": [
+        "Lesser Essence of Battle",
+        "Essence of Battle",
+        "Greater Essence of Battle",
+        "Perfect Essence of Battle"
+      ]
+    },
+    {
+      "title": "Essence of Command",
+      "items": [
+        "Lesser Essence of Command",
+        "Essence of Command",
+        "Greater Essence of Command",
+        "Perfect Essence of Command"
+      ]
+    },
+    {
+      "title": "Essence of Electricity",
+      "items": [
+        "Lesser Essence of Electricity",
+        "Essence of Electricity",
+        "Greater Essence of Electricity",
+        "Perfect Essence of Electricity"
+      ]
+    },
+    {
+      "title": "Essence of Enhancement",
+      "items": [
+        "Lesser Essence of Enhancement",
+        "Essence of Enhancement",
+        "Greater Essence of Enhancement",
+        "Perfect Essence of Enhancement"
+      ]
+    },
+    {
+      "title": "Essence of Flames",
+      "items": [
+        "Lesser Essence of Flames",
+        "Essence of Flames",
+        "Greater Essence of Flames",
+        "Perfect Essence of Flames"
+      ]
+    },
+    {
+      "title": "Essence of Grounding",
+      "items": [
+        "Lesser Essence of Grounding",
+        "Essence of Grounding",
+        "Greater Essence of Grounding",
+        "Perfect Essence of Grounding"
+      ]
+    },
+    {
+      "title": "Essence of Haste",
+      "items": [
+        "Lesser Essence of Haste",
+        "Essence of Haste",
+        "Greater Essence of Haste",
+        "Perfect Essence of Haste"
+      ]
+    },
+    {
+      "title": "Essence of Ice",
+      "items": [
+        "Lesser Essence of Ice",
+        "Essence of Ice",
+        "Greater Essence of Ice",
+        "Perfect Essence of Ice"
+      ]
+    },
+    {
+      "title": "Essence of Insulation",
+      "items": [
+        "Lesser Essence of Insulation",
+        "Essence of Insulation",
+        "Greater Essence of Insulation",
+        "Perfect Essence of Insulation"
+      ]
+    },
+    {
+      "title": "Essence of Opulence",
+      "items": [
+        "Lesser Essence of Opulence",
+        "Essence of Opulence",
+        "Greater Essence of Opulence",
+        "Perfect Essence of Opulence"
+      ]
+    },
+    {
+      "title": "Essence of Ruin",
+      "items": [
+        "Lesser Essence of Ruin",
+        "Essence of Ruin",
+        "Greater Essence of Ruin",
+        "Perfect Essence of Ruin"
+      ]
+    },
+    {
+      "title": "Essence of Seeking",
+      "items": [
+        "Lesser Essence of Seeking",
+        "Essence of Seeking",
+        "Greater Essence of Seeking",
+        "Perfect Essence of Seeking"
+      ]
+    },
+    {
+      "title": "Essence of Sorcery",
+      "items": [
+        "Lesser Essence of Sorcery",
+        "Essence of Sorcery",
+        "Greater Essence of Sorcery",
+        "Perfect Essence of Sorcery"
+      ]
+    },
+    {
+      "title": "Essence of Thawing",
+      "items": [
+        "Lesser Essence of Thawing",
+        "Essence of Thawing",
+        "Greater Essence of Thawing",
+        "Perfect Essence of Thawing"
+      ]
+    },
+    {
+      "title": "Essence of the Body",
+      "items": [
+        "Lesser Essence of the Body",
+        "Essence of the Body",
+        "Greater Essence of the Body",
+        "Perfect Essence of the Body"
+      ]
+    },
+    {
+      "title": "Essence of the Infinite",
+      "items": [
+        "Lesser Essence of the Infinite",
+        "Essence of the Infinite",
+        "Greater Essence of the Infinite",
+        "Perfect Essence of the Infinite"
+      ]
+    },
+    {
+      "title": "Essence of the Mind",
+      "items": [
+        "Lesser Essence of the Mind",
+        "Essence of the Mind",
+        "Greater Essence of the Mind",
+        "Perfect Essence of the Mind"
+      ]
+    },
+    {
+      "title": "Special essences",
+      "items": [
+        "Essence of Horror",
+        "Bloodbound Essence",
+        "Essence of Hysteria",
+        "Essence of the Sanguar",
+        "Essence of Insanity",
+        "Essence of the Breach",
+        "Essence of Delirium",
+        "Essence of the Abyss"
+      ]
+    },
+    {
+      "title": "Adept Rune",
+      "items": ["Lesser Adept Rune", "Adept Rune", "Greater Adept Rune", "Perfect Adept Rune"]
+    },
+    {
+      "title": "Body Rune",
+      "items": ["Lesser Body Rune", "Body Rune", "Greater Body Rune", "Perfect Body Rune"]
+    },
+    {
+      "title": "Charging Rune",
+      "items": [
+        "Lesser Charging Rune",
+        "Charging Rune",
+        "Greater Charging Rune",
+        "Perfect Charging Rune"
+      ]
+    },
+    {
+      "title": "Desert Rune",
+      "items": ["Lesser Desert Rune", "Desert Rune", "Greater Desert Rune", "Perfect Desert Rune"]
+    },
+    {
+      "title": "Glacial Rune",
+      "items": [
+        "Lesser Glacial Rune",
+        "Glacial Rune",
+        "Greater Glacial Rune",
+        "Perfect Glacial Rune"
+      ]
+    },
+    {
+      "title": "Inspiration Rune",
+      "items": [
+        "Lesser Inspiration Rune",
+        "Inspiration Rune",
+        "Greater Inspiration Rune",
+        "Perfect Inspiration Rune"
+      ]
+    },
+    {
+      "title": "Iron Rune",
+      "items": ["Lesser Iron Rune", "Iron Rune", "Greater Iron Rune", "Perfect Iron Rune"]
+    },
+    {
+      "title": "Mind Rune",
+      "items": ["Lesser Mind Rune", "Mind Rune", "Greater Mind Rune", "Perfect Mind Rune"]
+    },
+    {
+      "title": "Rebirth Rune",
+      "items": [
+        "Lesser Rebirth Rune",
+        "Rebirth Rune",
+        "Greater Rebirth Rune",
+        "Perfect Rebirth Rune"
+      ]
+    },
+    {
+      "title": "Resolve Rune",
+      "items": [
+        "Lesser Resolve Rune",
+        "Resolve Rune",
+        "Greater Resolve Rune",
+        "Perfect Resolve Rune"
+      ]
+    },
+    {
+      "title": "Robust Rune",
+      "items": ["Lesser Robust Rune", "Robust Rune", "Greater Robust Rune", "Perfect Robust Rune"]
+    },
+    {
+      "title": "Stone Rune",
+      "items": ["Lesser Stone Rune", "Stone Rune", "Greater Stone Rune", "Perfect Stone Rune"]
+    },
+    {
+      "title": "Storm Rune",
+      "items": ["Lesser Storm Rune", "Storm Rune", "Greater Storm Rune", "Perfect Storm Rune"]
+    },
+    {
+      "title": "Ward Rune",
+      "items": ["Lesser Ward Rune", "Ward Rune", "Greater Ward Rune", "Perfect Ward Rune"]
+    },
+    {
+      "title": "Refined catalysts",
+      "items": [
+        "Refined Necrotic Catalyst",
+        "Refined Reaver Catalyst",
+        "Refined Sibilant Catalyst",
+        "Refined Chayula's Catalyst",
+        "Refined Xoph's Catalyst",
+        "Refined Esh's Catalyst",
+        "Refined Tul's Catalyst",
+        "Refined Skittering Catalyst",
+        "Refined Carapace Catalyst",
+        "Refined Flesh Catalyst",
+        "Refined Uul-Netol's Catalyst",
+        "Refined Neural Catalyst",
+        "Refined Adaptive Catalyst"
+      ]
+    },
+    {
+      "title": "Ancient liquid emotions",
+      "items": [
+        "Ancient Potent Liquid Contempt",
+        "Ancient Potent Liquid Ferocity",
+        "Ancient Potent Liquid Melancholy",
+        "Ancient Concentrated Liquid Isolation",
+        "Ancient Concentrated Liquid Suffering",
+        "Ancient Concentrated Liquid Fear",
+        "Ancient Liquid Despair",
+        "Ancient Liquid Paranoia",
+        "Ancient Liquid Disgust",
+        "Ancient Liquid Envy",
+        "Ancient Diluted Liquid Guilt",
+        "Ancient Diluted Liquid Greed",
+        "Ancient Diluted Liquid Ire"
+      ]
+    },
+    {
+      "title": "Vaal infusers",
+      "items": [
+        "Vaal Catalysing Infuser",
+        "Vaal Blacksmith's Infuser",
+        "Vaal Armourer's Infuser",
+        "Ancient Infuser",
+        "Vaal Arcanist's Infuser"
+      ]
+    },
+    {
+      "title": "Orbs of Sacrifice",
+      "items": [
+        "Kamasa's Orb of Sacrifice",
+        "Kopec's Orb of Sacrifice",
+        "Yugul's Orb of Sacrifice",
+        "Yaomac's Orb of Sacrifice"
+      ]
+    },
+    {
+      "title": "Forgemarks for weapons",
+      "items": ["Crimson Iron", "Sanguine Iron", "Sovereign Iron"]
+    },
+    {
+      "title": "Forgemarks for jewellery",
+      "items": ["Vermilion Gold", "Auric Gold", "Eternal Gold"]
+    },
+    {
+      "title": "Forgemarks for armour",
+      "items": ["Scarlet Hide", "Incurable Hide", "Undying Hide"]
+    },
+    {
+      "title": "Bloodvials",
+      "items": [
+        "Bloodvial of Eldra",
+        "Bloodvial of Komaki",
+        "Bloodvial of Sevira",
+        "Bloodvial of Rithva"
+      ]
+    },
+    {
+      "title": "Alloys",
+      "items": [
+        "Celestial Alloy",
+        "Transcendent Alloy",
+        "Sovereign Alloy",
+        "The Runebinder's Alloy",
+        "The Runefather's Alloy",
+        "Protective Alloy",
+        "Prismatic Alloy",
+        "Runic Alloy",
+        "Mystic Alloy",
+        "Adaptive Alloy",
+        "Cyclonic Alloy",
+        "Expansive Alloy",
+        "Swift Alloy"
+      ]
+    },
+    {
+      "title": "Fluxes",
+      "items": ["Perfect Flux", "Void Flux", "Chilling Flux", "Blazing Flux", "Crackling Flux"]
+    },
+    {
+      "title": "Omens for waystones",
+      "items": ["Omen of Chaotic Rarity", "Omen of Chaotic Quantity", "Omen of Chaotic Monsters"]
+    },
+    {
+      "title": "Tablets",
+      "items": [
+        "Overseer Tablet",
+        "Abyss Tablet",
+        "Ritual Tablet",
+        "Irradiated Tablet",
+        "Delirium Tablet",
+        "Breach Tablet",
+        "Expedition Tablet",
+        "Temple Tablet"
+      ]
+    },
+    {
+      "title": "Derelict Mansion",
+      "set": "Anomaly maps",
+      "items": ["Rigwald's Ferocity", "Einhar's Beastrite", "Ailith's Chimes"]
+    },
+    {
+      "title": "Sacred Reservoir",
+      "set": "Anomaly maps",
+      "items": [
+        "Khatal's Rejuvenation",
+        "Garukhan's Resolve",
+        "Zarokh's Refrain",
+        "Varashta's Blessing"
+      ]
+    },
+    {
+      "title": "Sealed Vault",
+      "set": "Anomaly maps",
+      "items": [
+        "Idol of Estazunti",
+        "Atalui's Bloodletting",
+        "Atziri's Allure",
+        "Xibaqua's Rending",
+        "Paquate's Pact"
+      ]
+    },
+    {
+      "title": "The Jade Isles",
+      "set": "Anomaly maps",
+      "items": ["Rakiata's Flow", "Kaom's Madness", "Tawhoa's Tending", "Tasalio's Rhythm"]
+    }
+  ]
+}

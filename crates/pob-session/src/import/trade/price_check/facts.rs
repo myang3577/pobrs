@@ -20,8 +20,13 @@ const NORMAL_QUALITY: u32 = 20;
 const POE2_CASTER_WEAPONS: [&str; 3] = ["weapon.wand", "weapon.staff", "weapon.sceptre"];
 /// The unidentified tier from which an item costs more than its base.
 const HIGH_TIER: u32 = 5;
-/// The unique item with a price that depends on its item level while it is not identified.
-const PRICED_BY_LEVEL: &str = "Watcher's Eye";
+/// The unique items with a price that depends on their item level while they are not identified.
+/// The easier version of a boss drops a lower level, which cannot have the best mods.
+const PRICED_BY_LEVEL: [&str; 3] = [
+    "Pale Sovereign's Demand",
+    "Prism of Belief",
+    "Watcher's Eye",
+];
 /// The categories with mods that need no high item level.
 const LOW_MOD_LEVELS: [&str; 6] = [
     "jewel",
@@ -149,7 +154,8 @@ fn unidentified(game: Game, item: &GameItem) -> Vec<PriceFilter> {
         return filters;
     }
     let is_unique = item.rarity == GameItemRarity::Unique;
-    if item.title.as_deref() == Some(PRICED_BY_LEVEL) {
+    let title = item.title.as_deref();
+    if title.is_some_and(|title| PRICED_BY_LEVEL.contains(&title)) {
         let level = item.facts.item_level;
         filters.extend(level.map(|level| at_least_level(game, true, level)));
     }

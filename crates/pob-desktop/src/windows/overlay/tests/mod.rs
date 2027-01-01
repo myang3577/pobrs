@@ -8,6 +8,7 @@ mod price_cursor;
 mod price_filters;
 mod price_view;
 mod recording_input;
+mod related;
 mod unidentified;
 
 use std::rc::Rc;

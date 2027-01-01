@@ -10,6 +10,7 @@ mod exchange;
 mod exchange_tests;
 pub(crate) mod matching;
 pub mod price_check;
+pub mod related_items;
 mod similar;
 #[cfg(test)]
 mod tests;

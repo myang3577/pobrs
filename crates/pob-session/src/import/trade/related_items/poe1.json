@@ -1,0 +1,1522 @@
+{
+  "others": {
+    "Altered Distant Memory": "UniqueMap",
+    "Ambition": "UniqueJewel",
+    "Ancient Wombgift": "Wombgift",
+    "Annihilation Support": "SkillGem",
+    "Archive Reliquary Key": null,
+    "Augmented Distant Memory": "UniqueMap",
+    "Beauty": "UniqueJewel",
+    "Black Mórrigan": "Beast",
+    "Blight-ravaged Map (Tier 16)": "BlightRavagedMap",
+    "Blighted Map (Tier 16)": "BlightedMap",
+    "Coin of Desecration": null,
+    "Coin of Restoration": null,
+    "Contract: Breaking the Unbreakable": null,
+    "Contract: Death to Darnaw": null,
+    "Contract: Heart of Glory": null,
+    "Contract: The Slaver King": null,
+    "Contract: The Twins": null,
+    "Cooperation": "UniqueJewel",
+    "Cortex": "UniqueMap",
+    "Cosmic Reliquary Key": null,
+    "Craicic Sand Spitter": "Beast",
+    "Curio of Absorption": "UniqueAccessory",
+    "Curio of Consumption": "UniqueAccessory",
+    "Curio of Decay": "UniqueAccessory",
+    "Curio of Potential": "UniqueAccessory",
+    "Curiosity": "UniqueJewel",
+    "Decaying Reliquary Key": null,
+    "Deregulation Scroll": null,
+    "Doryani's Machinarium": "UniqueMap",
+    "Electroshock Scroll": null,
+    "Expedition Logbook": null,
+    "Farric Lynx Alpha": "Beast",
+    "Farric Wolf Alpha": "Beast",
+    "First Piece of Brutality": null,
+    "First Piece of Directions": null,
+    "First Piece of Focus": null,
+    "First Piece of Storms": null,
+    "First Piece of Time": null,
+    "First Piece of the Arcane": null,
+    "Forbidden Tome": null,
+    "Forgotten Reliquary Key": null,
+    "Fourth Piece of Focus": null,
+    "Fragmentation Scroll": null,
+    "Greater Kinetic Instability Support": "SkillGem",
+    "Haemocombustion Scroll": null,
+    "Hall of Grandmasters": "UniqueMap",
+    "Incandescent Invitation": "Invitation",
+    "Infused Beachhead": null,
+    "Lavish Wombgift": "Wombgift",
+    "Lonely Reliquary Key": null,
+    "Mysterious Wombgift": "Wombgift",
+    "Nightmare Map": "Map",
+    "Oubliette Reliquary Key": null,
+    "Perfect Forest Tiger": "Corpse",
+    "Polaric Invitation": "Invitation",
+    "Poorjoy's Asylum": "UniqueMap",
+    "Provisioning Wombgift": "Wombgift",
+    "Replica Cortex": "UniqueMap",
+    "Replica Poorjoy's Asylum": "UniqueMap",
+    "Reverent Reliquary Key": null,
+    "Rewritten Distant Memory": "UniqueMap",
+    "Screaming Invitation": "Invitation",
+    "Second Piece of Brutality": null,
+    "Second Piece of Directions": null,
+    "Second Piece of Focus": null,
+    "Second Piece of Storms": null,
+    "Second Piece of Time": null,
+    "Second Piece of the Arcane": null,
+    "Shaper Guardian Map": "Map",
+    "Shiny Reliquary Key": null,
+    "Specularity Scroll": null,
+    "The Beachhead": null,
+    "The Blood of Innocence": "UniqueRelic",
+    "The Broken Censer": "UniqueRelic",
+    "The Chains of Castigation": "UniqueRelic",
+    "The Coward's Trial": "UniqueMap",
+    "The First Crest": "UniqueRelic",
+    "The Gilded Chalice": "UniqueRelic",
+    "The Hour of Divinity": "UniqueRelic",
+    "The Night Lamp": "UniqueRelic",
+    "The Original Scripture": "UniqueRelic",
+    "The Power and the Promise": "UniqueRelic",
+    "The Second Sacrament": "UniqueRelic",
+    "The Twilight Temple": "UniqueMap",
+    "The Vinktar Square": "UniqueMap",
+    "Third Piece of Brutality": null,
+    "Third Piece of Directions": null,
+    "Third Piece of Focus": null,
+    "Third Piece of Storms": null,
+    "Third Piece of the Arcane": null,
+    "Time-light Scroll": null,
+    "Trarthan Scarab": null,
+    "Trarthan Scarab of Renown": null,
+    "Traumatic Reliquary Key": null,
+    "Twisted Distant Memory": "UniqueMap",
+    "Vaal Temple Map": "Map",
+    "Vial of Awakening": null,
+    "Vial of Consequence": null,
+    "Vial of Dominance": null,
+    "Vial of Fate": null,
+    "Vial of Sacrifice": null,
+    "Vial of Summoning": null,
+    "Vial of Transcendence": null,
+    "Vial of the Ghost": null,
+    "Vial of the Ritual": null,
+    "Visceral Reliquary Key": null,
+    "Voidstorm Support": "SkillGem",
+    "Wild Hellion Alpha": "Beast",
+    "Writhing Invitation": "Invitation"
+  },
+  "groups": [
+    {
+      "title": "Apex of Sacrifice (Atziri)",
+      "items": [
+        "Sacrifice at Dawn",
+        "Sacrifice at Midnight",
+        "Sacrifice at Noon",
+        "Sacrifice at Dusk"
+      ],
+      "leads_to": [
+        "Atziri's Promise",
+        "Doryani's Catalyst",
+        "Mortal Ignorance",
+        "Mortal Hope",
+        "Mortal Rage",
+        "Mortal Grief",
+        "Alluring Bounty",
+        "The Ethereal",
+        "Atziri's Step",
+        "Pledge of Hands",
+        "Triumvirate Authority"
+      ]
+    },
+    {
+      "title": "Alluring Abyss (Uber Atziri)",
+      "items": ["Mortal Ignorance", "Mortal Hope", "Mortal Rage", "Mortal Grief"],
+      "leads_to": [
+        "Atziri's Acuity",
+        "Atziri's Disfavour",
+        "The Vertex",
+        { "name": "Atziri's Splendour", "variant": "ES" },
+        { "name": "Atziri's Splendour", "variant": "Evasion/ES/Life" },
+        "Beauty",
+        "Alluring Bounty",
+        "House of Mirrors",
+        "Atziri's Reflection",
+        "Atziri's Rule",
+        "Triumvirate Authority"
+      ]
+    },
+    {
+      "title": "Vaal Temple Map",
+      "items": ["Vaal Temple Map"],
+      "leads_to": ["Cooperation", "Beauty Through Death"]
+    },
+    {
+      "title": "Shaper Guardian maps",
+      "items": ["Shaper Guardian Map"],
+      "leads_to": [
+        "Fragment of the Minotaur",
+        "Fragment of the Chimera",
+        "Fragment of the Phoenix",
+        "Fragment of the Hydra"
+      ]
+    },
+    {
+      "title": "Nightmare Map",
+      "items": ["Nightmare Map"],
+      "leads_to": [
+        "Malachai's Mark",
+        "Manastorm",
+        "Yoke of Suffering",
+        "The Dark Seer",
+        "Wraithlord"
+      ]
+    },
+    {
+      "title": "The Black Barya",
+      "items": ["The Black Barya"],
+      "leads_to": ["The Sands of Time", "The Broken Elegy", "Screams of the Desiccated"]
+    },
+    {
+      "title": "Afarud uniques to Maraketh form",
+      "items": [
+        "Fleshrender",
+        "Khatal's Weeping",
+        "The Bane of Hope",
+        "Saresh's Darkness",
+        "The Desecrated Chalice",
+        "Coin of Restoration"
+      ],
+      "leads_to": [
+        "Skysunder",
+        "Khatal's Geyser",
+        "The Flame of Hope",
+        "Solerai's Radiance",
+        "The Sacred Chalice"
+      ]
+    },
+    {
+      "title": "Maraketh uniques to Afarud form",
+      "items": [
+        "Skysunder",
+        "Khatal's Geyser",
+        "The Flame of Hope",
+        "Solerai's Radiance",
+        "The Sacred Chalice",
+        "Coin of Desecration"
+      ],
+      "leads_to": [
+        "Fleshrender",
+        "Khatal's Weeping",
+        "The Bane of Hope",
+        "Saresh's Darkness",
+        "The Desecrated Chalice"
+      ]
+    },
+    {
+      "title": "Hivebrain Gland (Breach)",
+      "items": ["Hivebrain Gland"],
+      "leads_to": [
+        "Flesh of Xesht",
+        "Uul-Netol's Vow",
+        "The Sundered Will",
+        "Hand of the Lords",
+        "The Grey Wind",
+        "The Will of Xoph",
+        "The Will of Tul",
+        "The Will of Esh",
+        "The Will of Uul-Netol"
+      ]
+    },
+    {
+      "title": "The Shaper",
+      "items": [
+        "Fragment of the Minotaur",
+        "Fragment of the Chimera",
+        "Fragment of the Phoenix",
+        "Fragment of the Hydra"
+      ],
+      "leads_to": [
+        "Orb of Dominance",
+        "Shaper's Exalted Orb",
+        "Dying Sun",
+        "Fragment of Knowledge",
+        "Fragment of Shape",
+        "Shaper's Touch",
+        "Solstice Vigil",
+        "Voidwalker",
+        "Voidstorm Support"
+      ]
+    },
+    {
+      "title": "The Shaper (Uber)",
+      "items": ["Cosmic Fragment"],
+      "leads_to": [
+        "Starforge",
+        "Echoes of Creation",
+        "Entropic Devastation",
+        "The Tides of Time",
+        "The Unblinking Eye",
+        "Sublime Vision",
+        "Cosmic Reliquary Key"
+      ]
+    },
+    {
+      "title": "The Elder",
+      "items": [
+        "Fragment of Eradication",
+        "Fragment of Enslavement",
+        "Fragment of Purification",
+        "Fragment of Constriction"
+      ],
+      "leads_to": [
+        "Orb of Dominance",
+        "Elder's Exalted Orb",
+        "Watcher's Eye",
+        "Fragment of Terror",
+        "Fragment of Emptiness",
+        { "name": "Impresence", "variant": "Chaos" },
+        "Cyclopean Coil",
+        "Hopeshredder",
+        "Blasphemer's Grasp",
+        "Nebuloch",
+        "Shimmeron"
+      ]
+    },
+    {
+      "title": "Uber Elder",
+      "items": [
+        "Fragment of Knowledge",
+        "Fragment of Shape",
+        "Fragment of Terror",
+        "Fragment of Emptiness"
+      ],
+      "leads_to": [
+        "Orb of Dominance",
+        "Elder's Exalted Orb",
+        "Shaper's Exalted Orb",
+        "Watcher's Eye",
+        "Disintegrator",
+        "Voidfletcher",
+        "Indigon",
+        "Mark of the Elder",
+        "Mark of the Shaper"
+      ]
+    },
+    {
+      "title": "Uber Elder (harder version)",
+      "items": ["Decaying Fragment"],
+      "leads_to": [
+        "Voidforge",
+        "The Eternity Shroud",
+        "Call of the Void",
+        "Soul Ascension",
+        "The Devourer of Minds",
+        "Sublime Vision",
+        "Curio of Decay",
+        "Decaying Reliquary Key"
+      ]
+    },
+    {
+      "title": "Syndicate Medallion (Catarina)",
+      "items": ["Syndicate Medallion"],
+      "leads_to": [
+        "Veiled Exalted Orb",
+        "Cinderswallow Urn",
+        "Spinehail",
+        "The Devouring Diadem",
+        "Bitterbind Point",
+        "The Queen's Hunger",
+        "Cane of Kulemak"
+      ]
+    },
+    {
+      "title": "Incarnation of Neglect",
+      "items": ["Echo of Loneliness", "Memory of Loneliness"],
+      "leads_to": [
+        "Orb of Remembrance",
+        "Betrayal's Sting",
+        "The Arkhon's Tools",
+        "Venarius' Astrolabe",
+        "Legacy of the Rose",
+        "Bound By Destiny"
+      ]
+    },
+    {
+      "title": "Incarnation of Fear",
+      "items": ["Echo of Trauma", "Memory of Trauma"],
+      "leads_to": [
+        "Orb of Intention",
+        "Servant of Decay",
+        "Coiling Whisper",
+        "Enmity's Embrace",
+        "Starcaller",
+        "Bound By Destiny"
+      ]
+    },
+    {
+      "title": "Incarnation of Dread",
+      "items": ["Echo of Reverence", "Memory of Reverence"],
+      "leads_to": [
+        "Orb of Unravelling",
+        "Whispers of Infinity",
+        "The Dark Monarch",
+        "Seven Teachings",
+        "Wine of the Prophet",
+        "Bound By Destiny",
+        "Bonemeld",
+        "The Unseen Hue"
+      ]
+    },
+    {
+      "title": "Incarnation of Neglect (Uber)",
+      "items": ["Lonely Fragment"],
+      "leads_to": [
+        "Festering Resentment",
+        "Refuge in Isolation",
+        "Bitter Instinct",
+        "Haunting Memories",
+        "Lonely Reliquary Key"
+      ]
+    },
+    {
+      "title": "Incarnation of Fear (Uber)",
+      "items": ["Traumatic Fragment"],
+      "leads_to": [
+        "Woespike",
+        "Coiling Whisper",
+        "The Caged Mammoth",
+        "Wing of the Wyvern",
+        "Traumatic Reliquary Key"
+      ]
+    },
+    {
+      "title": "Incarnation of Dread (Uber)",
+      "items": ["Reverent Fragment"],
+      "leads_to": [
+        "The Golden Charlatan",
+        "Whispers of Infinity",
+        "The Hallowed Monarch",
+        "Wellwater Phylactery",
+        "Reverent Reliquary Key",
+        "Mantle of Dreams"
+      ]
+    },
+    {
+      "title": "Oils",
+      "items": [
+        "Golden Oil",
+        "Silver Oil",
+        "Opalescent Oil",
+        "Black Oil",
+        "Crimson Oil",
+        "Violet Oil",
+        "Indigo Oil",
+        "Azure Oil",
+        "Teal Oil",
+        "Verdant Oil",
+        "Amber Oil",
+        "Sepia Oil",
+        "Clear Oil"
+      ],
+      "leads_to": ["Reflective Oil", "Tainted Oil", "Prismatic Oil"]
+    },
+    {
+      "title": "Tainted currency",
+      "items": [
+        "Tainted Divine Teardrop",
+        "Tainted Orb of Fusing",
+        "Tainted Mythic Orb",
+        "Tainted Exalted Orb",
+        "Tainted Chaos Orb",
+        "Tainted Chromatic Orb",
+        "Tainted Jeweller's Orb"
+      ]
+    },
+    {
+      "title": "Eldritch Embers",
+      "items": [
+        "Lesser Eldritch Ember",
+        "Greater Eldritch Ember",
+        "Grand Eldritch Ember",
+        "Exceptional Eldritch Ember"
+      ],
+      "leads_to": [
+        "Lesser Eldritch Ichor",
+        "Greater Eldritch Ichor",
+        "Grand Eldritch Ichor",
+        "Exceptional Eldritch Ichor",
+        "Orb of Conflict"
+      ]
+    },
+    {
+      "title": "Eldritch Ichors",
+      "items": [
+        "Lesser Eldritch Ichor",
+        "Greater Eldritch Ichor",
+        "Grand Eldritch Ichor",
+        "Exceptional Eldritch Ichor"
+      ],
+      "leads_to": [
+        "Lesser Eldritch Ember",
+        "Greater Eldritch Ember",
+        "Grand Eldritch Ember",
+        "Exceptional Eldritch Ember",
+        "Orb of Conflict"
+      ]
+    },
+    {
+      "title": "Sirus",
+      "items": ["Al-Hezmin's Crest", "Baran's Crest", "Veritania's Crest", "Drox's Crest"],
+      "leads_to": [
+        "Awakener's Orb",
+        "Orb of Dominance",
+        "Crown of the Inward Eye",
+        "Hands of the High Templar",
+        "Thread of Hope",
+        "The Burden of Truth",
+        "Annihilation Support"
+      ]
+    },
+    {
+      "title": "Sirus (Uber)",
+      "items": ["Awakening Fragment"],
+      "leads_to": [
+        "The Saviour",
+        "Oriath's End",
+        "Zana's Ingenuity",
+        "Thread of Hope",
+        "The Tempest Rising",
+        "Oubliette Reliquary Key"
+      ]
+    },
+    {
+      "title": "Polaric Invitation (The Black Star)",
+      "items": ["Polaric Invitation"],
+      "leads_to": ["Polaric Devastation", "Sudden Dawn", "The Eternal Struggle"]
+    },
+    {
+      "title": "Incandescent Invitation (The Searing Exarch)",
+      "items": ["Incandescent Invitation"],
+      "leads_to": [
+        "Forbidden Flame",
+        "Dissolution of the Flesh",
+        "Dawnbreaker",
+        "Dawnstrider",
+        "Exceptional Eldritch Ember"
+      ]
+    },
+    {
+      "title": "The Searing Exarch (Uber)",
+      "items": ["Blazing Fragment"],
+      "leads_to": [
+        "Crystallised Omniscience",
+        "The Annihilating Light",
+        "Annihilation's Approach",
+        "The Celestial Brace",
+        "Curio of Absorption",
+        "Archive Reliquary Key"
+      ]
+    },
+    {
+      "title": "Writhing Invitation (The Infinite Hunger)",
+      "items": ["Writhing Invitation"],
+      "leads_to": ["Ceaseless Feast", "Black Zenith", "The Eternal Struggle", "Choking Guilt"]
+    },
+    {
+      "title": "Screaming Invitation (The Eater of Worlds)",
+      "items": ["Screaming Invitation"],
+      "leads_to": [
+        "Forbidden Flesh",
+        "Melding of the Flesh",
+        "The Gluttonous Tide",
+        "Inextricable Fate",
+        "Exceptional Eldritch Ichor"
+      ]
+    },
+    {
+      "title": "The Eater of Worlds (Uber)",
+      "items": ["Devouring Fragment"],
+      "leads_to": [
+        "Nimis",
+        "Ashes of the Stars",
+        "Ravenous Passion",
+        "Curio of Consumption",
+        "Visceral Reliquary Key"
+      ]
+    },
+    {
+      "title": "The Maven",
+      "items": ["Crescent Splinter", "The Maven's Writ"],
+      "leads_to": [
+        "Orb of Conflict",
+        "Doppelgänger Guise",
+        "Echoforge",
+        "Arn's Anguish",
+        "Graven's Secret",
+        "Olesya's Delight",
+        "Legacy of Fury"
+      ]
+    },
+    {
+      "title": "The Maven (Uber)",
+      "items": ["Reality Fragment"],
+      "leads_to": [
+        "Impossible Escape",
+        "Viridi's Veil",
+        "Progenesis",
+        "Grace of the Goddess",
+        "Curio of Potential",
+        "Shiny Reliquary Key"
+      ]
+    },
+    {
+      "title": "The King in the Mists",
+      "items": ["An Audience With The King"],
+      "leads_to": [
+        "Pragmatism",
+        "The Untouched Soul",
+        "The Light of Meaning",
+        "The Burden of Shadows",
+        "Perfect Forest Tiger"
+      ]
+    },
+    {
+      "title": "Cursed Poppet",
+      "items": ["Cursed Poppet"],
+      "leads_to": ["Bane of the Apostate", "Veil of Flesh", "The Covetous Dark"]
+    },
+    {
+      "title": "Zorath's Eyes",
+      "items": [
+        "Zorath's Eye of Malevolence",
+        "Zorath's Eye of Authority",
+        "Zorath's Eye of the Inevitable",
+        "Zorath's Eye of the Endless"
+      ],
+      "leads_to": [
+        "Subsume the Source",
+        "Spinesnatch",
+        "Festering Vengeance",
+        "Extinguishing Grasp",
+        "Baleful Dominion",
+        "Destructive Aspiration"
+      ]
+    },
+    {
+      "title": "Reclaimed Malevolence",
+      "items": [
+        "Festering Vengeance",
+        "Extinguishing Grasp",
+        "Baleful Dominion",
+        "Destructive Aspiration"
+      ],
+      "leads_to": ["Reclaimed Malevolence"]
+    },
+    {
+      "title": "Catalysts",
+      "items": [
+        "Abrasive Catalyst",
+        "Fertile Catalyst",
+        "Imbued Catalyst",
+        "Intrinsic Catalyst",
+        "Prismatic Catalyst",
+        "Tempering Catalyst",
+        "Turbulent Catalyst",
+        "Unstable Catalyst",
+        "Accelerating Catalyst",
+        "Noxious Catalyst",
+        "Dextral Catalyst",
+        "Sinistral Catalyst",
+        "Tainted Catalyst"
+      ]
+    },
+    {
+      "title": "Legion splinters",
+      "items": [
+        "Timeless Eternal Empire Splinter",
+        "Timeless Karui Splinter",
+        "Timeless Maraketh Splinter",
+        "Timeless Templar Splinter",
+        "Timeless Vaal Splinter"
+      ],
+      "leads_to": [
+        "Timeless Eternal Emblem",
+        "Timeless Karui Emblem",
+        "Timeless Maraketh Emblem",
+        "Timeless Templar Emblem",
+        "Timeless Vaal Emblem"
+      ]
+    },
+    {
+      "title": "Legion emblems",
+      "items": [
+        "Timeless Eternal Emblem",
+        "Timeless Karui Emblem",
+        "Timeless Maraketh Emblem",
+        "Timeless Templar Emblem",
+        "Timeless Vaal Emblem"
+      ],
+      "leads_to": [
+        "Lethal Pride",
+        "Brutal Restraint",
+        "Elegant Hubris",
+        "Glorious Vanity",
+        "Militant Faith"
+      ]
+    },
+    {
+      "title": "Chaotic Resonators",
+      "items": [
+        "Prime Chaotic Resonator",
+        "Powerful Chaotic Resonator",
+        "Potent Chaotic Resonator",
+        "Primitive Chaotic Resonator"
+      ]
+    },
+    {
+      "title": "The Beachhead",
+      "items": ["The Beachhead"],
+      "leads_to": ["Infused Beachhead"]
+    },
+    {
+      "title": "Expedition Logbook",
+      "items": [
+        "Expedition Logbook",
+        "Olroth's Charge",
+        "Faithguard",
+        "Medved's Challenge",
+        "Nightgrip"
+      ],
+      "leads_to": [
+        "Elixir of the Unbroken Circle",
+        "Vorana's Preparation",
+        "Starlight Chalice",
+        "Olroth's Resolve",
+        "Cadigan's Crown",
+        "Vorana's March"
+      ]
+    },
+    {
+      "title": "Sacred Blossom (Oshabi)",
+      "items": ["Sacred Blossom"],
+      "leads_to": [
+        "Sacred Crystallised Lifeforce",
+        "Forbidden Shako",
+        "Abhorrent Interrogation",
+        "Law of the Wilds",
+        "Witchhunter's Judgment",
+        "The Bitter Blossom",
+        "The Aspirant"
+      ]
+    },
+    {
+      "title": "Farrul's set",
+      "items": ["Farrul's Bite", "Farrul's Pounce", "Farrul's Fur", "Farrul's Chase"]
+    },
+    {
+      "title": "Craiceann's set",
+      "items": [
+        "Craiceann's Chitin",
+        "Craiceann's Carapace",
+        "Craiceann's Pincers",
+        "Craiceann's Tracks"
+      ]
+    },
+    {
+      "title": "Fenumus' set",
+      "items": ["Fenumus' Toxins", "Fenumus' Shroud", "Fenumus' Weave", "Fenumus' Spinnerets"]
+    },
+    {
+      "title": "Saqawal's set",
+      "items": ["Saqawal's Flock", "Saqawal's Nest", "Saqawal's Winds", "Saqawal's Talons"]
+    },
+    {
+      "title": "Simulacrum",
+      "items": ["Simulacrum Splinter", "Simulacrum"],
+      "leads_to": [
+        "Split Personality",
+        "Megalomaniac",
+        { "name": "Voices", "variant": "5 passives" },
+        { "name": "Voices", "variant": "7 passives" }
+      ]
+    },
+    {
+      "title": "Ancient Orb and other sources of chase uniques",
+      "items": ["Ancient Orb", "Astragali", "Voidborn Reliquary Key", "Valdo's Puzzle Box"],
+      "leads_to": [
+        "Headhunter",
+        { "name": "Mageblood", "variant": "4 Flasks" },
+        "Defiance of Destiny",
+        "The Squire",
+        "Soul Taker"
+      ]
+    },
+    {
+      "title": "The Doctor",
+      "items": ["The Doctor", "The Nurse", "The Patient"],
+      "leads_to": ["Headhunter"]
+    },
+    {
+      "title": "Hall of Grandmasters",
+      "items": ["Hall of Grandmasters"],
+      "leads_to": ["The Immortal"]
+    },
+    {
+      "title": "Doryani's Machinarium",
+      "items": ["Doryani's Machinarium"],
+      "leads_to": ["Doryani's Delusion"]
+    },
+    {
+      "title": "Labyrinth offerings",
+      "items": [
+        "Offering to the Goddess",
+        "Gift to the Goddess",
+        "Dedication to the Goddess",
+        "Tribute to the Goddess"
+      ]
+    },
+    {
+      "title": "Ways to add or remove a mod",
+      "items": [
+        "Eldritch Orb of Annulment",
+        "Eldritch Chaos Orb",
+        "Eldritch Exalted Orb",
+        "Exalted Orb",
+        "Orb of Annulment",
+        "Farric Wolf Alpha",
+        "Farric Lynx Alpha"
+      ]
+    },
+    {
+      "title": "Influence orbs",
+      "items": [
+        "Hunter's Exalted Orb",
+        "Warlord's Exalted Orb",
+        "Crusader's Exalted Orb",
+        "Redeemer's Exalted Orb",
+        "Shaper's Exalted Orb",
+        "Elder's Exalted Orb",
+        "Awakener's Orb",
+        "Orb of Dominance"
+      ]
+    },
+    {
+      "title": "Ways to get six links",
+      "items": [
+        "Orb of Fusing",
+        "Omen of Connections",
+        "Bestiary Thread",
+        "Black Mórrigan",
+        "Craicic Sand Spitter"
+      ]
+    },
+    {
+      "title": "Watcher's Eye and its beast",
+      "items": ["Watcher's Eye", "Wild Hellion Alpha"]
+    },
+    {
+      "title": "Cortex",
+      "items": ["Cortex", "Replica Cortex"],
+      "leads_to": [
+        "Bottled Faith",
+        "Garb of the Ephemeral",
+        "Perepiteia",
+        "Offering to the Serpent",
+        "Greater Kinetic Instability Support",
+        "The Hook"
+      ]
+    },
+    {
+      "title": "Synthesising Fragment (Uber Cortex)",
+      "items": ["Synthesising Fragment"],
+      "leads_to": [
+        "Rational Doctrine",
+        "The Apostate",
+        "Mask of the Tribunal",
+        "Nebulis",
+        "Circle of Ambition",
+        "Forgotten Reliquary Key"
+      ]
+    },
+    {
+      "title": "Distant Memories",
+      "items": [
+        "Rewritten Distant Memory",
+        "Augmented Distant Memory",
+        "Altered Distant Memory",
+        "Twisted Distant Memory"
+      ],
+      "leads_to": [
+        "Circle of Anguish",
+        "Circle of Fear",
+        "Circle of Guilt",
+        "Circle of Nostalgia",
+        "Circle of Regret",
+        "Cortex"
+      ]
+    },
+    {
+      "title": "The Twilight Temple",
+      "items": ["The Twilight Temple"],
+      "leads_to": ["Vix Lunaris", "Invictus Solaris"]
+    },
+    {
+      "title": "The Vinktar Square",
+      "items": ["The Vinktar Square"],
+      "leads_to": ["Vessel of Vinktar"]
+    },
+    {
+      "title": "The Coward's Trial and Poorjoy's Asylum",
+      "items": ["The Coward's Trial", "Replica Poorjoy's Asylum", "Poorjoy's Asylum"]
+    },
+    {
+      "title": "Contract: Breaking the Unbreakable",
+      "items": ["Contract: Breaking the Unbreakable"],
+      "leads_to": ["Apex Mode", "Nadir Mode"]
+    },
+    {
+      "title": "Contract: Death to Darnaw",
+      "items": ["Contract: Death to Darnaw"],
+      "leads_to": ["The Admiral"]
+    },
+    {
+      "title": "Contract: Heart of Glory",
+      "items": ["Contract: Heart of Glory"],
+      "leads_to": ["The Fledgling"]
+    },
+    {
+      "title": "Contract: The Slaver King",
+      "items": ["Contract: The Slaver King"],
+      "leads_to": ["Chains of Emancipation"]
+    },
+    {
+      "title": "Contract: The Twins",
+      "items": ["Contract: The Twins"],
+      "leads_to": ["Leadership's Price"]
+    },
+    {
+      "title": "The Utmost",
+      "items": [
+        "Curio of Absorption",
+        "Curio of Consumption",
+        "Curio of Decay",
+        "Curio of Potential"
+      ],
+      "leads_to": ["The Utmost"]
+    },
+    {
+      "title": "The Anima Stone",
+      "items": ["Primordial Might", "Primordial Harmony", "Primordial Eminence"],
+      "leads_to": ["The Anima Stone"]
+    },
+    {
+      "title": "Arborix",
+      "items": ["Grelwood Shank", "Beltimber Blade"],
+      "leads_to": ["Arborix"]
+    },
+    {
+      "title": "Duskdawn",
+      "items": ["Shade of Solaris", "Light of Lunaris"],
+      "leads_to": ["Duskdawn"]
+    },
+    {
+      "title": "The Goddess Scorned",
+      "items": ["The Goddess Bound"],
+      "leads_to": ["The Goddess Scorned"]
+    },
+    {
+      "title": "Kingmaker",
+      "items": ["Soul Taker", "Heartbreaker"],
+      "leads_to": ["Kingmaker"]
+    },
+    {
+      "title": "Magna Eclipsis",
+      "items": ["Invictus Solaris", "Vix Lunaris"],
+      "leads_to": ["Magna Eclipsis"]
+    },
+    {
+      "title": "The Retch",
+      "items": ["Feastbind", "Faminebind"],
+      "leads_to": ["The Retch"]
+    },
+    {
+      "title": "The Taming",
+      "items": ["Berek's Grip", "Berek's Pass", "Berek's Respite"],
+      "leads_to": ["The Taming"]
+    },
+    {
+      "title": "The Adorned",
+      "items": ["Beauty", "Ambition", "Cooperation", "Curiosity"],
+      "leads_to": ["The Adorned"]
+    },
+    {
+      "title": "Flesh of Xesht: Chayula",
+      "items": [
+        "The Blue Dream",
+        "Skin of the Loyal",
+        "The Red Dream",
+        "Severed in Sleep",
+        "Eye of Chayula",
+        "The Green Dream",
+        "Flesh of Xesht"
+      ],
+      "leads_to": [
+        "The Blue Nightmare",
+        "Skin of the Lords",
+        "The Red Nightmare",
+        "United in Dream",
+        "Presence of Chayula",
+        "The Green Nightmare"
+      ]
+    },
+    {
+      "title": "Flesh of Xesht: Esh",
+      "items": [
+        "Esh's Mirror",
+        "Voice of the Storm",
+        "Hand of Thought and Motion",
+        "Flesh of Xesht"
+      ],
+      "leads_to": ["Esh's Visage", "Choir of the Storm", "Hand of Wisdom and Action"]
+    },
+    {
+      "title": "Flesh of Xesht: Tul",
+      "items": ["Tulborn", "The Snowblind Grace", "The Halcyon", "Flesh of Xesht"],
+      "leads_to": ["Tulfall", "The Perfect Form", "The Pandemonius"]
+    },
+    {
+      "title": "Flesh of Xesht: Uul-Netol",
+      "items": ["The Infinite Pursuit", "The Anticipation", "Uul-Netol's Kiss", "Flesh of Xesht"],
+      "leads_to": ["The Red Trail", "The Surrender", "Uul-Netol's Embrace"]
+    },
+    {
+      "title": "Flesh of Xesht: Xoph",
+      "items": ["The Formless Flame", "Xoph's Inception", "Xoph's Heart", "Flesh of Xesht"],
+      "leads_to": ["The Formless Inferno", "Xoph's Nurture", "Xoph's Blood"]
+    },
+    {
+      "title": "Vial of Awakening",
+      "items": ["Vial of Awakening", "Apep's Slumber"],
+      "leads_to": ["Apep's Supremacy"]
+    },
+    {
+      "title": "Vial of Consequence",
+      "items": ["Vial of Consequence", "Coward's Chains"],
+      "leads_to": ["Coward's Legacy"]
+    },
+    {
+      "title": "Vial of Dominance",
+      "items": ["Vial of Dominance", "Architect's Hand"],
+      "leads_to": ["Slavedriver's Hand"]
+    },
+    {
+      "title": "Vial of Fate",
+      "items": ["Vial of Fate", "Story of the Vaal"],
+      "leads_to": ["Fate of the Vaal"]
+    },
+    {
+      "title": "Vial of Summoning",
+      "items": ["Vial of Summoning", "Mask of the Spirit Drinker"],
+      "leads_to": ["Mask of the Stitched Demon"]
+    },
+    {
+      "title": "Vial of the Ritual",
+      "items": ["Vial of the Ritual", "Dance of the Offered"],
+      "leads_to": ["Omeyocan"]
+    },
+    {
+      "title": "Vial of Transcendence",
+      "items": ["Tempered Flesh", "Tempered Spirit", "Tempered Mind", "Vial of Transcendence"],
+      "leads_to": ["Transcendent Flesh", "Transcendent Spirit", "Transcendent Mind"]
+    },
+    {
+      "title": "Vial of Sacrifice",
+      "items": ["Vial of Sacrifice", "Sacrificial Heart"],
+      "leads_to": ["Zerphi's Heart"]
+    },
+    {
+      "title": "Vial of the Ghost",
+      "items": ["Vial of the Ghost", "Soul Catcher"],
+      "leads_to": ["Soul Ripper"]
+    },
+    {
+      "title": "Trarthan Scarabs",
+      "items": ["Trarthan Scarab", "Trarthan Scarab of Renown"],
+      "leads_to": [
+        "Hand of Heresy",
+        "Binds of Bloody Vengeance",
+        "Azadi Crest",
+        "The Ghastly Theatre",
+        "Howlcrack",
+        "Scornflux"
+      ]
+    },
+    {
+      "title": "Corrupted essences",
+      "items": [
+        "Essence of Insanity",
+        "Essence of Horror",
+        "Essence of Delirium",
+        "Essence of Hysteria",
+        "Essence of Desolation",
+        "Essence of Trickery"
+      ],
+      "leads_to": ["Primal Crystallised Lifeforce"]
+    },
+    {
+      "title": "Harvest lifeforce",
+      "items": [
+        "Primal Crystallised Lifeforce",
+        "Wild Crystallised Lifeforce",
+        "Vivid Crystallised Lifeforce",
+        "Sacred Crystallised Lifeforce"
+      ],
+      "leads_to": ["Diviner's Delirium Orb", "Fractured Fossil", "Golden Oil"]
+    },
+    {
+      "title": "Item rarity gear",
+      "items": [
+        "Ventor's Gamble",
+        "Sadima's Touch",
+        "Bisco's Leash",
+        "Goldwyrm",
+        "Divination Distillate",
+        "The Ascetic",
+        "Greed's Embrace",
+        "Sentari's Answer"
+      ]
+    },
+    {
+      "title": "Sanctum relics",
+      "items": [
+        "The Original Scripture",
+        "The Power and the Promise",
+        "The Blood of Innocence",
+        "The Chains of Castigation",
+        "The Second Sacrament",
+        "Forbidden Tome"
+      ],
+      "leads_to": [
+        "Original Sin",
+        "Eternal Damnation",
+        "The Balance of Terror",
+        "Sandstorm Visage",
+        "The Winds of Fate",
+        "Volatile Vaal Orb",
+        "The Gilded Chalice",
+        "The Hour of Divinity",
+        { "name": "The First Crest", "variant": "Relics" },
+        "The Night Lamp",
+        "The Broken Censer"
+      ]
+    },
+    {
+      "title": "Essence of Greed",
+      "items": [
+        "Deafening Essence of Greed",
+        "Shrieking Essence of Greed",
+        "Screaming Essence of Greed"
+      ]
+    },
+    {
+      "title": "Essence of Contempt",
+      "items": [
+        "Deafening Essence of Contempt",
+        "Shrieking Essence of Contempt",
+        "Screaming Essence of Contempt"
+      ]
+    },
+    {
+      "title": "Essence of Hatred",
+      "items": [
+        "Deafening Essence of Hatred",
+        "Shrieking Essence of Hatred",
+        "Screaming Essence of Hatred"
+      ]
+    },
+    {
+      "title": "Essence of Woe",
+      "items": ["Deafening Essence of Woe", "Shrieking Essence of Woe", "Screaming Essence of Woe"]
+    },
+    {
+      "title": "Essence of Fear",
+      "items": [
+        "Deafening Essence of Fear",
+        "Shrieking Essence of Fear",
+        "Screaming Essence of Fear"
+      ]
+    },
+    {
+      "title": "Essence of Anger",
+      "items": [
+        "Deafening Essence of Anger",
+        "Shrieking Essence of Anger",
+        "Screaming Essence of Anger"
+      ]
+    },
+    {
+      "title": "Essence of Torment",
+      "items": [
+        "Deafening Essence of Torment",
+        "Shrieking Essence of Torment",
+        "Screaming Essence of Torment"
+      ]
+    },
+    {
+      "title": "Essence of Sorrow",
+      "items": [
+        "Deafening Essence of Sorrow",
+        "Shrieking Essence of Sorrow",
+        "Screaming Essence of Sorrow"
+      ]
+    },
+    {
+      "title": "Essence of Rage",
+      "items": [
+        "Deafening Essence of Rage",
+        "Shrieking Essence of Rage",
+        "Screaming Essence of Rage"
+      ]
+    },
+    {
+      "title": "Essence of Suffering",
+      "items": [
+        "Deafening Essence of Suffering",
+        "Shrieking Essence of Suffering",
+        "Screaming Essence of Suffering"
+      ]
+    },
+    {
+      "title": "Essence of Wrath",
+      "items": [
+        "Deafening Essence of Wrath",
+        "Shrieking Essence of Wrath",
+        "Screaming Essence of Wrath"
+      ]
+    },
+    {
+      "title": "Essence of Doubt",
+      "items": [
+        "Deafening Essence of Doubt",
+        "Shrieking Essence of Doubt",
+        "Screaming Essence of Doubt"
+      ]
+    },
+    {
+      "title": "Essence of Loathing",
+      "items": [
+        "Deafening Essence of Loathing",
+        "Shrieking Essence of Loathing",
+        "Screaming Essence of Loathing"
+      ]
+    },
+    {
+      "title": "Essence of Zeal",
+      "items": [
+        "Deafening Essence of Zeal",
+        "Shrieking Essence of Zeal",
+        "Screaming Essence of Zeal"
+      ]
+    },
+    {
+      "title": "Essence of Anguish",
+      "items": [
+        "Deafening Essence of Anguish",
+        "Shrieking Essence of Anguish",
+        "Screaming Essence of Anguish"
+      ]
+    },
+    {
+      "title": "Essence of Spite",
+      "items": [
+        "Deafening Essence of Spite",
+        "Shrieking Essence of Spite",
+        "Screaming Essence of Spite"
+      ]
+    },
+    {
+      "title": "Essence of Scorn",
+      "items": [
+        "Deafening Essence of Scorn",
+        "Shrieking Essence of Scorn",
+        "Screaming Essence of Scorn"
+      ]
+    },
+    {
+      "title": "Essence of Envy",
+      "items": [
+        "Deafening Essence of Envy",
+        "Shrieking Essence of Envy",
+        "Screaming Essence of Envy"
+      ]
+    },
+    {
+      "title": "Essence of Misery",
+      "items": [
+        "Deafening Essence of Misery",
+        "Shrieking Essence of Misery",
+        "Screaming Essence of Misery"
+      ]
+    },
+    {
+      "title": "Essence of Dread",
+      "items": [
+        "Deafening Essence of Dread",
+        "Shrieking Essence of Dread",
+        "Screaming Essence of Dread"
+      ]
+    },
+    {
+      "title": "The Enmity Divine",
+      "items": [
+        "First Piece of Brutality",
+        "Second Piece of Brutality",
+        "Third Piece of Brutality"
+      ],
+      "leads_to": ["The Enmity Divine"]
+    },
+    {
+      "title": "The Yielding Mortality",
+      "items": ["The Enmity Divine", "Haemocombustion Scroll"],
+      "leads_to": ["The Yielding Mortality"]
+    },
+    {
+      "title": "The Fracturing Spinner",
+      "items": [
+        "First Piece of Directions",
+        "Second Piece of Directions",
+        "Third Piece of Directions"
+      ],
+      "leads_to": ["The Fracturing Spinner"]
+    },
+    {
+      "title": "The Shattered Divinity",
+      "items": ["The Fracturing Spinner", "Fragmentation Scroll"],
+      "leads_to": ["The Shattered Divinity"]
+    },
+    {
+      "title": "The Unshattered Will",
+      "items": [
+        "First Piece of Focus",
+        "Second Piece of Focus",
+        "Third Piece of Focus",
+        "Fourth Piece of Focus"
+      ],
+      "leads_to": ["The Unshattered Will"]
+    },
+    {
+      "title": "The Immortal Will",
+      "items": ["The Unshattered Will", "Specularity Scroll"],
+      "leads_to": ["The Immortal Will"]
+    },
+    {
+      "title": "The Tempest's Binding",
+      "items": ["First Piece of Storms", "Second Piece of Storms", "Third Piece of Storms"],
+      "leads_to": ["The Tempest's Binding"]
+    },
+    {
+      "title": "The Tempest's Liberation",
+      "items": ["The Tempest's Binding", "Deregulation Scroll"],
+      "leads_to": ["The Tempest's Liberation"]
+    },
+    {
+      "title": "The Rippling Thoughts",
+      "items": [
+        "First Piece of the Arcane",
+        "Second Piece of the Arcane",
+        "Third Piece of the Arcane"
+      ],
+      "leads_to": ["The Rippling Thoughts"]
+    },
+    {
+      "title": "The Surging Thoughts",
+      "items": ["The Rippling Thoughts", "Electroshock Scroll"],
+      "leads_to": ["The Surging Thoughts"]
+    },
+    {
+      "title": "The Flow Untethered",
+      "items": ["First Piece of Time", "Second Piece of Time"],
+      "leads_to": ["The Flow Untethered"]
+    },
+    {
+      "title": "The Torrent's Reclamation",
+      "items": ["The Flow Untethered", "Time-light Scroll"],
+      "leads_to": ["The Torrent's Reclamation"]
+    },
+    {
+      "title": "Orb of Chance",
+      "items": ["Orb of Chance", "Omen of Fortune"],
+      "leads_to": [
+        { "name": "Mageblood", "variant": "4 Flasks" },
+        "Headhunter",
+        "The Squire",
+        "Defiance of Destiny",
+        "Soul Taker"
+      ]
+    },
+    {
+      "title": "Blighted Map",
+      "items": ["Blighted Map (Tier 16)"],
+      "leads_to": [
+        "Sporeguard",
+        "The Stampede",
+        "Breathstealer",
+        "Cowl of the Ceraunophile",
+        "Cowl of the Cryophile",
+        "Cowl of the Thermophile"
+      ]
+    },
+    {
+      "title": "Blight-ravaged Map",
+      "items": ["Blight-ravaged Map (Tier 16)"],
+      "leads_to": ["Stranglegasp"]
+    },
+    {
+      "title": "Ritual Vessel",
+      "items": ["Ritual Vessel", "Ritual Splinter"],
+      "leads_to": [
+        "Survivor's Guilt",
+        "Hand of the Fervent",
+        "Blackflame",
+        "Rotblood Promise",
+        "Qotra's Regulator"
+      ]
+    },
+    {
+      "title": "Fracturing Shard",
+      "items": [
+        "Fracturing Shard",
+        "Fracturing Orb",
+        "The Immortal Will",
+        "The Shattered Divinity",
+        "The Surging Thoughts",
+        "The Tempest's Liberation",
+        "The Torrent's Reclamation",
+        "The Yielding Mortality",
+        "The Enmity Divine",
+        "The Flow Untethered",
+        "The Fracturing Spinner",
+        "The Rippling Thoughts",
+        "The Tempest's Binding",
+        "The Unshattered Will"
+      ]
+    },
+    {
+      "title": "Mirror of Kalandra",
+      "items": [
+        "Mirror Shard",
+        "Mirror of Kalandra",
+        "House of Mirrors",
+        "The Immortal",
+        "Unrequited Love",
+        "Seven Years Bad Luck"
+      ]
+    },
+    {
+      "title": "Maven's Chisels",
+      "items": [
+        "Maven's Chisel of Avarice",
+        "Maven's Chisel of Procurement",
+        "Maven's Chisel of Proliferation",
+        "Maven's Chisel of Divination",
+        "Maven's Chisel of Threads"
+      ]
+    },
+    {
+      "title": "Soul Cores",
+      "items": [
+        "Soul Core of Intellect",
+        "Soul Core of Might",
+        "Soul Core of Finesse",
+        "Soul Core of Instability"
+      ]
+    },
+    {
+      "title": "Reflecting Mist and Refracting Fog",
+      "items": ["Reflecting Mist", "Refracting Fog"]
+    },
+    {
+      "title": "Delirium Orbs",
+      "items": [
+        "Fine Delirium Orb",
+        "Threaded Delirium Orb",
+        "Thaumaturge's Delirium Orb",
+        "Blighted Delirium Orb",
+        "Singular Delirium Orb",
+        "Armoursmith's Delirium Orb",
+        "Blacksmith's Delirium Orb",
+        "Jeweller's Delirium Orb",
+        "Cartographer's Delirium Orb",
+        "Whispering Delirium Orb",
+        "Diviner's Delirium Orb"
+      ]
+    },
+    {
+      "title": "Astrolabes",
+      "items": [
+        "Nameless Astrolabe",
+        "Royal Astrolabe",
+        "Grasping Astrolabe",
+        "Lightless Astrolabe",
+        "Timeless Astrolabe",
+        "Feral Astrolabe",
+        "Immortal Astrolabe",
+        "Runic Astrolabe"
+      ]
+    },
+    {
+      "title": "Allflame Embers",
+      "items": [
+        "Allflame Ember of the Gilded",
+        "Allflame Ember of the Ethereal",
+        "Allflame Ember of Propagation",
+        "Allflame Ember of the Multitude",
+        "Allflame Ember of the Cloister",
+        "Allflame Ember of Resplendence",
+        "Allflame Ember of the Divine",
+        "Allflame Ember of Kulemak",
+        "Allflame Ember of the Wildwood"
+      ]
+    },
+    {
+      "title": "Enshrouding Crystals",
+      "items": [
+        "Maraketh Enshrouding Crystal",
+        "Afarud Enshrouding Crystal",
+        "Karui Enshrouding Crystal",
+        "Vaal Enshrouding Crystal",
+        "Templar Enshrouding Crystal",
+        "Imperial Enshrouding Crystal"
+      ]
+    },
+    {
+      "title": "Map Threads",
+      "items": [
+        "Bestiary Thread",
+        "Abyss Thread",
+        "Legion Thread",
+        "Ultimatum Thread",
+        "Breach Thread",
+        "Ritual Thread",
+        "Incursion Thread",
+        "Expedition Thread",
+        "Betrayal Thread",
+        "Blight Thread"
+      ]
+    },
+    {
+      "title": "Wombgifts",
+      "items": [
+        "Ancient Wombgift",
+        "Lavish Wombgift",
+        "Mysterious Wombgift",
+        "Provisioning Wombgift"
+      ]
+    }
+  ]
+}

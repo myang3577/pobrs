@@ -1,17 +1,18 @@
 //! The window of a card.
 
 use gpui::{
-    App, AppContext, Context, Entity, FocusHandle, InputEvent, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Pixels, Render, Styled, WeakEntity,
-    Window, div, prelude::*,
+    AnyElement, App, AppContext, Context, Entity, FocusHandle, InputEvent, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Render, Styled,
+    WeakEntity, Window, div, prelude::*, px,
 };
 use rubigo::Theme;
 
-use super::{CARD_WIDTH, CardContent, messages};
+use super::place::CardPlace;
+use super::{CARD_WIDTH, CardContent, card_width, messages};
 use crate::widgets::input::lost_focus::restore_lost_focus;
 use crate::windows::overlay::input::HeldModifier;
 use crate::windows::overlay::live::LiveNotice;
-use crate::windows::overlay::price::{PriceClosed, PricePopup};
+use crate::windows::overlay::price::{PriceClosed, PricePopup, RELATED_WIDTH};
 use crate::windows::overlay::{Overlay, on_system_close};
 
 /// What the window shows.
@@ -26,7 +27,7 @@ enum Body {
 pub(super) struct CardView {
     number: u64,
     /// The window is not higher than its card, so the card cannot take its limit from the window.
-    max_height: Pixels,
+    place: CardPlace,
     body: Body,
     overlay: WeakEntity<Overlay>,
     focus: FocusHandle,
@@ -37,7 +38,7 @@ pub(super) struct CardView {
 impl CardView {
     pub(super) fn new(
         number: u64,
-        max_height: Pixels,
+        place: CardPlace,
         content: CardContent,
         overlay: WeakEntity<Overlay>,
         window: &mut Window,
@@ -73,7 +74,7 @@ impl CardView {
         };
         Self {
             number,
-            max_height,
+            place,
             body,
             overlay,
             focus,
@@ -120,6 +121,40 @@ impl CardView {
         }
     }
 
+    /// The price check, with its related items on the side that is away from the checked item.
+    fn price(&self, popup: &Entity<PricePopup>, cx: &App) -> AnyElement {
+        let Some(related) = popup.read(cx).related().cloned() else {
+            return popup.clone().into_any_element();
+        };
+        let theme = Theme::get(cx);
+        let is_on_left = self.place.is_on_left(card_width(true));
+        let related = div()
+            .flex_none()
+            .w(px(RELATED_WIDTH))
+            .h_full()
+            .border_color(theme.colors.border_strong)
+            .map(|side| {
+                if is_on_left {
+                    side.border_r(theme.border.width)
+                } else {
+                    side.border_l(theme.border.width)
+                }
+            })
+            .child(related);
+        let popup = div().flex_1().min_w_0().h_full().child(popup.clone());
+        div()
+            .flex()
+            .size_full()
+            .map(|card| {
+                if is_on_left {
+                    card.child(related).child(popup)
+                } else {
+                    card.child(popup).child(related)
+                }
+            })
+            .into_any_element()
+    }
+
     pub(super) fn close(&self, cx: &mut App) {
         self.tell(cx, |overlay, _, cx| overlay.close_card(cx));
     }
@@ -140,9 +175,13 @@ impl Render for CardView {
             Body::Notice(text) => messages::notice(text, cx),
             Body::Live(notice) => messages::live(notice, cx),
             Body::Permission => messages::permission(cx),
-            Body::Price(popup) => popup.clone().into_any_element(),
+            Body::Price(popup) => self.price(popup, cx),
         };
-        let is_price = matches!(self.body, Body::Price(_));
+        let price_width = match &self.body {
+            Body::Price(popup) => Some(card_width(popup.read(cx).related().is_some())),
+            _ => None,
+        };
+        let max_height = self.place.max_height();
         let theme = Theme::get(cx);
         let view = cx.weak_entity();
         let card = div()
@@ -151,11 +190,11 @@ impl Render for CardView {
             .border(theme.border.width)
             .border_color(theme.colors.border_strong)
             .map(|card| {
-                if is_price {
-                    card.flex_none().w(CARD_WIDTH).h(self.max_height)
+                if let Some(width) = price_width {
+                    card.flex_none().w(width).h(max_height)
                 } else {
                     card.max_w(CARD_WIDTH)
-                        .max_h(self.max_height)
+                        .max_h(max_height)
                         .overflow_y_scroll()
                         .rounded(theme.border.panel_radius)
                 }
