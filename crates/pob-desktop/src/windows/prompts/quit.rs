@@ -11,6 +11,7 @@ use rustc_hash::FxHashMap;
 use crate::actions::Quit;
 use crate::app::DesktopApp;
 use crate::session::BuildQuitRevision;
+use crate::windows::bring_to_front;
 
 /// Combined revision across every tool in a window so quit approval holds only until any tool
 /// in that window changes.
@@ -93,10 +94,10 @@ pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
     };
     if let Some(window) = asked {
         let asking = window
-            .update(cx, |app, window, _| {
+            .update(cx, |app, window, cx| {
                 let asking = app.is_asking_to_quit();
                 if asking {
-                    window.activate_window();
+                    bring_to_front(window, cx);
                 }
                 asking
             })

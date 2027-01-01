@@ -1,9 +1,10 @@
 //! The view of the window: the shell of the app, and the keys that close it.
 
 use gpui::{
-    AppContext, Context, Entity, IntoElement, KeyDownEvent, ParentElement, Render, Styled,
-    WeakEntity, Window, div, prelude::*,
+    AnyWindowHandle, AppContext, Context, Entity, Focusable, IntoElement, KeyContext, KeyDownEvent,
+    ParentElement, Render, Styled, WeakEntity, Window, WindowHandle, div, prelude::*,
 };
+use pob_build::PreviewStatDelta;
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::settings::overlay::OverlayAction;
@@ -15,7 +16,7 @@ use crate::windows::overlay::documents::ShownDocuments;
 use crate::windows::overlay::page::overlay_key;
 use crate::windows::overlay::{Overlay, on_system_close};
 
-pub(super) struct AppView {
+pub(in crate::windows) struct AppView {
     number: u64,
     sessions: Sessions,
     pub(super) app: Entity<DesktopApp>,
@@ -45,11 +46,8 @@ impl AppView {
             let number = view.number;
             let overlay = view.overlay.clone();
             cx.defer(move |cx| {
-                let _ = overlay.update(cx, |overlay, _| {
-                    let app = overlay.app_mut(number);
-                    if let Some(shown) = app.and_then(|app| app.shown.as_mut()) {
-                        shown.has_keyboard = active;
-                    }
+                let _ = overlay.update(cx, |overlay, cx| {
+                    overlay.app_activated(number, active, cx);
                 });
             });
         })
@@ -68,9 +66,17 @@ impl AppView {
         self.app.update(cx, |app, cx| app.enter(game, window, cx));
     }
 
-    /// Keeps what the user typed, because a hidden editor does not lose the focus.
-    pub(super) fn leave(&self, cx: &mut Context<Self>) {
-        self.app.update(cx, |app, cx| app.commit_drafts(cx));
+    /// Shows a change that an agent made to the build.
+    pub(in crate::windows) fn show_agent_change(
+        &self,
+        label: String,
+        changes: Vec<PreviewStatDelta>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.app.update(cx, |app, cx| {
+            app.on_agent_change(label, changes, window, cx);
+        });
     }
 
     /// Closes the window after the current event, which the window still handles.
@@ -82,8 +88,9 @@ impl AppView {
     }
 
     /// Closes the window for the key that opened it, and for an `Esc` that the app does not use.
-    /// The user can still hold that key when the window opens.
-    fn press(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+    /// The user can still hold that key when the window opens. In a text field, `Esc` only leaves
+    /// the field, because it can also empty the field or restore its value.
+    fn press(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.sessions.overlay().key(OverlayAction::OpenApp);
         let is_escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
         if !is_escape && overlay_key(&event.keystroke) != Ok(key) {
@@ -91,6 +98,11 @@ impl AppView {
         }
         cx.stop_propagation();
         if event.is_held {
+            return;
+        }
+        let in_field = |context: &KeyContext| context.contains("TextControl");
+        if is_escape && window.context_stack().iter().any(in_field) {
+            self.app.read(cx).focus_handle(cx).focus(window, cx);
             return;
         }
         let overlay = self.overlay.clone();
@@ -109,6 +121,23 @@ impl AppView {
     }
 }
 
+/// Makes the field that has the focus keep what the user typed, before the window hides. A field
+/// does this when it loses the focus, and it gets that event only when the window draws.
+pub(super) fn leave(window: WindowHandle<AppView>, cx: &mut impl AppContext) {
+    let _ = AnyWindowHandle::from(window).update(cx, |view, window, cx| {
+        let Ok(view) = view.downcast::<AppView>() else {
+            return;
+        };
+        let focused = window.focused(cx);
+        let root = view.read(cx).app.read(cx).focus_handle(cx);
+        root.focus(window, cx);
+        window.draw(cx).clear(cx);
+        if let Some(focused) = focused {
+            focused.focus(window, cx);
+        }
+    });
+}
+
 impl Render for AppView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
@@ -117,10 +146,13 @@ impl Render for AppView {
             .debug_selector(|| "overlay-app".to_owned())
             .relative()
             .size_full()
-            .on_key_down(cx.listener(|view, event: &KeyDownEvent, _, cx| view.press(event, cx)));
+            .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
+                view.press(event, window, cx);
+            }));
         #[cfg(target_os = "macos")]
         let root = root
-            .on_action(cx.listener(|view, _: &crate::actions::CloseWindow, _, cx| view.close(cx)));
+            .on_action(cx.listener(|view, _: &crate::actions::CloseWindow, _, cx| view.close(cx)))
+            .on_action(cx.listener(|view, _: &crate::actions::Hide, _, cx| view.close(cx)));
         root.child(self.app.clone()).child(
             // The edge is over the app, so that the app starts at the corner of the window.
             div()

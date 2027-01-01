@@ -397,7 +397,10 @@ impl BuildSession {
             if state.active_build().is_none() {
                 state.new_build(game)?;
             }
-            self.remember_last_build(&state);
+            // A game without a saved build must not replace the build that the next launch opens.
+            if state.active_build_name().is_some() {
+                self.remember_last_build(&state);
+            }
         }
         Ok(self.desktop_status(state.session_status()))
     }

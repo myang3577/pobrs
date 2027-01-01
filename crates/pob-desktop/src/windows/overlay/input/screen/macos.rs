@@ -49,11 +49,12 @@ pub(in crate::windows::overlay::input) fn move_window(title: &str, to: Bounds<f6
     }
 }
 
-/// Shows the hidden window of the app with the title `title`. It takes no keyboard, and macOS does
-/// not animate it.
+/// Shows the hidden window of the app with the title `title`. It takes no keyboard, macOS does not
+/// animate it, and it shows also after the user hid pobrs.
 pub(in crate::windows::overlay::input) fn show_window(title: &str) {
     if let Some(window) = own_window(title) {
         window.setAnimationBehavior(NSWindowAnimationBehavior::None);
+        window.setCanHide(false);
         window.orderFrontRegardless();
     }
 }

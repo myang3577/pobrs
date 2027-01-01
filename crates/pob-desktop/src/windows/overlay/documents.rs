@@ -2,14 +2,15 @@
 //! While no window is open, the overlay opens its own documents. The next window takes them, so
 //! that unsaved work always has a window that asks about it.
 
-use gpui::{App, Global};
+use gpui::{App, Entity, Global, WindowHandle};
 use pob_core::Game;
 use pob_session::SessionId;
 
 use super::ActiveOverlay;
+use super::app_window::view::AppView;
 use crate::app::Documents;
 use crate::rail::Page;
-use crate::session::StartupBuild;
+use crate::session::{SessionController, StartupBuild};
 use crate::windows::{WindowSessions, is_quitting, last_used_window, open_documents};
 
 /// The documents that only the overlay shows.
@@ -62,6 +63,12 @@ pub(in crate::windows) fn take(cx: &mut App) -> Option<(SessionId, Documents)> {
     })
 }
 
+/// The build that only the overlay shows, also while its window is hidden.
+pub(in crate::windows) fn own_session(cx: &App) -> Option<Entity<SessionController>> {
+    let own = cx.try_global::<OwnDocuments>()?;
+    Some(own.documents.session.clone())
+}
+
 /// Whether the overlay shows documents with unsaved work that no window has.
 pub(in crate::windows) fn have_unsaved_work(cx: &App) -> bool {
     cx.try_global::<OwnDocuments>()
@@ -80,4 +87,16 @@ pub(in crate::windows) fn forget(id: SessionId, cx: &mut App) {
 pub(crate) fn are_over_game(id: SessionId, cx: &App) -> bool {
     cx.try_global::<ActiveOverlay>()
         .is_some_and(|active| active.overlay.read(cx).shows_app_of(id))
+}
+
+/// The window with the app that the user sees over the game.
+pub(in crate::windows) fn window_over_game(cx: &App) -> Option<WindowHandle<AppView>> {
+    let active = cx.try_global::<ActiveOverlay>()?;
+    active.overlay.read(cx).shown_window()
+}
+
+/// The build that the user sees over the game.
+pub(in crate::windows) fn session_over_game(cx: &App) -> Option<&Entity<SessionController>> {
+    let active = cx.try_global::<ActiveOverlay>()?;
+    active.overlay.read(cx).shown_session()
 }

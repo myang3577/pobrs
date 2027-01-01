@@ -5,10 +5,12 @@ use gpui::{
     point, size,
 };
 use pob_core::Game;
-use pob_session::SessionId;
+use pob_session::edit::build_edits::BuildEdit;
+use pob_session::{ChangeSource, SessionId};
+use rubigo::Toasts;
 
-use super::place_in;
 use super::view::AppView;
+use super::{KEYBOARD_LOOKS, place_in};
 use crate::DesktopApp;
 use crate::rail::Page;
 use crate::session::{SessionController, StartupBuild};
@@ -21,7 +23,7 @@ use crate::windows::overlay::tests::{
 use crate::windows::overlay::tray::tests::{TestTray, close, start_app};
 use crate::windows::prompts::quit::{self, QuitPurpose};
 use crate::windows::test_window::AppWindow;
-use crate::windows::{is_quitting, open_window};
+use crate::windows::{active_window_game, is_quitting, open_window, toast_window};
 
 /// The app over the game.
 struct OverGame {
@@ -244,6 +246,92 @@ fn escape_closes_what_is_open_in_the_app_first(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn escape_in_a_field_only_leaves_the_field(cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = in_game("overlay_app_field", cx) else {
+        return;
+    };
+    let mut app = open(&overlay, cx);
+    for page in [Page::Tab(TabId::Configuration), Page::Database] {
+        app.show(page);
+        app.cx.simulate_keystrokes("secondary-f");
+        app.cx.simulate_input("life");
+        app.cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert_eq!(hides(&overlay), 0, "{page:?}");
+    }
+    app.cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(hides(&overlay), 1);
+}
+
+#[gpui::test]
+fn the_key_keeps_a_number_that_the_user_typed(cx: &mut TestAppContext) {
+    let Some((overlay, window)) = in_game("overlay_app_number", cx) else {
+        return;
+    };
+    let mut app = open(&overlay, cx);
+    app.show(Page::Tab(TabId::Tree));
+    app.click("header-build-name");
+    app.click("header-level-field");
+    app.cx.simulate_keystrokes("secondary-a");
+    app.cx.simulate_input("42");
+    app.cx.simulate_keystrokes("shift-space");
+    cx.run_until_parked();
+    assert_eq!(hides(&overlay), 1);
+    let level = window.session.read_with(window.cx, |session, _| {
+        session.build().map(|build| build.level)
+    });
+    assert_eq!(level, Some(42));
+}
+
+#[gpui::test]
+fn the_app_hides_when_the_system_gives_it_no_keyboard(cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = in_game("overlay_app_refused", cx) else {
+        return;
+    };
+    overlay.input.refuses_focus.set(true);
+    open(&overlay, cx);
+    wait(FOCUS_INTERVAL, cx);
+    assert_eq!(hides(&overlay), 0);
+    assert!(
+        overlay.keys().contains(&"Shift+Space".to_owned()),
+        "the key still closes the app"
+    );
+    for _ in 0..KEYBOARD_LOOKS + 2 {
+        wait(FOCUS_INTERVAL, cx);
+    }
+    assert_eq!(hides(&overlay), 1);
+
+    overlay.input.refuses_focus.set(false);
+    let mut app = open(&overlay, cx);
+    assert!(app.cx.update(|window, _| window.is_window_active()));
+}
+
+#[gpui::test]
+fn an_agent_change_and_a_new_window_follow_the_app_over_the_game(cx: &mut TestAppContext) {
+    let Some((overlay, mut window)) = in_game("overlay_app_agent", cx) else {
+        return;
+    };
+    overlay.focus(Some(Game::Poe2), cx);
+    let app = open(&overlay, cx);
+    let session = app
+        .session
+        .read_with(&app.cx, |session, _| session.build_session().clone());
+    session.notify_change(ChangeSource::Agent {
+        label: "Agent edit".to_owned(),
+        changes: Vec::new(),
+    });
+    cx.run_until_parked();
+    let (shown, hidden) = (app.window.window_id(), window.handle().window_id());
+    cx.update(|cx| {
+        assert_eq!(Toasts::messages(shown, cx).len(), 1);
+        assert_eq!(Toasts::messages(hidden, cx).len(), 0);
+        assert_eq!(toast_window(cx), Some(shown));
+        assert_eq!(active_window_game(cx), Game::Poe2);
+    });
+}
+
+#[gpui::test]
 fn the_overlay_page_keeps_its_keys_and_its_texts(cx: &mut TestAppContext) {
     let Some((overlay, _window)) = in_game("overlay_app_page", cx) else {
         return;
@@ -372,6 +460,36 @@ fn the_next_window_takes_the_documents_of_the_tray(cx: &mut TestAppContext) {
     assert!(window.is_some_and(|window| window.session == session));
     let again = open(&overlay, cx);
     assert_eq!(again.window, app.window, "the overlay keeps its window");
+}
+
+#[gpui::test]
+fn the_documents_of_the_tray_follow_the_edits_of_an_agent(cx: &mut TestAppContext) {
+    let Some((overlay, _tray)) = in_tray("overlay_app_tray_agent", cx) else {
+        return;
+    };
+    for level in [42, 43] {
+        let mut app = open(&overlay, cx);
+        if level == 43 {
+            app.cx.simulate_keystrokes("shift-space");
+        }
+        let session = app
+            .session
+            .read_with(&app.cx, |session, _| session.build_session().clone());
+        let applied = session
+            .revision()
+            .and_then(|expected| session.apply_edits(&[BuildEdit::SetLevel { level }], expected));
+        assert!(applied.is_ok());
+        session.notify_change(ChangeSource::Agent {
+            label: "Agent edit".to_owned(),
+            changes: Vec::new(),
+        });
+        cx.run_until_parked();
+        let shown = app.session.read_with(&app.cx, |session, _| {
+            session.build().map(|build| build.level)
+        });
+        assert_eq!(shown, Some(level));
+        app.cx.simulate_keystrokes("shift-space");
+    }
 }
 
 #[gpui::test]

@@ -5,18 +5,19 @@
 mod bar;
 #[cfg(test)]
 mod tests;
-mod view;
+pub(super) mod view;
 
 use gpui::{
-    App, AppContext, Bounds, Context, Task, WindowBackgroundAppearance, WindowBounds, WindowHandle,
-    WindowKind, WindowOptions, point, size,
+    App, AppContext, Bounds, Context, Entity, Task, WindowBackgroundAppearance, WindowBounds,
+    WindowHandle, WindowKind, WindowOptions, point, size,
 };
 use pob_core::Game;
 use pob_session::SessionId;
 
 use super::documents::{self, ShownDocuments};
 use super::{ActiveOverlay, Overlay, input::Screen};
-use view::AppView;
+use crate::session::SessionController;
+use view::{AppView, leave};
 
 /// The part of the height and the width of the game that stays free on each side.
 const MARGIN: f64 = 0.04;
@@ -31,24 +32,32 @@ pub(super) struct OverlayApp {
     number: u64,
     /// The session of its documents.
     session: SessionId,
+    controller: Entity<SessionController>,
     /// The window, after it opened.
     window: Option<WindowHandle<AppView>>,
     /// `None` while the window is hidden.
     shown: Option<Shown>,
 }
 
+/// The looks that a new window waits for the keyboard. Windows can refuse it, for example while the
+/// user holds a mouse button in the game.
+const KEYBOARD_LOOKS: u8 = 5;
+
 /// The keyboard of a window that the user sees.
 #[derive(Debug, Clone, Copy)]
 struct Shown {
-    /// Whether the window has the keyboard. It is so from the start, because the window takes it.
+    /// Whether the window has the keyboard. The window tells this when it gets or loses it.
     has_keyboard: bool,
+    /// The looks that the window still waits for the keyboard after it opened.
+    waits: u8,
     /// Whether the window did not have the keyboard at the last look.
     left: bool,
 }
 
 impl Shown {
     const NEW: Self = Self {
-        has_keyboard: true,
+        has_keyboard: false,
+        waits: KEYBOARD_LOOKS,
         left: false,
     };
 }
@@ -76,7 +85,7 @@ pub(in crate::windows) fn hide_app(cx: &mut App) {
     let overlay = active.overlay.clone();
     let window = overlay.read(cx).app.as_ref().and_then(|app| app.window);
     if let Some(window) = window {
-        let _ = window.update(cx, |view, _, cx| view.leave(cx));
+        leave(window, cx);
     }
     overlay.update(cx, Overlay::hide_app);
 }
@@ -124,8 +133,6 @@ impl Overlay {
             self.remove_app(cx);
             self.create_app(shown, screen, place, game, cx);
         }
-        // The keys of the overlay go back to the system, so that the app can use them.
-        self.follow_focus(cx);
     }
 
     /// Opens a hidden window for the documents `shown`, and shows it.
@@ -154,6 +161,7 @@ impl Overlay {
         let app = OverlayApp {
             number: self.apps_opened,
             session: shown.id,
+            controller: shown.documents.session.clone(),
             window: None,
             shown: Some(Shown::NEW),
         };
@@ -259,7 +267,7 @@ impl Overlay {
         let (number, title) = (app.number, app.title());
         let input = self.input.clone();
         cx.spawn(async move |overlay, cx| {
-            let _ = window.update(cx, |view, _, cx| view.leave(cx));
+            leave(window, cx);
             let is_hidden = overlay.update(cx, |overlay, _| {
                 overlay.app_mut(number).is_some_and(|app| !app.is_shown())
             });
@@ -274,10 +282,8 @@ impl Overlay {
     pub(super) fn remove_app(&mut self, cx: &mut Context<Self>) {
         if let Some(window) = self.app.take().and_then(|app| app.window) {
             cx.defer(move |cx| {
-                let _ = window.update(cx, |view, window, cx| {
-                    view.leave(cx);
-                    window.remove_window();
-                });
+                leave(window, cx);
+                let _ = window.update(cx, |_, window, _| window.remove_window());
             });
         }
     }
@@ -302,9 +308,58 @@ impl Overlay {
             }
             return;
         };
-        let left_before = std::mem::replace(&mut shown.left, !shown.has_keyboard);
-        if left_before && !shown.has_keyboard {
+        if shown.has_keyboard {
+            shown.left = false;
+        } else if shown.waits > 0 {
+            if let Some(window) = app.window {
+                shown.waits -= 1;
+                let title = app.title();
+                self.focus_app_again(title, window, cx);
+            }
+        } else if std::mem::replace(&mut shown.left, true) {
             self.hide_app(cx);
         }
+    }
+
+    /// Gives the keyboard to the window of the app while the game still has it.
+    fn focus_app_again(
+        &self,
+        title: String,
+        window: WindowHandle<AppView>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.input.focused_game().is_some() {
+            let input = self.input.clone();
+            cx.spawn(async move |_, cx| input.focus_window(&title, window.into(), cx))
+                .detach();
+        }
+    }
+
+    /// Follows the keyboard of the window `number`. The keys of the overlay go back to the system
+    /// when the window gets it, so that the app can use them.
+    fn app_activated(&mut self, number: u64, has_keyboard: bool, cx: &mut Context<Self>) {
+        let app = self.app_mut(number);
+        let Some(shown) = app.and_then(|app| app.shown.as_mut()) else {
+            return;
+        };
+        shown.has_keyboard = has_keyboard;
+        if has_keyboard {
+            shown.waits = 0;
+            self.follow_focus(cx);
+        }
+    }
+
+    /// The window with the app, while the user sees it.
+    pub(super) fn shown_window(&self) -> Option<WindowHandle<AppView>> {
+        self.app
+            .as_ref()
+            .filter(|app| app.is_shown())
+            .and_then(|app| app.window)
+    }
+
+    /// The documents that the user sees over the game.
+    pub(super) fn shown_session(&self) -> Option<&Entity<SessionController>> {
+        let app = self.app.as_ref().filter(|app| app.is_shown())?;
+        Some(&app.controller)
     }
 }
