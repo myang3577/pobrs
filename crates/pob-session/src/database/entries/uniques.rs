@@ -71,15 +71,16 @@ pub(super) fn uniques(
                     .chain(timeless::search_lines(game_data, &item.raw))
                     .collect(),
                 name: item.name,
-                detail: item.base_name,
+                detail: item.base_name.clone(),
                 filters: std::iter::once(EntryFilter::Kind(item.item_type))
                     .chain(added_in)
                     .collect(),
                 group: None,
                 level: None,
                 legacy_lines: Vec::new(),
-                art: EntryArt::Unique {
+                art: EntryArt::Item {
                     raw: item.raw,
+                    base_name: item.base_name,
                     base_id: option.base_id,
                 },
             }

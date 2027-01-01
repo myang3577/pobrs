@@ -7,10 +7,11 @@ use pob_session::database::{DetailSection, EntryId, EntryLink, SectionBody};
 use rubigo::Theme;
 use rustc_hash::FxHashMap;
 
+use crate::assets::row_icon::Picture;
 use crate::home::database::DatabasePage;
 use crate::home::database::catalog::Row;
 use crate::home::database::details::MAX_OPEN_LINKS;
-use crate::home::database::render::{Picture, on_button, tile};
+use crate::home::database::render::{on_button, tile};
 
 const ICON_PX: f32 = 20.;
 

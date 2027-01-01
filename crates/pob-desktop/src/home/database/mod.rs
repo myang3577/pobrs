@@ -38,6 +38,7 @@ use self::catalog::{CategoryRows, Row};
 use self::details::Details;
 use self::list::{ListRow, grouped, new_list};
 pub(crate) use self::place::Place;
+use crate::assets::row_icon::CutIcons;
 use crate::session::SessionController;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
@@ -243,10 +244,11 @@ impl DatabasePage {
             return;
         }
         let art_cache = cx.default_global::<TreeArtCache>().clone();
-        let request = self
-            .session
-            .read(cx)
-            .query(move |session| catalog::load(session, game, &art_cache), cx);
+        let cut = cx.default_global::<CutIcons>().clone();
+        let request = self.session.read(cx).query(
+            move |session| catalog::load(session, game, &art_cache, &cut),
+            cx,
+        );
         let task = cx.spawn_in(window, async move |this, cx| {
             let result = request.await;
             let _ = this.update_in(cx, |this, window, cx| {

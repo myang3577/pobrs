@@ -29,6 +29,7 @@ pub fn window_rows(current: WindowId, cx: &App) -> Vec<SwitcherRow> {
                 title: title.into(),
                 detail: None,
                 keys: None,
+                art: None,
                 group: SwitcherGroup::Window,
                 target: SwitcherTarget::Window(handle),
             })
@@ -52,6 +53,7 @@ fn build_row(build: &SavedBuildEntry) -> SwitcherRow {
         title: build.path.clone().into(),
         detail: Some(detail.into()),
         keys: None,
+        art: None,
         group: SwitcherGroup::Build,
         target: SwitcherTarget::Build(build.path.clone()),
     }

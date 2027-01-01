@@ -1,7 +1,9 @@
 //! The Database groups: the entries of the database of the active game, by name.
 
+use std::sync::Arc;
+
 use pob_core::Game;
-use pob_session::database::{CategoryEntries, EntryId};
+use pob_session::database::{CategoryEntries, EntryArt, EntryId};
 
 use super::rows::{SwitcherGroup, SwitcherRow, SwitcherTarget};
 
@@ -16,6 +18,7 @@ pub(super) fn database_rows(game: Game, categories: Vec<CategoryEntries>) -> Vec
                 .filter(|detail| !detail.is_empty())
                 .map(Into::into),
             keys: None,
+            art: (entry.art != EntryArt::None).then(|| Arc::new(entry.art)),
             group: SwitcherGroup::Database(category),
             target: SwitcherTarget::Database(EntryId {
                 category,

@@ -1,12 +1,13 @@
 //! The rows of the quick switcher, their search, and their order.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use gpui::{Action, AnyWindowHandle, App, Global, SharedString};
 use pob_build::LoadoutSelection;
 use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
-use pob_session::database::{DatabaseCategory, EntryId};
+use pob_session::database::{DatabaseCategory, EntryArt, EntryId};
 
 use super::objects::CalcStat;
 use crate::rail::Page;
@@ -173,6 +174,8 @@ pub struct SwitcherRow {
     pub detail: Option<SharedString>,
     /// The keyboard shortcut of the row.
     pub keys: Option<SharedString>,
+    /// The picture of the row.
+    pub art: Option<Arc<EntryArt>>,
     /// The kind of the row.
     pub group: SwitcherGroup,
     /// What the row does.
@@ -188,6 +191,7 @@ impl SwitcherRow {
             title: page.label().into(),
             detail: None,
             keys: page.shortcut(),
+            art: None,
             group: SwitcherGroup::Page,
             target: SwitcherTarget::Page(page),
         }
@@ -345,6 +349,7 @@ mod tests {
             title: title.into(),
             detail: Some(detail.into()),
             keys: None,
+            art: None,
             group: SwitcherGroup::Command,
             target: SwitcherTarget::Action(Box::new(Save)),
         }
@@ -451,6 +456,7 @@ mod tests {
             title: title.to_owned().into(),
             detail: Some("Tree, active".into()),
             keys: None,
+            art: None,
             group: SwitcherGroup::Database(category),
             target: SwitcherTarget::Database(EntryId {
                 category,

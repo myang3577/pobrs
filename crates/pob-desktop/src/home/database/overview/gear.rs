@@ -6,9 +6,10 @@ use pob_session::database::{DatabaseCategory, EntryFilter};
 use rubigo::{Button, IconName, Panel, Theme};
 
 use super::{BUTTON_GAP_PX, GAP_PX, columns, counted, lines};
+use crate::assets::row_icon::{RowIcon, render_icon};
 use crate::home::database::DatabasePage;
-use crate::home::database::catalog::{CategoryRows, FilterRows, RowIcon};
-use crate::home::database::render::{on_button, render_icon};
+use crate::home::database::catalog::{CategoryRows, FilterRows};
+use crate::home::database::render::on_button;
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
 

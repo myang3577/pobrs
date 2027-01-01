@@ -127,10 +127,12 @@ pub enum EntryArt {
         /// The color of the gem.
         color: String,
     },
-    /// The art of a unique item.
-    Unique {
+    /// The art of an item with a text, such as a unique item.
+    Item {
         /// The item text.
         raw: String,
+        /// The name of the base item.
+        base_name: String,
         /// The base item ID, when the game data has the base.
         base_id: Option<String>,
     },

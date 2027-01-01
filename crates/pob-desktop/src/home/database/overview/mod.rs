@@ -15,7 +15,8 @@ use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::DatabasePage;
 use super::catalog::{CategoryRows, FilterRows, Row};
-use super::render::{render_icon, row_content, tile};
+use super::render::{row_content, tile};
+use crate::assets::row_icon::render_icon;
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;

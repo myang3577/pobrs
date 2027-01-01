@@ -1,9 +1,12 @@
 //! GPUI [`AssetSource`] backed by the process-wide [`pob_session::assets::AssetStore`], and the
-//! lazy decoded item art cache.
+//! lazy decoded item art cache, and the pictures of rows.
 
 pub mod item_art;
 #[cfg(test)]
 mod item_art_tests;
+pub(crate) mod row_icon;
+#[cfg(test)]
+mod row_icon_tests;
 
 use std::borrow::Cow;
 use std::sync::Arc;

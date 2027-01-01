@@ -14,13 +14,14 @@ use pob_session::{BuildSession, SessionError};
 use rustc_hash::FxHashSet;
 
 use super::DatabasePage;
-use super::catalog::{PageTreeArt, Row, tree_art};
+use super::catalog::Row;
 use super::gem::GemControls;
 use super::modifiers::{OddsView, SectionSearches};
 use super::sections::links::LinkedRows;
 use super::sections::quality::closed_groups;
 use super::unique::MAX_OPEN_ROWS;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
+use crate::assets::row_icon::{PageTreeArt, tree_art};
 use crate::tabs::items::controls::variants::VariantControls;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 use crate::tabs::tree::recipe::SpriteIcons;

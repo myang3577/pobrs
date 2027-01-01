@@ -1,7 +1,10 @@
 //! Tests for the rows of the database, which load while the switcher is open.
 
+use std::sync::Arc;
+
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
+use pob_session::database::EntryArt;
 
 use super::QuickSwitcher;
 use super::rows::is_database;
@@ -70,4 +73,23 @@ fn the_rows_of_the_database_follow_the_active_game(cx: &mut TestAppContext) {
         .update(shell.cx, |session, cx| session.switch_game(Game::Poe2, cx));
     shell.cx.run_until_parked();
     assert_eq!(games(shell.cx), ["Poe2"]);
+}
+
+#[gpui::test]
+fn the_pictures_load_after_the_rows(cx: &mut TestAppContext) {
+    let Some((shell, switcher)) = open_switcher("switcher_pictures", "", cx) else {
+        return;
+    };
+    let key = switcher.update(shell.cx, |switcher, cx| {
+        let row = &mut switcher.rows[0];
+        row.art = Some(Arc::new(EntryArt::TreeIcon("brute".to_owned())));
+        let key = row.key.clone();
+        switcher.load_database(cx);
+        assert!(!switcher.icons.borrow().contains_key(&key));
+        key
+    });
+    shell.cx.run_until_parked();
+    switcher.read_with(shell.cx, |switcher, _| {
+        assert!(switcher.icons.borrow().contains_key(&key));
+    });
 }

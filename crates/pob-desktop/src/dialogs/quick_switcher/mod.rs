@@ -20,14 +20,17 @@ mod tests;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding,
     KeyContext, Render, SharedString, Subscription, Task, Window, actions, deferred, div,
     prelude::*, px, relative,
 };
-use list::ShownEntry;
+use list::{RowIcons, ShownEntry};
 use pob_core::Game;
+use pob_session::SessionError;
+use pob_session::database::EntryArt;
 use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
 pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing, game_row};
@@ -36,7 +39,9 @@ pub use places::{build_rows, window_rows};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
 
 use crate::SessionController;
+use crate::assets::row_icon::{CutIcons, IconReader};
 use crate::rail::Page;
+use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
 actions!(
     quick_switcher,
@@ -109,6 +114,8 @@ pub struct QuickSwitcher {
     page: Option<Page>,
     /// The rows that match the search under their group headers, the best first.
     shown: Rc<RefCell<Vec<ShownEntry>>>,
+    /// The pictures of the rows, which load after the rows.
+    icons: Rc<RefCell<RowIcons>>,
     search: Entity<TextInput>,
     /// The list of the shown rows, which holds the selection.
     list: Entity<List>,
@@ -142,7 +149,8 @@ impl QuickSwitcher {
                 .placeholder("Run a command, or find a page, build, gem, or item")
         });
         let shown: Rc<RefCell<Vec<ShownEntry>>> = Rc::default();
-        let list = list::new_list(&shown, cx);
+        let icons: Rc<RefCell<RowIcons>> = Rc::default();
+        let list = list::new_list(&shown, &icons, cx);
         let subscriptions = vec![
             cx.subscribe(&search, |this, _, event, cx| match event {
                 TextInputEvent::Change => this.refilter(cx),
@@ -169,6 +177,7 @@ impl QuickSwitcher {
             session,
             page,
             shown,
+            icons,
             search,
             list,
             focus_handle: cx.focus_handle(),
@@ -181,7 +190,7 @@ impl QuickSwitcher {
     }
 
     /// Loads the rows of the database of the active game in place of the rows that the switcher
-    /// has. The read of its thousands of entries does not hold up the switcher.
+    /// has, then the pictures. The read of its thousands of entries does not hold up the switcher.
     fn load_database(&mut self, cx: &mut Context<Self>) {
         self.database = database_state(&self.session, cx);
         let (game, _) = self.database;
@@ -195,7 +204,7 @@ impl QuickSwitcher {
         self.database_load = cx.spawn(async move |this, cx| {
             // The Database page shows a read error.
             let rows = rows.await.unwrap_or_default();
-            let _ = this.update(cx, |this, cx| {
+            let icons = this.update(cx, |this, cx| {
                 this.rows.retain(|row| !rows::is_database(row));
                 this.rows.extend(rows);
                 // The list without a search has no entries of the database.
@@ -204,8 +213,38 @@ impl QuickSwitcher {
                     this.refilter(cx);
                     this.select_key(chosen.as_ref(), cx);
                 }
+                this.read_icons(game, cx)
+            });
+            let Ok(icons) = icons else { return };
+            let icons = icons.await.unwrap_or_default();
+            let _ = this.update(cx, |this, cx| {
+                this.icons.borrow_mut().extend(icons);
+                this.list.update(cx, |_, cx| cx.notify());
             });
         });
+    }
+
+    /// Reads the pictures in `game` of the rows that have none yet.
+    fn read_icons(&self, game: Game, cx: &mut App) -> Task<Result<RowIcons, SessionError>> {
+        let known = self.icons.borrow();
+        let arts: Vec<(SharedString, Arc<EntryArt>)> = self
+            .rows
+            .iter()
+            .filter(|row| !known.contains_key(&row.key))
+            .filter_map(|row| Some((row.key.clone(), Arc::clone(row.art.as_ref()?))))
+            .collect();
+        let art_cache = cx.default_global::<TreeArtCache>().clone();
+        let cut = cx.default_global::<CutIcons>().clone();
+        self.session.read(cx).query(
+            move |session| {
+                let reader = IconReader::new(session, game, &art_cache, &cut);
+                Ok(arts
+                    .into_iter()
+                    .map(|(key, art)| (key, reader.icon(&art)))
+                    .collect())
+            },
+            cx,
+        )
     }
 
     /// The key of the selected row when the user moved the selection from the best match.

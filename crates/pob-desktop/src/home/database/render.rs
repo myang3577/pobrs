@@ -1,24 +1,21 @@
 //! The layout of the page and the rows of its list.
 
-use std::sync::Arc;
-
 use gpui::{
     AnyElement, App, Context, Div, Hsla, IntoElement, Render, Role, SharedString, Stateful, Window,
-    div, img, prelude::*, px,
+    div, prelude::*, px,
 };
 use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, DetailSection, SectionBody};
 use rubigo::{Button, FocusableRow, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
-use super::catalog::{Row, RowIcon};
+use super::catalog::Row;
 use super::details::{DetailsState, EntryView};
 use super::gem::levels::is_wide_level_tables;
 use super::overview::{PAGE_WIDTH_PX, monster_note};
 use super::skills::{are_skills_last, render_minions, render_skills};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
-use crate::assets::item_art::render_item_art_thumb;
+use crate::assets::row_icon::Picture;
 use crate::header::game_metadata::game_label;
-use crate::header::render_portrait;
 use crate::widgets::form::{error_banner, muted, view_switch::view_switch};
 
 /// The width of the search and of the list.
@@ -27,43 +24,6 @@ const LIST_WIDTH_PX: f32 = 300.;
 const ICON_PX: f32 = 32.;
 /// The least width of the sections. A narrow page puts them below the card.
 const SECTIONS_MIN_PX: f32 = 420.;
-
-/// The picture `icon` in a square of `size`.
-pub(super) fn render_icon(
-    icon: &RowIcon,
-    size: f32,
-    window: &Window,
-    cx: &mut App,
-) -> Option<AnyElement> {
-    match icon {
-        RowIcon::Item(path) => render_item_art_thumb(path, size, window, cx),
-        RowIcon::Tree(icon) => Some(img(Arc::clone(icon)).size(px(size)).into_any_element()),
-        RowIcon::Portrait(portrait) => {
-            Some(render_portrait(Some(portrait), size, Theme::get(cx)).into_any_element())
-        }
-        RowIcon::Kind(path) => Some(img(path.clone()).size(px(size)).into_any_element()),
-        RowIcon::None => None,
-    }
-}
-
-/// The picture `icon` in a square of `size`, for a part of the page that has no window.
-#[derive(IntoElement)]
-pub(super) struct Picture {
-    pub(super) icon: RowIcon,
-    pub(super) size: f32,
-}
-
-impl RenderOnce for Picture {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(px(self.size))
-            .children(render_icon(&self.icon, self.size, window, cx))
-    }
-}
 
 /// A button of the size of its content.
 pub(super) fn tile(id: String, label: String, theme: &Theme) -> Stateful<Div> {

@@ -13,10 +13,9 @@ use rustc_hash::FxHashSet;
 
 use super::chevron;
 use super::links::entry_link;
+use crate::assets::row_icon::{Picture, RowIcon};
 use crate::home::database::DatabasePage;
-use crate::home::database::catalog::RowIcon;
 use crate::home::database::details::{EntryView, MAX_OPEN_LINKS, toggle};
-use crate::home::database::render::Picture;
 use crate::widgets::form::muted;
 use crate::widgets::gem_tooltip::span_color;
 use crate::widgets::keywords::KeywordText;
