@@ -17,7 +17,7 @@ use super::DatabasePage;
 use super::catalog::{PageTreeArt, Row, tree_art};
 use super::gem::GemControls;
 use super::modifiers::{OddsView, SectionSearches};
-use super::quality::EffectList;
+use super::sections::quality::EffectList;
 use super::unique::MAX_OPEN_ROWS;
 use crate::assets::item_art::{ItemArtAsset, card_manifests};
 use crate::tabs::items::controls::variants::VariantControls;

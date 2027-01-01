@@ -413,6 +413,8 @@ fn a_search_puts_the_matching_names_first() {
         detail: String::new(),
         filters: vec![EntryFilter::Kind(kind.to_owned())],
         lines: vec![line.to_owned()],
+        group: None,
+        level: None,
         legacy_lines: Vec::new(),
         art: EntryArt::None,
     };

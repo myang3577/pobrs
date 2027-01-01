@@ -47,7 +47,8 @@ pub(super) struct FilterRows {
     pub(super) filter: EntryFilter,
     /// The number of entries that pass.
     pub(super) count: usize,
-    /// The picture of the first entry with one, or the portrait of the class.
+    /// The picture of a base item of the highest level, or of the first entry with one. A class has
+    /// its portrait.
     pub(super) icon: RowIcon,
     /// The color of the name of that entry.
     pub(super) color: Option<Hsla>,
@@ -185,9 +186,12 @@ fn filter_rows(
     rows: &[&Row],
     portraits: Option<&GameAssetManifest>,
 ) -> FilterRows {
+    // The last one of several maximums is the first one of the list.
     let example = rows
         .iter()
-        .find(|row| !matches!(row.icon, RowIcon::None))
+        .rev()
+        .filter(|row| !matches!(row.icon, RowIcon::None))
+        .max_by_key(|row| row.entry.level)
         .or_else(|| rows.first());
     let icon = match &filter {
         EntryFilter::Class(class) => {
@@ -213,5 +217,50 @@ fn filter_rows(
         icon,
         color: example.and_then(|row| row.color),
         filter,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_picture_of_a_filter_is_the_first_base_of_the_highest_level() {
+        let row = |path: &'static str, level| Row {
+            entry: DatabaseEntry {
+                key: path.to_owned(),
+                name: path.to_owned(),
+                detail: String::new(),
+                group: None,
+                level,
+                filters: Vec::new(),
+                lines: Vec::new(),
+                legacy_lines: Vec::new(),
+                art: EntryArt::None,
+            },
+            icon: if path.is_empty() {
+                RowIcon::None
+            } else {
+                RowIcon::Item(path.into())
+            },
+            color: None,
+        };
+        let shown = |rows: &[Row]| {
+            let rows: Vec<&Row> = rows.iter().collect();
+            let filter = EntryFilter::Kind("Crossbow".to_owned());
+            match filter_rows(filter, &rows, None).icon {
+                RowIcon::Item(path) => Some(path.to_string()),
+                _ => None,
+            }
+        };
+        let bases = [
+            row("makeshift", Some(38)),
+            row("", Some(80)),
+            row("infernal", Some(77)),
+            row("gemini", Some(77)),
+        ];
+        assert_eq!(shown(&bases).as_deref(), Some("infernal"));
+        let others = [row("", None), row("first", None), row("second", None)];
+        assert_eq!(shown(&others).as_deref(), Some("first"));
     }
 }

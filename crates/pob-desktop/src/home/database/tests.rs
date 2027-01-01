@@ -5,6 +5,7 @@
 mod enchantments;
 mod items;
 mod levels;
+mod list;
 mod minions;
 mod named_effects;
 mod overview;

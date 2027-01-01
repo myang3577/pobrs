@@ -12,7 +12,7 @@ use super::{
     AffixList, DetailSection, EntryCard, EntryDetails, PoolPart, SectionBody, VariantChoice,
     enchantments,
 };
-use crate::database::entries::base_key;
+use crate::database::entries::{base_key, best_first};
 use crate::database::modifiers::pools;
 use crate::database::{DatabaseCategory, special};
 use crate::views::items::crafting::affixes::is_base_pool;
@@ -51,10 +51,12 @@ pub(super) fn pool(
     }
     let mut sections = affix_sections(game_data, pool.affixes(game_data, skill));
     sections.extend(special::sections(game_data, pool.def));
-    let bases = pool.bases.into_iter().map(|base| {
-        let key = base_key(base.base_id.as_deref(), &base.name);
-        (key, base.label)
-    });
+    let bases = best_first(game_data, pool.bases)
+        .into_iter()
+        .map(|(base, _)| {
+            let key = base_key(base.base_id.as_deref(), &base.name);
+            (key, base.label)
+        });
     sections.extend(DetailSection::links(
         "Base items with these modifiers",
         DatabaseCategory::Bases,

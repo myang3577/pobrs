@@ -184,3 +184,84 @@ fn a_unique_with_several_bases_does_not_show_them_as_modifiers() -> TestResult {
     }
     Ok(())
 }
+
+/// The groups of the base items, each with the names of its bases.
+fn base_groups(database: &Database) -> Vec<(&str, Vec<&str>)> {
+    let bases = database.entries(DatabaseCategory::Bases);
+    let groups = bases.chunk_by(|a, b| a.group == b.group);
+    groups
+        .map(|group| {
+            let names = group.iter().map(|entry| entry.name.as_str());
+            (group[0].group.as_deref().unwrap_or(""), names.collect())
+        })
+        .collect()
+}
+
+#[test]
+fn the_base_items_are_in_groups_with_the_best_base_first() -> TestResult {
+    let poe1 = Database::open(Game::Poe1)?;
+    let groups = base_groups(&poe1);
+    let titles: Vec<&str> = groups.iter().map(|(title, _)| *title).collect();
+    let unique: HashSet<&str> = titles.iter().copied().collect();
+    assert_eq!(titles.len(), unique.len(), "a group is in one place");
+    assert!(!titles.contains(&""));
+    let boots = titles.iter().filter(|title| title.starts_with("Boots"));
+    assert_eq!(
+        boots.copied().collect::<Vec<_>>(),
+        [
+            "Boots (Armour)",
+            "Boots (Evasion)",
+            "Boots (Energy Shield)",
+            "Boots (Armour/Evasion)",
+            "Boots (Armour/Energy Shield)",
+            "Boots (Evasion/Energy Shield)",
+            "Boots (Ward)",
+            "Boots",
+        ]
+    );
+    let best = |groups: &[(&str, Vec<&str>)], title: &str| {
+        let group = groups.iter().find(|(name, _)| *name == title);
+        group.map(|(_, names)| names[..2].join(", "))
+    };
+    let assert_best = |groups: &[(&str, Vec<&str>)], title: &str, names: &str| {
+        assert_eq!(best(groups, title).as_deref(), Some(names), "{title}");
+    };
+    assert_best(
+        &groups,
+        "Body Armour (Energy Shield)",
+        "Twilight Regalia, Nightweave Robe",
+    );
+    assert_best(&groups, "Boots (Ward)", "Runic Sabatons, Runic Sollerets");
+    // The damage for each second and not the level compares the weapons.
+    assert_best(&groups, "Two Handed Axe", "Karui Chopper, Vaal Axe");
+    assert_best(
+        &groups,
+        "Flask (Life)",
+        "Eternal Life Flask, Divine Life Flask",
+    );
+
+    let poe2 = Database::open(Game::Poe2)?;
+    assert_best(
+        &base_groups(&poe2),
+        "Helmet (Armour/Evasion)",
+        "Gladiatorial Helm, Champion Helm",
+    );
+    Ok(())
+}
+
+#[test]
+fn a_base_item_shows_the_numbers_that_compare_it() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let detail = |name: &str| {
+        let mut bases = database.entries(DatabaseCategory::Bases).iter();
+        let base = bases.find(|entry| entry.name == name);
+        base.map(|entry| entry.detail.as_str())
+    };
+    assert_eq!(
+        detail("Conquest Lamellar"),
+        Some("Level 84, Armour 831, Evasion 831")
+    );
+    assert_eq!(detail("Karui Chopper"), Some("Level 58, DPS 163"));
+    assert_eq!(detail("Leather Belt"), Some("Level 8"));
+    Ok(())
+}

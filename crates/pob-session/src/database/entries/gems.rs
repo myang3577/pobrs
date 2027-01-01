@@ -45,6 +45,8 @@ pub(super) fn gems(game_data: &GameData) -> Vec<DatabaseEntry> {
                 detail: tags,
                 filters,
                 lines: description.into_iter().collect(),
+                group: None,
+                level: None,
                 legacy_lines: Vec::new(),
                 art: EntryArt::Gem {
                     base_id: gem.base_id,

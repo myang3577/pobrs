@@ -75,6 +75,8 @@ pub(super) fn uniques(
                 filters: std::iter::once(EntryFilter::Kind(item.item_type))
                     .chain(added_in)
                     .collect(),
+                group: None,
+                level: None,
                 legacy_lines: Vec::new(),
                 art: EntryArt::Unique {
                     raw: item.raw,

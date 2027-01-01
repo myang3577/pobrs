@@ -1,22 +1,24 @@
 //! The sections of an entry: their titles, the tables, and the links.
 
+pub(super) mod quality;
+
 use gpui::{AnyElement, App, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px};
 use pob_format::localize_number;
 use pob_session::database::{DetailSection, EntryLink, SectionBody, Table};
 use rubigo::{Button, FocusableRow, Icon, IconName, Theme};
 
+use self::quality::{render_effect_list, render_quality};
 use super::DatabasePage;
 use super::details::EntryView;
 use super::gem::levels::render_gem_levels;
 use super::modifiers::{render_affixes, render_influence, render_modifiers, symbol};
-use super::quality::{render_effect_list, render_quality};
 use super::unique::{render_conquered, render_foulborn};
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
 impl DatabasePage {
     /// The section `index` of `view`.
-    pub(super) fn render_section(
+    pub(in crate::home::database) fn render_section(
         view: &EntryView,
         index: usize,
         section: &DetailSection,
@@ -98,7 +100,7 @@ impl DatabasePage {
 }
 
 /// The title that opens and closes a section.
-pub(super) fn section_title(
+pub(in crate::home::database) fn section_title(
     title: &str,
     is_open: bool,
     symbol: Option<AnyElement>,
@@ -129,7 +131,7 @@ pub(super) fn section_title(
         .children(count.map(|count| muted(localize_number(&count.to_string()), cx)))
 }
 
-pub(super) fn chevron(is_open: bool, theme: &Theme) -> Icon {
+pub(in crate::home::database) fn chevron(is_open: bool, theme: &Theme) -> Icon {
     let icon = if is_open {
         IconName::ChevronDown
     } else {
