@@ -2,7 +2,7 @@
   "game": "poe2",
   "upstream_commit": "test",
   "misc_constants": {
-    "maxStatIncrease": 2,
+    "maxStatIncrease": 10,
     "AccuracyPerDexBase": 6,
     "ArmourRatio": 10,
     "ManaRegenBase": 0.04,

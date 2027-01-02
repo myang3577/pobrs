@@ -24,6 +24,8 @@ pub(super) struct SourceMod {
     pub(super) level: i32,
     pub(super) group: String,
     #[serde(default)]
+    pub(super) families: Vec<String>,
+    #[serde(default)]
     pub(super) mod_tags: Vec<String>,
     #[serde(default)]
     pub(super) weight_key: Vec<String>,
@@ -252,6 +254,14 @@ fn affix_object(parts: AffixParts<'_>, module: &SourceMod) -> Result<Value, Stri
     put("weight_keys", parts.weight_keys.into());
     put("weight_vals", module.weight_val.clone().into());
     let optional = [
+        (
+            "families",
+            module
+                .families
+                .iter()
+                .map(|family| family.as_str().into())
+                .collect(),
+        ),
         ("stat_order", numbers(&module.stat_order)?),
         (
             "weight_multiplier_keys",

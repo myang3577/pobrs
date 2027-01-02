@@ -108,6 +108,10 @@ pub struct ItemAffixDef {
     pub level: u16,
     /// Mutual-exclusion modifier group, for example `Strength` or `IncreasedLife`.
     pub group: String,
+    /// Families of the modifier (`PoE` 2). An item has at most one modifier of a family, also when
+    /// the groups differ.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub families: Vec<String>,
     /// Semantic modifier tags, for example `resource`, `life`, `attribute`.
     pub mod_tags: Vec<String>,
     /// Upstream stat display order per modifier line (`statOrder`).

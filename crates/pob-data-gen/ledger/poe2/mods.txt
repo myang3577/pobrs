@@ -1,0 +1,26 @@
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionArm1	{"families":[["IncreasedBlockChance"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionArm2	{"families":[["IncreasedAttackSpeed"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionArm3	{"families":[["IncreasedCastSpeed"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionArm4	{"families":[["CurseEffectiveness"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionArm5	{"families":[["GlobalDeflectionRating"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionArm6	{"families":[["PresenceRadius"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionLeg1	{"families":[["EvasionRatingPercent"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionLeg2	{"families":[["MovementVelocityWhileSprinting"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionLeg3	{"families":[["IncreasedStunThreshold"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionLeg4	{"families":[["MovementVelocityPenalty"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionLeg5	{"families":[["ManaRegenerationRateWhileMoving"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionLeg6	{"families":[["DamageTakenGainedAsLife"],[]]}
+# Upstream generated Data/ModIncursionLimb.lua before Export/Scripts/mods.lua wrote the families of a modifier (#3215). pobrs writes them for every pool.
+poe2/mods/ModIncursionLimb/IncursionMaligarosPerfectionArm	{"families":[["ExtractAdditionalImpale"],[]]}

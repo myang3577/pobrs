@@ -27095,6 +27095,9 @@
     "Disintegrator": [
       "items/Weapons/TwoHandWeapons/Staves/ElderStaff.webp"
     ],
+    "Dissolution of the Flesh": [
+      "items/Jewels/ReservedBloodJewel.webp"
+    ],
     "Divide and Conquer": [
       "items/Jewels/SpectralThrowThreshold.webp"
     ],
@@ -27103,6 +27106,9 @@
     ],
     "Divination Distillate": [
       "items/Flasks/yFlasks17.webp"
+    ],
+    "Divine Inferno": [
+      "items/Jewels/InfernalCryThresholdJewel.webp"
     ],
     "Doedre's Damning": [
       "items/Rings/Ring3Unique.webp"
@@ -27429,6 +27435,12 @@
     ],
     "Font of Thunder": [
       "items/Armours/Shields/FontOfThunder.webp"
+    ],
+    "Forbidden Flame": [
+      "items/Jewels/PuzzlePieceJewel_CleansingFire.webp"
+    ],
+    "Forbidden Flesh": [
+      "items/Jewels/PuzzlePieceJewel_GreatTangle.webp"
     ],
     "Forbidden Shako": [
       "items/Armours/Helmets/TheEpiphany.webp"
@@ -28142,6 +28154,9 @@
     ],
     "Meginord's Vise": [
       "items/Armours/Gloves/GlovesStr5.webp"
+    ],
+    "Melding of the Flesh": [
+      "items/Jewels/EntangledElementsJewel.webp"
     ],
     "Memory Vault": [
       "items/Armours/Helmets/ElderGuardian.webp"
