@@ -191,7 +191,8 @@ fn poe2_counts_unrevealed_mods_with_a_pseudo_stat() -> TestResult {
 fn stored_experience_shows_millions_and_sends_the_full_integer() -> TestResult {
     let lens = check(Game::Poe1, "facetors_lens")?;
     let filter = find_filter(&lens, "Stored experience (millions)").ok_or("no filter")?;
-    assert!(filter.on && filter.is_fact && filter.has_effect());
+    // A stat has a wider field than a fact, and a slider.
+    assert!(filter.on && !filter.is_fact && filter.has_effect());
     assert_eq!(filter.min, Some(350.0));
     assert_eq!(
         lens.query()["filters"]["misc_filters"]["filters"]["stored_experience"],

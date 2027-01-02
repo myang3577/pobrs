@@ -224,21 +224,6 @@ impl PriceFilter {
         }
     }
 
-    /// A filter for at least `value`, shown divided by `scale` and sent as a whole number.
-    pub(super) fn scaled_at_least(
-        text: &str,
-        on: bool,
-        value: f64,
-        scale: f64,
-        key: FilterKey,
-    ) -> Self {
-        Self {
-            bound: PriceBound::Min,
-            min: Some(short_number(value / scale)),
-            ..Self::fixed(text, on, FilterTarget::ScaledProperty(key, scale))
-        }
-    }
-
     /// The filter with the highest value `max`.
     pub(super) fn at_most(self, max: f64) -> Self {
         Self {
@@ -310,11 +295,6 @@ fn short_scale(value: f64) -> f64 {
 /// `value`, rounded down to a multiple of `1 / scale`.
 fn round_down(value: f64, scale: f64) -> f64 {
     (value * scale + 1e-6).floor() / scale
-}
-
-/// `value`, rounded down so that it fits in its field.
-fn short_number(value: f64) -> f64 {
-    round_down(value, short_scale(value))
 }
 
 #[cfg(test)]

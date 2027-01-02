@@ -212,7 +212,8 @@ fn first_filters(
         }
         _ => {
             let facts = facts::first_filters(game, kind, item).into_iter();
-            facts.map(PriceFilter::fact).collect()
+            let facts = facts.map(PriceFilter::fact);
+            facts.chain(facts::stored_experience(game, item)).collect()
         }
     };
     // Without a total, such as for a jewel or a wand, the mods themselves are the value.

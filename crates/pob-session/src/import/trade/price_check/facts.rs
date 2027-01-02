@@ -259,7 +259,6 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
                     .filter(|_| game == Game::Poe1 && item.rarity == GameItemRarity::Other)
                     .map(|level| at_least_level(game, true, level)),
             )
-            .chain(stored_experience(game, item))
             .collect(),
         PriceItemKind::Base => {
             let category = category(game, item);
@@ -399,8 +398,8 @@ fn has_quality_line(item: &GameItem) -> bool {
     })
 }
 
-/// The experience in a Facetor's Lens (`PoE` 1).
-fn stored_experience(game: Game, item: &GameItem) -> Option<PriceFilter> {
+/// The experience in a Facetor's Lens (`PoE` 1). It is a stat with a slider, not a fact.
+pub(super) fn stored_experience(game: Game, item: &GameItem) -> Option<PriceFilter> {
     if game != Game::Poe1 {
         return None;
     }
@@ -412,12 +411,12 @@ fn stored_experience(game: Game, item: &GameItem) -> Option<PriceFilter> {
         .collect();
     let experience = digits.parse::<f64>().ok().filter(|value| *value > 0.0)?;
     let key = FilterKey(MISC, "stored_experience");
-    Some(PriceFilter::scaled_at_least(
+    Some(PriceFilter::as_good_as(
         "Stored experience (millions)",
         true,
-        experience,
-        EXPERIENCE_MILLIONS,
-        key,
+        experience / EXPERIENCE_MILLIONS,
+        false,
+        FilterTarget::ScaledProperty(key, EXPERIENCE_MILLIONS),
     ))
 }
 

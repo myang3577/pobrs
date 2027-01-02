@@ -1,5 +1,5 @@
 {
-  "filters": ["[x] Stored experience (millions) | min 350 | fact"],
+  "filters": ["[x] Stored experience (millions) | min 350 | slider 175 to 350"],
   "item": "Facetor's Lens (Facetor's Lens), Named, Other",
   "query": {
     "filters": {
