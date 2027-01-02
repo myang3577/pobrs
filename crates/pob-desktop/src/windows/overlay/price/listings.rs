@@ -219,7 +219,7 @@ impl PricePopup {
 
 #[cfg(test)]
 mod tests {
-    use pob_trade::{ListingNumbers, TradeListing, TradePrice};
+    use pob_trade::{ListedItem, ListingNumbers, TradeListing, TradePrice};
 
     use super::{ITEM_LEVEL, QUALITY, STACK, offers};
 
@@ -228,6 +228,7 @@ mod tests {
         TradeListing {
             id: String::new(),
             item_text: String::new(),
+            item: ListedItem::default(),
             numbers,
             price: Some(TradePrice {
                 amount,

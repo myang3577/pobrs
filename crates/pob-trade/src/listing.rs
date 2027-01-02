@@ -1,12 +1,16 @@
 //! Listings of the fetch API as item text that the item parser reads
 //! (`TradeQueryRequests:FetchResultBlock`).
 
+mod item;
 mod sort;
 
 use pob_core::Game;
 use pob_core::item::escape_ggg_string;
 use serde_json::Value;
 
+pub use self::item::{
+    ListedDamage, ListedItem, ListedLine, ListedMod, ListedModKind, ListedRarity,
+};
 pub use self::sort::{TradeSortMode, sort_listings};
 
 /// The asking price of a listing.
@@ -41,6 +45,8 @@ pub struct TradeListing {
     pub id: String,
     /// The item as item text.
     pub item_text: String,
+    /// The item as the trade site shows it.
+    pub item: ListedItem,
     /// The levels, the quality, and the size of the stack of the item.
     pub numbers: ListingNumbers,
     /// The asking price, if the seller set one.
@@ -333,6 +339,7 @@ pub(super) fn parse_listing(game: Game, entry: &Value) -> Option<TradeListing> {
     Some(TradeListing {
         id: text(entry, "id")?.to_owned(),
         item_text,
+        item: ListedItem::default(),
         numbers: numbers(item),
         price,
         listed_at: listing

@@ -244,7 +244,7 @@ pub(super) fn parse_search_url(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ListingNumbers;
+    use crate::{ListedItem, ListingNumbers};
 
     #[test]
     fn encodes_the_realm_and_the_league() {
@@ -281,6 +281,7 @@ mod tests {
         let listing = TradeListing {
             id: "a".to_owned(),
             item_text: String::new(),
+            item: ListedItem::default(),
             numbers: ListingNumbers::default(),
             price: None,
             listed_at: None,

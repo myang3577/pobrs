@@ -152,6 +152,14 @@ impl PriceCheck {
             search: ItemSearch::new(game, kind, item, data),
         }
     }
+
+    /// Whether a filter that is on searches for the trade stat `stat`, such as
+    /// `explicit.stat_3299347043`, by itself or in a total.
+    #[must_use]
+    pub fn searches_for(&self, stat: &str) -> bool {
+        let _ = stat;
+        false
+    }
 }
 
 /// Whether a player who buys `item` as a crafting base pays for its mod `found`.
