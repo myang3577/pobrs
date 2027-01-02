@@ -25,6 +25,13 @@
           }
         }
       },
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {
@@ -40,6 +47,14 @@
       {
         "filters": [],
         "type": "and"
+      },
+      {
+        "filters": [
+          {
+            "id": "implicit.stat_3663551379"
+          }
+        ],
+        "type": "not"
       }
     ],
     "status": {

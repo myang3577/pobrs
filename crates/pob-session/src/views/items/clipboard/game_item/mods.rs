@@ -104,9 +104,13 @@ fn read_section(section: &[&str], can_be_unmarked: bool) -> Vec<GameItemMod> {
     let mut mods: Vec<GameItemMod> = Vec::new();
     // The kind of the line above the mod in the advanced format.
     let mut header = None;
-    let is_mods = section.iter().any(|line| line.starts_with("{ "))
-        || section.iter().any(|line| read_line(line).1.is_some());
-    let unmarked = (is_mods || can_be_unmarked).then_some(GameItemModKind::Explicit);
+    let mut marks = section.iter().filter_map(|line| read_line(line).1);
+    // In the simple format, a multi-line implicit, enchant, rune, or scourge mod has its mark only
+    // on its last line, and never shares a section with unmarked explicit mods.
+    let non_explicit = marks.clone().find(|kind| !kind.is_explicit());
+    let is_mods = section.iter().any(|line| line.starts_with("{ ")) || marks.next().is_some();
+    let unmarked =
+        non_explicit.or_else(|| (is_mods || can_be_unmarked).then_some(GameItemModKind::Explicit));
     for line in lines_of_mods(section) {
         if line.starts_with("{ ") {
             let kind = header_kind(line);
@@ -379,6 +383,27 @@ Note: ~price 1 chaos";
                 (
                     GameItemModKind::Crafted,
                     lines(&["+20% to Cold Resistance"])
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_a_two_line_implicit_in_the_simple_format() {
+        let text = "Item Class: Tablet\nRarity: Magic\nBreeding Delirium Tablet\n--------\n\
+                    Item Level: 80\n--------\nAdds a Mirror of Delirium to a Map\n\
+                    10 uses remaining (implicit)\n--------\n7% increased Pack Size in Map\n\
+                    --------\nCan be used in a personal Map Device to add modifiers to a Map.";
+        assert_eq!(
+            mods(text),
+            [
+                (
+                    GameItemModKind::Implicit,
+                    lines(&["Adds a Mirror of Delirium to a Map", "10 uses remaining"])
+                ),
+                (
+                    GameItemModKind::Explicit,
+                    lines(&["7% increased Pack Size in Map"])
                 ),
             ]
         );

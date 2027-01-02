@@ -121,9 +121,14 @@ impl GameItem {
             Some(base) => (Some(first.to_owned()), base),
             None => (None, first),
         };
-        let base = BASE_WORDS
-            .iter()
-            .fold(base, |base, word| base.strip_prefix(word).unwrap_or(base));
+        let base = BASE_WORDS.iter().fold(base, |base, word| {
+            // `Synthesised Map` is a base type of its own, not a synthesised `Map`.
+            if base == "Synthesised Map" {
+                base
+            } else {
+                base.strip_prefix(word).unwrap_or(base)
+            }
+        });
         let base = if class == "Viscera" {
             VISCERA_WORDS
                 .iter()
@@ -250,6 +255,10 @@ fn base_of_class<'a>(class: &str, name: &'a str) -> Option<&'a str> {
             let tier_end = tier.and_then(|_| name[end..].find(')'));
             return name.get(start..tier_end.map_or(end, |at| end + at + 1));
         }
+        "Misc Map Items" => match name.find("Maven's Invitation: ") {
+            Some(start) => return name[start..].split(" of ").next(),
+            None => " Invitation",
+        },
         "Idols" => " Idol",
         "Tablet" => " Tablet",
         _ if class.ends_with("Relics") => " Relic",

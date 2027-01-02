@@ -17,6 +17,7 @@ mod query;
 mod tests;
 mod totals;
 mod unidentified;
+mod unique;
 
 use pob_build::BuildError;
 use pob_core::Game;
@@ -69,9 +70,10 @@ impl PriceItemKind {
             (_, GameItemRarity::Gem) => Self::Gem,
             _ if item.is_beast() => Self::Beast,
             ("Viscera", _) if game == Game::Poe1 => Self::Viscera,
-            ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             (_, GameItemRarity::Unique) => Self::Unique,
+            ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             _ if area::opens_area(game, item) => Self::Area,
+            ("Misc Map Items", _) if game == Game::Poe1 => Self::Named,
             (_, GameItemRarity::Magic | GameItemRarity::Rare)
                 if item.facts.has(GameItemState::Unidentified) =>
             {
@@ -159,7 +161,7 @@ impl PriceCheck {
             rarity: item.rarity,
             filters,
             unknown,
-            search: ItemSearch::new(game, kind, item, data),
+            search: ItemSearch::new(game, kind, item, index, data),
         }
     }
 
@@ -184,8 +186,8 @@ fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
     let is_cluster = category == Some("jewel.cluster");
     match found.kind {
         GameItemModKind::Fractured => true,
-        // The enchantments of a cluster jewel tell what the jewel is.
-        GameItemModKind::Enchant => is_cluster,
+        // The enchantments of a cluster jewel tell what the jewel is, except the constant socket.
+        GameItemModKind::Enchant => is_cluster && found.stat.pattern != mods::CLUSTER_JEWEL_SOCKET,
         GameItemModKind::Implicit => item.facts.has(GameItemState::Synthesised),
         GameItemModKind::Explicit => {
             // A craft of a rare `PoE` 1 item, or of an item with a fractured mod or synthesis
@@ -193,7 +195,7 @@ fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
             let can_keep = item.rarity == GameItemRarity::Magic || game == Game::Poe2;
             // The stats search of an item such as a flask already has its base and its mods.
             can_keep
-                && !category.is_some_and(is_searched_by_base)
+                && !category.is_some_and(|category| is_searched_by_base(game, category))
                 && !item.facts.has(GameItemState::Fractured)
                 && !item.facts.has(GameItemState::Synthesised)
                 && found.tier.is_some_and(|tier| tier <= LAST_GOOD_TIER)
@@ -202,6 +204,57 @@ fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
         | GameItemModKind::Desecrated
         | GameItemModKind::Rune
         | GameItemModKind::Scourge => false,
+    }
+}
+
+/// Which explicit mods of gear start on in the first search.
+#[derive(Clone, Copy)]
+enum GearExplicits {
+    /// Every explicit mod starts on.
+    All,
+    /// Only the notable passives of a cluster jewel start on.
+    ClusterNotables,
+    /// No explicit mod starts on; totals or DPS lead the search.
+    None,
+}
+
+/// The rule for whether each mod of an item starts on in the first search.
+struct ModRule {
+    kind: PriceItemKind,
+    is_cluster: bool,
+    is_tablet: bool,
+    gear_explicits: GearExplicits,
+}
+
+impl ModRule {
+    fn starts_on(&self, game: Game, item: &GameItem, found: &FoundMod) -> bool {
+        match (self.kind, found.kind) {
+            (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
+            (PriceItemKind::Unique, GameItemModKind::Implicit) => self.is_tablet || found.rolls,
+            (PriceItemKind::Gear, kind) if kind.is_explicit() => match self.gear_explicits {
+                GearExplicits::All => true,
+                GearExplicits::ClusterNotables => {
+                    found.stat.pattern.starts_with(mods::CLUSTER_NOTABLE)
+                }
+                GearExplicits::None => false,
+            },
+            (PriceItemKind::Gear, GameItemModKind::Enchant) => {
+                self.is_cluster && found.stat.pattern != mods::CLUSTER_JEWEL_SOCKET
+            }
+            (PriceItemKind::Base, _) => is_worth_keeping(game, item, found),
+            (PriceItemKind::Map, kind) if self.is_tablet && kind.is_explicit() => true,
+            // Map implicits and enchantments carry guardian, influence, and delirium value, except
+            // blighted maps whose implicits belong to every map of that type.
+            (PriceItemKind::Map, GameItemModKind::Implicit | GameItemModKind::Enchant) => {
+                !is_blighted_map(item)
+            }
+            // The number of uses is in the implicit mod.
+            (PriceItemKind::MapBase, GameItemModKind::Implicit) => self.is_tablet,
+            // The enchantment tells the targets of a blueprint; the implicits set a viscera.
+            (PriceItemKind::Area, GameItemModKind::Enchant)
+            | (PriceItemKind::Viscera, GameItemModKind::Implicit) => true,
+            _ => false,
+        }
     }
 }
 
@@ -217,12 +270,51 @@ fn first_filters(
         return (Vec::new(), Vec::new());
     }
     let category = category(game, item);
-    // The enchantments of a cluster jewel tell what the jewel is.
+    let is_caster = category::is_caster_or_minion_gear(game, category)
+        && !properties::has_attack_damage_mod(&mods.known);
+    let mut filters = leading_filters(game, kind, item, &mut mods, index, !is_caster);
     let is_cluster = category == Some("jewel.cluster");
-    let is_tablet = item.class == "Tablet";
-    let mut filters = match kind {
+    let keeps_all_explicits = is_caster
+        || matches!(category, Some("jewel" | "jewel.abyss"))
+        || (game == Game::Poe1 && item.class == "Grafts");
+    // Without a total, the mods themselves are the value.
+    let has_no_total = !filters.iter().any(|filter| filter.on);
+    let gear_explicits = if is_cluster && has_cluster_notable(&mods.known) {
+        GearExplicits::ClusterNotables
+    } else if keeps_all_explicits || has_no_total {
+        GearExplicits::All
+    } else {
+        GearExplicits::None
+    };
+    let rule = ModRule {
+        kind,
+        is_cluster,
+        is_tablet: item.class == "Tablet",
+        gear_explicits,
+    };
+    let duplicates = mods.duplicate_legacies();
+    let mut keeps_mod = false;
+    filters.extend(mods.known.into_iter().map(|found| {
+        let on = rule.starts_on(game, item, &found);
+        keeps_mod |= on && found.kind == GameItemModKind::Explicit;
+        found.into_filter(on)
+    }));
+    filters.extend(duplicates);
+    append_trailing_filters(game, kind, item, keeps_mod, &mut filters);
+    (filters, mods.unknown)
+}
+
+fn leading_filters(
+    game: Game,
+    kind: PriceItemKind,
+    item: &GameItem,
+    mods: &mut ItemMods,
+    index: &StatIndex,
+    select_dps: bool,
+) -> Vec<PriceFilter> {
+    match kind {
         PriceItemKind::Gear => {
-            let mut filters = properties::property_filters(game, item, true);
+            let mut filters = properties::property_filters(game, item, true, select_dps);
             let in_properties = properties::mods_in_properties(item);
             mods.remove(&in_properties);
             filters.extend(totals::take_totals(game, &mut mods.known, index));
@@ -247,33 +339,24 @@ fn first_filters(
             let facts = facts.map(PriceFilter::fact);
             facts.chain(facts::stored_experience(game, item)).collect()
         }
-    };
-    // Without a total, such as for a jewel or a wand, the mods themselves are the value.
-    let has_no_total = !filters.iter().any(|filter| filter.on);
-    let duplicates = mods.duplicate_legacies();
-    let mut keeps_mod = false;
-    filters.extend(mods.known.into_iter().map(|found| {
-        let on = match (kind, found.kind) {
-            (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
-            (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
-            (PriceItemKind::Gear, GameItemModKind::Enchant) => is_cluster,
-            (PriceItemKind::Base, _) => is_worth_keeping(game, item, &found),
-            (PriceItemKind::Map, kind) if is_tablet && kind.is_explicit() => {
-                item.rarity != GameItemRarity::Unique || found.rolls
-            }
-            // The number of uses is in the implicit mod.
-            (PriceItemKind::Map | PriceItemKind::MapBase, GameItemModKind::Implicit) => is_tablet,
-            // The enchantment tells the targets of a blueprint; the implicits set a viscera.
-            (PriceItemKind::Area, GameItemModKind::Enchant)
-            | (PriceItemKind::Viscera, GameItemModKind::Implicit) => true,
-            _ => false,
-        };
-        keeps_mod |= on && found.kind == GameItemModKind::Explicit;
-        found.into_filter(on)
-    }));
-    filters.extend(duplicates);
+    }
+}
+
+fn has_cluster_notable(mods: &[FoundMod]) -> bool {
+    mods.iter().any(|found| {
+        found.kind.is_explicit() && found.stat.pattern.starts_with(mods::CLUSTER_NOTABLE)
+    })
+}
+
+fn append_trailing_filters(
+    game: Game,
+    kind: PriceItemKind,
+    item: &GameItem,
+    keeps_mod: bool,
+    filters: &mut Vec<PriceFilter>,
+) {
     if kind == PriceItemKind::Unique {
-        filters.extend(properties::property_filters(game, item, false));
+        filters.extend(properties::property_filters(game, item, false, false));
     }
     if kind == PriceItemKind::Gear {
         filters.extend(mods::room_for_mod(game, item));
@@ -281,15 +364,19 @@ fn first_filters(
     if kind == PriceItemKind::Base {
         filters.extend(facts::magic(game, item, keeps_mod));
     } else if mods::has_veiled(item) {
-        // A buyer pays for the mod to choose, and not for the mods that the item has.
-        for filter in &mut filters {
+        // A buyer pays for the mod to choose, and not for the mods that the item has, while
+        // keeping facts such as the tier of a waystone.
+        for filter in filters.iter_mut().filter(|filter| !filter.is_fact) {
             filter.on = false;
             filter.selected = false;
         }
     }
     let facts = facts::last_filters(game, kind, item).into_iter();
     filters.extend(facts.map(PriceFilter::fact));
-    (filters, mods.unknown)
+}
+
+fn is_blighted_map(item: &GameItem) -> bool {
+    item.base_type.contains("Blighted Map") || item.base_type.contains("Blight-ravaged Map")
 }
 
 impl Sessions {
