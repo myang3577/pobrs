@@ -68,6 +68,12 @@ pub(super) fn attributes(
             + out.number("Dex").unwrap_or(0.0)
             + out.number("Int").unwrap_or(0.0),
     );
+    // Upstream sums them here, so `+2 to Strength per 25 Tribute` gives no Strength.
+    for stat in ["Devotion", "Tribute"] {
+        let value = env.db.sum(ModType::Base, &[stat], &cfg());
+        out.set(stat, value);
+        env.db.state.set_stat(stat, value);
+    }
     let bonuses = attribute_bonuses(env, out);
     env.db.add_list(&bonuses);
 }

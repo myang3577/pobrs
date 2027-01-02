@@ -211,6 +211,31 @@ fn a_conquered_notable_gives_its_new_stats() -> Result<(), String> {
 }
 
 #[test]
+fn conquered_notables_scale_with_the_tribute_of_small_passives() -> Result<(), String> {
+    let jewel = undying_hate(16_345, "Ulaman", &["Calloused Marrow"]);
+    let nodes = conquered(26_196, &jewel)?;
+    let named = |name: &str| -> Vec<u32> {
+        let nodes = nodes.iter().filter(|node| node.display_name == name);
+        nodes.map(|node| node.node_id).collect()
+    };
+    let small = named("Tribute");
+    let stats = |small: &[u32], notable: &str| -> Result<[Option<f64>; 3], String> {
+        let notable = *named(notable).first().ok_or("no such conquered notable")?;
+        let output = output(&build(26_196, &jewel, &[small, &[notable]].concat(), None)?)?;
+        Ok(["Tribute", "ManaRecoveryRateMod", "Life"].map(|stat| output.number(stat)))
+    };
+    // 2% increased Mana Recovery rate per 10 Tribute
+    let [tribute, recovery, life] = stats(&small[..19], "Ravenous Mind")?;
+    assert_eq!((tribute, recovery), (Some(95.0), Some(1.18)));
+    // 5% increased maximum Life if you have at least 100 Tribute
+    let life = life.ok_or("no Life")?;
+    assert_eq!(stats(&small[..19], "Calloused Marrow")?[2], Some(life));
+    let more_life = Some((life * 1.05).round());
+    assert_eq!(stats(&small[..20], "Calloused Marrow")?[2], more_life);
+    Ok(())
+}
+
+#[test]
 fn the_seed_finder_reads_the_conquests_of_the_calculation() -> Result<(), String> {
     let shipped = shipped()?;
     let kind = &timeless_jewel_kinds()[0];
