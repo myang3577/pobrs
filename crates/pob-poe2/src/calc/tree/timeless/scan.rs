@@ -86,7 +86,8 @@ pub struct TimelessSeedScan<'a> {
 
 impl<'a> TimelessSeedScan<'a> {
     /// Prepares a scan of `kind` in `socket`. With `only`, the scan reads only those passives
-    /// (`Filter Nodes`). `None` when the socket cannot hold a timeless jewel.
+    /// (`Filter Nodes`). `None` when the socket cannot hold a timeless jewel, or when `tree` is not
+    /// the current tree.
     #[must_use]
     pub fn new(
         data: &'a GameDataBundle,
@@ -107,7 +108,7 @@ impl<'a> TimelessSeedScan<'a> {
             .collect();
         Some(Self {
             kind,
-            rolls: SocketRolls::new(kind, socket, data)?,
+            rolls: SocketRolls::new(kind, socket, (tree, data))?,
             notables,
         })
     }

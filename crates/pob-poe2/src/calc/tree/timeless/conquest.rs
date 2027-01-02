@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
+use pob_data_gen::default_tree_version;
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, TimelessConquerorDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -36,12 +38,16 @@ pub(super) struct SocketRolls<'a> {
 }
 
 impl<'a> SocketRolls<'a> {
-    /// `None` for a socket that the client does not number.
+    /// `None` for a socket that the client does not number, and for a tree of an earlier patch: the
+    /// inputs of the rolls are those of the current tree, and upstream has no rolls for others.
     pub(super) fn new(
         kind: &'static TimelessJewelKind,
         socket: u32,
-        data: &'a GameDataBundle,
+        (tree, data): (&PassiveTreeData, &'a GameDataBundle),
     ) -> Option<Self> {
+        if tree.tree_version != default_tree_version(Game::Poe2) {
+            return None;
+        }
         Some(Self {
             kind,
             slot: data.legion.conquest.slot_index(socket)?,
@@ -95,7 +101,8 @@ impl<'a> Conquest<'a> {
             RadiusLine::Conquered(conqueror, seed) => Some((*conqueror, *seed)),
             _ => None,
         })?;
-        let rolls = kind_of(conqueror).and_then(|kind| SocketRolls::new(kind, jewel.socket, data));
+        let rolls =
+            kind_of(conqueror).and_then(|kind| SocketRolls::new(kind, jewel.socket, (tree, data)));
         let mut notables = BTreeMap::new();
         if let (Some(rolls), Some(seed)) = (rolls, seed) {
             let in_radius = jewel.nodes.iter().copied();

@@ -55,6 +55,10 @@ fn legion() -> LegionData {
 /// A build with the allocated socket 10. Notables 15 and 16 and keystone 20 are in its radius,
 /// and only notable 15 is allocated.
 fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
+    state_with_tree("1_0")
+}
+
+fn state_with_tree(tree_version: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
     let places = [
         (1, "Start", "class_start", -9000.0),
         (SOCKET, "Jewel Socket", "jewel_socket", 0.0),
@@ -89,7 +93,7 @@ fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
         Game::Poe2,
         json!({
             "groups": groups, "nodes": nodes, "mastery_effects": {},
-            "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
+            "game": "poe2", "tree_version": tree_version, "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Sorceress", "start_node": 1, "ascendancies": [],
                          "base_str": 7, "base_dex": 7, "base_int": 15}],
         }),
@@ -97,12 +101,12 @@ fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
     game_data.data.legion = legion();
     let mut state = BuildState::new();
     state.load_game_data(game_data);
-    state.import_build(
+    state.import_build(&format!(
         "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" treeVersion=\"0_5\" nodes=\"1,10,15\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" treeVersion=\"{tree_version}\" nodes=\"1,10,15\"/></Tree>\
          <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
-         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>",
-    )?;
+         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>"
+    ))?;
     Ok(state)
 }
 
@@ -265,5 +269,13 @@ fn jewels_and_sockets_of_the_other_game_are_errors() -> TestResult {
     wrong.filters = vec![filter("abyss_notable_1", 0.0)];
     wrong.conqueror = "Vorana".to_owned();
     assert!(state.find_timeless_seeds(&wrong).is_err());
+    Ok(())
+}
+
+#[test]
+fn a_search_needs_the_latest_tree() -> TestResult {
+    let found =
+        state_with_tree("0_5")?.find_timeless_seeds(&request(vec![filter("abyss_notable_1", 1.0)]));
+    assert!(found.is_err_and(|err| err.to_string().contains("latest passive tree")));
     Ok(())
 }

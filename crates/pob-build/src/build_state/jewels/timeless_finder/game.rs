@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
+use pob_data_gen::default_tree_version;
 use pob_data_gen::game_data::{
     GameDataBundle, TimelessConqueror, TimelessModRef, TimelessNodeChange, TimelessSeedNode,
     TimelessSmallPassives,
@@ -249,6 +250,11 @@ impl<'a> SeedScan<'a> {
                         poe1::TimelessScanError::Table(message) => BuildError::GameData(message),
                         err => BuildError::InvalidInput(err.to_string()),
                     })
+            }
+            JewelKind::Poe2(_) if tree.tree_version != default_tree_version(Game::Poe2) => {
+                Err(BuildError::InvalidInput(
+                    "Convert the build to the latest passive tree to search for seeds.".to_owned(),
+                ))
             }
             JewelKind::Poe2(kind) => poe2::TimelessSeedScan::new(data, tree, kind, socket, only)
                 .map(Self::Poe2)

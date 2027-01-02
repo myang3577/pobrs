@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::build_xml::{AttributeOverride, BuildDocument, OtherAttribute, Unmodeled};
 use pob_core::tree_annotations::TimelessNodeAnnotation;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe2::calc::{
     CalcOutput, Poe2GameData, TimelessSeedScan, TimelessSockets, passive_tree_annotations,
     timeless_jewel_kinds,
@@ -252,7 +253,7 @@ fn the_seed_finder_reads_the_conquests_of_the_calculation() -> Result<(), String
             shipped
                 .tree
                 .node(node.node_id)
-                .is_some_and(|node| node.kind == pob_data_gen::tree::NodeKind::Notable)
+                .is_some_and(|node| node.kind == NodeKind::Notable)
         })
         .map(|node| (node.node_id, node.display_name))
         .collect();
@@ -319,5 +320,24 @@ fn the_abyss_replaces_the_attribute_options_of_the_pathfinder() -> Result<(), St
     };
     assert_eq!(conquest("Strength")?, (false, "+3 to Tribute".to_owned()));
     assert_eq!(conquest("Damage")?, (true, "+5 to Tribute".to_owned()));
+    Ok(())
+}
+
+/// Upstream has the conquests of notables for the current tree only.
+#[test]
+fn notables_of_earlier_trees_keep_their_stats() -> Result<(), String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/tree-poe2-0_4.json");
+    let tree = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
+    let tree: PassiveTreeData = serde_json::from_str(&tree).map_err(|err| err.to_string())?;
+    let shipped = shipped()?;
+    let game = Poe2GameData::new(&tree, &shipped.data, &shipped.constants, &shipped.parser);
+    let doc = build(26_196, &undying_hate(13_891, "Amanamu", &[]), &[], None)?;
+    let nodes = passive_tree_annotations(&doc, game).timeless_nodes;
+    assert!(nodes.iter().any(|node| node.display_name == "Tribute"));
+    let notables = nodes.iter().filter(|node| {
+        let node = tree.node(node.node_id);
+        node.is_some_and(|node| node.kind == NodeKind::Notable)
+    });
+    assert_eq!(notables.count(), 0);
     Ok(())
 }
