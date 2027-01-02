@@ -17,12 +17,17 @@ fn invitations_search_by_type_only_and_unidentified_idols_drop_item_level() -> T
                     Maven's Invitation: The Feared\n--------\nItem Level: 85\n--------\n\
                     Unidentified";
     let magic_inv = "Item Class: Misc Map Items\nRarity: Magic\n\
-                     Screaming Invitation\n--------\nItem Level: 85\n--------\n\
+                     Fleet Screaming Invitation of Bloodlines\n--------\nItem Level: 85\n--------\n\
                      Monsters have 20% increased Attack Speed";
+    let magic_maven_inv = "Item Class: Misc Map Items\nRarity: Magic\n\
+                           Fleet Maven's Invitation: The Feared of Miring\n--------\n\
+                           Item Level: 85\n--------\n\
+                           Monsters have 20% increased Attack Speed";
     for (text, expected_type) in [
         (rare_inv, "Maven's Invitation: The Feared"),
         (unid_inv, "Maven's Invitation: The Feared"),
         (magic_inv, "Screaming Invitation"),
+        (magic_maven_inv, "Maven's Invitation: The Feared"),
     ] {
         let check = check_text(Game::Poe1, text)?;
         assert_eq!(check.kind, PriceItemKind::Named);
@@ -122,7 +127,7 @@ fn corrupted_magic_jewels_and_corrupted_or_mirrored_bases_keep_their_state() -> 
             "{game} {class}"
         );
 
-        // Uncorrupted magic jewels keep Not corrupted off (10.1 untouched).
+        // Uncorrupted magic jewels keep Not corrupted off.
         let uncorrupted = format!(
             "Item Class: {class}\nRarity: Magic\n{base}\n--------\nItem Level: 80\n--------\n\
              +12 to Intelligence"

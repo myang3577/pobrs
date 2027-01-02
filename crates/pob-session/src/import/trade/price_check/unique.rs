@@ -7,6 +7,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, UniqueItemDef};
 
 use super::super::matching::pattern;
 use super::known::is_base;
+use crate::assets::item_art::is_same_name;
 use crate::views::items::clipboard::game_item::{
     GameItem, GameItemModKind, GameItemModLine, GameItemRarity,
 };
@@ -83,7 +84,7 @@ pub(super) fn fixed_mods(item: &GameItem, data: Option<&GameDataBundle>) -> Opti
     let matches: Vec<&UniqueItemDef> = data
         .uniques
         .iter()
-        .filter(|unique| unique.name == name)
+        .filter(|unique| is_same_name(&unique.name, name))
         .collect();
     if matches.is_empty() {
         return None;
@@ -118,10 +119,15 @@ fn collect_unique_explicits(
     varying: &mut HashSet<String>,
 ) {
     let lines: Vec<&str> = unique.raw.lines().collect();
-    let versions = lines
+    // The current version is not always the last one in the list.
+    let versions: Vec<&str> = lines
         .iter()
-        .filter(|line| line.starts_with("Version: "))
-        .count();
+        .filter_map(|line| line.strip_prefix("Version: "))
+        .collect();
+    let current_version = versions
+        .iter()
+        .position(|version| *version == "Current")
+        .map_or(versions.len(), |index| index + 1);
     let current_variants: HashSet<usize> = lines
         .iter()
         .filter_map(|line| line.strip_prefix("Variant: "))
@@ -131,24 +137,23 @@ fn collect_unique_explicits(
         .collect();
 
     for line in explicit_lines(&lines) {
-        if STATE_LINES.contains(line) {
-            continue;
-        }
-        let is_current_version = versions == 0
-            || brace_numbers(line, "version").is_none_or(|vers| vers.contains(&versions));
-        let is_variant = current_variants.len() > 1
-            && brace_numbers(line, "variant")
-                .is_some_and(|ids| !current_variants.iter().all(|id| ids.contains(id)));
         let clean = strip_braces(line);
-        if clean.is_empty() {
+        if clean.is_empty() || STATE_LINES.contains(line) {
             continue;
         }
-        let key = pattern(clean).0;
-        if is_variant || has_range(clean) {
-            if is_current_version {
-                varying.insert(key);
-            }
-        } else {
+        let variants = brace_numbers(line, "variant").filter(|_| !current_variants.is_empty());
+        let is_current = brace_numbers(line, "version")
+            .is_none_or(|versions| versions.contains(&current_version))
+            && variants
+                .as_ref()
+                .is_none_or(|ids| ids.iter().any(|id| current_variants.contains(id)));
+        let is_in_each_variant =
+            variants.is_none_or(|ids| current_variants.iter().all(|id| ids.contains(id)));
+        let (key, has_range) = line_pattern(clean);
+        if is_current && (has_range || !is_in_each_variant) {
+            varying.insert(key);
+        } else if !has_range {
+            // A mod that only old copies have stays off too, because current copies set the price.
             fixed.insert(key);
         }
     }
@@ -216,18 +221,28 @@ fn strip_braces(mut line: &str) -> &str {
     line.trim()
 }
 
-/// Whether a game data mod line has a numeric roll range such as `(10-20)` or `(-35-35)`.
-fn has_range(mut line: &str) -> bool {
-    while let Some((_, after)) = line.split_once('(') {
-        let Some((inside, rest)) = after.split_once(')') else {
-            break;
-        };
-        if inside.contains('-') && !inside.contains(char::is_alphabetic) {
-            return true;
+/// The pattern of a game data mod line, and whether the line has a roll range such as `(10-20)` or
+/// `(-35-35)`. A range is one number in the pattern, as on a real item.
+fn line_pattern(line: &str) -> (String, bool) {
+    let mut text = String::new();
+    let mut has_range = false;
+    let mut rest = line;
+    while let Some((before, after)) = rest.split_once('(') {
+        text.push_str(before);
+        let range = after
+            .split_once(')')
+            .filter(|(inside, _)| inside.contains('-') && !inside.contains(char::is_alphabetic));
+        if let Some((_, after)) = range {
+            has_range = true;
+            text.push('1');
+            rest = after;
+        } else {
+            text.push('(');
+            rest = after;
         }
-        line = rest;
     }
-    false
+    text.push_str(rest);
+    (pattern(&text).0, has_range)
 }
 
 /// The non-rolling implicit line patterns present on every base matching `base_type`.
@@ -242,8 +257,10 @@ fn base_fixed_implicits(base_type: &str, bases: &[BaseItemDef]) -> HashSet<Strin
             .into_iter()
             .flat_map(str::lines)
             .map(str::trim)
-            .filter(|line| !line.is_empty() && !has_range(line))
-            .map(|line| pattern(line).0)
+            .filter(|line| !line.is_empty())
+            .map(line_pattern)
+            .filter(|(_, has_range)| !has_range)
+            .map(|(key, _)| key)
             .collect()
     };
     let mut common = fixed_of(first);

@@ -217,3 +217,59 @@ fn unique_maps_and_tablets_search_as_uniques() -> TestResult {
     assert_eq!(query["type"], json!("Precursor Tablet"));
     Ok(())
 }
+
+/// In the simple format only the game data tells which mods roll. Old versions of a unique item do
+/// not count.
+#[test]
+fn old_copies_do_not_change_which_mods_of_a_unique_start_on() -> TestResult {
+    for (game, text, expected) in [
+        (
+            Game::Poe1,
+            "Item Class: Belts\nRarity: Unique\nDarkness Enthroned\nStygian Vise\n--------\n\
+             Item Level: 84\n--------\nHas 1 Abyssal Socket (implicit)\n--------\n\
+             Has 1 Abyssal Socket\n78% increased Effect of Socketed Abyss Jewels",
+            &["78% increased Effect of Socketed Abyss Jewels"][..],
+        ),
+        (
+            Game::Poe1,
+            "Item Class: Body Armours\nRarity: Unique\nShroud of the Lightless\nCarnal Armour\n\
+             --------\nItem Level: 84\n--------\nHas 2 Abyssal Sockets\n\
+             3% increased Maximum Life per Abyss Jewel affecting you\n\
+             3% increased Maximum Mana per Abyss Jewel affecting you",
+            &["Has 2 Abyssal Sockets"],
+        ),
+        // The list of its versions does not end with the current one.
+        (
+            Game::Poe2,
+            "Item Class: Bows\nRarity: Unique\nDeath's Harp\nDualstring Bow\n--------\n\
+             Item Level: 80\n--------\nGain 25 Life per enemy killed\n\
+             Projectile Attacks with this weapon advance Death's Chords",
+            &["Gain 25 Life per enemy killed"],
+        ),
+    ] {
+        let check = check_text(game, text)?;
+        let filters = check
+            .filters
+            .iter()
+            .filter(|filter| filter.on && !filter.is_fact);
+        let on: Vec<&str> = filters.map(|filter| filter.text.as_str()).collect();
+        assert_eq!(on, expected, "{}", check.name);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_unique_is_found_when_the_game_writes_its_name_in_another_way() -> TestResult {
+    let bound = "Item Class: Jewels\nRarity: Unique\nBound By Destiny\nPrismatic Jewel\n--------\n\
+                 Item Level: 86\n--------\n{ Unique Modifier }\n\
+                 Unaffected by Shock if 2 Crusader Items are Equipped";
+    let check = check_text(Game::Poe1, bound)?;
+    assert_eq!(
+        on(&check),
+        [
+            "Unaffected by Shock if 2 Crusader Items are Equipped",
+            "Not corrupted"
+        ]
+    );
+    Ok(())
+}

@@ -255,6 +255,10 @@ fn base_of_class<'a>(class: &str, name: &'a str) -> Option<&'a str> {
             let tier_end = tier.and_then(|_| name[end..].find(')'));
             return name.get(start..tier_end.map_or(end, |at| end + at + 1));
         }
+        "Misc Map Items" => match name.find("Maven's Invitation: ") {
+            Some(start) => return name[start..].split(" of ").next(),
+            None => " Invitation",
+        },
         "Idols" => " Idol",
         "Tablet" => " Tablet",
         _ if class.ends_with("Relics") => " Relic",
