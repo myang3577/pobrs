@@ -7,6 +7,7 @@ mod crafting_base;
 mod directions;
 mod gear;
 mod known;
+mod maps;
 mod unidentified;
 
 use std::fmt::Write as _;
