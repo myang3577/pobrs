@@ -1,0 +1,43 @@
+{
+  "filters": [
+    "[x] Total DPS | min 119 | slider 60 to 119",
+    "[ ] Critical hit chance | min 15.95 | slider 7.98 to 15.95",
+    "[ ] Attacks per second | min 1.25 | slider 0.63 to 1.25",
+    "[ ] 121% increased Elemental Damage with Attacks | min 121 | slider 61 to 121",
+    "[ ] Base: Spiny Talisman | fact",
+    "[ ] Item level | min 81 | fact",
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
+  "item": "Spiny Talisman (Spiny Talisman), Gear, Magic",
+  "query": {
+    "filters": {
+      "equipment_filters": {
+        "filters": {
+          "dps": {
+            "min": 119
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "weapon.talisman"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

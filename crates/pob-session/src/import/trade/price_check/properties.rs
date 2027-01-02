@@ -194,15 +194,28 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
         Game::Poe2 => ("Critical Hit Chance", "Critical hit chance"),
     };
     if let Some(chance) = property(item, critical.0) {
-        let key = FilterKey(group, "crit");
-        filters.push(as_good_as(critical.1, false, chance, key).with_decimals());
+        let target = FilterTarget::Property(FilterKey(group, "crit"));
+        filters.push(PriceFilter::with_decimals(
+            critical.1, false, chance, false, target,
+        ));
     }
-    let key = FilterKey(group, "aps");
-    filters.push(as_good_as("Attacks per second", false, speed, key).with_decimals());
+    let target = FilterTarget::Property(FilterKey(group, "aps"));
+    filters.push(PriceFilter::with_decimals(
+        "Attacks per second",
+        false,
+        speed,
+        false,
+        target,
+    ));
     if let Some(time) = property(item, "Reload Time") {
         let target = FilterTarget::Property(FilterKey(group, "reload_time"));
-        let filter = PriceFilter::as_good_as("Reload time", false, time, true, target);
-        filters.push(filter.with_decimals());
+        filters.push(PriceFilter::with_decimals(
+            "Reload time",
+            false,
+            time,
+            true,
+            target,
+        ));
     }
     filters
 }

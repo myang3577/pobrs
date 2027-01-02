@@ -118,25 +118,26 @@ fn a_rare_item_with_five_mods_has_room_for_one_more() -> TestResult {
 #[test]
 fn a_mod_to_choose_is_a_filter_and_not_an_unknown_mod() -> TestResult {
     let head = "Item Class: Rings\nRarity: Rare\nGale Loop\nRuby Ring";
-    for (game, text, expected) in [
-        (Game::Poe1, "Veiled Prefix", "[x] Veiled | fact"),
-        (Game::Poe2, "Desecrated Prefix", "[x] Unrevealed mod | fact"),
+    for (game, text, expected, name) in [
+        (Game::Poe1, "Veiled Prefix", "[x] Veiled | fact", "Veiled"),
+        (
+            Game::Poe2,
+            "Desecrated Prefix",
+            "[x] Unrevealed mods | min 1 | fact",
+            "Unrevealed mods",
+        ),
     ] {
         let mods = format!(
             "{{ Prefix Modifier \"Chosen\" }}\n{text}\n\
              {{ Suffix Modifier \"of the Fox\" (Tier: 5) }}\n+31(28-32) to Dexterity"
         );
         let text = item(head, 80, &mods);
-        let name = &expected[4..10];
         assert_eq!(filter(game, &text, name)?.as_deref(), Some(expected));
         let check = check_text(game, &text)?;
         assert_eq!(check.unknown, [] as [String; 0]);
         let on = check.filters.iter().filter(|filter| filter.on);
         let on: Vec<&str> = on.map(|filter| filter.text.as_str()).collect();
-        assert_eq!(
-            on,
-            ["Item level", expected[4..].trim_end_matches(" | fact")]
-        );
+        assert_eq!(on, ["Item level", name]);
     }
     Ok(())
 }
@@ -229,6 +230,7 @@ fn the_slider_of_a_unique_item_has_the_sum_of_its_rolls() -> TestResult {
             "[x] +20 to maximum Life + +5 to maximum Life | min 25 | slider 15 to 35",
             "[x] -20% to Fire Resistance | min -20 | slider -30 to -10",
             "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
+            "[x] No quality | max 0 | fact",
         ])
     );
     Ok(())

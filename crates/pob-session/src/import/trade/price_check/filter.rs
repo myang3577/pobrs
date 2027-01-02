@@ -94,6 +94,9 @@ pub(super) enum FilterTarget {
     StatValue { id: String, value: Value },
     /// The range of a property of the item.
     Property(FilterKey),
+    /// The range of a property whose query value is `scale` times the shown value, rounded to a
+    /// whole number.
+    ScaledProperty(FilterKey, f64),
     /// The option of a property of the item, such as `true`.
     Choice(FilterKey, Cow<'static, str>),
     /// The base type of the item.
@@ -113,7 +116,9 @@ impl PriceFilter {
     pub const fn has_effect(&self) -> bool {
         !matches!(
             self.target,
-            FilterTarget::Property(_) | FilterTarget::Duplicates { .. }
+            FilterTarget::Property(_)
+                | FilterTarget::ScaledProperty(..)
+                | FilterTarget::Duplicates { .. }
         ) || self.min.is_some()
             || self.max.is_some()
     }
@@ -133,22 +138,48 @@ impl PriceFilter {
         lower_is_better: bool,
         target: FilterTarget,
     ) -> Self {
+        Self::ranged(text, on, value, lower_is_better, target, None)
+    }
+
+    /// Like [`Self::as_good_as`], keeping two decimals in the value and in the slider, also when
+    /// the item has a whole number or a number from 10.
+    pub(super) fn with_decimals(
+        text: impl Into<String>,
+        on: bool,
+        value: f64,
+        lower_is_better: bool,
+        target: FilterTarget,
+    ) -> Self {
+        Self::ranged(text, on, value, lower_is_better, target, Some(100.0))
+    }
+
+    fn ranged(
+        text: impl Into<String>,
+        on: bool,
+        value: f64,
+        lower_is_better: bool,
+        target: FilterTarget,
+        fixed_scale: Option<f64>,
+    ) -> Self {
         let filter = Self::fixed(text, on, target);
         let half = value.abs() / 2.0;
+        let value_scale = fixed_scale.unwrap_or_else(|| short_scale(value));
         if lower_is_better {
-            let value = -short_number(-value);
+            let value = -round_down(-value, value_scale) + 0.0;
+            let scale = fixed_scale.unwrap_or_else(|| scale_of(value));
             Self {
                 bound: PriceBound::Max,
                 max: Some(value),
-                slider: PriceSlider::new(value, value + half, scale_of(value)),
+                slider: PriceSlider::new(value, value + half, scale),
                 ..filter
             }
         } else {
-            let value = short_number(value);
+            let value = round_down(value, value_scale) + 0.0;
+            let scale = fixed_scale.unwrap_or_else(|| scale_of(value));
             Self {
                 bound: PriceBound::Min,
                 min: Some(value),
-                slider: PriceSlider::new(value - half, value, scale_of(value)),
+                slider: PriceSlider::new(value - half, value, scale),
                 ..filter
             }
         }
@@ -166,19 +197,6 @@ impl PriceFilter {
             slider: PriceSlider::new(low.min(value), high.max(value), scale),
             ..self
         }
-    }
-
-    /// The filter with a slider for two decimals, also when the item has a whole number.
-    pub(super) fn with_decimals(self) -> Self {
-        let slider = self.min.or(self.max).and_then(|value| {
-            let half = value.abs() / 2.0;
-            if self.slides_minimum() {
-                PriceSlider::new(value - half, value, 100.0)
-            } else {
-                PriceSlider::new(value, value + half, 100.0)
-            }
-        });
-        Self { slider, ..self }
     }
 
     /// A filter for at least `count` mods, with a slider from one.
@@ -203,6 +221,21 @@ impl PriceFilter {
             bound: PriceBound::Min,
             min: Some(value),
             ..Self::fixed(text, on, FilterTarget::Property(key))
+        }
+    }
+
+    /// A filter for at least `value`, shown divided by `scale` and sent as a whole number.
+    pub(super) fn scaled_at_least(
+        text: &str,
+        on: bool,
+        value: f64,
+        scale: f64,
+        key: FilterKey,
+    ) -> Self {
+        Self {
+            bound: PriceBound::Min,
+            min: Some(short_number(value / scale)),
+            ..Self::fixed(text, on, FilterTarget::ScaledProperty(key, scale))
         }
     }
 
@@ -264,15 +297,24 @@ impl PriceFilter {
     }
 }
 
-/// `value`, rounded down so that it fits in its field: a small number keeps two decimals, a number
+/// The scale that makes `value` fit in its field: a small number keeps two decimals, a number
 /// from 10 keeps one, and a number from 100 has none.
-fn short_number(value: f64) -> f64 {
-    let scale = match value.abs() {
+fn short_scale(value: f64) -> f64 {
+    match value.abs() {
         100.0.. => 1.0,
         10.0.. => 10.0,
         _ => 100.0,
-    };
+    }
+}
+
+/// `value`, rounded down to a multiple of `1 / scale`.
+fn round_down(value: f64, scale: f64) -> f64 {
     (value * scale + 1e-6).floor() / scale
+}
+
+/// `value`, rounded down so that it fits in its field.
+fn short_number(value: f64) -> f64 {
+    round_down(value, short_scale(value))
 }
 
 #[cfg(test)]
@@ -317,11 +359,23 @@ mod tests {
     }
 
     #[test]
-    fn a_property_with_decimals_has_small_steps() {
-        let speed = filter(1.0, false).with_decimals();
+    fn a_property_with_decimals_keeps_two_decimals_and_small_steps() {
+        let with_decimals = |value, lower_is_better| {
+            let target = FilterTarget::Property(FilterKey("group", "key"));
+            PriceFilter::with_decimals("", true, value, lower_is_better, target)
+        };
+        let speed = with_decimals(1.0, false);
         assert_eq!(speed.slider, Some(slider(0.5, 1.0, 0.01)));
-        let time = filter(1.0, true).with_decimals();
+        let time = with_decimals(1.0, true);
         assert_eq!(time.slider, Some(slider(1.0, 1.5, 0.01)));
+        let crit = with_decimals(15.95, false);
+        assert_eq!(crit.min, Some(15.95));
+        assert_eq!(crit.slider, Some(slider(7.98, 15.95, 0.01)));
+        let slow = with_decimals(10.556, true);
+        assert_eq!(slow.max, Some(10.56));
+        assert_eq!(slow.slider, Some(slider(10.56, 15.83, 0.01)));
+        // Other filters still round a number from 10 to one decimal.
+        assert_eq!(filter(15.95, false).min, Some(15.9));
     }
 
     #[test]

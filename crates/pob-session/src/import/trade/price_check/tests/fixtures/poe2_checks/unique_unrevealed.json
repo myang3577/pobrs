@@ -1,0 +1,38 @@
+{
+  "filters": [
+    "[x] Unrevealed mods | min 4 | fact",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[ ] No quality | max 0 | fact"
+  ],
+  "item": "Heart of the Well (Diamond), Unique, Unique",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      }
+    },
+    "name": "Heart of the Well",
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_number_of_unrevealed_mods",
+            "value": {
+              "min": 4
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Diamond"
+  },
+  "unknown": []
+}
