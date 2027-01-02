@@ -3,6 +3,7 @@
     "[x] Waystone tier | min 14 | max 14 | fact",
     "[ ] Item rarity | min 52 | slider 26 to 52",
     "[ ] Pack size | min 9 | slider 5 to 9",
+    "[ ] Monster rarity | min 23 | slider 12 to 23",
     "[ ] Waystone drop chance | min 95 | slider 48 to 95",
     "[ ] Revives | min 2 | slider 1 to 2",
     "[ ] 20% more Monster Life | min 20 | slider 10 to 20",

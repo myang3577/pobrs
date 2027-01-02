@@ -5,8 +5,16 @@ mods of the items belong to Grinding Gear Games.
 
 ## Exiled Exchange 2
 
-Each file in `poe2/` is an item text of `renderer/specs/Parser/items.ts` of `Exiled-Exchange-2` at
-commit `a025aebee21c7cda8076186806df482bba791204`. `gem.txt` has an added `Item Class` line.
+Each file in `poe2/` that the next list does not name is an item text of
+`renderer/specs/Parser/items.ts` of `Exiled-Exchange-2` at commit
+`a025aebee21c7cda8076186806df482bba791204`. `gem.txt` has an added `Item Class` line.
+
+These files are item texts that players copied from the game into issues of `Exiled-Exchange-2`:
+
+- `magic_talisman.txt`: issue 1016
+- `rare_gloves.txt`: issue 1058
+- `unique_unrevealed.txt`: issue 1060
+- `waystone_effectiveness.txt`: issue 1109
 
 ```text
 Copyright (c) 2020 Alexander Drozdov
@@ -59,8 +67,13 @@ SOFTWARE.
 
 ## The trade site
 
-`poe1/rare_ring.txt` is the text that the trade site has for a listing. The game adds the mark
-`(implicit)`, so the file has it too.
+These files are the texts that the trade site has for listings. The game adds the mark
+`(implicit)`, so the files have it too:
+
+- `poe1/facetors_lens.txt`
+- `poe1/map_originator.txt`
+- `poe1/rare_ring.txt`
+- `poe1/viscera_greater.txt` and `poe1/viscera_lesser.txt`, without the line `Note:`
 
 ## Not from the game
 

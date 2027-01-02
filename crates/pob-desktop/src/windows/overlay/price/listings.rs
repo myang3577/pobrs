@@ -48,9 +48,11 @@ const fn columns(kind: PriceItemKind) -> &'static [Column] {
         PriceItemKind::Gem => &[GEM_LEVEL, QUALITY],
         PriceItemKind::Gear | PriceItemKind::Base => &[ITEM_LEVEL],
         PriceItemKind::Named => &[ITEM_LEVEL, STACK],
-        PriceItemKind::Unique | PriceItemKind::Map | PriceItemKind::Area | PriceItemKind::Beast => {
-            &[]
-        }
+        PriceItemKind::Unique
+        | PriceItemKind::Map
+        | PriceItemKind::Area
+        | PriceItemKind::Beast
+        | PriceItemKind::Viscera => &[],
     }
 }
 

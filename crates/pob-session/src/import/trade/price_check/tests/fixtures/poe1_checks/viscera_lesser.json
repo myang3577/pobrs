@@ -1,0 +1,32 @@
+{
+  "filters": ["[x] 12% chance to Ignite | min 12 | slider 6 to 12"],
+  "item": "Scorched Arm (Scorched Arm), Viscera, Normal",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "viscera.arm"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "implicit.stat_1335054179",
+            "value": {
+              "min": 12
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

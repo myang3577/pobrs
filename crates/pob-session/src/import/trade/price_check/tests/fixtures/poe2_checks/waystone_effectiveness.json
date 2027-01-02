@@ -1,0 +1,53 @@
+{
+  "filters": [
+    "[x] Waystone tier | min 15 | max 15 | fact",
+    "[ ] Item rarity | min 37 | slider 19 to 37",
+    "[ ] Pack size | min 9 | slider 5 to 9",
+    "[ ] Monster effectiveness | min 44 | slider 22 to 44",
+    "[ ] Monster rarity | min 23 | slider 12 to 23",
+    "[ ] Waystone drop chance | min 125 | slider 63 to 125",
+    "[ ] Revives | min 0",
+    "[ ] 25% more Monster Life | min 25 | slider 13 to 25",
+    "[ ] Monsters have 98% increased Stun Buildup | min 98 | slider 49 to 98",
+    "[ ] Monsters have 10% increased Attack, Cast and Movement Speed | min 10 | slider 5 to 10",
+    "[ ] Monsters deal 17% of Damage as Extra Fire | min 17 | slider 9 to 17",
+    "[ ] Monster have 111% increased Elemental Ailment Application | min 111 | slider 56 to 111",
+    "[ ] +32% Monster Elemental Resistances | min 32 | slider 16 to 32",
+    "[ ] Area has patches of Ignited Ground",
+    "[ ] Players have 25% less Cooldown Recovery Rate | max 25 | slider 25 to 37",
+    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+  ],
+  "item": "Abandoned Bearings (Waystone (Tier 15)), Map, Rare",
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "map_tier": {
+            "max": 15,
+            "min": 15
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "map.waystone"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}

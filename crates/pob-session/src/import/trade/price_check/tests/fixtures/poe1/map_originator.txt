@@ -1,0 +1,27 @@
+Item Class: Maps
+Rarity: Rare
+Steel Realm
+Map (Tier 3)
+--------
+Atlas Drops: +52% (augmented)
+Item Rarity: +35% (augmented)
+Monster Pack Size: +21% (augmented)
+More Maps: +35% (augmented)
+More Threads: +95% (augmented)
+--------
+Item Level: 70
+--------
+Monster Level: 70
+--------
+Area is Influenced by the Originator's Memories (implicit)
+--------
+Players are Cursed with Vulnerability
+Players are Cursed with Temporal Chains
+Players are Cursed with Elemental Weakness
+Unique Boss has 35% increased Life
+Unique Boss has 70% increased Area of Effect
+All Monster Damage can Ignite, Freeze and Shock
+Monsters gain 80% of Maximum Life as Extra Maximum Energy Shield
+Monsters Ignite, Freeze and Shock on Hit
+--------
+Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.

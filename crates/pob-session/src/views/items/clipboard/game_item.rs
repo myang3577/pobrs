@@ -24,6 +24,9 @@ const CANNOT_USE: &str = "You cannot use this item. Its stats will be ignored\n-
 /// The first words of the base type in the text that are not a part of its name.
 const BASE_WORDS: [&str; 4] = ["Superior ", "Exceptional ", "Synthesised ", "Vestigial "];
 
+/// The tier words before the base name of a `PoE` 1 Viscera.
+const VISCERA_WORDS: [&str; 2] = ["Lesser ", "Greater "];
+
 /// The maps and the waystones, which the game data does not have. A name that is a part of another
 /// name is last.
 const MAPS: [&str; 8] = [
@@ -99,9 +102,17 @@ impl GameItem {
     pub fn read(text: &str, data: Option<&GameDataBundle>) -> Option<Self> {
         // The game puts zero-width spaces next to the icons of a text.
         let text = normalize_item_text(&text.replace('\u{200b}', "")).replacen(CANNOT_USE, "", 1);
-        let mut lines = text.lines().map(str::trim);
+        let mut lines = text.lines().map(str::trim).peekable();
         let class = lines.next()?.strip_prefix("Item Class: ")?.to_owned();
-        let rarity = GameItemRarity::of(lines.next()?.strip_prefix("Rarity: ")?);
+        let rarity = match lines.peek()?.strip_prefix("Rarity: ") {
+            Some(rarity) => {
+                lines.next();
+                GameItemRarity::of(rarity)
+            }
+            // The game writes a Viscera without a rarity line.
+            None if class == "Viscera" => GameItemRarity::Normal,
+            None => return None,
+        };
         let mut names = lines
             .skip_while(|line| *line == SEPARATOR)
             .take_while(|line| *line != SEPARATOR);
@@ -113,6 +124,13 @@ impl GameItem {
         let base = BASE_WORDS
             .iter()
             .fold(base, |base, word| base.strip_prefix(word).unwrap_or(base));
+        let base = if class == "Viscera" {
+            VISCERA_WORDS
+                .iter()
+                .fold(base, |base, word| base.strip_prefix(word).unwrap_or(base))
+        } else {
+            base
+        };
         let base_type = match rarity {
             GameItemRarity::Magic => magic_base(&class, base, &text, data),
             GameItemRarity::Gem => gem_name(base, &text, data),
@@ -125,7 +143,7 @@ impl GameItem {
             facts: GameItemFacts::read(&text, base, rarity == GameItemRarity::Gem),
             mods: match rarity {
                 GameItemRarity::Gem | GameItemRarity::Other => Vec::new(),
-                _ => mods::read_mods(&text),
+                _ => mods::read_mods(&text, rarity),
             },
             base_type: base_type.to_owned(),
             text: text.clone(),

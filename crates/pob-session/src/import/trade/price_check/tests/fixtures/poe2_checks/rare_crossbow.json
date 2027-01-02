@@ -12,7 +12,7 @@
     "[ ] Item level | min 82 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[ ] Quality | min 29 | fact | Currency(\"Blacksmith's Whetstone\")",
-    "[ ] Rune sockets | min 2 | fact | Currency(\"Artificer's Orb\")",
+    "[ ] Sockets | min 2 | fact | Currency(\"Artificer's Orb\")",
     "[ ] Fractured | fact | Symbol(\"fractureditemsymbol\")"
   ],
   "item": "Dragon Core (Siege Crossbow), Gear, Rare",

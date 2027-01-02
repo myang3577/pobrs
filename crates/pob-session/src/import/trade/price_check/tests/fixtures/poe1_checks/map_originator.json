@@ -1,0 +1,66 @@
+{
+  "filters": [
+    "[x] Map tier | min 3 | max 3 | fact",
+    "[ ] Item rarity | min 35 | slider 18 to 35",
+    "[ ] Pack size | min 21 | slider 11 to 21",
+    "[ ] Atlas drops | min 52 | slider 26 to 52",
+    "[ ] More maps | min 35 | slider 18 to 35",
+    "[x] More threads | min 95 | slider 48 to 95",
+    "[ ] Area is Influenced by the Originator's Memories",
+    "[ ] Players are Cursed with Vulnerability",
+    "[ ] Players are Cursed with Temporal Chains",
+    "[ ] Players are Cursed with Elemental Weakness",
+    "[ ] Unique Boss has 35% increased Life | min 35 | slider 18 to 35",
+    "[ ] Unique Boss has 70% increased Area of Effect | min 70 | slider 35 to 70",
+    "[ ] All Monster Damage can Ignite, Freeze and Shock",
+    "[ ] Monsters gain 80% of Maximum Life as Extra Maximum Energy Shield | min 80 | slider 40 to 80",
+    "[ ] Monsters Ignite, Freeze and Shock on Hit | min 100 | slider 50 to 100"
+  ],
+  "item": "Steel Realm (Map (Tier 3)), Map, Rare",
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "map_blighted": {
+            "option": "false"
+          },
+          "map_tier": {
+            "max": 3,
+            "min": 3
+          },
+          "map_uberblighted": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_map_more_scarab_drops",
+            "value": {
+              "min": 95
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": {
+      "discriminator": "map",
+      "option": "Map"
+    }
+  },
+  "unknown": []
+}
