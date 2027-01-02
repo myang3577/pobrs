@@ -5,12 +5,6 @@ Craft of Exile (`data-src/spawn_weights_poe2.json`). They come from tests of pla
 recombinator and can change without a new client build or a new upstream commit. PoE 1 has its real
 weights in the client and needs no review.
 
-## Permission
-
-Craft of Exile states no license for its data. The file is not in the repository until Craft of
-Exile allows it. If the file does not exist, skip this review and say so. Do not add the file
-before the owner confirms the permission.
-
 ## Steps
 
 1. Run the update:
