@@ -97,7 +97,7 @@ fn row(
 }
 
 /// Shows `text` while the pointer is on `row`.
-fn with_tooltip(row: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
+pub(crate) fn with_tooltip(row: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();
     row.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
 }

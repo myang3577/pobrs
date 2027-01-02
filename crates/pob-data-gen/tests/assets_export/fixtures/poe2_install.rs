@@ -3,8 +3,9 @@
 
 use std::path::Path;
 
+use pob_core::Game;
 use pob_data_gen::assets::game_files::GameInstall;
-use pob_data_gen::assets::poe2_ui_files;
+use pob_data_gen::assets::{poe2_ui_files, section_icons};
 use pob_game_files::testing::datc64;
 use pob_game_files::{ColumnType, DatColumn, SpecSchema, Value};
 
@@ -51,7 +52,7 @@ fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 impl Poe2GameFiles {
     /// One shown skill with the icon `Art/gem.dds` and one test skill; the gem of `ArcPlayer`
     /// with a UI image as its hover image and a gem without one; the `Beast` category and a test
-    /// category; and every UI image of [`poe2_ui_files`] on [`UI_TEXTURE`].
+    /// category; every UI image of [`poe2_ui_files`] on [`UI_TEXTURE`]; and the [`section_icons`].
     pub(crate) fn sample() -> Self {
         let mut ui_images = vec![
             (
@@ -74,6 +75,8 @@ impl Poe2GameFiles {
             (UI_TEXTURE.to_owned(), ui_texture()),
         ];
         textures.extend(tree_textures());
+        let icons = section_icons(Game::Poe2).iter();
+        textures.extend(icons.map(|(_, texture)| ((*texture).to_owned(), ui_texture())));
         Self {
             active_skills: owned(&[("Fireball", "Art/gem.dds"), ("[DNT] Test", "Art/test.dds")]),
             skill_gems: owned(&[("ArcPlayer", "Art/UI/GemHoverArc"), ("NoHover", "")]),

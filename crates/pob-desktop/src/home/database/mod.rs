@@ -1,6 +1,6 @@
 //! The Database page: the gems, items, passives, and other things of the active game. It starts
-//! with an overview of the types of entries. A list has the search and the categories at the top,
-//! the entries on the left, and the selected entry on the right.
+//! with an overview of the types of entries. The categories are always at the left side. A list has
+//! its entries beside them, and the selected entry on the right.
 
 mod card;
 mod catalog;
@@ -136,7 +136,10 @@ pub struct DatabasePage {
     selected_at: Instant,
     /// The width of the overview at the last paint.
     overview_width: Rc<Cell<Pixels>>,
+    /// The width of the page at the last paint.
+    page_width: Rc<Cell<Pixels>>,
     overview_scroll: ScrollHandle,
+    sidebar_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -219,7 +222,9 @@ impl DatabasePage {
             visits: 0,
             selected_at: cx.background_executor().now(),
             overview_width: Rc::default(),
+            page_width: Rc::new(Cell::new(Pixels::MAX)),
             overview_scroll: ScrollHandle::new(),
+            sidebar_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         page.load(window, cx);

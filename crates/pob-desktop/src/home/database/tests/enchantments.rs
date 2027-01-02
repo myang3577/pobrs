@@ -121,6 +121,8 @@ fn a_link_and_back_keep_the_enchantment(cx: &mut TestAppContext) {
     let Some(mut test) = open_jewel("database_enchantment_link", cx) else {
         return;
     };
+    // The links are below the odds and the affixes.
+    test.cx.simulate_resize(size(px(1440.), px(1200.)));
     choose(&mut test, "attack damage -while");
     click(test.cx, "database-link-0");
     let category = |test: &PageTest<'_>| test.selected().map(|(category, _)| category);

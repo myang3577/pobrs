@@ -24,6 +24,8 @@ mod required;
 mod shared_files;
 
 #[cfg(feature = "game-files")]
+pub use export::section_icons::section_icons;
+#[cfg(feature = "game-files")]
 pub use export::{ExportAssetsConfig, ExportSummary, export_assets};
 pub use manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 #[cfg(feature = "game-files")]

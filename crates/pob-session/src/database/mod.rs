@@ -3,6 +3,7 @@
 
 mod atlas;
 mod base_items;
+mod category;
 mod details;
 mod entries;
 mod filters;
@@ -20,6 +21,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::TieredCurrencyDef;
 use serde::{Deserialize, Serialize};
 
+pub use self::category::{CategoryGroup, DatabaseCategory};
 pub use self::details::{
     AdditionalQuality, AffixList, ColumnGroup, DetailSection, EffectGroup, EntryCard, EntryDetails,
     EntryEffect, EntryLink, GemCard, GemPreview, ItemText, LevelTable, MinionStats, PassiveCard,
@@ -32,84 +34,6 @@ pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, c
 pub use self::search::{MatchRank, Matches, matching};
 pub use self::special::{ModifierList, ModifierRow, ModifierTier};
 use crate::{BuildSession, SessionError};
-
-/// A kind of entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DatabaseCategory {
-    /// Skill gems and support gems.
-    Gems,
-    /// Unique items.
-    Uniques,
-    /// Base items.
-    Bases,
-    /// The modifiers of each type of item.
-    Modifiers,
-    /// The passives of the passive tree.
-    Passives,
-    /// The passives of the Atlas tree.
-    Atlas,
-    /// The keywords that the game explains.
-    Keywords,
-    /// Runes, soul cores, and the other things that go into a rune socket (`PoE` 2).
-    Runes,
-    /// Tattoos and runegrafts (`PoE` 1).
-    Tattoos,
-    /// The gods of the pantheon (`PoE` 1).
-    Pantheon,
-    /// The monsters that the player can raise as spectres.
-    Monsters,
-}
-
-impl DatabaseCategory {
-    /// The categories of `game`, in the order of the page.
-    #[must_use]
-    pub const fn for_game(game: Game) -> &'static [Self] {
-        match game {
-            Game::Poe1 => &[
-                Self::Gems,
-                Self::Uniques,
-                Self::Bases,
-                Self::Modifiers,
-                Self::Passives,
-                Self::Atlas,
-                Self::Tattoos,
-                Self::Pantheon,
-                Self::Monsters,
-                Self::Keywords,
-            ],
-            Game::Poe2 => &[
-                Self::Gems,
-                Self::Uniques,
-                Self::Bases,
-                Self::Modifiers,
-                Self::Passives,
-                Self::Atlas,
-                Self::Runes,
-                Self::Monsters,
-                Self::Keywords,
-            ],
-        }
-    }
-
-    /// The label of the category.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Gems => "Gems",
-            Self::Uniques => "Uniques",
-            Self::Bases => "Base items",
-            Self::Modifiers => "Modifiers",
-            Self::Passives => "Passives",
-            Self::Atlas => "Atlas",
-            Self::Keywords => "Keywords",
-            Self::Runes => "Runes",
-            Self::Tattoos => "Tattoos",
-            Self::Pantheon => "Pantheon",
-            Self::Monsters => "Monsters",
-        }
-    }
-}
 
 /// Names an entry of the database of a game.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]

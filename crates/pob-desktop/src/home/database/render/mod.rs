@@ -1,29 +1,36 @@
 //! The layout of the page and the rows of its list.
 
+mod sidebar;
+
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::{
-    AnyElement, App, Context, Div, Hsla, IntoElement, Render, Role, SharedString, Stateful, Window,
-    div, prelude::*, px,
+    AnyElement, App, Context, Div, Hsla, IntoElement, Pixels, Render, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
 };
-use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, DetailSection, SectionBody};
-use rubigo::{Button, FocusableRow, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{FocusableRow, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::Row;
 use super::details::{DetailsState, EntryView};
 use super::gem::levels::is_wide_level_tables;
-use super::overview::{PAGE_WIDTH_PX, monster_note};
+use super::overview::monster_note;
 use super::skills::{are_skills_last, render_minions, render_skills};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::row_icon::Picture;
 use crate::header::game_metadata::game_label;
-use crate::widgets::form::{error_banner, muted, view_switch::view_switch};
+use crate::widgets::breakdown::bounds_probe;
+use crate::widgets::form::{error_banner, muted};
 
-/// The width of the search and of the list.
-const LIST_WIDTH_PX: f32 = 300.;
+/// The most width of the search.
+const SEARCH_MAX_PX: f32 = 620.;
+/// The width of the list.
+const LIST_WIDTH_PX: f32 = 280.;
 /// The size of the picture of a row.
 const ICON_PX: f32 = 32.;
 /// The least width of the sections. A narrow page puts them below the card.
-const SECTIONS_MIN_PX: f32 = 420.;
+const SECTIONS_MIN_PX: f32 = 320.;
 
 /// A button of the size of its content.
 pub(super) fn tile(id: String, label: String, theme: &Theme) -> Stateful<Div> {
@@ -88,34 +95,6 @@ pub(super) fn row_content(row: &Row, cx: &App) -> Div {
 }
 
 impl DatabasePage {
-    /// The categories, with the number of matches while the user searches.
-    fn render_categories(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let shown = self.shown.place.category;
-        let overview = Button::new("database-overview", "Overview")
-            .icon(IconName::LayoutDashboard)
-            .on_click(cx.listener(|this, _, window, cx| this.show_overview(window, cx)));
-        let categories = DatabaseCategory::for_game(self.shown.game);
-        view_switch(
-            std::iter::once((overview, false)).chain(categories.iter().map(|&category| {
-                let count = self
-                    .matches
-                    .iter()
-                    .find(|(matched, _)| *matched == category)
-                    .map(|(_, matches)| localize_number(&matches.rows.len().to_string()));
-                let label = count.map_or_else(
-                    || category.label().to_owned(),
-                    |count| format!("{} ({count})", category.label()),
-                );
-                let button = Button::new(format!("database-category-{category:?}"), label)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.choose_category(category, window, cx);
-                    }));
-                (button, Some(category) == shown)
-            })),
-            cx,
-        )
-    }
-
     /// The filter and the entries.
     fn render_list(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let has_filters = self
@@ -266,13 +245,28 @@ impl DatabasePage {
     }
 }
 
+/// An element that keeps `width` at the width of its parent.
+pub(super) fn width_probe(
+    width: &Rc<Cell<Pixels>>,
+    cx: &Context<DatabasePage>,
+) -> impl IntoElement + use<> {
+    let width = Rc::clone(width);
+    let page = cx.entity().downgrade();
+    bounds_probe(move |bounds, cx| {
+        if width.replace(bounds.size.width) != bounds.size.width {
+            // A notification during the paint does not draw another frame.
+            let page = page.clone();
+            cx.spawn(async move |cx| page.update(cx, |_, cx| cx.notify()))
+                .detach_and_log_err(cx);
+        }
+    })
+}
+
 impl Render for DatabasePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let is_overview = self.shown.place.category.is_none();
-        let categories = (!is_overview).then(|| self.render_categories(cx));
         let body = if let Some(notice) = self.render_notice(cx) {
             notice
-        } else if is_overview {
+        } else if self.shown.place.category.is_none() {
             self.render_overview(window, cx)
         } else {
             div()
@@ -284,36 +278,36 @@ impl Render for DatabasePage {
                 .child(self.render_entry(window, cx))
                 .into_any_element()
         };
-        let search = div().child(self.search.clone());
-        let search = if is_overview {
-            search.flex_1().max_w(px(PAGE_WIDTH_PX)).mx_auto()
-        } else {
-            search.flex_none().w(px(LIST_WIDTH_PX))
-        };
+        let probe = width_probe(&self.page_width, cx);
+        let search = div()
+            .flex_none()
+            .w_full()
+            .max_w(px(SEARCH_MAX_PX))
+            .child(self.search.clone());
         div()
             .key_context(CONTEXT)
             .debug_selector(|| "database-page".to_owned())
             .on_action(cx.listener(|this, _: &SelectPreviousEntry, _, cx| this.step(-1, cx)))
             .on_action(cx.listener(|this, _: &SelectNextEntry, _, cx| this.step(1, cx)))
+            .relative()
             .flex()
             .flex_1()
-            .flex_col()
-            .gap(px(12.))
+            .gap(px(16.))
             .min_w_0()
             .min_h_0()
             .p(px(16.))
+            .child(probe)
+            .child(self.render_sidebar(cx))
             .child(
                 div()
                     .flex()
-                    .flex_none()
-                    .items_start()
-                    .gap(px(24.))
+                    .flex_1()
+                    .flex_col()
+                    .gap(px(12.))
+                    .min_w_0()
+                    .min_h_0()
                     .child(search)
-                    .children(
-                        categories
-                            .map(|categories| div().flex_1().min_w_0().flex().child(categories)),
-                    ),
+                    .child(body),
             )
-            .child(body)
     }
 }

@@ -25,6 +25,7 @@ use super::dds_atlas::{
 };
 use super::export::ExportAssetsConfig;
 use super::export::frozen::FrozenCopier;
+use super::export::section_icons::{SECTION_ICONS_DIR, export_section_icons};
 use super::manifest::GameAssetManifest;
 use crate::assets::game_files::{OpenInstall, UiImages, export_ui_files};
 
@@ -65,10 +66,11 @@ fn ui_art(
     let game_ui_files = poe2_ui_files();
     let generated_ui: BTreeSet<&str> = game_ui_files.iter().map(|f| f.file.as_str()).collect();
     export_ui_files(install, ui, &game_ui_files, out_dir, &mut ui_icons)?;
+    export_section_icons(install, out_dir, &mut ui_icons)?;
     copier.preserve_ui_icons(
         frozen,
         &generated_ui,
-        &["ui/monstercategory/"],
+        &["ui/monstercategory/", SECTION_ICONS_DIR],
         &mut ui_icons,
     )?;
     let mut jobs = Vec::new();

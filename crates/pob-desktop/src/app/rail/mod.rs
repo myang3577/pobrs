@@ -19,6 +19,7 @@ use pob_core::Game;
 use rubigo::{IconName, Theme};
 
 pub use page::Page;
+pub(crate) use pages::with_tooltip;
 pub(super) use update_button::UpdateButton;
 
 use crate::app::DesktopApp;

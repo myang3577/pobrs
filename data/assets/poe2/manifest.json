@@ -58327,6 +58327,8 @@
     "runicitemsheaderwhiteleft": "ui/runicitemsheaderwhiteleft.png",
     "runicitemsheaderwhitemiddle": "ui/runicitemsheaderwhitemiddle.png",
     "runicitemsheaderwhiteright": "ui/runicitemsheaderwhiteright.png",
+    "sections/atlas": "ui/sections/atlas.png",
+    "sections/monsters": "ui/sections/monsters.png",
     "skillpanelskilliconframe": "ui/skillpanelskilliconframe.png",
     "small_ring": "ui/small_ring.png",
     "vaalitemicon": "ui/vaalitemicon.png",
@@ -65719,5 +65721,5 @@
     "WyvernFlameBreathPlayer": "Art/2DArt/SkillIcons/DruidFlameBreath.dds",
     "WyvernRendPlayer": "Art/2DArt/SkillIcons/DruidWyvernSwipe.dds"
   },
-  "export_hash": "55705be6d93c76f2"
+  "export_hash": "532923211d74cb21"
 }

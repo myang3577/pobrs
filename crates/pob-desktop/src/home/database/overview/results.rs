@@ -3,12 +3,11 @@
 use gpui::{AnyElement, Context, IntoElement, Window, div, prelude::*, px};
 use pob_format::localize_number;
 use pob_session::database::EntryId;
-use rubigo::{Button, Panel, Theme};
+use rubigo::Button;
 
-use super::{GAP_PX, category_icon, columns};
+use super::{GAP_PX, category_title, columns};
 use crate::home::database::DatabasePage;
 use crate::home::database::catalog::CategoryRows;
-use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
 
 /// The least width of the results of a category.
@@ -69,7 +68,6 @@ impl DatabasePage {
             .into_iter()
             .map(|(rows, matches)| {
                 let category = rows.category;
-                let (icon, tone) = category_icon(category);
                 let entries: Vec<_> = matches
                     .iter()
                     .take(RESULTS_LIMIT)
@@ -85,9 +83,7 @@ impl DatabasePage {
                     })
                     .collect();
                 let total = localize_number(&matches.len().to_string());
-                let accent = Theme::get(cx).colors.accent;
-                let color = tone_color(Some(tone), accent);
-                let mut panel = Panel::new(category.label()).icon(icon, color).min_w_0();
+                let mut panel = category_title(rows).min_w_0();
                 if matches.len() > RESULTS_LIMIT {
                     panel = panel.action(
                         Button::new(
