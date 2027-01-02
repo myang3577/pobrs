@@ -230,7 +230,11 @@ pub(super) fn flat_ailment_chances(
 }
 
 /// Chance in percent that a hit inflicts ailments as a critical hit, of hits with `crit_chance`.
-pub(super) fn ailment_crit_chance(db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> f64 {
+pub(in crate::calc) fn ailment_crit_chance(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    crit_chance: f64,
+) -> f64 {
     if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
         0.0
     } else {

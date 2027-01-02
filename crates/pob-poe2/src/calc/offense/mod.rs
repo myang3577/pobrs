@@ -25,8 +25,8 @@ use pob_data_gen::game_data::GameDataBundle;
 
 pub(in crate::calc) use self::accuracy::{distance_penalty, enemy_evasion, raw_hit_chance};
 pub(super) use self::ailments::DamagingAilmentOut;
-pub(in crate::calc) use self::ailments::enemy_dot_parts;
 pub(in crate::calc) use self::ailments::non_damaging::NonDamagingParts;
+pub(in crate::calc) use self::ailments::{ailment_crit_chance, enemy_dot_parts};
 use self::burst::{apply_repeats, apply_seals};
 pub(in crate::calc) use self::burst::{repeat_penalty, repeats};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
