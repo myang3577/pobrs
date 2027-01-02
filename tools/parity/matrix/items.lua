@@ -31,11 +31,29 @@ local function gates_of(item)
 	return mod_lines.gates(lines)
 end
 
+--- Returns the text of an item. Upstream writes the tagged base lines of a unique in `pairs` order of
+--- string keys, which is random per process, so this puts them in text order.
+local function raw_text(item)
+	local lines, positions, base_lines = {}, {}, {}
+	for line in (item:BuildRaw() .. "\n"):gmatch("(.-)\n") do
+		lines[#lines + 1] = line
+		if line:find("^{") and item.baseLines[line:gsub("^{.*}", "")] then
+			positions[#positions + 1] = #lines
+			base_lines[#base_lines + 1] = line
+		end
+	end
+	table.sort(base_lines)
+	for index, position in ipairs(positions) do
+		lines[position] = base_lines[index]
+	end
+	return table.concat(lines, "\n")
+end
+
 local function describe(id, item)
 	local weapon = item.base.weapon and data.weaponTypeInfo[item.base.type]
 	return {
 		id = id,
-		raw = item:BuildRaw(),
+		raw = raw_text(item),
 		slot = slot_of(item),
 		weapon = weapon and item.base.type or nil,
 		two_handed = weapon and not weapon.oneHand or false,
