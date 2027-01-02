@@ -2,11 +2,12 @@
 //! them: the text belongs to the authors of the wiki, so no file of the app has it.
 
 mod article;
+mod pages;
 #[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
@@ -14,6 +15,7 @@ use pob_core::Game;
 use serde::Deserialize;
 
 pub use self::article::{WikiArticle, WikiBlock, WikiLink, WikiSection, WikiText};
+pub use self::pages::{entry_pages, gem_page, page_entry, wiki_url};
 use crate::import::TransferError;
 use crate::import::transport::{Request, TIME_LIMIT, https_request, read_text};
 
@@ -34,12 +36,6 @@ const fn host(game: Game) -> &'static str {
         Game::Poe1 => "www.poewiki.net",
         Game::Poe2 => "www.poe2wiki.net",
     }
-}
-
-/// The address of the page `name` of the wiki of `game`.
-#[must_use]
-pub fn wiki_url(game: Game, name: &str) -> String {
-    format!("https://{}/wiki/{}", host(game), name.replace(' ', "_"))
 }
 
 /// The request for the article `page`, as the API of `MediaWiki` defines it.
@@ -94,6 +90,16 @@ pub enum WikiError {
     /// An earlier request failed, and the app does not ask the wiki again yet.
     #[error("the wiki didn't answer an earlier request")]
     Paused,
+    /// Nobody waits for the article any more.
+    #[error("the article is not needed any more")]
+    NotWanted,
+}
+
+impl WikiError {
+    /// Whether the wiki does not answer, so that a request for another page would fail too.
+    const fn is_outage(&self) -> bool {
+        matches!(self, Self::Transfer(_) | Self::Refused(_))
+    }
 }
 
 #[derive(Deserialize)]
@@ -117,15 +123,20 @@ struct Refusal {
 /// Gets the articles and keeps them in the memory.
 pub struct Wiki {
     source: Arc<dyn WikiSource>,
-    /// The lock is held during a request, so that only one runs at a time.
+    /// Held during a request, so that only one runs at a time.
+    request: Mutex<()>,
     state: Mutex<State>,
 }
 
+/// An article. `None` for a page that the wiki does not have.
+type Found = Option<Arc<WikiArticle>>;
+
 #[derive(Default)]
 struct State {
-    /// The articles by game and page. `None` for a page that the wiki does not have.
-    articles: HashMap<(Game, String), Option<Arc<WikiArticle>>>,
-    failed_at: Option<Instant>,
+    /// The answers by game and page.
+    articles: HashMap<(Game, String), Found>,
+    /// When the wiki of a game did not answer.
+    failed_at: HashMap<Game, Instant>,
 }
 
 impl Wiki {
@@ -134,28 +145,73 @@ impl Wiki {
     pub fn new(source: Arc<dyn WikiSource>) -> Self {
         Self {
             source,
+            request: Mutex::default(),
             state: Mutex::default(),
         }
     }
 
-    /// The article `page` of the wiki of `game`. `None` when the wiki does not have the page. The
-    /// call blocks until the answer comes.
+    /// The article of the first of `pages` that the wiki of `game` has. `None` when it has none of
+    /// them. The call blocks until the answer comes. It sends no request when `is_wanted` is false
+    /// at its turn.
     ///
     /// # Errors
     ///
-    /// Returns an error if the request fails now or failed in the last minute.
-    pub fn article(&self, game: Game, page: &str) -> Result<Option<Arc<WikiArticle>>, WikiError> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let key = (game, page.to_owned());
-        if let Some(known) = state.articles.get(&key) {
-            return Ok(known.clone());
+    /// Returns an error if the request fails now, or if the wiki did not answer in the last minute.
+    pub fn article(
+        &self,
+        game: Game,
+        pages: &[String],
+        is_wanted: impl Fn() -> bool,
+    ) -> Result<Found, WikiError> {
+        for page in pages {
+            let found = match self.known(game, page) {
+                Some(known) => known,
+                None => self.request(game, page, &is_wanted)?,
+            };
+            if found.is_some() {
+                return Ok(found);
+            }
         }
-        if state.failed_at.is_some_and(|at| at.elapsed() < RETRY_WAIT) {
+        Ok(None)
+    }
+
+    /// Allows a request for an article of `game` right after an error.
+    pub fn end_pause(&self, game: Game) {
+        self.state().failed_at.remove(&game);
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn known(&self, game: Game, page: &str) -> Option<Found> {
+        self.state().articles.get(&(game, page.to_owned())).cloned()
+    }
+
+    fn request(
+        &self,
+        game: Game,
+        page: &str,
+        is_wanted: &impl Fn() -> bool,
+    ) -> Result<Found, WikiError> {
+        let _turn = self.request.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = self.known(game, page) {
+            return Ok(known);
+        }
+        if !is_wanted() {
+            return Err(WikiError::NotWanted);
+        }
+        let failed_at = self.state().failed_at.get(&game).copied();
+        if failed_at.is_some_and(|at| at.elapsed() < RETRY_WAIT) {
             return Err(WikiError::Paused);
         }
-        let article = self.load(game, page);
-        state.failed_at = article.is_err().then(Instant::now);
-        let article = article?.map(Arc::new);
+        let answer = self.load(game, page);
+        let mut state = self.state();
+        if answer.as_ref().is_err_and(WikiError::is_outage) {
+            state.failed_at.insert(game, Instant::now());
+        }
+        let article = answer?.map(Arc::new);
+        let key = (game, page.to_owned());
         state.articles.insert(key, article.clone());
         Ok(article)
     }

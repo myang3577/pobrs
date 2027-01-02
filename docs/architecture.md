@@ -513,8 +513,8 @@ flowchart TD
     Compare tab. The views build their menus with the
     shared entries of `widgets::context_menu`. An entry shows the key of its shortcut, a toggle
     shows a check mark, and a destructive entry comes last in the danger style.
-    "Open wiki page" opens poewiki.net (PoE 1) or poe2wiki.net (PoE 2) as upstream
-    `itemLib.wiki` builds the URL.
+    "Open wiki page" opens poewiki.net (PoE 1) or poe2wiki.net (PoE 2), as upstream
+    `itemLib.wiki`. Only the PoE 1 Wiki has the word "Support" in the page of a support gem.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu opens
@@ -860,12 +860,13 @@ flowchart TD
     (`sections/wiki.rs`, `pob_session::database::wiki`). The page asks the MediaWiki API of the wiki
     for it by the name of the entry when the entry is open for a moment. `WikiArticle` has the text
     as sections of paragraphs, lists, and tables, without the boxes, the images, and the navigation
-    of the wiki. A link opens the entry with that name, else the page in the browser. The text is
-    the work of the authors of the wiki (CC BY-NC-SA 3.0), so the panel names the wiki and the
-    license, and links to the page. Only the memory keeps an article: no file of the app, the
-    repository, or a release has text of a wiki. A request holds the name of the page and the
-    User-Agent of the app, and nothing about the user. One request runs at a time. After a failed
-    request, there is no request for a minute. A group of modifiers has no article.
+    of the wiki. A link opens the entry that its page is about (`page_entry`), else the page in the
+    browser. The text is the work of the authors of the wiki (CC BY-NC-SA 3.0), so the panel names
+    the wiki and the license, and links to the page. Only the memory keeps an article: no file of
+    the app, the repository, or a release has text of a wiki. A request holds the name of the page
+    and the User-Agent of the app, and nothing about the user. One request runs at a time. After a
+    failed request, there is no request to that wiki for a minute, except by "Try again". A group of
+    modifiers has no article.
   - A cluster jewel (PoE 1), in the base items and in the modifiers, has the drop-down "Enchantment"
     (`details/enchantments.rs`). The enchantments are the variants of its item text, so the card,
     the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all

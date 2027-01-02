@@ -78,7 +78,6 @@ pub(super) fn gem(game_data: &GameData, key: &str) -> Result<Option<EntryDetails
             name: option.name.clone(),
             gem_id: option.gem_id.clone(),
             skill_id: option.skill_id.clone(),
-            is_support: option.is_support,
             level: option.default_level,
             max_level,
             preview,

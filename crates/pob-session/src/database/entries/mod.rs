@@ -119,6 +119,9 @@ fn modifiers(
     Ok(entries.collect())
 }
 
+/// The kind of a passive that is no keystone, notable, or mastery.
+pub(super) const SMALL_PASSIVE: &str = "Small passive";
+
 /// The type of a passive.
 pub(super) fn passive_kind(node: &TreeNode) -> &'static str {
     match node.kind {
@@ -129,7 +132,7 @@ pub(super) fn passive_kind(node: &TreeNode) -> &'static str {
         NodeKind::Normal
         | NodeKind::JewelSocket
         | NodeKind::ClassStart
-        | NodeKind::AscendancyStart => "Small passive",
+        | NodeKind::AscendancyStart => SMALL_PASSIVE,
     }
 }
 

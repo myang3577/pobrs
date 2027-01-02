@@ -8,17 +8,17 @@ use gpui::{
     SharedString, StyledText, Task, Window, div, prelude::*, px, relative,
 };
 use pob_core::Game;
+use pob_session::database::DatabaseCategory;
 use pob_session::database::wiki::{
-    Wiki, WikiArticle, WikiBlock, WikiSection, WikiText, wiki_name, wiki_url,
+    Wiki, WikiArticle, WikiBlock, WikiSection, WikiText, entry_pages, page_entry, wiki_name,
+    wiki_url,
 };
-use pob_session::database::{DatabaseCategory, EntryCard, EntryId};
 use rubigo::{Button, IconName, Panel, Theme};
 use rustc_hash::FxHashSet;
 
 use super::section_title;
 use crate::home::database::DatabasePage;
-use crate::home::database::details::{EntryView, toggle};
-use crate::widgets::context_menu::wiki::gem_page;
+use crate::home::database::details::toggle;
 use crate::widgets::form::{error_banner, muted};
 
 /// How long an entry is open before the page asks for its article, so that the arrow keys do not
@@ -31,6 +31,10 @@ const CLOSED_SECTIONS: &[&str] = &["Version history", "See also"];
 /// The most width of a paragraph, for a line length that is easy to read.
 const TEXT_WIDTH_PX: f32 = 820.;
 const INDENT_PX: f32 = 16.;
+/// The least width of a column for each character of its longest text.
+const COLUMN_PX: f32 = 5.;
+/// The space between two columns.
+const COLUMN_GAP_PX: f32 = 12.;
 
 /// The articles of the app.
 pub(crate) struct WikiArticles(Arc<Wiki>);
@@ -51,8 +55,8 @@ impl WikiArticles {
 
 /// The article of the entry that shows.
 pub(in crate::home::database) struct EntryWiki {
-    /// The name of the page.
-    page: String,
+    /// The names that the page can have.
+    pages: Vec<String>,
     game: Game,
     state: WikiState,
     /// The sections that are open.
@@ -65,22 +69,6 @@ enum WikiState {
     Missing,
     Failed(String),
     Ready(Arc<WikiArticle>),
-}
-
-/// The name of the page about the entry `view` of `category`. `None` for a group of modifiers,
-/// which has no page.
-fn page_name(game: Game, category: DatabaseCategory, view: &EntryView) -> Option<String> {
-    let name = &view.row.entry.name;
-    match (category, &view.card) {
-        (DatabaseCategory::Modifiers, _) => None,
-        (_, EntryCard::Gem(gem)) => Some(gem_page(game, name, gem.is_support)),
-        // The levels of an uncut gem have one page.
-        _ => Some(
-            name.split_once(" (Level ")
-                .map_or(name.as_str(), |(name, _)| name)
-                .to_owned(),
-        ),
-    }
 }
 
 fn open_at_first(article: &WikiArticle) -> FxHashSet<usize> {
@@ -110,38 +98,23 @@ impl DatabasePage {
         let Some((wiki, view)) = WikiArticles::get(cx).zip(self.entry_mut()) else {
             return;
         };
-        let page = page_name(game, category, view);
-        if view.wiki.as_ref().map(|wiki| &wiki.page) == page.as_ref() {
+        let pages = entry_pages(game, category, &view.row.entry);
+        let is_known = view.wiki.as_ref().is_some_and(|wiki| wiki.pages == pages);
+        if is_known || pages.is_empty() {
             return;
         }
-        view.wiki = page.map(|page| {
-            let requested = page.clone();
-            let task = cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(OPEN_TIME).await;
-                let request = cx.background_spawn(async move { wiki.article(game, &requested) });
-                let state = match request.await {
-                    Ok(Some(article)) => WikiState::Ready(article),
-                    Ok(None) => WikiState::Missing,
-                    Err(error) => WikiState::Failed(error.to_string()),
-                };
-                let _ = this.update(cx, |this, cx| {
-                    if let Some(shown) = this.entry_mut().and_then(|view| view.wiki.as_mut()) {
-                        if let WikiState::Ready(article) = &state {
-                            shown.open = open_at_first(article);
-                        }
-                        shown.state = state;
-                        cx.notify();
-                    }
-                });
-            });
-            EntryWiki {
-                page,
-                game,
-                state: WikiState::Loading,
-                open: FxHashSet::default(),
-                _task: task,
-            }
-        });
+        view.wiki = Some(EntryWiki::load(wiki, game, pages, OPEN_TIME, cx));
+    }
+
+    /// Asks again for the article that did not load.
+    fn retry_wiki(&mut self, cx: &mut Context<Self>) {
+        let shown = self.entry_mut().and_then(|view| view.wiki.as_mut());
+        if let Some((wiki, shown)) = WikiArticles::get(cx).zip(shown) {
+            wiki.end_pause(shown.game);
+            let pages = shown.pages.clone();
+            *shown = EntryWiki::load(wiki, shown.game, pages, Duration::ZERO, cx);
+            cx.notify();
+        }
     }
 
     fn toggle_wiki_section(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -153,14 +126,10 @@ impl DatabasePage {
 
     /// Opens the entry with the name of the wiki page `page`, else the page in the browser.
     fn open_wiki_link(&mut self, page: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let mut categories = self.shown.categories().iter();
-        let entry = categories.find_map(|rows| {
-            let entry = rows.entries().find(|entry| entry.name == page)?;
-            Some(EntryId {
-                category: rows.category,
-                key: entry.key.clone(),
-            })
-        });
+        let categories = self.shown.categories().iter();
+        let entries =
+            categories.flat_map(|rows| rows.entries().map(move |entry| (rows.category, entry)));
+        let entry = page_entry(self.shown.game, page, entries);
         match entry {
             Some(id) => self.open_entry(id, window, cx),
             None => cx.open_url(&wiki_url(self.shown.game, page)),
@@ -168,21 +137,91 @@ impl DatabasePage {
     }
 }
 
+/// Gets the article with one of the names `pages` after `delay`, and shows it.
+fn request(
+    wiki: Arc<Wiki>,
+    game: Game,
+    pages: Vec<String>,
+    delay: Duration,
+    cx: &Context<DatabasePage>,
+) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        // The task drops this when the user opens another entry.
+        let waits = Arc::new(());
+        let is_wanted = Arc::downgrade(&waits);
+        cx.background_executor().timer(delay).await;
+        let request = cx.background_spawn(async move {
+            wiki.article(game, &pages, || is_wanted.strong_count() > 0)
+        });
+        let state = match request.await {
+            Ok(Some(article)) => WikiState::Ready(article),
+            Ok(None) => WikiState::Missing,
+            Err(error) => WikiState::Failed(error.to_string()),
+        };
+        drop(waits);
+        let _ = this.update(cx, |this, cx| {
+            if let Some(shown) = this.entry_mut().and_then(|view| view.wiki.as_mut()) {
+                if let WikiState::Ready(article) = &state {
+                    shown.open = open_at_first(article);
+                }
+                shown.state = state;
+                cx.notify();
+            }
+        });
+    })
+}
+
 impl EntryWiki {
+    /// Gets the article with one of the names `pages` after `delay`.
+    fn load(
+        wiki: Arc<Wiki>,
+        game: Game,
+        pages: Vec<String>,
+        delay: Duration,
+        cx: &Context<DatabasePage>,
+    ) -> Self {
+        Self {
+            _task: request(wiki, game, pages.clone(), delay, cx),
+            pages,
+            game,
+            state: WikiState::Loading,
+            open: FxHashSet::default(),
+        }
+    }
+
     /// Whether the text of the section `index` shows.
     pub(in crate::home::database) fn is_open(&self, index: usize) -> bool {
         self.open.contains(&index)
     }
 
+    /// The page that shows, else the one that the wiki most likely has.
+    fn page(&self) -> &str {
+        match &self.state {
+            WikiState::Ready(article) => &article.title,
+            _ => self.pages.last().map_or("", String::as_str),
+        }
+    }
+
     pub(in crate::home::database) fn render(&self, cx: &Context<DatabasePage>) -> AnyElement {
         let theme = Theme::get(cx);
         let name = wiki_name(self.game);
-        let url = wiki_url(self.game, &self.page);
+        let url = wiki_url(self.game, self.page());
         let note = |text: &str| muted(text.to_owned(), cx).into_any_element();
         let body = match &self.state {
             WikiState::Loading => note("Loading..."),
             WikiState::Missing => note("The wiki has no article with this name."),
-            WikiState::Failed(error) => error_banner(error.clone()).into_any_element(),
+            WikiState::Failed(error) => div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap(px(10.))
+                .child(error_banner(error.clone()))
+                .child(
+                    Button::new("database-wiki-retry", "Try again")
+                        .compact()
+                        .on_click(cx.listener(|this, _, _, cx| this.retry_wiki(cx))),
+                )
+                .into_any_element(),
             WikiState::Ready(article) => self.render_article(article, cx),
         };
         let has_text = matches!(self.state, WikiState::Ready(_));
@@ -210,11 +249,22 @@ impl EntryWiki {
 
     fn render_article(&self, article: &WikiArticle, cx: &Context<DatabasePage>) -> AnyElement {
         let sections = article.sections.iter().enumerate();
+        // The wiki can answer with another article, for example the one of a group of items.
+        let is_other = !self
+            .pages
+            .iter()
+            .any(|page| page.eq_ignore_ascii_case(&article.title));
+        let title = is_other.then(|| {
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(article.title.clone())
+        });
         div()
             .flex()
             .flex_col()
             .gap(px(14.))
             .min_w_0()
+            .children(title)
             .children(sections.map(|(index, section)| self.render_section(index, section, cx)))
             .into_any_element()
     }
@@ -320,7 +370,7 @@ fn render_table(
         let rows = rows.iter().map(Vec::as_slice).chain([columns]);
         let lengths = rows.filter_map(|row| row.get(column));
         let longest = lengths.map(|cell| cell.text.chars().count()).max();
-        f32::from(u16::try_from(longest.unwrap_or(0).clamp(6, 60)).unwrap_or(60))
+        f32::from(u16::try_from(longest.unwrap_or(0).clamp(12, 60)).unwrap_or(60))
     };
     let shares: Vec<f32> = (0..count).map(share).collect();
     let row = |number: usize, cells: &[WikiText]| -> Div {
@@ -335,7 +385,7 @@ fn render_table(
         });
         div()
             .flex()
-            .gap(px(12.))
+            .gap(px(COLUMN_GAP_PX))
             .px(px(8.))
             .py(px(4.))
             .children(cells)
@@ -351,13 +401,20 @@ fn render_table(
     });
     let more =
         (more_rows > 0).then(|| muted(format!("{more_rows} more on the wiki"), cx).px(px(8.)));
-    div()
+    // A table with many columns scrolls to the side.
+    let width = shares.iter().map(|share| share * COLUMN_PX + COLUMN_GAP_PX);
+    let table = div()
         .flex()
         .flex_col()
-        .min_w_0()
-        .text_size(theme.text.small)
+        .min_w(px(width.sum()))
         .children(header)
-        .children(lines)
+        .children(lines);
+    div()
+        .id(("wiki-table", index))
+        .min_w_0()
+        .overflow_x_scroll()
+        .text_size(theme.text.small)
+        .child(table)
         .children(more)
         .into_any_element()
 }

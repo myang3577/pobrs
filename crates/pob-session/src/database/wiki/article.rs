@@ -10,12 +10,16 @@ const MAX_ROWS: usize = 50;
 /// The most bytes of the description of an icon that stands for a text.
 const MAX_ICON_TEXT: usize = 40;
 /// The most columns that a cell can take.
-const MAX_SPAN: usize = 30;
+const MAX_COLUMNS: usize = 30;
 
 /// The end of the classes of the popups.
 const POPUP_CLASS: &str = "__display";
 /// The class of a formula, whose text is LaTeX.
 const FORMULA_CLASS: &str = "mwe-math-element";
+/// The class of the lines of an item that belong together.
+const GROUP_CLASS: &str = "group";
+/// The class of a link to a page that the wiki does not have.
+const MISSING_PAGE_CLASS: &str = "new";
 /// The start of the classes of elements that are not text of the article: the boxes with the item
 /// or the passive that the page already shows, the navigation, and the help for authors.
 const SKIPPED_CLASSES: &[&str] = &[
@@ -137,8 +141,14 @@ impl WikiText {
             self.push("(formula on the wiki)");
             return;
         }
+        if classes(node).any(|class| class == GROUP_CLASS) {
+            self.break_line();
+            self.push_children(node);
+            self.break_line();
+            return;
+        }
         match node.tag_name().name() {
-            "br" => self.break_line(),
+            "br" | "hr" => self.break_line(),
             "li" | "p" | "div" | "tr" => {
                 self.break_line();
                 self.push_children(node);
@@ -174,7 +184,8 @@ impl WikiText {
         let mut text = Self::of(cell);
         if text.text.is_empty() {
             let icons = cell.descendants().filter_map(|node| node.attribute("alt"));
-            let icons: Vec<_> = icons.filter(|icon| icon.len() <= MAX_ICON_TEXT).collect();
+            let icons = icons.filter(|icon| !icon.is_empty() && icon.len() <= MAX_ICON_TEXT);
+            let icons: Vec<_> = icons.collect();
             text.push(&icons.join(", "));
         }
         text
@@ -198,10 +209,17 @@ fn is_skipped(node: Node<'_, '_>) -> bool {
 
 /// The page that the link `node` opens. `None` for a file, a page for authors, or another site.
 fn linked_page(node: Node<'_, '_>) -> Option<String> {
+    if classes(node).any(|class| class == MISSING_PAGE_CLASS) {
+        return None;
+    }
     let path = node.attribute("href")?.strip_prefix("/wiki/")?;
     let name = path.split('#').next().unwrap_or(path);
     let name = percent_decode_str(name).decode_utf8().ok()?;
-    let is_article = !name.is_empty() && !name.contains(':');
+    // The name of a special page has no space after its colon, such as `File:A.png`.
+    let is_special = name
+        .split_once(':')
+        .is_some_and(|(_, rest)| !rest.starts_with(['_', ' ']));
+    let is_article = !name.is_empty() && !is_special;
     is_article.then(|| name.replace('_', " "))
 }
 
@@ -256,6 +274,7 @@ impl Reader {
             return;
         }
         match node.tag_name().name() {
+            "hr" => self.end_text(),
             "h1" | "h2" => {
                 self.end_text();
                 self.sections.push(WikiSection {
@@ -360,9 +379,9 @@ impl Spans {
             self.skip_taken(&mut out);
             let span = |name| {
                 let span = cell.attribute(name).and_then(|span| span.parse().ok());
-                span.unwrap_or(1).clamp(1, MAX_SPAN)
+                span.unwrap_or(1).max(1)
             };
-            let (columns, rows) = (span("colspan"), span("rowspan"));
+            let (columns, rows) = (span("colspan").min(MAX_COLUMNS), span("rowspan"));
             for column in 0..columns {
                 self.rows.resize(self.rows.len().max(out.len() + 1), 0);
                 self.rows[out.len()] = rows - 1;

@@ -3,6 +3,7 @@
 
 use gpui::{ClipboardItem, Context};
 use pob_core::Game;
+use pob_session::database::wiki::gem_page;
 use pob_session::views::skill_views::clipboard::format_skill_group;
 use pob_session::views::skill_views::display::has_gem_count;
 use pob_session::views::skill_views::{GemView, SkillGroupView};
@@ -11,7 +12,6 @@ use rubigo::{IconName, MenuItem};
 use super::{GemRowControls, OpenGemNote};
 use crate::tabs::skills::detail::SkillGroupDetailEvent;
 use crate::tabs::skills::dialogs::SkillsDialog;
-use crate::widgets::context_menu::wiki::gem_page;
 use crate::widgets::context_menu::{
     danger_entry, join_groups, view_action, view_entry, wiki_entry,
 };
