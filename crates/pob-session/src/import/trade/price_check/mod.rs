@@ -201,7 +201,7 @@ fn first_filters(
             filters.extend(totals::take_totals(game, &mut mods.known));
             filters
         }
-        PriceItemKind::Map => properties::map_filters(game, item),
+        PriceItemKind::Map => properties::map_filters(game, item, index),
         PriceItemKind::Area => {
             mods.unknown
                 .retain(|line| !area::is_part_of_logbook(line, index));

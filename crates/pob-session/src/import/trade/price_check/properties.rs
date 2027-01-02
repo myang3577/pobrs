@@ -3,6 +3,7 @@
 
 use pob_core::Game;
 
+use super::super::matching::StatIndex;
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
 use crate::views::items::clipboard::game_item::{GameItem, GameItemState};
 
@@ -66,19 +67,40 @@ const DEFENCES: [(&str, &str, &str); 5] = [
 ];
 
 /// The properties of a map: the label of the game, the name for the user, and the key.
-const POE1_MAP: [(&str, &str, &str); 3] = [
+const POE1_MAP: [(&str, &str, &str); 4] = [
     ("Item Quantity", "Item quantity", "map_iiq"),
     ("Item Rarity", "Item rarity", "map_iir"),
     ("Monster Pack Size", "Pack size", "map_packsize"),
+    ("Atlas Drops", "Atlas drops", "map_bonus"),
+];
+/// The pseudo stats of a `PoE` 1 map: the label of the game, the name for the user, and whether
+/// the filter starts on.
+const POE1_MAP_STATS: [(&str, &str, bool); 4] = [
+    ("More Maps", "More maps", false),
+    ("More Threads", "More threads", true),
+    ("More Currency", "More currency", true),
+    ("More Divination Cards", "More divination cards", true),
 ];
 const POE2_MAP: [(&str, &str, &str); 6] = [
     ("Item Rarity", "Item rarity", "map_iir"),
     ("Pack Size", "Pack size", "map_packsize"),
-    ("Magic Monsters", "Magic monsters", "map_magic_monsters"),
-    ("Rare Monsters", "Rare monsters", "map_rare_monsters"),
+    (
+        "Monster Effectiveness",
+        "Monster effectiveness",
+        "map_magic_monsters",
+    ),
+    ("Monster Rarity", "Monster rarity", "map_rare_monsters"),
     ("Waystone Drop Chance", "Waystone drop chance", "map_bonus"),
     ("Revives Available", "Revives", "map_revives"),
 ];
+
+/// The pseudo stat texts of `POE1_MAP_STATS`.
+#[cfg(test)]
+pub(super) fn map_stat_texts() -> impl Iterator<Item = String> {
+    POE1_MAP_STATS
+        .into_iter()
+        .map(|(label, ..)| format!("{label}: #%"))
+}
 
 /// The mods of all tables.
 #[cfg(test)]
@@ -185,7 +207,7 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
 }
 
 /// The filters for the tier and the properties of a map.
-pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
+pub(super) fn map_filters(game: Game, item: &GameItem, index: &StatIndex) -> Vec<PriceFilter> {
     let group = "map_filters";
     let tier = item.facts.map_tier.map(|tier| {
         let text = match game {
@@ -207,6 +229,19 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
             FilterKey(group, key),
         ))
     });
+    let stats = (game == Game::Poe1)
+        .then_some(&POE1_MAP_STATS[..])
+        .into_iter()
+        .flatten()
+        .filter_map(|(label, text, on)| {
+            let value = property(item, label)?;
+            let id = index.pseudo(&format!("{label}: #%"))?.to_owned();
+            let target = FilterTarget::Stats {
+                ids: vec![id],
+                invert: false,
+            };
+            Some(PriceFilter::as_good_as(*text, *on, value, false, target))
+        });
     // The reward of a Valdo map is a unique item with a foil look.
     let reward = item.property("Reward");
     let reward = reward.and_then(|reward| reward.strip_prefix("Foil "));
@@ -215,7 +250,11 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
         let target = FilterTarget::Choice(key, reward.to_owned().into());
         PriceFilter::fixed(format!("Reward: {reward}"), true, target).fact()
     });
-    tier.into_iter().chain(reward).chain(properties).collect()
+    tier.into_iter()
+        .chain(reward)
+        .chain(properties)
+        .chain(stats)
+        .collect()
 }
 
 fn as_good_as(text: &str, on: bool, value: f64, key: FilterKey) -> PriceFilter {
