@@ -235,14 +235,15 @@ by its state there:
   more or stops upstream.
 - **`no-effect` case**: A screening calculates all placements of the case, many in one process. The
   case gets a search when the screening finds an effect on one of them. The screening writes no
-  values.
+  values, because an earlier build in the process can change the output of a later one.
 - **New case**: It gets a search.
 
 A saved case that is no longer generated is dropped.
 
 `--full-search` searches the placement of every case again. Use it after a major game patch, or after
 a change to the base builds or to the generator of the cases: a saved placement stays valid, but
-another one can now change more values. It takes several hours for one game.
+another one can now change more values. For PoE 2 it calculates about 70,000 builds in their own
+processes, and the default capture about 9,000.
 
 `matrix/upstream_errors.lua` lists the changes that stop upstream with an error in Lua. They are not
 cases. The capture fails for any other change that stops upstream, and for a listed change of a
