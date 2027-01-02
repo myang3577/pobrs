@@ -316,6 +316,12 @@ tasks:
     cmds:
       - ./tools/data-gen/patch_report.sh {{.CLI_ARGS}}
 
+  update:spawn-weights:
+    desc: Update the estimated PoE 2 spawn weights in data-src from Craft of Exile
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - ./tools/data-gen/update_spawn_weights.sh
+
   update:schema:
     desc: Regenerate the vendored .datc64 JSON schemas from upstream spec.lua files
     requires:
