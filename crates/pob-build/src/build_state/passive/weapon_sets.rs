@@ -225,7 +225,8 @@ fn weapon_set_bridge(
             let mode = node_weapon_set(spec, next);
             let allowed = allocated.contains(&next)
                 && (mode == 0 || mode == set_id)
-                && tree.node(next).is_none_or(|n| !n.only_weapon_set);
+                && tree.node(next).is_none_or(|n| !n.only_weapon_set)
+                && is_unlocked(tree, spec, next);
             if allowed && visited.insert(next) {
                 parent.insert(next, current);
                 queue.push_back(next);
@@ -278,7 +279,15 @@ pub(super) fn promote_branch(spec: &mut TreeSpec, tree: Option<&PassiveTreeData>
     }
 }
 
+/// Whether the unlock constraint of `node_id` is met: each node of the constraint is allocated.
+pub(super) fn is_unlocked(tree: &PassiveTreeData, spec: &TreeSpec, node_id: u32) -> bool {
+    tree.node(node_id)
+        .is_none_or(|node| node.unlock_nodes.iter().all(|id| spec.nodes.contains(id)))
+}
+
 /// Allocated nodes reachable from `roots` through main nodes only (`set == 0`) or main plus `set`.
+/// A node whose unlock constraint is unmet is not reachable and connects no other node
+/// (`PassiveSpec.lua` `isUnlockConstraintMet`).
 pub(super) fn reachable_for_set<F, I>(
     tree: &PassiveTreeData,
     roots: &[u32],
@@ -296,10 +305,36 @@ where
         .copied()
         .filter(|&id| {
             let mode = node_weapon_set(spec, id);
-            mode == 0 || (set > 0 && mode == set)
+            (mode == 0 || (set > 0 && mode == set)) && is_unlocked(tree, spec, id)
         })
         .collect();
     tree.validate_allocated_from_roots_with(roots, &allowed, neighbors)
+}
+
+/// Unallocates the nodes of `before` that `linked` no longer finds in `spec`, and returns them in
+/// ascending order. A node that goes can be the unlock constraint of a node that stayed, so it
+/// looks again until no node goes.
+pub(super) fn unallocate_orphans(
+    spec: &mut TreeSpec,
+    before: impl IntoIterator<Item = u32>,
+    linked: impl Fn(&TreeSpec) -> HashSet<u32>,
+) -> Vec<u32> {
+    let before: HashSet<u32> = before.into_iter().collect();
+    let mut orphans = Vec::new();
+    loop {
+        let after = linked(spec);
+        let (gone, kept): (Vec<u32>, Vec<u32>) = spec
+            .nodes
+            .iter()
+            .partition(|id| before.contains(id) && !after.contains(id));
+        if gone.is_empty() {
+            break;
+        }
+        spec.nodes = kept;
+        orphans.extend(gone);
+    }
+    orphans.sort_unstable();
+    orphans
 }
 
 /// Allocated nodes reachable under their own weapon-set graph: a main node through main nodes, a

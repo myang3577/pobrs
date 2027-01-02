@@ -11,6 +11,7 @@ use pob_session::edit::tree_choices::{TreeChoice, TreeChoicePreview};
 use pob_session::views::tree::nodes::{
     MasteryEffectView, NodeChoice, NodeVariantView, TreeNodeKind, TreeNodeView,
 };
+use pob_tree_model::overlay::CenterAscendancy;
 use rubigo::Theme;
 
 use super::tooltip::node_bounds;
@@ -68,6 +69,8 @@ struct ChoiceTarget {
     rows: Vec<ChoiceRow>,
     /// `None` when the node is allocated.
     path: Option<ChoicePath>,
+    /// Whether the popup hangs on the copy of the node in the center of the tree.
+    in_center: bool,
     /// The build generation of the popup.
     generation: u64,
 }
@@ -202,7 +205,8 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) {
         self.choice_popup.close();
-        self.choice_popup.target = self.choice_target(id, path, cx);
+        let in_center = self.is_pointer_at_center_copy(id);
+        self.choice_popup.target = self.choice_target(id, path, in_center, cx);
         cx.notify();
     }
 
@@ -219,7 +223,7 @@ impl TreeTab {
         if open.generation != self.session.read(cx).build_generation() {
             return;
         }
-        let id = open.node_id;
+        let (id, in_center) = (open.node_id, open.in_center);
         let path = match (open.path, tree.build.marks.allocated.contains(&id)) {
             (None, true) => None,
             (Some(path), false) => {
@@ -230,13 +234,31 @@ impl TreeTab {
             }
             _ => return,
         };
-        self.choice_popup.target = self.choice_target(id, path, cx);
+        self.choice_popup.target = self.choice_target(id, path, in_center, cx);
+    }
+
+    /// Whether the pointer hovers the copy of node `id` in the center of the tree.
+    fn is_pointer_at_center_copy(&self, id: u32) -> bool {
+        let found = || {
+            let build = &self.tree.as_ref()?.build;
+            let center = CenterAscendancy::of(&build.graph, &build.marks)?;
+            let node = build
+                .graph
+                .node(id)
+                .filter(|_| center.nodes.contains(&id))?;
+            let pointer = self.local(self.pointer.hover.as_ref()?.window_position);
+            let camera = self.view.camera()?;
+            let copy = camera.shifted(center.offset).project(node.position);
+            Some(pointer.distance(copy) < pointer.distance(camera.project(node.position)))
+        };
+        found().unwrap_or(false)
     }
 
     fn choice_target(
         &self,
         id: u32,
         path: Option<ChoicePath>,
+        in_center: bool,
         cx: &Context<Self>,
     ) -> Option<ChoiceTarget> {
         let tree = self.tree.as_ref()?;
@@ -269,6 +291,7 @@ impl TreeTab {
             choices,
             rows,
             path,
+            in_center,
             generation: session.build_generation(),
         })
     }
@@ -426,9 +449,14 @@ impl TreeTab {
         let target = self.choice_popup.target.as_ref()?;
         let tree = self.tree.as_ref()?;
         let node = tree.build.graph.node(target.node_id)?;
+        let camera = self.view.camera()?;
+        let center = target
+            .in_center
+            .then(|| CenterAscendancy::of(&tree.build.graph, &tree.build.marks))
+            .flatten();
         let bounds = node_bounds(
             self.pointer.origin,
-            self.view.camera()?,
+            center.map_or(camera, |center| camera.shifted(center.offset)),
             node,
             &tree.node_radii(),
         );

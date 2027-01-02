@@ -22,6 +22,7 @@ use rubigo::{Select, SelectEntry, SelectOption};
 use serde_json::Value;
 
 use self::controls::SearchControls;
+pub(crate) use self::controls::SearchSettings;
 use super::TradeDialogClosed;
 use super::site::TradeSite;
 use super::site_controls::{SiteChanged, SiteControls};
@@ -168,16 +169,17 @@ impl EventEmitter<TradeDialogClosed> for TradeSearchDialog {}
 impl EventEmitter<TradeResults> for TradeSearchDialog {}
 
 impl TradeSearchDialog {
-    /// The dialog of `rows` of the active build of `session`.
+    /// The dialog of `rows` of the active build of `session`, which starts with `settings`.
     pub(crate) fn new(
         session: Entity<SessionController>,
         game: Game,
         rows: Vec<TradeSearchRow>,
+        settings: SearchSettings,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let site = cx.new(|cx| SiteControls::new(game, cx));
-        let controls = SearchControls::new(game, window, cx);
+        let controls = SearchControls::new(game, settings, window, cx);
         let rows = rows
             .into_iter()
             .enumerate()
@@ -210,6 +212,11 @@ impl TradeSearchDialog {
             _load: load,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// What the user chose in the controls.
+    pub(crate) fn settings(&self, cx: &App) -> SearchSettings {
+        self.controls.settings(cx)
     }
 
     fn row_state(index: usize, row: TradeSearchRow, cx: &mut Context<Self>) -> RowState {

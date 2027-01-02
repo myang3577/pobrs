@@ -48,9 +48,9 @@ impl RingStyle<'_> {
 }
 
 /// The center and the radius of a ring at `max(min, node radius + gap)` pixels around node
-/// `id`, unless the node is unknown or the ring is off the view.
+/// `id`, unless the frame does not draw the node or the ring is off the view.
 fn ring_around(frame: &Frame<'_>, id: u32, gap: f64, min: f64) -> Option<(Point, f64)> {
-    let node = frame.graph.node(id)?;
+    let node = frame.graph.node(id).filter(|_| frame.has_node(id))?;
     let center = frame.project(node.position);
     let radius = (frame.node_radius(node) * frame.camera.scale + gap).max(min);
     (!is_offscreen(center, radius, frame.size)).then_some((center, radius))

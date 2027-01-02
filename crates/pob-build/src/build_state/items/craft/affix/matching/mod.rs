@@ -70,6 +70,13 @@ pub(in crate::build_state::items::craft) fn affix_group_key(affix: &ItemAffixDef
     }
 }
 
+/// Whether the modifier families `a` and `b` have a family in common. An item has at most one
+/// modifier of a family.
+#[must_use]
+pub fn families_overlap(a: &[String], b: &[String]) -> bool {
+    a.iter().any(|family| b.contains(family))
+}
+
 /// Computes `(max_prefixes, max_suffixes)` for an item's game, rarity, base, and corruption state.
 ///
 /// Matches upstream `Item.lua`: corrupted rare `PoE` 1 Abyss jewels allow 3 prefixes and

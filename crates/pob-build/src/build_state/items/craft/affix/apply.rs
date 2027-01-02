@@ -7,7 +7,7 @@ use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundl
 use super::identity::with_affix_identity;
 use super::lookup::tier_affix;
 use super::matching::{
-    ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
+    ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods, families_overlap,
 };
 use super::pool::{affix_spawn_weight, effective_item_tags, rollable_affix_candidates};
 use crate::build_state::items::craft::identity::resolve_item_base;
@@ -90,6 +90,16 @@ fn validate_affix_slot_and_group(
     if existing.active_groups.iter().any(|active| active == group) {
         return Err(invalid(format!(
             "item already has an affix in group '{group}'"
+        )));
+    }
+    if existing
+        .affixes
+        .iter()
+        .any(|matched| families_overlap(&affix.families, &matched.affix.families))
+    {
+        return Err(invalid(format!(
+            "item already has an affix of the same family as '{}'",
+            affix.id
         )));
     }
     match affix.affix_type {

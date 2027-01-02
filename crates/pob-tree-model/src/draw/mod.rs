@@ -60,13 +60,11 @@ impl DrawList {
     #[must_use]
     pub fn overlay(scene: &TreeScene<'_>) -> Self {
         let frame = Frame::new(scene, true);
+        let center = frame.center();
         let mut list = Self::default();
-        let mut ends = edges::push_path_edges(&mut list.items, &frame);
-        ends.extend(marks::push_refund_edges(&mut list.items, &frame));
-        for id in interactive_nodes(&frame, &ends) {
-            if let Some(node) = frame.graph.node(id) {
-                nodes::push_node(&mut list.items, &frame, node);
-            }
+        list.push_interactive(&frame);
+        if let Some(center) = &center {
+            list.push_interactive(center);
         }
         if let Some(hover_id) = frame.hover
             && !frame.graph.contains(hover_id)
@@ -79,16 +77,38 @@ impl DrawList {
             nodes::push_compare_only_hover(&mut list.items, &frame, node);
         }
         rings::push_jewel_layer(&mut list.items, &frame);
-        marks::push_hover_annotations(&mut list.items, &frame);
-        list.push_marks(&frame);
+        for frame in std::iter::once(&frame).chain(&center) {
+            marks::push_hover_annotations(&mut list.items, frame);
+            list.push_marks(frame);
+        }
         list
+    }
+
+    /// The edges of the previewed path and of the refund, and the nodes that the pointer changes.
+    fn push_interactive(&mut self, frame: &Frame<'_>) {
+        let out = &mut self.items;
+        let mut ends = edges::push_path_edges(out, frame);
+        ends.extend(marks::push_refund_edges(out, frame));
+        for id in interactive_nodes(frame, &ends) {
+            if let Some(node) = frame.graph.node(id) {
+                nodes::push_node(out, frame, node);
+            }
+        }
     }
 
     /// The background art, the edges, the nodes, and the marks of the build.
     fn push_body(&mut self, frame: &Frame<'_>) {
+        self.items.push(DrawItem::Clear(palette::BACKGROUND));
+        background::push_background(&mut self.items, frame);
+        self.push_nodes(frame);
+        if let Some(center) = frame.center() {
+            self.push_nodes(&center);
+        }
+    }
+
+    /// The edges, the nodes, and the marks of the build on them.
+    fn push_nodes(&mut self, frame: &Frame<'_>) {
         let out = &mut self.items;
-        out.push(DrawItem::Clear(palette::BACKGROUND));
-        background::push_background(out, frame);
         nodes::push_node_effects(out, frame);
         edges::push_edges(out, frame);
         edges::push_class_start_path(out, frame);
@@ -106,6 +126,9 @@ impl DrawList {
     fn push_top(&mut self, frame: &Frame<'_>) {
         rings::push_jewel_layer(&mut self.items, frame);
         self.push_marks(frame);
+        if let Some(center) = frame.center() {
+            self.push_marks(&center);
+        }
     }
 
     /// The refund rings, the search matches, and the power focus.

@@ -11,27 +11,17 @@ use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, SpriteDraw};
 use crate::geometry::{Point, Size, is_box_offscreen};
 use crate::layout::{ClassBackground, GraphNode, NodeStyle};
+use crate::overlay::{allocated_ascendancies, ascendancy_background, explicit_ascendancy};
 
 /// The opacity of the art of an ascendancy that the build does not have.
 const INACTIVE_ALPHA: f32 = 0.5;
 /// Upstream draws the `PoE` 2 tree wheel 2000 tree units around the class art.
 const POE2_TREE_WHEEL_RADIUS: f64 = 2000.0;
-/// Ascendancy names that mean no ascendancy.
-const UNASCENDED_NAMES: [&str; 3] = ["", "none", "unascended"];
-
-/// The ascendancy that the build selects, unless it selects none.
-fn explicit_ascendancy<'a>(frame: &Frame<'a>) -> Option<&'a str> {
-    let name = frame.build.ascendancy_name.as_deref()?.trim();
-    let unascended = UNASCENDED_NAMES
-        .iter()
-        .any(|none| name.eq_ignore_ascii_case(none));
-    (!unascended).then_some(name)
-}
 
 /// The ascendancies with an allocated node, and the ascendancy that the build selects.
 fn active_of<'a>(frame: &Frame<'a>) -> FxHashSet<&'a str> {
-    let mut active = frame.active_ascendancies();
-    active.extend(explicit_ascendancy(frame));
+    let mut active = allocated_ascendancies(frame.graph, frame.build);
+    active.extend(explicit_ascendancy(frame.build));
     active
 }
 
@@ -77,25 +67,6 @@ pub(super) fn push_poe1_class_art(out: &mut Vec<DrawItem>, frame: &Frame<'_>, ar
             out.push(DrawItem::Sprite(SpriteDraw { alpha, ..draw }));
         }
     }
-}
-
-/// The ascendancy background of the build: the selected ascendancy, else an active one.
-fn find_ascendancy_background<'a>(
-    backgrounds: &'a [ClassBackground],
-    frame: &Frame<'_>,
-    active: &FxHashSet<&str>,
-) -> Option<&'a ClassBackground> {
-    let ascendancy_of = |bg: &'a ClassBackground| bg.ascendancy_name.as_deref();
-    let by_build = explicit_ascendancy(frame).and_then(|selected| {
-        backgrounds
-            .iter()
-            .find(|bg| ascendancy_of(bg).is_some_and(|name| name.eq_ignore_ascii_case(selected)))
-    });
-    by_build.or_else(|| {
-        backgrounds
-            .iter()
-            .find(|bg| ascendancy_of(bg).is_some_and(|name| active.contains(name)))
-    })
 }
 
 /// The class of the build: the selected class, else the class of the ascendancy background,
@@ -165,14 +136,9 @@ fn push_tree_wheel(
 }
 
 /// The class art or the ascendancy art of the build in the middle, and the tree wheel.
-fn push_poe2_class(
-    out: &mut Vec<DrawItem>,
-    frame: &Frame<'_>,
-    art: &TreeArt,
-    active: &FxHashSet<&str>,
-) {
+fn push_poe2_class(out: &mut Vec<DrawItem>, frame: &Frame<'_>, art: &TreeArt) {
     let backgrounds = frame.graph.class_backgrounds();
-    let ascendancy = find_ascendancy_background(backgrounds, frame, active);
+    let ascendancy = ascendancy_background(frame.graph, frame.build);
     let class_name = poe2_active_class(backgrounds, frame, ascendancy);
     let mut bases = backgrounds.iter().filter(|bg| bg.ascendancy_name.is_none());
     let base = bases
@@ -214,7 +180,7 @@ fn shown_ascendancies<'a>(
 /// data size of the art twice as large.
 pub(super) fn push_poe2_class_art(out: &mut Vec<DrawItem>, frame: &Frame<'_>, art: &TreeArt) {
     let active = active_of(frame);
-    push_poe2_class(out, frame, art, &active);
+    push_poe2_class(out, frame, art);
     for bg in shown_ascendancies(frame.graph.class_backgrounds(), &active) {
         let Some(sprite) = art.ready_sprite("ascendancyBackground", &bg.image) else {
             continue;

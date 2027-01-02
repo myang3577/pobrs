@@ -117,12 +117,13 @@ pub enum TradeModGroup {
     Talisman,
 }
 
-/// The highest price of a search.
+/// The prices that a search finds.
 #[derive(Debug, Clone, PartialEq)]
-pub struct TradeMaxPrice {
-    /// The amount.
-    pub amount: f64,
-    /// Short trade ID of the currency, such as `divine`. `None` is the equivalent value in the
+pub struct TradePriceFilter {
+    /// The highest amount. `None` for any amount.
+    pub max: Option<f64>,
+    /// The `price` option of the trade site: a currency such as `divine`, or a group such as
+    /// `exalted_divine`. `None` finds prices in each currency, by their equivalent value in the
     /// base currency of the game.
     pub currency: Option<String>,
 }
@@ -151,8 +152,8 @@ pub struct TradeQueryOptions {
     pub include_mirrored: bool,
     /// How the sellers trade.
     pub status: TradeStatus,
-    /// The highest price.
-    pub max_price: Option<TradeMaxPrice>,
+    /// The prices of the listings.
+    pub price: Option<TradePriceFilter>,
     /// The highest required level.
     pub max_level: Option<u32>,
     /// The lowest Runic Ward on the item (`PoE` 2).
@@ -181,7 +182,7 @@ impl Default for TradeQueryOptions {
             eldritch: EldritchMods::default(),
             include_mirrored: true,
             status: TradeStatus::default(),
-            max_price: None,
+            price: None,
             max_level: None,
             min_ward: None,
             sockets: None,
