@@ -172,7 +172,8 @@ shape.
 
 - **Button:** always filled. An icon-only button needs an accessible name and a tooltip. A disabled
   control has 50% opacity.
-- **Panel:** a title with a colored icon, and actions at the right side of the title.
+- **Panel:** a title with a colored icon or a picture from the game, and actions at the right side of
+  the title.
 - **Chip:** a count, a folder, or a changed option.
 - **Segmented control:** two or more views of the same content.
 - **Rail entry:** an icon in the hue of the page before its name. A dot means unsaved work.

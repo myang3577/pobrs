@@ -29,7 +29,7 @@ fn the_overview_opens_a_type_and_the_rail_returns_to_it(cx: &mut TestAppContext)
     assert_eq!(place(test.cx), (None, None));
     assert_eq!(test.page.read_with(test.cx, DatabasePage::search_text), "");
     click(test.cx, "database-all-Bases");
-    click(test.cx, "database-overview");
+    click(test.cx, "database-show-overview");
     assert_eq!(place(test.cx), (None, None));
 }
 
@@ -116,7 +116,7 @@ fn the_overview_shows_the_entries_that_the_user_viewed(cx: &mut TestAppContext) 
     click(test.cx, "database-all-Passives");
     test.cx.executor().advance_clock(VIEW_TIME);
     settle(test.cx);
-    click(test.cx, "database-overview");
+    click(test.cx, "database-show-overview");
     settle(test.cx);
     assert_eq!(viewed(&test), [] as [&str; 0]);
 
@@ -130,7 +130,7 @@ fn the_overview_shows_the_entries_that_the_user_viewed(cx: &mut TestAppContext) 
     click(test.cx, "rail-item-build");
     test.cx.executor().advance_clock(VIEW_TIME);
     click(test.cx, "rail-item-database");
-    click(test.cx, "database-overview");
+    click(test.cx, "database-show-overview");
     assert_eq!(viewed(&test), [] as [&str; 0]);
 
     test.search("headh");
@@ -139,7 +139,7 @@ fn the_overview_shows_the_entries_that_the_user_viewed(cx: &mut TestAppContext) 
     settle(test.cx);
     click(test.cx, "database-link-0");
     // The return to the overview does not wait for the time of a view.
-    click(test.cx, "database-overview");
+    click(test.cx, "database-show-overview");
     settle(test.cx);
     assert_eq!(
         viewed(&test),

@@ -1,13 +1,16 @@
 //! The list of the categories at the left side of the page, in their groups.
 
-use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
+use gpui::{
+    Context, Div, FontWeight, Role, SharedString, Stateful, accesskit::Toggled, div, prelude::*,
+    px, relative,
+};
 use pob_format::localize_number;
 use pob_session::database::{CategoryGroup, DatabaseCategory};
 use rubigo::{FocusableRow, Icon, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use crate::app::rail::with_tooltip;
 use crate::assets::row_icon::{Picture, RowIcon};
-use crate::home::database::DatabasePage;
+use crate::home::database::{Catalog, DatabasePage};
 use crate::widgets::form::muted;
 
 const WIDTH_PX: f32 = 188.;
@@ -21,7 +24,7 @@ impl DatabasePage {
     pub(super) fn render_sidebar(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let has_labels = self.has_labels();
-        let overview = entry("database-overview", "Overview", has_labels, cx)
+        let overview = entry("database-show-overview", "Overview".into(), has_labels, cx)
             .map(|row| self.mark(row, None, cx))
             .on_click(cx.listener(|this, _, window, cx| this.show_overview(window, cx)))
             .child(
@@ -90,12 +93,21 @@ impl DatabasePage {
             .filter(|(matched, _)| *matched == category)
             .map(|(_, matches)| localize_number(&matches.rows.len().to_string()))
             .next();
+        let theme = Theme::get(cx);
         let has_labels = self.has_labels();
         let rows = self.shown.rows_of(category);
         let icon = rows.map_or(RowIcon::None, |rows| rows.icon.clone());
+        let label = match &count {
+            Some(count) => format!("{} ({count})", category.label()),
+            None => category.label().to_owned(),
+        };
+        let count = count.map(|count| {
+            let selector = move || format!("database-matches-{category:?}");
+            muted(count, cx).debug_selector(selector)
+        });
         entry(
             &format!("database-category-{category:?}"),
-            category.label(),
+            label.into(),
             has_labels,
             cx,
         )
@@ -109,13 +121,22 @@ impl DatabasePage {
         })
         .when(has_labels, |row| {
             row.child(div().flex_1().min_w_0().child(category.label()))
-                .children(count.map(|count| muted(count, cx)))
         })
+        .when(!has_labels, |row| {
+            row.flex_col()
+                .justify_center()
+                .gap_0()
+                .py(theme.space.xs)
+                .text_size(theme.text.small)
+                .line_height(relative(1.2))
+        })
+        .children(count)
     }
 
-    /// Whether the page is wide enough for the names of the categories.
+    /// Whether the names of the categories show. The pictures come with the entries.
     fn has_labels(&self) -> bool {
-        self.page_width.get() >= px(LABELS_MIN_PX)
+        let has_pictures = matches!(self.shown.catalog, Catalog::Ready(_));
+        !has_pictures || self.page_width.get() >= px(LABELS_MIN_PX)
     }
 
     /// Marks `row` when the list of `category` shows. `None` is the overview.
@@ -127,7 +148,7 @@ impl DatabasePage {
     ) -> Stateful<Div> {
         let raised = Theme::get(cx).colors.raised;
         let is_shown = self.shown.place.category == category;
-        row.aria_selected(is_shown)
+        row.aria_toggled(Toggled::from(is_shown))
             .when(is_shown, |row| row.bg(raised))
             .when(!is_shown, |row| row.hover(move |style| style.bg(raised)))
     }
@@ -136,7 +157,7 @@ impl DatabasePage {
 /// An empty row of the sidebar. A row without a label has it as a tooltip.
 fn entry(
     id: &str,
-    label: &'static str,
+    label: SharedString,
     has_label: bool,
     cx: &Context<DatabasePage>,
 ) -> Stateful<Div> {
@@ -146,7 +167,7 @@ fn entry(
         .id(SharedString::from(id.to_owned()))
         .debug_selector(move || selector)
         .role(Role::Button)
-        .aria_label(label)
+        .aria_label(label.clone())
         .focusable_row(theme)
         .flex()
         .flex_none()

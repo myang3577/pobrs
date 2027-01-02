@@ -18,7 +18,7 @@ use crate::assets::row_icon::{Picture, render_icon};
 use crate::widgets::form::muted;
 
 /// The most width of the page.
-pub(super) const PAGE_WIDTH_PX: f32 = 1400.;
+const PAGE_WIDTH_PX: f32 = 1400.;
 pub(super) const GAP_PX: f32 = 12.;
 /// The space between the buttons of a panel.
 pub(super) const BUTTON_GAP_PX: f32 = 6.;
@@ -125,7 +125,6 @@ impl DatabasePage {
                             .relative()
                             .w_full()
                             .max_w(px(PAGE_WIDTH_PX))
-                            .mx_auto()
                             .child(probe)
                             .child(body),
                     ),
@@ -370,7 +369,8 @@ impl DatabasePage {
             )
     }
 
-    /// The panel of a category without art of its own, or `None` when the game does not have it.
+    /// The panel of a category with a button for each filter, or `None` when the game does not have
+    /// the category.
     fn render_small_category(
         &self,
         category: DatabaseCategory,

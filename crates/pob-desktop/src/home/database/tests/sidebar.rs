@@ -20,4 +20,7 @@ fn the_categories_stay_in_view_and_lose_their_names_on_a_narrow_page(cx: &mut Te
     let narrow = widths(&mut test, 1000.);
     assert!(wide.is_some_and(|width| width > px(150.)), "{wide:?}");
     assert!(narrow.is_some_and(|width| width < px(60.)), "{narrow:?}");
+    test.search("life");
+    let matches = test.cx.debug_bounds("database-matches-Gems");
+    assert!(matches.is_some(), "a narrow page shows the matches");
 }
