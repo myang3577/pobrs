@@ -10,7 +10,7 @@ use super::sections::section_title;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 
 /// The least width of the skills. A narrow page puts them below the card.
-const SKILLS_MIN_PX: f32 = 300.;
+const SKILLS_MIN_PX: f32 = 260.;
 
 /// The width of the names of the stats of a minion.
 const STAT_NAME_PX: f32 = 160.;

@@ -35,6 +35,22 @@ pub enum ReferenceCategory {
     Monsters,
     /// The shrines.
     Shrines,
+    /// Expedition: its factions, its merchants, and the remnants.
+    Expedition,
+    /// Heist: the rogues, their jobs and equipment, and what to steal (`PoE` 1).
+    Heist,
+    /// The floors and the effects of the Forbidden Sanctum (`PoE` 1).
+    Sanctum,
+    /// The floors and the effects of the Trial of the Sekhemas (`PoE` 2).
+    TrialOfTheSekhemas,
+    /// The rooms of the Vaal temple of the game.
+    TempleRooms,
+    /// The Mercenaries of Trarthus (`PoE` 1).
+    Mercenaries,
+    /// The hideouts.
+    Hideouts,
+    /// The achievements and the challenges of the leagues.
+    Achievements,
 }
 
 /// The reference data of a game.

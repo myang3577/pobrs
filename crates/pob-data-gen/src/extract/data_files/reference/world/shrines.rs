@@ -1,8 +1,7 @@
 //! The shrines and what they do.
 
-use super::is_unused;
 use crate::extract::data_files::ModText;
-use crate::extract::data_files::reference::{fact, lines};
+use crate::extract::data_files::reference::{fact, is_unused, lines};
 use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::{ReferenceArt, ReferenceEntry};
 

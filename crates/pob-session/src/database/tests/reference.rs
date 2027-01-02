@@ -130,3 +130,47 @@ fn a_spectre_that_is_also_a_boss_shows_where() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn the_entries_about_leagues_and_collections_show_their_values() -> TestResult {
+    for (game, category, name, title) in [
+        (
+            Game::Poe1,
+            ReferenceCategory::Heist,
+            "Karst, the Lockpick",
+            "Jobs",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Mercenaries,
+            "Bastion",
+            "Skills",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Achievements,
+            "Beginner's Basics",
+            "Parts",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::Expedition,
+            "Exalted Orb",
+            "Recipes",
+        ),
+    ] {
+        let category = DatabaseCategory::Reference(category);
+        let details = Database::open(game)?.details(category, name)?;
+        assert!(section(&details, title).is_some(), "{name}: {details:?}");
+    }
+    let database = Database::open(Game::Poe1)?;
+    let rooms = DatabaseCategory::Reference(ReferenceCategory::TempleRooms);
+    let details = database.details(rooms, "Corruption Chamber")?;
+    let EntryCard::Text(blocks) = &details.card else {
+        return Err("a room has a text card".into());
+    };
+    let lines: Vec<_> = blocks.iter().flat_map(|block| &block.lines).collect();
+    let upgrade = "Upgrades to: Catalyst of Corruption";
+    assert!(lines.iter().any(|line| *line == upgrade), "{lines:?}");
+    Ok(())
+}

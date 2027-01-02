@@ -15,5 +15,9 @@
   ],
   "passiveskills": [
     { "index": 66, "name": "AreaLevel", "type": "Int" }
+  ],
+  "sanctumpersistenteffects": [
+    { "index": 8, "name": "NextEffect", "type": "ShortKey", "ref_to": "SanctumPersistentEffects" },
+    { "index": 17, "name": "FirstEffect", "type": "ShortKey", "ref_to": "SanctumPersistentEffects" }
   ]
 }

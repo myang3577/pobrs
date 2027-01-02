@@ -72,19 +72,3 @@ pub(super) fn extract(install: &OpenInstall, mods: &ModText) -> Result<Entries, 
         (ReferenceCategory::Monsters, monsters.into_entries()),
     ]))
 }
-
-/// Whether the developers use `name` only for a test, or no longer.
-fn is_unused(name: &str) -> bool {
-    name.is_empty()
-        || name.starts_with(['[', '<', '('])
-        || ["DNT", "UNUSED", "Not a real"]
-            .iter()
-            .any(|mark| name.contains(mark))
-}
-
-/// Adds `item` to `items` when it is new.
-fn add_new<T: PartialEq>(items: &mut Vec<T>, item: T) {
-    if !items.contains(&item) {
-        items.push(item);
-    }
-}

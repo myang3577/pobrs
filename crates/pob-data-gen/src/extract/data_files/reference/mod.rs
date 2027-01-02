@@ -5,9 +5,11 @@ mod art;
 mod beasts;
 mod bench;
 pub(in crate::extract) mod cli;
+mod collection;
 mod effects;
 mod items;
 mod kinds;
+mod leagues;
 mod maps;
 #[cfg(test)]
 mod tests;
@@ -24,7 +26,9 @@ use super::keywords::clean_description;
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::OpenInstall;
 use crate::extract::tables::open_pinned_install;
-use crate::reference::{ReferenceCategory, ReferenceData, ReferenceEntry, ReferenceFact};
+use crate::reference::{
+    ReferenceCategory, ReferenceData, ReferenceEntry, ReferenceFact, ReferenceTable,
+};
 
 /// The entries of each category.
 type Entries = BTreeMap<ReferenceCategory, Vec<ReferenceEntry>>;
@@ -72,6 +76,8 @@ fn extract(install: &OpenInstall, client_build: u32) -> Result<ReferenceData, St
         let _ = entries.insert(ReferenceCategory::BeastRecipes, beasts::recipes(install)?);
     }
     entries.append(&mut world::extract(install, &mods)?);
+    entries.append(&mut leagues::extract(install, &mods)?);
+    entries.append(&mut collection::extract(install)?);
     Ok(ReferenceData {
         game: install.game,
         client_build,
@@ -84,6 +90,44 @@ fn fact(label: &str, value: &str) -> ReferenceFact {
         label: label.to_owned(),
         value: value.to_owned(),
     }
+}
+
+/// An entry with only a name. The others fill in what they know.
+fn named(id: String, name: &str, kind: &str) -> ReferenceEntry {
+    ReferenceEntry {
+        id,
+        name: name.trim().to_owned(),
+        kind: kind.to_owned(),
+        text: Vec::new(),
+        facts: Vec::new(),
+        tables: Vec::new(),
+        art: None,
+    }
+}
+
+/// The entries with one entry for each name of a kind, which has the texts of all of them.
+fn merge_same_names(entries: Vec<ReferenceEntry>) -> Vec<ReferenceEntry> {
+    let mut merged: Vec<ReferenceEntry> = Vec::new();
+    for entry in entries {
+        let mut known = merged.iter_mut();
+        match known.find(|known| known.name == entry.name && known.kind == entry.kind) {
+            Some(known) => entry
+                .text
+                .into_iter()
+                .for_each(|block| add_new(&mut known.text, block)),
+            None => merged.push(entry),
+        }
+    }
+    merged
+}
+
+/// A table, or none without a row.
+fn table(title: &str, columns: &[&str], rows: Vec<Vec<String>>) -> Option<ReferenceTable> {
+    (!rows.is_empty()).then(|| ReferenceTable {
+        title: title.to_owned(),
+        columns: columns.iter().map(|&column| column.to_owned()).collect(),
+        rows,
+    })
 }
 
 /// The names in one text. A name can have a comma itself, such as `Kalria, The Fallen`.
@@ -104,4 +148,20 @@ fn lines(raw: &str) -> Vec<String> {
         .filter(|line| !line.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether the developers use `name` only for a test, or no longer.
+fn is_unused(name: &str) -> bool {
+    name.is_empty()
+        || name.starts_with(['[', '<', '('])
+        || ["DNT", "UNUSED", "Not a real"]
+            .iter()
+            .any(|mark| name.contains(mark))
+}
+
+/// Adds `item` to `items` when it is new.
+fn add_new<T: PartialEq>(items: &mut Vec<T>, item: T) {
+    if !items.contains(&item) {
+        items.push(item);
+    }
 }

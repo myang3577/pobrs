@@ -84,12 +84,14 @@ pub(super) fn row_content(row: &Row, cx: &App) -> Div {
                         .text_color(row.color.unwrap_or(theme.colors.text))
                         .child(row.entry.name.clone()),
                 )
-                .child(
-                    line()
-                        .text_size(theme.text.small)
-                        .text_color(theme.colors.text_muted)
-                        .child(row.entry.detail.clone()),
-                ),
+                .when(!row.entry.detail.is_empty(), |text| {
+                    text.child(
+                        line()
+                            .text_size(theme.text.small)
+                            .text_color(theme.colors.text_muted)
+                            .child(row.entry.detail.clone()),
+                    )
+                }),
         )
 }
 

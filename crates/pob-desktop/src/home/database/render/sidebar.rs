@@ -1,9 +1,12 @@
 //! The list of the categories at the left side of the page, in their groups.
 
+use std::iter::once;
+
 use gpui::{
     Context, Div, FontWeight, Role, SharedString, Stateful, accesskit::Toggled, div, prelude::*,
     px, relative,
 };
+use pob_core::Game;
 use pob_format::localize_number;
 use pob_session::database::{CategoryGroup, DatabaseCategory};
 use rubigo::{FocusableRow, Icon, IconName, ScrollArea, ScrollAxes, Scrollbar, Theme};
@@ -19,46 +22,78 @@ const LABELS_MIN_PX: f32 = 1000.;
 const ICONS_WIDTH_PX: f32 = 50.;
 const ICON_PX: f32 = 26.;
 
+/// A row of the sidebar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SidebarRow {
+    Overview,
+    /// The name of a group.
+    Group(CategoryGroup),
+    Category(DatabaseCategory),
+}
+
+fn sidebar_rows(game: Game) -> impl Iterator<Item = SidebarRow> {
+    let groups = CategoryGroup::ALL.into_iter().flat_map(move |group| {
+        let categories = group.categories(game).map(SidebarRow::Category);
+        once(SidebarRow::Group(group)).chain(categories)
+    });
+    once(SidebarRow::Overview).chain(groups)
+}
+
 impl DatabasePage {
+    /// Scrolls the sidebar to the category that shows.
+    pub(in crate::home::database) fn show_in_sidebar(&self) {
+        let shown = self.shown.place.category;
+        let shown = shown.map_or(SidebarRow::Overview, SidebarRow::Category);
+        let index = sidebar_rows(self.shown.game).position(|row| row == shown);
+        if let Some(index) = index {
+            self.sidebar_scroll.scroll_to_item(index);
+        }
+    }
+
     /// The overview and the categories, each with its number of matches while the user searches.
     pub(super) fn render_sidebar(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let has_labels = self.has_labels();
-        let overview = entry("database-show-overview", "Overview".into(), has_labels, cx)
-            .map(|row| self.mark(row, None, cx))
-            .on_click(cx.listener(|this, _, window, cx| this.show_overview(window, cx)))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .justify_center()
-                    .w(px(ICON_PX))
-                    .child(
-                        Icon::new(IconName::LayoutDashboard)
-                            .size(px(18.))
-                            .color(theme.colors.text_muted),
-                    ),
-            )
-            .when(has_labels, |row| row.child("Overview"));
-        let groups = CategoryGroup::ALL.into_iter().map(|group| {
-            let categories = group.categories(self.shown.game);
-            div()
-                .flex()
-                .flex_col()
-                .child(if has_labels {
-                    muted(group.label(), cx)
-                        .px(theme.space.sm)
-                        .pt(theme.space.md)
-                        .pb(theme.space.xs)
-                        .text_size(theme.text.small)
-                        .font_weight(FontWeight::SEMIBOLD)
-                } else {
+        let overview = || {
+            entry("database-show-overview", "Overview".into(), has_labels, cx)
+                .map(|row| self.mark(row, None, cx))
+                .on_click(cx.listener(|this, _, window, cx| this.show_overview(window, cx)))
+                .child(
                     div()
-                        .my(theme.space.sm)
-                        .border_t_1()
-                        .border_color(theme.colors.hairline)
-                })
-                .children(categories.map(|category| self.render_category(category, cx)))
+                        .flex()
+                        .flex_none()
+                        .justify_center()
+                        .w(px(ICON_PX))
+                        .child(
+                            Icon::new(IconName::LayoutDashboard)
+                                .size(px(18.))
+                                .color(theme.colors.text_muted),
+                        ),
+                )
+                .when(has_labels, |row| row.child("Overview"))
+                .into_any_element()
+        };
+        let header = |group: CategoryGroup| {
+            if has_labels {
+                muted(group.label(), cx)
+                    .px(theme.space.sm)
+                    .pt(theme.space.md)
+                    .pb(theme.space.xs)
+                    .text_size(theme.text.small)
+                    .font_weight(FontWeight::SEMIBOLD)
+            } else {
+                div()
+                    .my(theme.space.sm)
+                    .border_t_1()
+                    .border_color(theme.colors.hairline)
+            }
+            .flex_none()
+            .into_any_element()
+        };
+        let rows = sidebar_rows(self.shown.game).map(|row| match row {
+            SidebarRow::Overview => overview(),
+            SidebarRow::Group(group) => header(group),
+            SidebarRow::Category(category) => self.render_category(category, cx).into_any_element(),
         });
         let scroll = &self.sidebar_scroll;
         div()
@@ -70,14 +105,10 @@ impl DatabasePage {
                 div()
                     .scroll_area("database-sidebar", ScrollAxes::Vertical, scroll)
                     .size_full()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .pr(theme.space.sm)
-                            .child(overview)
-                            .children(groups),
-                    ),
+                    .flex()
+                    .flex_col()
+                    .pr(theme.space.sm)
+                    .children(rows),
             )
             .child(
                 Scrollbar::vertical("database-sidebar-y", scroll)

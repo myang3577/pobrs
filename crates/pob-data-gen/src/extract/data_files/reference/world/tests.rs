@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use super::is_unused;
+use super::super::is_unused;
 use super::quests::{fill, step_rows};
 use super::{areas, quests};
 

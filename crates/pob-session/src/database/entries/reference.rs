@@ -13,8 +13,14 @@ pub(super) fn reference(data: &ReferenceData, category: ReferenceCategory) -> Ve
 fn entry(category: ReferenceCategory, entry: &ReferenceEntry) -> DatabaseEntry {
     let text = entry.text.iter().flatten();
     let detail = text.clone().next().cloned();
-    let detail = detail.unwrap_or_else(|| facts(entry));
     let cells = entry.tables.iter().flat_map(|table| &table.rows).flatten();
+    let detail = detail.unwrap_or_else(|| {
+        if entry.facts.is_empty() {
+            cells.clone().next().cloned().unwrap_or_default()
+        } else {
+            facts(entry)
+        }
+    });
     DatabaseEntry {
         key: entry.id.clone(),
         name: entry.name.clone(),

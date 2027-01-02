@@ -806886,11 +806886,15 @@
     "range_guide": "ui/range_guide.png",
     "redeemericon": "ui/redeemericon.png",
     "ring": "ui/ring.png",
+    "sections/achievements": "ui/sections/achievements.png",
     "sections/areas": "ui/sections/areas.png",
     "sections/atlas": "ui/sections/atlas.png",
     "sections/crafting-bench": "ui/sections/crafting-bench.png",
+    "sections/heist": "ui/sections/heist.png",
+    "sections/hideouts": "ui/sections/hideouts.png",
     "sections/monsters": "ui/sections/monsters.png",
     "sections/quests": "ui/sections/quests.png",
+    "sections/sanctum": "ui/sections/sanctum.png",
     "sections/shrines": "ui/sections/shrines.png",
     "shapericon": "ui/shapericon.png",
     "small_ring": "ui/small_ring.png",
@@ -806930,5 +806934,5 @@
   },
   "gem_icons": {},
   "gem_backgrounds": {},
-  "export_hash": "ce28dfef818c8160"
+  "export_hash": "51ffe483c8278924"
 }

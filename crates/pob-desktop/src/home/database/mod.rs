@@ -405,6 +405,7 @@ impl DatabasePage {
             }
             self.load_viewed(cx);
         }
+        self.show_in_sidebar();
         let place = &self.shown.place;
         let filters = self
             .shown
