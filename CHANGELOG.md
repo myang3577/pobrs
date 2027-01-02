@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.34.0](https://github.com/myang3577/pobrs/compare/v0.33.0...v0.34.0) (2027-01-02)
+
+
+### Features
+
+* **desktop:** [Database sections 1/6] Show the categories in a list at the left ([#880](https://github.com/myang3577/pobrs/issues/880)) ([ab18f6b](https://github.com/myang3577/pobrs/commit/ab18f6bbfc4577c6320a5c4baf59f9473de524ec))
+* **desktop:** [Database sections 2/6] Add currency and fragments ([#882](https://github.com/myang3577/pobrs/issues/882)) ([4d0fc15](https://github.com/myang3577/pobrs/commit/4d0fc1569697f76016354af61c4d82dfa6ceda40))
+* **desktop:** [Database sections 3/6] Show the wiki article of an entry ([#886](https://github.com/myang3577/pobrs/issues/886)) ([9a5f1aa](https://github.com/myang3577/pobrs/commit/9a5f1aae396e118b21051e405471a68f24a79962))
+* **desktop:** [Database sections 4/6] Add divination cards, maps, the crafting bench, and beast recipes ([#889](https://github.com/myang3577/pobrs/issues/889)) ([92b6992](https://github.com/myang3577/pobrs/commit/92b69921d7589c1098cfeaf2f35f4d18ac1ad234))
+* **desktop:** [Database sections 5/6] Add areas, quests, all monsters, and shrines ([#892](https://github.com/myang3577/pobrs/issues/892)) ([6571bd4](https://github.com/myang3577/pobrs/commit/6571bd46d5ba389d4a69243477723b79075bbea7))
+* **desktop:** [Database sections 6/6] Add leagues, hideouts, and achievements ([#898](https://github.com/myang3577/pobrs/issues/898)) ([5b99c49](https://github.com/myang3577/pobrs/commit/5b99c49ce0114060175e9bdce1999d50e23dbc58))
+* **desktop:** select the orb for the odds of PoE 2 modifiers ([#894](https://github.com/myang3577/pobrs/issues/894)) ([dc7e3cf](https://github.com/myang3577/pobrs/commit/dc7e3cf7f8893511952136ff0c98b04306203097))
+* **desktop:** show game tooltips in the font of the game ([#899](https://github.com/myang3577/pobrs/issues/899)) ([214697b](https://github.com/myang3577/pobrs/commit/214697b4c538bc31a0875e532ba7b9270573052e))
+* **sync:** [PoE 2 fcd1c1804 1/2] Sync with PathOfBuilding-PoE2 fcd1c1804 and PathOfBuilding 50c13571b ([#895](https://github.com/myang3577/pobrs/issues/895)) ([3bf8167](https://github.com/myang3577/pobrs/commit/3bf8167f2783c80b31c9d90db43c229a5e39c335))
+* **tree:** [PoE 2 fcd1c1804 2/2] Conquer notables with PoE 2 timeless jewels and find their seeds ([#896](https://github.com/myang3577/pobrs/issues/896)) ([0dfbe16](https://github.com/myang3577/pobrs/commit/0dfbe16b06b1f7bb7dcf4f95cd794508034e13ca))
+
+
+### Bug Fixes
+
+* **overlay:** compare each item with items of the same corruption ([#893](https://github.com/myang3577/pobrs/issues/893)) ([16c1d9a](https://github.com/myang3577/pobrs/commit/16c1d9a48fb2779faad1c9fa858826713fc39de5))
+* **overlay:** start the price check with the mods that set the price ([#890](https://github.com/myang3577/pobrs/issues/890)) ([96d6df2](https://github.com/myang3577/pobrs/commit/96d6df2e860227e7618ceee40d2959b9a7861538))
+
+
+### Performance
+
+* **parity:** load the passive trees once for the variations ([#901](https://github.com/myang3577/pobrs/issues/901)) ([adcad61](https://github.com/myang3577/pobrs/commit/adcad61201a4d9e41b2ffe4aac7bbf105f06a27f))
+* **parity:** recapture saved matrix cases without a search ([#900](https://github.com/myang3577/pobrs/issues/900)) ([afe60bd](https://github.com/myang3577/pobrs/commit/afe60bde1e6efe3e331d937a6aced271a4e2c966))
+
 ## [0.33.0](https://github.com/myang3577/pobrs/compare/v0.32.0...v0.33.0) (2027-01-02)
 
 
