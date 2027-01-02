@@ -316,7 +316,17 @@ fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
         .at_level(env.enemy_level)
         .round();
     let v = env.enemy_db.combine(&["Accuracy"], &cfg()).round();
-    if v > 0.0 { v } else { table_acc }
+    let accuracy = if v > 0.0 { v } else { table_acc };
+    if !env.db.flag(&["EnemyAccuracyDistancePenalty"], &cfg()) {
+        return accuracy;
+    }
+    let distance = env.db.get_multiplier("enemyDistance", &cfg());
+    let start = env.misc.accuracy_falloff_start;
+    let end = env.misc.accuracy_falloff_end;
+    let penalty = (distance.clamp(start, end) - start) / (end - start)
+        * env.misc.max_accuracy_range_penalty
+        / 100.0;
+    (accuracy * (1.0 - penalty)).floor()
 }
 
 /// Damage of each type after the conversion of damage taken as another type. Upstream divides by

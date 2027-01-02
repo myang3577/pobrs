@@ -37,6 +37,8 @@ pub struct CorruptModOption {
     pub id: String,
     /// Mutual-exclusion modifier group.
     pub group: String,
+    /// Modifier families (`PoE` 2).
+    pub families: Vec<String>,
     /// Affix type (`corrupted`, `scourge_upside`, `scourge_downside`).
     pub affix_type: AffixType,
     /// Display label (`lines.join("/")`).

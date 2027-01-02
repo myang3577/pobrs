@@ -69,6 +69,21 @@ pub struct AscendancyBackground {
     pub image: String,
 }
 
+/// The flavour text on the art of an ascendancy (`PoE 2`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AscendancyFlavour {
+    /// The text, with `\n` between its paragraphs.
+    pub text: String,
+    /// Red, green, and blue.
+    pub color: [u8; 3],
+    /// The center of the text from the center of the art, in units of the art size.
+    pub x: i32,
+    /// The center of the text from the center of the art, in units of the art size.
+    pub y: i32,
+    /// The width of the text in units of the art size.
+    pub width: u32,
+}
+
 /// An ascendancy that belongs to a [`TreeClass`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TreeAscendancy {
@@ -86,6 +101,9 @@ pub struct TreeAscendancy {
     /// Optional ascendancy background placement on the tree canvas (`PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<AscendancyBackground>,
+    /// The text on the ascendancy art (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flavour: Option<AscendancyFlavour>,
 }
 
 /// A base character class.

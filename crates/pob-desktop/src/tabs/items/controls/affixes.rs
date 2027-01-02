@@ -9,8 +9,8 @@ use pob_build::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::affixes::{
     MAX_ROLLS, ROLL_STEPS, affix_type_label, group_key, group_label, group_of_tier, has_roll,
-    later_roll_positions, middle_tier_id, roll_patch, slot_groups, slot_keys, slot_number,
-    slot_patch, slot_position, taken_keys,
+    later_roll_positions, middle_tier_id, offered_groups, roll_patch, selected_groups, slot_groups,
+    slot_number, slot_patch, slot_position,
 };
 use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::{Select, Slider, SliderEvent};
@@ -137,7 +137,7 @@ impl AffixControls {
             .flat_map(|pools| pools.prefixes.iter().chain(&pools.suffixes))
             .cloned()
             .collect();
-        let keys = slot_keys(slots, &all);
+        let selected_groups = selected_groups(slots, &all);
         let (prefixes, suffixes) = (
             this.sorted(AffixType::Prefix),
             this.sorted(AffixType::Suffix),
@@ -154,11 +154,7 @@ impl AffixControls {
                 .affix_id
                 .as_deref()
                 .and_then(|id| group_of_tier(groups, id));
-            let taken = taken_keys(&keys, index);
-            let shown: Vec<&AffixGroupOption> = groups
-                .iter()
-                .filter(|group| Some(*group) == current || !taken.contains(&group_key(group)))
-                .collect();
+            let shown = offered_groups(groups, &selected_groups, index);
             let options: Vec<(String, Option<String>)> = std::iter::once(("None".to_owned(), None))
                 .chain(
                     shown

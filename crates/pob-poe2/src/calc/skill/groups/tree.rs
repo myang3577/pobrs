@@ -56,7 +56,7 @@ impl GrantedGroups {
             let group = &mut self.groups[index];
             group.source = Some(skill.source.clone());
             group.slot = None;
-            grant_first_gem(group, &skill.skill.id, &skill.gem.name, skill.level);
+            grant_first_gem(group, (&skill.skill.id, &skill.gem.name), skill.level, 0);
         }
     }
 }

@@ -4,7 +4,7 @@ mod fixture;
 mod passives;
 
 use self::fixture::build_synthetic_tree;
-use crate::tree::{NodeKind, NodeOverlay, VariantRequirement};
+use crate::tree::{AscendancyFlavour, NodeKind, NodeOverlay, VariantRequirement};
 
 #[test]
 fn exports_quest_switch_overrides_weapon_set_and_recipe_from_game_files() -> Result<(), String> {
@@ -41,6 +41,23 @@ fn exports_quest_switch_overrides_weapon_set_and_recipe_from_game_files() -> Res
     let asc_start = tree.node(400).ok_or("asc start")?;
     assert_eq!(asc_start.kind, NodeKind::AscendancyStart);
     assert_eq!(asc_start.name, "Invoker");
+
+    // The Assassin of the fixture has no flavour text.
+    let flavours: Vec<_> = tree
+        .classes
+        .iter()
+        .flat_map(|class| &class.ascendancies)
+        .map(|asc| (asc.name.as_str(), asc.flavour.clone()))
+        .collect();
+    let invoker = AscendancyFlavour {
+        text: "Seek the storm.\nBe the storm.".to_owned(),
+        color: [206, 205, 255],
+        x: -50,
+        y: -600,
+        width: 1000,
+    };
+    assert!(flavours.contains(&("Invoker", Some(invoker))));
+    assert!(flavours.contains(&("Assassin", None)));
 
     // Lessons in War variants, blank preview node, and DuelistMultiChoice2 variant requirement.
     let lessons = tree.node(635).ok_or("lessons")?;

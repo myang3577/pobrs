@@ -20,7 +20,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAscendancy, TreeClass, T
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
-use super::weapon_sets::reachable_allocated_with;
+use super::weapon_sets::{reachable_allocated_with, unallocate_orphans};
 use super::{forget_node_choices, root_nodes, root_nodes_for, settle_choices};
 use crate::evaluate::active_spec;
 
@@ -194,11 +194,13 @@ pub(in crate::build_state) fn migrate_class_nodes(
 
     let roots = root_nodes(tree, spec);
     if let (false, Some(before)) = (roots.is_empty(), linked_before) {
-        let linked_after = reachable_allocated_with(tree, &roots, spec, |id| {
-            neighbors_with_clusters(tree, subgraphs, id)
+        unallocate_orphans(spec, before, |spec| {
+            reachable_allocated_with(tree, &roots, spec, |id| {
+                neighbors_with_clusters(tree, subgraphs, id)
+            })
+            .into_iter()
+            .collect()
         });
-        spec.nodes
-            .retain(|id| !before.contains(id) || linked_after.contains(id));
     }
 
     let removed: Vec<u32> = before_nodes

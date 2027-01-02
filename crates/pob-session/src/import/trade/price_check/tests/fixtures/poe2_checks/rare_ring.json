@@ -7,7 +7,8 @@
     "[ ] 5% increased Light Radius | min 5 | slider 3 to 5",
     "[ ] Base: Prismatic Ring | fact",
     "[ ] Item level | min 79 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] No quality | max 0 | fact"
   ],
   "item": "Rune Loop (Prismatic Ring), Gear, Rare",
   "query": {
@@ -16,6 +17,9 @@
         "filters": {
           "category": {
             "option": "accessory.ring"
+          },
+          "quality": {
+            "max": 0
           },
           "rarity": {
             "option": "nonunique"

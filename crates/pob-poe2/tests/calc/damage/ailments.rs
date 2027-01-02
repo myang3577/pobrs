@@ -100,3 +100,14 @@ Condition:Chilled</ImportedBuffs><ImportedBuffs name="EnemyMods">Multiplier:Chil
     assert_eq!(num(&out, "CurrentChill")?, 30.0);
     Ok(())
 }
+
+#[test]
+fn enemy_covered_in_ash_is_easier_to_ignite() -> Result<(), String> {
+    let bolt = fire_spell("Bolt", 10.0, 10.0);
+    let chance = |mods: &[&str]| num(&eval_skill(&bolt, mods, "")?, "IgniteChance");
+    let plain = chance(&[])?;
+    assert!(plain > 0.0 && plain < 50.0, "{plain}");
+    let covered = chance(&["Nearby Enemies are Covered in Ash"])?;
+    assert!((covered / plain - 2.0).abs() < 1e-9, "{covered} vs {plain}");
+    Ok(())
+}

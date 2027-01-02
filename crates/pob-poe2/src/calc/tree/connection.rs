@@ -64,11 +64,24 @@ impl Unconnected {
 type Jewel<'a> = (u32, &'a RawItem, Vec<String>);
 
 /// `AllocateFromNodeRadius` of an allocated ascendancy node (Entwined Realities): nodes of the
-/// `to` kinds in the radius of any keystone of the tree. Like upstream, the keystone need not be
-/// allocated, although the stat text says so.
+/// `to` kinds in the radius of an allocated keystone.
 struct KeystoneRadius {
+    /// The ascendancy node.
+    node: u32,
     radius: usize,
     to: Vec<NodeKind>,
+}
+
+impl KeystoneRadius {
+    /// Whether the node `id` of `kind` is allocatable near the keystone `center`.
+    fn covers(
+        &self,
+        (id, kind): (u32, NodeKind),
+        (geometry, data): (&TreeGeometry, &GameDataBundle),
+        center: u32,
+    ) -> bool {
+        center != id && self.to.contains(&kind) && geometry.within(data, center, self.radius, id)
+    }
 }
 
 /// Allocated nodes of `spec`, a spec of `doc`, that upstream unallocates when it loads the spec:
@@ -76,7 +89,9 @@ struct KeystoneRadius {
 /// socket lets the spec allocate without a connection. `starts` are the start nodes of the class
 /// and the ascendancy of the spec, and its allocated start nodes. A node of a weapon set has a path
 /// through main nodes and nodes of its set, a main node through main nodes only
-/// (`PassiveSpec:CanPathThroughAllocMode`). Free nodes and nodes that the tree does not have stay.
+/// (`PassiveSpec:CanPathThroughAllocMode`). A node whose unlock constraint is unmet connects no
+/// other node, and a node goes with each node of its unlock constraint. Free nodes and nodes that
+/// the tree does not have stay.
 #[must_use]
 pub fn disconnected_nodes(
     doc: &BuildDocument,
@@ -84,47 +99,75 @@ pub fn disconnected_nodes(
     (tree, data, parser): (&PassiveTreeData, &GameDataBundle, &ModParser),
     starts: &[u32],
 ) -> BTreeSet<u32> {
-    let mut unconnected = without_path(spec, tree, starts);
-    unconnected.retain(|&id| tree.node(id).is_some_and(|node| !node.free_allocate));
-    if unconnected.is_empty() {
-        return unconnected;
+    let unconnected = |spec: &TreeSpec, roots: &[u32]| {
+        let mut nodes = without_path(spec, tree, roots);
+        nodes.extend(unlocked_by(spec, tree, &nodes));
+        nodes.retain(|&id| tree.node(id).is_some_and(|node| !node.free_allocate));
+        nodes
+    };
+    if unconnected(spec, starts).is_empty() {
+        return BTreeSet::new();
     }
     let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
     let jewels: Vec<Jewel<'_>> = active_jewels(doc, spec, &allocated)
         .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data, parser)))
         .collect();
     // Other class starts are roots only when the build has a node that needs them.
-    let alternate = alternate_class_starts(doc, spec, tree, &jewels, parser);
-    if !alternate.is_empty() {
-        let roots: Vec<u32> = starts.iter().copied().chain(alternate).collect();
-        let linked = without_path(spec, tree, &roots);
-        unconnected.retain(|id| linked.contains(id));
-    }
+    let mut roots = starts.to_vec();
+    roots.extend(alternate_class_starts(doc, spec, tree, &jewels, parser));
     let supports = unconnected_supports(&jewels, data, parser);
     let keystone_radii = keystone_radii(doc, spec, tree, parser);
-    if supports.is_empty() && keystone_radii.is_empty() {
-        return unconnected;
-    }
-    let geometry = TreeGeometry::new(tree);
+    let has_supports = !supports.is_empty() || !keystone_radii.is_empty();
+    let geometry = has_supports.then(|| TreeGeometry::new(tree));
     let keystones = keystones(tree);
-    let in_keystone_radius = |id: u32, radius: usize| {
-        keystones
-            .iter()
-            .any(|(_, center)| *center != id && geometry.within(data, *center, radius, id))
-    };
+    let centers = allocated_keystones(&allocated, &keystones);
     let supported = |id: u32| {
-        let kind = tree.node(id).map(|node| node.kind);
-        let from_keystones = keystone_radii.iter().any(|entry| {
-            kind.is_some_and(|kind| entry.to.contains(&kind))
-                && in_keystone_radius(id, entry.radius)
+        let (Some(geometry), Some(node)) = (&geometry, tree.node(id)) else {
+            return false;
+        };
+        let near_keystone = keystone_radii.iter().any(|entry| {
+            centers
+                .iter()
+                .any(|&center| entry.covers((id, node.kind), (geometry, data), center))
         });
-        from_keystones
+        near_keystone
             || supports
                 .iter()
-                .any(|support| support.covers((id, kind), (&geometry, data), &keystones))
+                .any(|support| support.covers((id, Some(node.kind)), (geometry, data), &keystones))
     };
-    unconnected.retain(|&id| !supported(id));
-    unconnected
+    // A node that goes takes the nodes that it unlocks, and then the nodes that only they connect.
+    let mut kept = spec.clone();
+    let mut removed = BTreeSet::new();
+    loop {
+        let mut gone = unconnected(&kept, &roots);
+        gone.retain(|&id| !supported(id));
+        if gone.is_empty() {
+            return removed;
+        }
+        kept.nodes.retain(|id| !gone.contains(id));
+        removed.extend(gone);
+    }
+}
+
+/// The allocated nodes of `spec` with a node of `removed` in their unlock constraint.
+fn unlocked_by(spec: &TreeSpec, tree: &PassiveTreeData, removed: &BTreeSet<u32>) -> Vec<u32> {
+    spec.nodes
+        .iter()
+        .copied()
+        .filter(|&id| {
+            tree.node(id)
+                .is_some_and(|node| node.unlock_nodes.iter().any(|lock| removed.contains(lock)))
+        })
+        .collect()
+}
+
+/// The ids of the allocated `keystones`.
+fn allocated_keystones(allocated: &BTreeSet<u32>, keystones: &[(String, u32)]) -> Vec<u32> {
+    keystones
+        .iter()
+        .map(|(_, id)| *id)
+        .filter(|id| allocated.contains(id))
+        .collect()
 }
 
 /// The keystones of `tree`, by name in lower case.
@@ -136,9 +179,10 @@ fn keystones(tree: &PassiveTreeData) -> Vec<(String, u32)> {
         .collect()
 }
 
-/// The nodes that the jewels in the allocated sockets of the active spec of `doc` let it allocate
-/// without a path (`intuitiveLeapLikesAffecting`), by socket in socket id order. Like upstream,
-/// no jewel lets it allocate a class start, a socket, or an ascendancy node.
+/// The nodes that the jewels in the allocated sockets of the active spec of `doc`, and Entwined
+/// Realities near its allocated keystones, let it allocate without a path
+/// (`intuitiveLeapLikesAffecting`): by socket in socket id order, then by keystone. Like upstream,
+/// nothing lets it allocate a class start, a socket, or an ascendancy node.
 #[must_use]
 pub fn unconnected_nodes(
     doc: &BuildDocument,
@@ -154,40 +198,69 @@ pub fn unconnected_nodes(
         .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data, parser)))
         .collect();
     let supports = unconnected_supports(&jewels, data, parser);
-    if supports.is_empty() {
+    let keystone_radii = keystone_radii(doc, spec, tree, parser);
+    if supports.is_empty() && keystone_radii.is_empty() {
         return Vec::new();
     }
     let geometry = TreeGeometry::new(tree);
     let keystones = keystones(tree);
+    let allocatable = || {
+        tree.nodes.iter().filter(|node| {
+            node.ascendancy_name.is_none()
+                && !matches!(node.kind, NodeKind::ClassStart | NodeKind::JewelSocket)
+        })
+    };
     let mut by_socket: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
     for support in &supports {
-        let nodes = tree
-            .nodes
-            .iter()
+        let nodes = allocatable()
             .filter(|node| {
-                node.ascendancy_name.is_none()
-                    && !matches!(node.kind, NodeKind::ClassStart | NodeKind::JewelSocket)
-                    && support.covers((node.id, Some(node.kind)), (&geometry, data), &keystones)
+                support.covers((node.id, Some(node.kind)), (&geometry, data), &keystones)
             })
             .map(|node| node.id);
         by_socket.entry(support.socket()).or_default().extend(nodes);
     }
-    by_socket
+    let near_sockets = by_socket
         .into_iter()
+        .map(|(socket, nodes)| (vec![socket], nodes));
+    let centers = allocated_keystones(&allocated, &keystones);
+    let near_keystones = keystone_radii.iter().flat_map(|entry| {
+        centers.iter().map(|&center| {
+            let nodes: BTreeSet<u32> = allocatable()
+                .filter(|node| entry.covers((node.id, node.kind), (&geometry, data), center))
+                .map(|node| node.id)
+                .collect();
+            (vec![center, entry.node], nodes)
+        })
+    });
+    near_sockets
+        .chain(near_keystones)
         .filter(|(_, nodes)| !nodes.is_empty())
-        .map(|(socket_id, nodes)| UnconnectedNodes {
-            socket_id,
+        .map(|(holders, nodes)| UnconnectedNodes {
+            holders,
             node_ids: nodes.into_iter().collect(),
         })
         .collect()
 }
 
-/// Allocated nodes of `spec` without a path to `roots`.
+/// Allocated nodes of `spec` without a path to `roots`. No path goes through a node whose unlock
+/// constraint is unmet.
 fn without_path(spec: &TreeSpec, tree: &PassiveTreeData, roots: &[u32]) -> BTreeSet<u32> {
     let in_set = |id: &u32, set: u32| {
         spec.weapon_sets
             .get(&set)
             .is_some_and(|nodes| nodes.contains(id))
+    };
+    let neighbors = |id: u32| {
+        let unlocked = tree.node(id).is_none_or(|node| {
+            node.unlock_nodes
+                .iter()
+                .all(|lock| spec.nodes.contains(lock))
+        });
+        if unlocked {
+            tree.neighbors(id)
+        } else {
+            Vec::new()
+        }
     };
     let main: Vec<u32> = spec
         .nodes
@@ -196,7 +269,7 @@ fn without_path(spec: &TreeSpec, tree: &PassiveTreeData, roots: &[u32]) -> BTree
         .filter(|id| !spec.weapon_sets.values().any(|nodes| nodes.contains(id)))
         .collect();
     let mut linked: BTreeSet<u32> = tree
-        .validate_allocated_from_roots_with(roots, &main, |id| tree.neighbors(id))
+        .validate_allocated_from_roots_with(roots, &main, neighbors)
         .into_iter()
         .collect();
     for &set in spec.weapon_sets.keys() {
@@ -206,8 +279,7 @@ fn without_path(spec: &TreeSpec, tree: &PassiveTreeData, roots: &[u32]) -> BTree
             .copied()
             .filter(|id| main.contains(id) || in_set(id, set))
             .collect();
-        let reached =
-            tree.validate_allocated_from_roots_with(roots, &allowed, |id| tree.neighbors(id));
+        let reached = tree.validate_allocated_from_roots_with(roots, &allowed, neighbors);
         linked.extend(reached.into_iter().filter(|id| in_set(id, set)));
     }
     spec.nodes
@@ -217,20 +289,26 @@ fn without_path(spec: &TreeSpec, tree: &PassiveTreeData, roots: &[u32]) -> BTree
         .collect()
 }
 
-/// Modifiers of the stats of the allocated nodes of `spec` that `include` accepts.
+/// Modifiers of the stats of the allocated nodes of `spec` that `include` accepts, each with its
+/// node.
 fn allocated_node_mods(
     doc: &BuildDocument,
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     include: impl Fn(&TreeNode) -> bool,
     parser: &ModParser,
-) -> Vec<Mod> {
+) -> Vec<(u32, Mod)> {
     spec.nodes
         .iter()
         .filter_map(|id| tree.node(*id))
         .filter(|node| include(node))
-        .flat_map(|node| switched_node(doc, node).stats.clone())
-        .flat_map(|line| parser.parse_mod(&line).mods)
+        .flat_map(|node| {
+            let stats = switched_node(doc, node).stats.clone();
+            stats
+                .into_iter()
+                .flat_map(|line| parser.parse_mod(&line).mods)
+                .map(|m| (node.id, m))
+        })
         .collect()
 }
 
@@ -249,6 +327,7 @@ fn alternate_class_starts(
         .flat_map(|line| parser.parse_mod(line).mods);
     let names: Vec<String> = allocated_node_mods(doc, spec, tree, |_| true, parser)
         .into_iter()
+        .map(|(_, m)| m)
         .chain(jewel_mods)
         .filter(|m| m.name == "AlternateClassStart")
         .filter_map(|m| match m.value {
@@ -279,8 +358,8 @@ fn keystone_radii(
         parser,
     )
     .into_iter()
-    .filter(|m| m.name == "AllocateFromNodeRadius")
-    .filter_map(|m| {
+    .filter(|(_, m)| m.name == "AllocateFromNodeRadius")
+    .filter_map(|(node, m)| {
         let ModValue::ListEntry(entry) = m.value else {
             return None;
         };
@@ -302,6 +381,7 @@ fn keystone_radii(
             .collect();
         let number = (1..=u8::MAX).find(|&n| (f64::from(n) - index).abs() < 0.5)?;
         Some(KeystoneRadius {
+            node,
             radius: usize::from(number - 1),
             to,
         })

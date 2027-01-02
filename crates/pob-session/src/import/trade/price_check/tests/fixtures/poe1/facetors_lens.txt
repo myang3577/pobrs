@@ -1,0 +1,11 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Facetor's Lens
+--------
+Stored Experience: 350000000
+--------
+Adds stored experience to a gem, up to its maximum level
+--------
+Right click this item then left click a gem to apply it.
+--------
+Note: ~b/o 35 chaos

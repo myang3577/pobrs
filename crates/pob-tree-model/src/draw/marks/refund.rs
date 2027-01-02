@@ -9,6 +9,7 @@ use crate::draw::items::{DrawItem, Segment, Stroke};
 use crate::draw::nodes::push_compare_only_node;
 use crate::geometry::arc_sweep;
 use crate::layout::Edge;
+use crate::overlay::SpecCompare;
 use crate::scene::NodeSet;
 
 const REFUND: Rgba = Rgba::rgb(0xff, 0x4d, 0x4f);
@@ -112,12 +113,8 @@ pub(in crate::draw) fn push_refund_rings(out: &mut Vec<DrawItem>, frame: &Frame<
     }
 }
 
-/// Pushes the edges, nodes, and rings of the nodes that differ from a compared spec:
-/// compare-only subgraph edges and nodes first, then added, removed, moved, and changed rings.
-pub(in crate::draw) fn push_spec_compare(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
-    let Some(compare) = &frame.build.spec_compare else {
-        return;
-    };
+/// Pushes the edges, nodes, and rings of the nodes that only the tree of a compared spec has.
+fn push_compare_only(out: &mut Vec<DrawItem>, frame: &Frame<'_>, compare: &SpecCompare) {
     if !compare.compare_only_edges.is_empty() {
         let node_pos = |id: u32| {
             frame
@@ -156,6 +153,17 @@ pub(in crate::draw) fn push_spec_compare(out: &mut Vec<DrawItem>, frame: &Frame<
                 .max(COMPARE_MIN_RADIUS);
             style.push(out, (center, radius));
         }
+    }
+}
+
+/// Pushes the edges, nodes, and rings of the nodes that differ from a compared spec:
+/// compare-only subgraph edges and nodes first, then added, removed, moved, and changed rings.
+pub(in crate::draw) fn push_spec_compare(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
+    let Some(compare) = &frame.build.spec_compare else {
+        return;
+    };
+    if frame.only.is_none() {
+        push_compare_only(out, frame, compare);
     }
     let groups = [
         (&compare.added, COMPARE_ADDED),

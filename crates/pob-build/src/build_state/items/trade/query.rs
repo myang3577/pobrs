@@ -5,19 +5,12 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::Game;
 use serde_json::{Map, Value, json};
 
+use self::complexity::weighted_filter_capacity;
 use super::options::{TradeQueryOptions, TradeStatFilter};
 use crate::BuildError;
 use pob_core::item::stat_hash::hash_stats;
 
-/// The complexity that the trade site allows a query, less the complexity of the weighted group
-/// (54), the category and rarity filters (4), and the `and` group (4).
-const COMPLEXITY_BUDGET: i64 = 200 - 54 - 4 - 4;
-/// The complexity that the stat filters leave for the account and the price.
-const RESERVED_COMPLEXITY: i64 = 8;
-/// The complexity of one stat filter.
-const STAT_COMPLEXITY: i64 = 4;
-/// The complexity of one other filter.
-const FILTER_COMPLEXITY: i64 = 3;
+mod complexity;
 
 /// The weight of one trade stat in the weighted sum of a search.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,9 +40,6 @@ pub(super) enum QueryKind<'a> {
         category: Option<&'a str>,
     },
 }
-
-/// The complexity of the name or the base type of a unique search.
-const NAME_COMPLEXITY: i64 = 2;
 
 /// What a query searches for, apart from the options.
 pub(super) struct QueryTarget<'a> {
@@ -151,32 +141,35 @@ fn stat_filter_json(filter: &TradeStatFilter) -> Value {
     json!({ "id": filter.trade_id, "value": value })
 }
 
-/// The filters of the trade site for `options` (`trade_filters` and `socket_filters`), and
-/// the number of option filters.
+/// The `price` filter of the options. A currency without a highest amount finds the prices in this
+/// currency.
+fn price_filter(options: &TradeQueryOptions) -> Option<Value> {
+    let price = options.price.as_ref()?;
+    let mut filter = Map::new();
+    if let Some(max) = price.max.filter(|&max| max > 0.0) {
+        filter.insert("max".to_owned(), json!(max));
+    }
+    if let Some(currency) = &price.currency {
+        filter.insert("option".to_owned(), json!(currency));
+    }
+    (!filter.is_empty()).then(|| Value::Object(filter))
+}
+
+/// The filters of the trade site for `options` (`trade_filters` and `socket_filters`).
 fn trade_and_socket_filters(
     game: Game,
     options: &TradeQueryOptions,
     kind: QueryKind<'_>,
-) -> (Map<String, Value>, i64) {
+) -> Map<String, Value> {
     let mut filters = Map::new();
-    let mut count = 0;
     let mut trade = Map::new();
-    if let Some(price) = options
-        .max_price
-        .as_ref()
-        .filter(|price| price.amount > 0.0)
-    {
-        let mut price_json = json!({ "max": price.amount });
-        if let Some(currency) = &price.currency {
-            price_json["option"] = json!(currency);
-        }
-        trade.insert("price".to_owned(), price_json);
+    if let Some(price) = price_filter(options) {
+        trade.insert("price".to_owned(), price);
     }
     if let Some(account) = &options.account {
         trade.insert("account".to_owned(), json!({ "input": account }));
     }
     if !trade.is_empty() {
-        count += trade.len();
         filters.insert("trade_filters".to_owned(), json!({ "filters": trade }));
     }
     let sockets = options.sockets.filter(|&sockets| sockets > 0);
@@ -205,13 +198,12 @@ fn trade_and_socket_filters(
         }
     };
     if !socket.is_empty() {
-        count += socket.len();
         filters.insert(
             key.to_owned(),
             json!({ "disabled": false, "filters": socket }),
         );
     }
-    (filters, i64::try_from(count).unwrap_or(i64::MAX))
+    filters
 }
 
 /// The lowest Runic Ward of the options, if the items of `kind` can have it.
@@ -229,7 +221,7 @@ fn has_ward(kind: QueryKind<'_>) -> bool {
     else {
         return false;
     };
-    category.starts_with("armour.") && !matches!(category, "armour.quiver" | "armour.buckler")
+    category.starts_with("armour.") && category != "armour.quiver"
 }
 
 /// The `type_filters` group of `kind`, if it has one.
@@ -243,27 +235,25 @@ fn type_filters(kind: QueryKind<'_>) -> Option<Value> {
     )
 }
 
-/// The filter groups of the options, and their complexity.
+/// The filter groups of the options.
 fn option_filters(
     game: Game,
     options: &TradeQueryOptions,
     kind: QueryKind<'_>,
-) -> (Map<String, Value>, i64) {
-    let (mut filters, mut count) = trade_and_socket_filters(game, options, kind);
+) -> Map<String, Value> {
+    let mut filters = trade_and_socket_filters(game, options, kind);
     if let Some(types) = type_filters(kind) {
         filters.insert("type_filters".to_owned(), types);
     }
     if !options.include_mirrored {
-        count += 1;
         let mirrored = json!({ "disabled": false, "filters": { "mirrored": false } });
         filters.insert("misc_filters".to_owned(), mirrored);
     }
     if let Some(level) = options.max_level.filter(|&level| level > 0) {
-        count += 1;
         let level = json!({ "disabled": false, "filters": { "lvl": { "max": level } } });
         filters.insert("req_filters".to_owned(), level);
     }
-    (filters, FILTER_COMPLEXITY * count)
+    filters
 }
 
 /// The query of a weighted search for `target` with `options`. It fits the complexity limit of
@@ -278,50 +268,35 @@ pub(super) fn build_query(
     target: &QueryTarget<'_>,
     options: &TradeQueryOptions,
 ) -> Result<Value, BuildError> {
-    let (filters, option_complexity) = option_filters(game, options, target.kind);
-    let filter_count = options.required_mods.len() + options.blocked_mods.len();
-    let mut extra = Map::new();
+    let required: Vec<Value> = options.required_mods.iter().map(stat_filter_json).collect();
+    let blocked: Vec<Value> = options.blocked_mods.iter().map(stat_filter_json).collect();
+    let mut query = json!({
+        "filters": option_filters(game, options, target.kind),
+        "status": { "option": options.status.id() },
+        "stats": [
+            { "type": "weight", "value": { "min": target.min_weight }, "filters": [] },
+            { "type": "and", "filters": required },
+            { "type": "not", "filters": blocked },
+        ],
+    });
     if let QueryKind::Unique {
         name, base_type, ..
     } = target.kind
     {
-        extra.insert("name".to_owned(), json!(name));
+        query["name"] = json!(name);
         if let Some(base_type) = base_type {
-            extra.insert("type".to_owned(), json!(base_type));
+            query["type"] = json!(base_type);
         }
     }
-    let mut budget = COMPLEXITY_BUDGET
-        - NAME_COMPLEXITY * i64::try_from(extra.len()).unwrap_or(0)
-        - option_complexity
-        - STAT_COMPLEXITY * i64::try_from(filter_count).unwrap_or(i64::MAX / 8);
-    let mut weighted = Vec::new();
-    for filter in stat_filters(game, target.weights) {
-        if budget < RESERVED_COMPLEXITY {
-            break;
-        }
-        budget -= STAT_COMPLEXITY;
-        weighted.push(filter);
-    }
+    let mut weighted = stat_filters(game, target.weights);
+    weighted.truncate(weighted_filter_capacity(game, &query));
     if weighted.is_empty() {
         return Err(BuildError::InvalidInput(
             "couldn't build a search because no available mods improve the weighted stats"
                 .to_owned(),
         ));
     }
-    let required: Vec<Value> = options.required_mods.iter().map(stat_filter_json).collect();
-    let blocked: Vec<Value> = options.blocked_mods.iter().map(stat_filter_json).collect();
-    let mut query = json!({
-        "filters": filters,
-        "status": { "option": options.status.id() },
-        "stats": [
-            { "type": "weight", "value": { "min": target.min_weight }, "filters": weighted },
-            { "type": "and", "filters": required },
-            { "type": "not", "filters": blocked },
-        ],
-    });
-    if let Some(query) = query.as_object_mut() {
-        query.extend(extra);
-    }
+    query["stats"][0]["filters"] = Value::Array(weighted);
     Ok(query)
 }
 

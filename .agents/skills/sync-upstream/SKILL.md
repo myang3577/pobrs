@@ -2,12 +2,27 @@
 name: sync-upstream
 description: >-
   Check for new PathOfBuilding (PoE 1) and PathOfBuilding-PoE2 (PoE 2) commits and for new game
-  client builds, and bring pobrs up to date with both. Use when syncing with upstream, checking
-  for a game update, porting upstream logic or data-src rule changes, or refreshing pobrs-parity
-  golden snapshots.
+  client builds, and bring pobrs up to date with both. Also list the fixes and features of the
+  overlay tools Awakened PoE Trade and Exiled Exchange 2 that pobrs lacks. Use when syncing with
+  upstream, checking for a game update, porting upstream logic or data-src rule changes,
+  refreshing pobrs-parity golden snapshots, or checking the overlay tools for changes.
 ---
 
-# Sync Upstream PathOfBuilding Repos
+# Sync Upstream Repos
+
+## Scope
+
+| Argument  | Work                                                                               |
+| --------- | ---------------------------------------------------------------------------------- |
+| none      | Both rows below                                                                    |
+| `pob`     | Path of Building and the game clients: the steps in this file                      |
+| `overlay` | The overlay tools only: [references/overlay-tools.md](references/overlay-tools.md) |
+
+With no argument, do step 1 below and the overlay review first, and report both together. Then
+continue with the sync and do not wait for the choices about the overlay. The overlay review only
+makes a list, and its changes get their own PRs.
+
+## Path of Building
 
 Always sync both PoE 1 and PoE 2 to the latest commit of each upstream GitHub default branch. Do
 not sync to release tags or older commits, and do not ask which game or commit to sync.
@@ -54,7 +69,7 @@ local game installs. Leave the `pobrs` PR open for review.
 
    | Upstream    | Client    | Work                                                                     |
    | ----------- | --------- | ------------------------------------------------------------------------ |
-   | same        | same      | None. If this is so for both games, report it and stop.                  |
+   | same        | same      | None. If this is so for both games, report it and end the sync.          |
    | new commits | same      | Sync the logic with the steps below.                                     |
    | same        | new build | Do `update-game-data` now, as a PR of its own. Do not wait for upstream. |
    | new commits | new build | See the next step.                                                       |

@@ -294,6 +294,8 @@ special_lines! {
         "exposure you inflict lowers resistances by an additional (%-?%d+)%%" => [
             base("ExtraExposure", c.num(1)),
         ],
+        // Exposure has no duration.
+        "exposure you inflict does not expire on enemies affected by an elemental ailment" => [],
         "cannot take reflected elemental damage" => [
             more("ElementalReflectedDamageTaken", -100.0).with_tag(ModTag::Unscalable),
         ],

@@ -77,6 +77,47 @@ fn add_quality_stats(
     }
 }
 
+/// The rows of a stat set below and above `actor_level`. Monster skills without level
+/// requirements scale between their rows by the level of the monster.
+fn actor_level_rows<'a>(
+    skill: &SkillDef,
+    set: &'a StatSetDef,
+    actor_level: f64,
+) -> Option<(&'a StatLevelDef, Option<&'a StatLevelDef>)> {
+    let has_gem_levels = match skill.levels.as_slice() {
+        [_] => false,
+        [_, second] => second.level_requirement != 0,
+        _ => true,
+    };
+    if has_gem_levels || set.levels.len() < 2 {
+        return None;
+    }
+    let is_below = |row: &StatLevelDef| row.actor_level.is_some_and(|level| level <= actor_level);
+    let low = set.levels.iter().rev().find(|row| is_below(row));
+    let low = low.or_else(|| set.levels.first())?;
+    let above = |row: &&StatLevelDef| !is_below(row) && !std::ptr::eq(*row, low);
+    Some((low, set.levels.iter().find(above)))
+}
+
+/// Value of the stat at `index` between the rows `low` and `high` (type 1).
+fn value_between_rows(
+    (low, high): (&StatLevelDef, Option<&StatLevelDef>),
+    index: usize,
+    actor_level: f64,
+) -> Option<f64> {
+    let value = *low.values.get(index)?;
+    if low.stat_interpolation.get(index) != Some(&1) {
+        return None;
+    }
+    let start = low.actor_level.unwrap_or(1.0);
+    let scaled = high.and_then(|high| {
+        let end = high.actor_level.filter(|end| *end > start)?;
+        let share = (actor_level - start).max(0.0) / (end - start);
+        Some((value + (high.values.get(index)? - value) * share).floor())
+    });
+    Some(scaled.unwrap_or(value))
+}
+
 fn interpolated_stat_value(
     skill: &SkillDef,
     set: &StatSetDef,
@@ -98,7 +139,11 @@ fn interpolated_stat_value(
     match kind {
         Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
         Some(2) => linear_value(skill, set, index, level, actor),
-        _ => raw,
+        _ => minion_level
+            .and_then(|level| {
+                value_between_rows(actor_level_rows(skill, set, level)?, index, level)
+            })
+            .unwrap_or(raw),
     }
 }
 
@@ -210,4 +255,44 @@ pub(in crate::calc) fn base_crit_chance(
         |l| l.crit_chance,
         |l| l.crit_chance,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::instance_stats;
+    use pob_data_gen::game_data::SkillDef;
+
+    #[test]
+    fn monster_stats_scale_between_rows_by_the_level_of_the_monster()
+    -> Result<(), serde_json::Error> {
+        let row = |level: u32, actor_level: f64, value: f64| {
+            json!({ "level": level, "actor_level": actor_level, "stat_interpolation": [1],
+                    "values": [value] })
+        };
+        let skill: SkillDef = serde_json::from_value(pob_fixtures::complete_skill(json!({
+            "id": "Bite", "name": "Bite", "is_support": false, "cast_time": 1.0,
+            "base_effectiveness": null, "incremental_effectiveness": null,
+            "damage_effectiveness": null, "quality_stats": [], "alt_quality_stats": [],
+            "skill_types": [], "require_skill_types": [], "add_skill_types": [],
+            "exclude_skill_types": [], "side_bar": "show", "hidden": false,
+            "levels": [{ "level": 1, "level_requirement": 0, "stat_interpolation": [],
+                         "cost": {}, "reservation": {} }],
+            "stat_sets": [{ "label": "Bite", "base_flags": [], "constant_stats": [],
+                            "stat_keys": ["chance"], "stat_map": {}, "base_mods": [],
+                            "levels": [row(1, 1.0, 10.0), row(2, 11.0, 15.0), row(3, 21.0, 40.0)] }]
+        })))?;
+        let chance = |level| {
+            let stats = instance_stats(&skill, &skill.stat_sets[0], 1, 0, false, 1.0, level);
+            stats.get("chance").copied()
+        };
+        assert_eq!(chance(Some(4.0)), Some(11.0));
+        assert_eq!(chance(Some(11.0)), Some(15.0));
+        assert_eq!(chance(Some(16.0)), Some(27.0));
+        assert_eq!(chance(Some(80.0)), Some(40.0));
+        // A skill without an actor level has the values of its own row.
+        assert_eq!(chance(None), Some(10.0));
+        Ok(())
+    }
 }
