@@ -365,6 +365,9 @@ flowchart TD
     over all rolls of a unique item, else down to 50% of the value. A stat that is better when lower
     has a maximum in place of the minimum. The duplicates of the Legacies of a Mageblood
     (`PoE` 2) are one number, because each duplicate makes all Legacies of the belt stronger.
+    Jewellery without quality is compared only with items without quality, because a catalyst raises
+    the values that the trade site searches. A viscera is searched by its body part and its mods,
+    because its name is the same for each tier.
     A magic or rare item that a player can still craft has a second search, **Base item**
     (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks for the
     same base with the item level, the influences, and the mods to keep: a fractured mod, the

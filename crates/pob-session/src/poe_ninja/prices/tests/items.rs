@@ -472,3 +472,9 @@ fn an_item_that_poe_ninja_does_not_tell_apart_has_none() {
         assert!(item_of(Game::Poe1, &text, is_none), "{text}");
     }
 }
+
+#[test]
+fn a_viscera_has_no_price_of_a_base() {
+    let text = saved_item!("poe1/viscera_greater.txt");
+    assert!(item_of(Game::Poe1, text, |item| item.is_none()));
+}

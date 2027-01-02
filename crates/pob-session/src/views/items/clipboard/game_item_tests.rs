@@ -180,6 +180,27 @@ fn currency_has_the_page_of_its_name() -> TestResult {
 }
 
 #[test]
+fn a_viscera_has_no_rarity_line_and_strips_its_tier_word() -> TestResult {
+    for (name, expected) in [
+        ("Greater Scorched Arm", "Scorched Arm"),
+        ("Lesser Scorched Arm", "Scorched Arm"),
+        ("Scorched Arm", "Scorched Arm"),
+        ("Coven Queen's Crown", "Coven Queen's Crown"),
+    ] {
+        let text = format!("Item Class: Viscera\n{name}\n--------\nUpper Limb\n--------\n");
+        let item = read(&text)?;
+        assert_eq!(item.rarity, GameItemRarity::Normal);
+        assert_eq!(item.title, None);
+        assert_eq!(item.base_type, expected);
+    }
+    // Other classes keep tier words that are part of their name.
+    let gem =
+        read("Item Class: Support Gems\nRarity: Gem\nGreater Multiple Projectiles Support\n")?;
+    assert_eq!(gem.base_type, "Greater Multiple Projectiles Support");
+    Ok(())
+}
+
+#[test]
 fn other_texts_are_not_items_of_the_game() -> TestResult {
     let data = test_data_internal(Game::Poe2)?;
     for text in [

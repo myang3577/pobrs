@@ -1,0 +1,26 @@
+{
+  "filters": ["[x] Stored experience (millions) | min 350 | slider 175 to 350"],
+  "item": "Facetor's Lens (Facetor's Lens), Named, Other",
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "stored_experience": {
+            "min": 350000000
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    },
+    "type": "Facetor's Lens"
+  },
+  "unknown": []
+}

@@ -9,7 +9,8 @@
     "[ ] Base: Unset Ring | fact",
     "[x] Item level | min 74 | fact",
     "[x] Veiled | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[ ] No quality | max 0 | fact"
   ],
   "item": "Golem Grip (Unset Ring), Gear, Rare",
   "query": {

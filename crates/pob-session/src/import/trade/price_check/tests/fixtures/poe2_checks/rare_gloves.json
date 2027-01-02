@@ -1,0 +1,60 @@
+{
+  "filters": [
+    "[x] Energy shield | min 118 | slider 59 to 118",
+    "[x] Total life | min 47 | slider 24 to 47",
+    "[x] Total dexterity | min 31 | slider 16 to 31",
+    "[ ] Can roll Marksman modifiers",
+    "[ ] 32% increased Projectile Speed | min 32 | slider 16 to 32",
+    "[ ] 23% increased Critical Hit Chance | min 23 | slider 12 to 23",
+    "[ ] +2 to Level of all Projectile Skills | min 2 | slider 1 to 2",
+    "[ ] Base: Opulent Gloves | fact",
+    "[ ] Item level | min 80 | fact",
+    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
+    "[ ] Sockets | min 2 | fact | Currency(\"Artificer's Orb\")"
+  ],
+  "item": "Corruption Grasp (Opulent Gloves), Gear, Rare",
+  "query": {
+    "filters": {
+      "equipment_filters": {
+        "filters": {
+          "es": {
+            "min": 118
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "armour.gloves"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "pseudo.pseudo_total_life",
+            "value": {
+              "min": 47
+            }
+          },
+          {
+            "id": "pseudo.pseudo_total_dexterity",
+            "value": {
+              "min": 31
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}
