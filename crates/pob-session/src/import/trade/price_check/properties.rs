@@ -73,14 +73,6 @@ const POE1_MAP: [(&str, &str, &str); 4] = [
     ("Monster Pack Size", "Pack size", "map_packsize"),
     ("Atlas Drops", "Atlas drops", "map_bonus"),
 ];
-/// The pseudo stats of a `PoE` 1 map: the label of the game, the name for the user, and whether
-/// the filter starts on.
-const POE1_MAP_STATS: [(&str, &str, bool); 4] = [
-    ("More Maps", "More maps", false),
-    ("More Threads", "More threads", true),
-    ("More Currency", "More currency", true),
-    ("More Divination Cards", "More divination cards", true),
-];
 const POE2_MAP: [(&str, &str, &str); 6] = [
     ("Item Rarity", "Item rarity", "map_iir"),
     ("Pack Size", "Pack size", "map_packsize"),
@@ -92,6 +84,15 @@ const POE2_MAP: [(&str, &str, &str); 6] = [
     ("Monster Rarity", "Monster rarity", "map_rare_monsters"),
     ("Waystone Drop Chance", "Waystone drop chance", "map_bonus"),
     ("Revives Available", "Revives", "map_revives"),
+];
+
+/// The pseudo stats of a `PoE` 1 map: the label of the game, the name for the user, and whether
+/// the filter starts on.
+const POE1_MAP_STATS: [(&str, &str, bool); 4] = [
+    ("More Maps", "More maps", false),
+    ("More Threads", "More threads", true),
+    ("More Currency", "More currency", true),
+    ("More Divination Cards", "More divination cards", true),
 ];
 
 /// The pseudo stat texts of `POE1_MAP_STATS`.
