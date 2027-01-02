@@ -270,6 +270,7 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
         PriceItemKind::Unique
         | PriceItemKind::Gear
         | PriceItemKind::Map
+        | PriceItemKind::MapBase
         | PriceItemKind::Area
         | PriceItemKind::Beast
         | PriceItemKind::Viscera => Vec::new(),
@@ -291,7 +292,8 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             filters.extend(influences(item, false));
         }
         PriceItemKind::Unique => filters.extend(agnerod(game, item)),
-        PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::Area => {}
+        PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::MapBase | PriceItemKind::Area => {
+        }
     }
     filters.extend(veiled(game, item));
     filters.extend(memory_strands(kind, item));
@@ -300,7 +302,7 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
         (PriceItemKind::Unique, _) => Some(corruption(item)),
         (_, true) => Some(corrupted(false)),
         // A corrupted item has no use as a crafting base.
-        (PriceItemKind::Base, false) => Some(not_corrupted(true)),
+        (PriceItemKind::Base | PriceItemKind::MapBase, false) => Some(not_corrupted(true)),
         (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
         _ => None,
     });

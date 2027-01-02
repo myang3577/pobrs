@@ -52,13 +52,6 @@ pub(super) fn is_searched_by_base(category: &str) -> bool {
         )
 }
 
-/// Whether players craft the items of `category` from a base that they choose.
-pub(super) fn is_crafted_from_base(category: &str) -> bool {
-    category == "jewel.cluster"
-        || !(is_searched_by_base(category)
-            || matches!(category, "accessory.trinket" | "sanctum.relic"))
-}
-
 fn shared_category(class: &str) -> Option<&'static str> {
     Some(match class {
         "Amulets" => "accessory.amulet",

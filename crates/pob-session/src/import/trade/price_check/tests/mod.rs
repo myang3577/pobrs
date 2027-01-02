@@ -92,6 +92,12 @@ fn summary(check: &PriceCheck) -> Value {
 }
 
 /// The names of the item texts of `game`.
+/// The texts of the filters that are on.
+fn on(check: &PriceCheck) -> Vec<&str> {
+    let on = check.filters.iter().filter(|filter| filter.on);
+    on.map(|filter| filter.text.as_str()).collect()
+}
+
 fn names(game: Game) -> Result<Vec<String>, std::io::Error> {
     let entries = fs::read_dir(fixtures().join(game.to_string()))?;
     let names = entries.map(|entry| {

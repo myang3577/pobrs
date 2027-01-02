@@ -161,7 +161,10 @@ impl PricedItem {
 
     /// Whether the search for the base shows, and not the one for the stats.
     fn shows_base(&self) -> bool {
-        self.shown.check.kind == PriceItemKind::Base
+        matches!(
+            self.shown.check.kind,
+            PriceItemKind::Base | PriceItemKind::MapBase
+        )
     }
 
     /// Shows the other search, when the item has one.

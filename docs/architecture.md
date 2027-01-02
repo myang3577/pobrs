@@ -368,13 +368,16 @@ flowchart TD
     Jewellery without quality is compared only with items without quality, because a catalyst raises
     the values that the trade site searches. A viscera is searched by its body part and its mods,
     because its name is the same for each tier.
-    A magic or rare item that a player can still craft has a second search, **Base item**
-    (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks for the
-    same base with the item level, the influences, and the mods to keep: a fractured mod, the
-    implicits of a synthesised item, or else a mod of tier 1 or 2. A magic item with such a mod is
-    compared with magic items only, because a rare item with the mod has other mods too. **Stats**
-    shows first. A click on the other search starts it at once, and each one keeps the edits of its
-    filters.
+    A tablet is searched by its type, its uses, and its mods, because the type alone costs much less
+    than a good tablet. A magic or rare item that can still change has a second search, **Base
+    item** (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks
+    for the same base with the item level, the influences, and the mods to keep: a fractured mod,
+    the implicits of a synthesised item, or else a mod of tier 1 or 2. A magic item with such a mod
+    is compared with magic items only, because a rare item with the mod has other mods too. The base
+    of a flask, a charm, or a tincture has no mods to keep, because its stats search already has the
+    base and the mods. The base of a map, a waystone, or a tablet is its type with the tier or the
+    uses. **Stats** shows first. A click on the other search starts it at once, and each one keeps
+    the edits of its filters.
     The button for the trade site is directly above the listings, beside the number of matches. The
     search button takes the place of that number after an edit. The parts below the name of the item
     scroll. The card searches the trade site at once, in the league of the settings or else in the

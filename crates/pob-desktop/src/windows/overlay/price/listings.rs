@@ -50,6 +50,7 @@ const fn columns(kind: PriceItemKind) -> &'static [Column] {
         PriceItemKind::Named => &[ITEM_LEVEL, STACK],
         PriceItemKind::Unique
         | PriceItemKind::Map
+        | PriceItemKind::MapBase
         | PriceItemKind::Area
         | PriceItemKind::Beast
         | PriceItemKind::Viscera => &[],
