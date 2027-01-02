@@ -19,6 +19,7 @@ use pob_core::Game;
 use self::boss_skills::extract_poe1_boss_skills_from_install;
 use self::minions::extract_minions_from_install;
 use self::source::{load_minion_sources, load_poe1_boss_skills_source, load_poe2_boss_skills};
+pub(super) use self::spawn::SpawnIndex;
 use crate::assets::game_files::GameInstall;
 use crate::extract::skills::read_skill_stat_map;
 use crate::game_data::{BossSkillDef, MinionDef};

@@ -40,6 +40,18 @@ pub enum MonsterCategory {
     Undead,
 }
 
+impl MonsterCategory {
+    /// Every category, in the order of their names.
+    pub const ALL: [Self; 6] = [
+        Self::Beast,
+        Self::Construct,
+        Self::Demon,
+        Self::Eldritch,
+        Self::Humanoid,
+        Self::Undead,
+    ];
+}
+
 /// A monster that the player can raise as a specter or, if it is a beast, tame as a companion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

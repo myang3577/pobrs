@@ -27,6 +27,14 @@ pub enum ReferenceCategory {
     CraftingBench,
     /// What the player gets for captured beasts (`PoE` 1).
     BeastRecipes,
+    /// The areas of the campaign, of the Atlas, and of the leagues.
+    Areas,
+    /// The quests with their steps and rewards.
+    Quests,
+    /// The monsters.
+    Monsters,
+    /// The shrines.
+    Shrines,
 }
 
 /// The reference data of a game.
@@ -100,10 +108,13 @@ pub struct ReferenceTable {
 }
 
 impl ReferenceCategory {
-    /// Whether the entries are items, and not things that a bench or a monster does.
+    /// Whether the entries are items.
     #[must_use]
     pub const fn has_items(self) -> bool {
-        !matches!(self, Self::CraftingBench | Self::BeastRecipes)
+        matches!(
+            self,
+            Self::Currency | Self::Fragments | Self::DivinationCards | Self::Maps
+        )
     }
 }
 

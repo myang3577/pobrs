@@ -59,6 +59,7 @@ fn a_crafting_option_has_no_wiki_page_and_a_card_has_one() -> TestResult {
         (ReferenceCategory::BeastRecipes, false),
         (ReferenceCategory::DivinationCards, true),
         (ReferenceCategory::Maps, true),
+        (ReferenceCategory::Areas, true),
     ] {
         let category = DatabaseCategory::Reference(category);
         for entry in database.entries(category) {
@@ -77,5 +78,55 @@ fn a_recipe_says_what_it_does_and_which_beasts_it_needs() -> TestResult {
     let gloves = recipes.find(|entry| entry.name == "Gloves");
     let detail = gloves.map(|entry| entry.detail.as_str());
     assert_eq!(detail, Some("Fenumal Widow · Create a Unique"));
+    Ok(())
+}
+
+#[test]
+fn a_monster_that_no_player_can_raise_shows_its_values() -> TestResult {
+    for (game, name) in [(Game::Poe1, "Hillock"), (Game::Poe2, "The Bloated Miller")] {
+        let database = Database::open(game)?;
+        let monsters = database.entries(DatabaseCategory::Monsters);
+        let spectre = EntryFilter::Kind("Spectre".to_owned());
+        let spectres = monsters
+            .iter()
+            .filter(|entry| entry.filters.contains(&spectre));
+        assert!((1..monsters.len()).contains(&spectres.count()));
+        let boss = monsters.iter().find(|entry| entry.name == name);
+        let boss = boss.ok_or_else(|| format!("no {name}"))?;
+        assert!(!boss.filters.contains(&spectre));
+        assert!(matches!(boss.art, EntryArt::Kind(_)), "{boss:?}");
+        let details = database.details(DatabaseCategory::Monsters, name)?;
+        assert!(section(&details, "Boss of").is_some(), "{details:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn each_monster_shows_once() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let database = Database::open(game)?;
+        let monsters = database.entries(DatabaseCategory::Monsters);
+        let mut keys: Vec<_> = monsters.iter().map(|entry| &entry.key).collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), monsters.len(), "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_spectre_that_is_also_a_boss_shows_where() -> TestResult {
+    for (game, name) in [(Game::Poe1, "Captain Arteri"), (Game::Poe2, "The Devourer")] {
+        let database = Database::open(game)?;
+        let monsters = database.entries(DatabaseCategory::Monsters);
+        let spectre = EntryFilter::Kind("Spectre".to_owned());
+        let boss = monsters.iter().find(|entry| entry.name == name);
+        let boss = boss.ok_or_else(|| format!("no {name}"))?;
+        assert!(boss.filters.contains(&spectre));
+        let details = database.details(DatabaseCategory::Monsters, name)?;
+        for title in ["As a Spectre", "Boss of", "As a boss"] {
+            assert!(section(&details, title).is_some(), "{title}: {details:?}");
+        }
+    }
     Ok(())
 }

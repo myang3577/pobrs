@@ -1,5 +1,6 @@
 //! Tests of the articles. The texts are our own, in the markup of `MediaWiki`.
 
+use pob_data_gen::reference::ReferenceCategory;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::json;
@@ -201,6 +202,11 @@ fn a_link_opens_the_entry_that_its_page_is_about() {
         (DatabaseCategory::Passives, entry("Armour", "Small passive")),
         (DatabaseCategory::Passives, entry("Blind", "Notable")),
         (DatabaseCategory::Keywords, entry("Blind", "")),
+        (
+            DatabaseCategory::Reference(ReferenceCategory::Quests),
+            entry("The Maven", "Endgame"),
+        ),
+        (DatabaseCategory::Monsters, entry("The Maven", "Eldritch")),
     ];
     let opens = |page| {
         let entries = entries.iter().map(|(category, entry)| (*category, entry));
@@ -217,4 +223,8 @@ fn a_link_opens_the_entry_that_its_page_is_about() {
         id(DatabaseCategory::Passives, "Keystone Acrobatics")
     );
     assert_eq!(opens("Armour"), None);
+    assert_eq!(
+        opens("The Maven"),
+        id(DatabaseCategory::Monsters, "Eldritch The Maven")
+    );
 }

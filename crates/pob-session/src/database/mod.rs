@@ -145,8 +145,7 @@ impl BuildSession {
             return Ok(None);
         };
         DatabaseCategory::for_game(game)
-            .iter()
-            .map(|&category| {
+            .map(|category| {
                 Ok(CategoryEntries {
                     category,
                     entries: entries::entries(self, &game_data, category)?,

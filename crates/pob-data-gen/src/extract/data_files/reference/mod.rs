@@ -11,6 +11,7 @@ mod kinds;
 mod maps;
 #[cfg(test)]
 mod tests;
+mod world;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -70,6 +71,7 @@ fn extract(install: &OpenInstall, client_build: u32) -> Result<ReferenceData, St
         );
         let _ = entries.insert(ReferenceCategory::BeastRecipes, beasts::recipes(install)?);
     }
+    entries.append(&mut world::extract(install, &mods)?);
     Ok(ReferenceData {
         game: install.game,
         client_build,

@@ -10,7 +10,8 @@ use std::collections::{BTreeSet, HashSet};
 
 use pob_build::{AffixType, GameData, MonsterLibrary};
 use pob_core::keywords::{Keyword, Segment};
-use pob_data_gen::game_data::{RuneDef, TattooDef};
+use pob_data_gen::game_data::{MonsterCategory, RuneDef, TattooDef};
+use pob_data_gen::reference::ReferenceCategory;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use self::bases::bases;
@@ -324,12 +325,17 @@ fn pantheon(game_data: &GameData) -> Vec<DatabaseEntry> {
     .collect()
 }
 
+/// The kind of a monster that the player can raise.
+const SPECTRE: &str = "Spectre";
+
+/// The monsters, by name. The ones that the player can raise have the values of a Spectre.
 fn monsters(
     session: &BuildSession,
     game_data: &GameData,
 ) -> Result<Vec<DatabaseEntry>, SessionError> {
-    let catalog = session.list_monsters(game_data.game, MonsterLibrary::Specters)?;
-    Ok(catalog
+    let game = game_data.game;
+    let catalog = session.list_monsters(game, MonsterLibrary::Specters)?;
+    let spectres: Vec<_> = catalog
         .monsters
         .into_iter()
         .map(|monster| {
@@ -341,7 +347,9 @@ fn monsters(
                     .spawn_locations
                     .first()
                     .map_or_else(|| kind.to_owned(), |place| format!("{kind}, {place}")),
-                filters: vec![EntryFilter::Kind(kind.to_owned())],
+                filters: [kind, SPECTRE]
+                    .map(|kind| EntryFilter::Kind(kind.to_owned()))
+                    .to_vec(),
                 lines: monster
                     .spawn_locations
                     .into_iter()
@@ -350,10 +358,26 @@ fn monsters(
                 group: None,
                 level: None,
                 legacy_lines: Vec::new(),
-                art: EntryArt::Kind(
-                    monster_category_icon(game_data.game, monster.category).to_owned(),
-                ),
+                art: EntryArt::Kind(monster_category_icon(game, monster.category).to_owned()),
             }
         })
-        .collect())
+        .collect();
+    let known: HashSet<_> = spectres
+        .iter()
+        .map(|entry| entry.name.trim().to_owned())
+        .collect();
+    let data = session.reference_data(game)?;
+    let others = reference(&data, ReferenceCategory::Monsters).into_iter();
+    let others = others.filter(|entry| !known.contains(&entry.name));
+    let others = others.map(|entry| DatabaseEntry {
+        group: None,
+        art: MonsterCategory::ALL
+            .into_iter()
+            .find(|category| entry.kind() == Some(monster_category_label(*category)))
+            .map_or(EntryArt::None, |category| {
+                EntryArt::Kind(monster_category_icon(game, category).to_owned())
+            }),
+        ..entry
+    });
+    Ok(sorted(spectres.into_iter().chain(others).collect()))
 }

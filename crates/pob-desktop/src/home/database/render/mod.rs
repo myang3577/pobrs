@@ -9,13 +9,12 @@ use gpui::{
     AnyElement, App, Context, Div, Hsla, IntoElement, Pixels, Render, Role, SharedString, Stateful,
     Window, div, prelude::*, px,
 };
-use pob_session::database::{DatabaseCategory, DetailSection, SectionBody};
+use pob_session::database::{DetailSection, SectionBody};
 use rubigo::{FocusableRow, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::catalog::Row;
 use super::details::{DetailsState, EntryView};
 use super::gem::levels::is_wide_level_tables;
-use super::overview::monster_note;
 use super::skills::{are_skills_last, render_minions, render_skills};
 use super::{CONTEXT, Catalog, DatabasePage, SelectNextEntry, SelectPreviousEntry};
 use crate::assets::row_icon::Picture;
@@ -96,13 +95,11 @@ pub(super) fn row_content(row: &Row, cx: &App) -> Div {
 
 impl DatabasePage {
     /// The filter and the entries.
-    fn render_list(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn render_list(&self) -> impl IntoElement + use<> {
         let has_filters = self
             .shown
             .category()
             .is_some_and(|rows| rows.filters.len() > 1);
-        let note = (self.shown.place.category == Some(DatabaseCategory::Monsters))
-            .then(|| monster_note(cx));
         div()
             .flex()
             .flex_none()
@@ -113,7 +110,6 @@ impl DatabasePage {
             .when(has_filters, |column| {
                 column.child(self.filter_select.clone())
             })
-            .children(note)
             .child(div().flex_1().min_h_0().child(self.list.clone()))
     }
 
@@ -275,7 +271,7 @@ impl Render for DatabasePage {
                 .flex_1()
                 .gap(px(24.))
                 .min_h_0()
-                .child(self.render_list(cx))
+                .child(self.render_list())
                 .child(self.render_entry(window, cx))
                 .into_any_element()
         };

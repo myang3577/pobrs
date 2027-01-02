@@ -5,7 +5,7 @@ mod results;
 pub(super) mod viewed;
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, Stateful, Window, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, IntoElement, Stateful, Window, div, prelude::*, px,
 };
 use pob_format::localize_number;
 use pob_session::database::{CategoryGroup, DatabaseCategory, EntryFilter, EntryId};
@@ -402,22 +402,12 @@ impl DatabasePage {
                     }))
             })
             .collect();
-        let note = (category == DatabaseCategory::Monsters).then(|| monster_note(cx));
         Some(
             Self::category_panel(rows, cx)
                 .flex_1()
                 .min_w(px(PANEL_MIN_PX))
-                .child(
-                    lines()
-                        .child(buttons().children(choices).children(keywords))
-                        .children(note),
-                )
+                .child(lines().child(buttons().children(choices).children(keywords)))
                 .into_any_element(),
         )
     }
-}
-
-/// Which monsters the database has.
-pub(super) fn monster_note(cx: &App) -> Div {
-    muted("Only the monsters that you can raise as Spectres.", cx)
 }

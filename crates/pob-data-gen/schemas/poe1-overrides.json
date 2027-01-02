@@ -97,6 +97,50 @@
     { "index": 11, "name": "Unknown11", "type": "String", "append": true },
     { "index": 12, "name": "Unknown12", "type": "String", "append": true }
   ],
+  "quest": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Act", "type": "Int", "append": true },
+    { "index": 2, "name": "Name", "type": "String", "append": true },
+    { "index": 3, "name": "Icon", "type": "String", "append": true },
+    { "index": 4, "name": "QuestId", "type": "Int", "append": true },
+    { "index": 5, "name": "Unknown5", "type": "Bool", "append": true },
+    { "index": 6, "name": "Type", "type": "Key", "ref_to": "QuestType", "append": true }
+  ],
+  "questrewardoffers": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Quest", "type": "Key", "ref_to": "Quest", "append": true }
+  ],
+  "questrewards": [
+    { "index": 0, "name": "Id", "type": "Key", "ref_to": "QuestRewardOffers", "append": true },
+    { "index": 1, "name": "Unknown1", "type": "Int", "append": true },
+    { "index": 2, "name": "Characters", "type": "Key", "list": true, "ref_to": "Characters", "append": true },
+    { "index": 3, "name": "Reward", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 4, "name": "RewardLevel", "type": "Int", "append": true },
+    { "index": 5, "name": "RewardRarity", "type": "Key", "ref_to": "Rarity", "append": true },
+    { "index": 6, "name": "Unknown6", "type": "Int", "append": true },
+    { "index": 7, "name": "Unknown7", "type": "String", "append": true },
+    { "index": 8, "name": "Unknown8", "type": "Int", "list": true, "append": true },
+    { "index": 9, "name": "RewardStack", "type": "Int", "append": true },
+    { "index": 10, "name": "Unknown10", "type": "Bool", "append": true },
+    { "index": 11, "name": "Unknown11", "type": "Bool", "append": true },
+    { "index": 12, "name": "Unknown12", "type": "Int", "list": true, "append": true },
+    { "index": 13, "name": "Unknown13", "type": "Int", "append": true },
+    { "index": 14, "name": "Unknown14", "type": "Int", "append": true },
+    { "index": 15, "name": "Unknown15", "type": "Int", "list": true, "append": true },
+    { "index": 16, "name": "GameMode", "type": "Int", "append": true }
+  ],
+  "queststates": [
+    { "index": 0, "name": "Quest", "type": "Key", "ref_to": "Quest", "append": true },
+    { "index": 1, "name": "Order", "type": "Int", "append": true },
+    { "index": 2, "name": "FlagsPresent", "type": "Key", "list": true, "ref_to": "QuestFlags", "append": true },
+    { "index": 3, "name": "FlagsMissing", "type": "Key", "list": true, "ref_to": "QuestFlags", "append": true },
+    { "index": 4, "name": "Text", "type": "String", "append": true },
+    { "index": 5, "name": "Unknown5", "type": "Bool", "append": true },
+    { "index": 6, "name": "Message", "type": "String", "append": true }
+  ],
+  "questtype": [
+    { "index": 0, "name": "Id", "type": "String", "append": true }
+  ],
   "recipeunlockdisplay": [
     { "index": 0, "name": "RecipeId", "type": "Int", "append": true },
     { "index": 1, "name": "Description", "type": "String", "append": true },

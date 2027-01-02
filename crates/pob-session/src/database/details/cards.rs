@@ -233,7 +233,7 @@ pub(super) fn monster(
     session: &BuildSession,
     game_data: &GameData,
     key: &str,
-) -> Result<Option<EntryDetails>, SessionError> {
+) -> Result<Option<(String, EntryDetails)>, SessionError> {
     let game = game_data.game;
     let catalog = session.list_monsters(game, MonsterLibrary::Specters)?;
     let Some(monster) = catalog.monsters.iter().find(|monster| monster.id == key) else {
@@ -268,8 +268,9 @@ pub(super) fn monster(
             }),
         }),
     ];
-    Ok(Some(EntryDetails {
+    let details = EntryDetails {
         card: EntryCard::Text(vec![block(None, monster_lines(monster, game))]),
         sections: sections.into_iter().flatten().collect(),
-    }))
+    };
+    Ok(Some((monster.name.trim().to_owned(), details)))
 }

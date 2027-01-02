@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
 use pob_data_gen::game_data::BaseItemDef;
-use pob_data_gen::reference::ReferenceData;
+use pob_data_gen::reference::{ReferenceCategory, ReferenceData};
 
 use super::entries::{base_key, gem_options, unique_key};
 use super::mechanics::viscera;
@@ -26,9 +26,8 @@ impl Sessions {
         let loaded = self.game_data();
         let data = loaded.games().iter().find(|data| data.game == game);
         let data = data.ok_or(BuildError::GameDataNotLoaded(game))?;
-        // The name of a captured beast is not the name of an item.
         if item.is_beast() {
-            return Ok(None);
+            return self.monster_entry(data, &item.base_type);
         }
         // An unidentified unique item shows only its base, which can have only one unique item.
         if item.rarity == GameItemRarity::Unique && item.title.is_none() {
@@ -65,6 +64,26 @@ impl Sessions {
         };
         // Without the reference data, the name is only no link.
         entry.or_else(|| self.reference_entry(data.game, name).ok().flatten())
+    }
+
+    /// The entry of the monster `name`, such as a captured beast.
+    pub(crate) fn monster_entry(
+        &self,
+        data: &GameData,
+        name: &str,
+    ) -> Result<Option<EntryId>, SessionError> {
+        let mut spectres = data.data.minions.iter();
+        let spectre = spectres
+            .find(|(_, minion)| minion.monster.is_some() && is_same_name(&minion.name, name));
+        if let Some((id, _)) = spectre {
+            return Ok(Some(entry(DatabaseCategory::Monsters, id.clone())));
+        }
+        let dir = self.assets().data_dir(data.game);
+        let reference = self.game_data().reference(data.game, dir.as_deref())?;
+        let monsters = reference.entries.get(&ReferenceCategory::Monsters);
+        let mut monsters = monsters.into_iter().flatten();
+        let monster = monsters.find(|monster| is_same_name(&monster.name, name));
+        Ok(monster.map(|monster| entry(DatabaseCategory::Monsters, monster.id.clone())))
     }
 
     /// The currency, the fragment, the divination card or the map `name`. A blighted map has the
