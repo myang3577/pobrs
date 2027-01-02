@@ -197,6 +197,8 @@ phrases! {
             .keywords(KeywordFlags::LIGHTNING | KeywordFlags::COLD | KeywordFlags::FIRE),
         "with chaos skills" => Scope::default().keywords(KeywordFlags::CHAOS),
         "with physical skills" => Scope::default().keywords(KeywordFlags::PHYSICAL),
+        "with ambushing skills" =>
+            Scope::default().tag(condition("InStealth")).tag(skill_type("Attack")),
         "with channelling skills" => Scope::default().tag(skill_type("Channel")),
         "with non-channelling skills" => Scope::default().tag(skill_type("Channel").negated()),
         "channelling" => Scope::default().tag(skill_type("Channel")),

@@ -20,7 +20,7 @@ const DURATION: usize = 4;
 const EXPLODE: usize = 5;
 const QUALITY: usize = 6;
 
-fn skill_tables() -> Result<Tables, String> {
+fn skill_tables(own_attack_multiplier: bool) -> Result<Tables, String> {
     let tables = add_stats(
         Tables::default(),
         &[
@@ -110,7 +110,7 @@ fn skill_tables() -> Result<Tables, String> {
                     f(0.0),
                     f(0.0),
                     keys(&[DURATION]),
-                    b(false),
+                    b(own_attack_multiplier),
                 ],
             ],
         )
@@ -330,7 +330,11 @@ end
 /// The tables of the Ice Blast gem with the client gem colour `colour` and the `SkillTotem` ids of
 /// `SkillTotemVariations`. Ice Blast has the `SkillTotem` id 25.
 fn ice_blast(colour: i32, totem_ids: &[i32]) -> Result<Dat, String> {
-    let tables = level_tables(gem_tables(effect_tables(skill_tables()?)?, colour)?)?;
+    ice_blast_tables(skill_tables(false)?, colour, totem_ids)
+}
+
+fn ice_blast_tables(tables: Tables, colour: i32, totem_ids: &[i32]) -> Result<Dat, String> {
+    let tables = level_tables(gem_tables(effect_tables(tables)?, colour)?)?;
     let variations: Vec<Vec<Value>> = totem_ids.iter().map(|id| vec![i(*id)]).collect();
     Ok(stat_level_tables(tables)?
         .add("ModGrantedSkills", &[col("SkillGem", Key)], &[])?
@@ -355,6 +359,19 @@ fn export_ice_blast(dat: &Dat) -> Result<EncodedSkills, String> {
 fn stat_sets_merge_the_first_set_and_infer_flags_as_upstream_does() -> Result<(), String> {
     let actual = export_ice_blast(&ice_blast(3, &[1, 27])?)?;
     super::tables::assert_export(&actual, include_str!("fixtures/poe2.json"))?;
+    Ok(())
+}
+
+/// A later stat set with `UseSetAttackMulti` replaces the attack multiplier of the first set, also
+/// with a zero, which means 100%.
+#[test]
+fn a_stat_set_with_its_own_attack_multiplier_writes_a_zero_as_full_damage() -> Result<(), String> {
+    for (own_multiplier, expected) in [(false, None), (true, Some(1.0))] {
+        let dat = ice_blast_tables(skill_tables(own_multiplier)?, 3, &[1, 27])?;
+        let actual = export_ice_blast(&dat)?;
+        let level = &actual.skills[0]["stat_sets"][1]["levels"][0];
+        assert_eq!(level["base_multiplier"].as_f64(), expected, "{level}");
+    }
     Ok(())
 }
 

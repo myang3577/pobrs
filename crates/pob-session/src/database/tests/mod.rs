@@ -334,7 +334,7 @@ fn a_card_does_not_depend_on_the_open_build() -> TestResult {
 }
 
 #[test]
-fn the_poe2_database_shows_no_weights() -> TestResult {
+fn the_poe2_database_shows_estimated_weights() -> TestResult {
     let database = Database::open(Game::Poe2)?;
     database.check_entries()?;
 
@@ -344,7 +344,7 @@ fn the_poe2_database_shows_no_weights() -> TestResult {
         Some(SectionBody::Affixes { lists, .. })
             if lists.iter().map(|list| list.title).eq([Some("Prefixes"), Some("Suffixes")])
     ));
-    assert_eq!(weighted(&belt), [] as [&str; 0]);
+    assert_eq!(weighted(&belt), ["Normal modifiers"]);
     Ok(())
 }
 

@@ -4,7 +4,7 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::super::PriceCheck;
-use super::{TestResult, check_text, check_with, summary};
+use super::{TestResult, check_text, check_with, on, summary};
 
 const MAGIC_ARMOUR: &str = "Item Class: Body Armours\nRarity: Magic\n\
     Impenetrable Full Plate of the Fox\n--------\nArmour: 800 (augmented)\n--------\n\
@@ -15,12 +15,6 @@ const MAGIC_ARMOUR: &str = "Item Class: Body Armours\nRarity: Magic\n\
 
 fn base(game: Game, text: &str) -> Result<Option<PriceCheck>, Box<dyn std::error::Error>> {
     check_with(game, text, PriceCheck::of_base)
-}
-
-/// The texts of the filters that are on.
-fn on(check: &PriceCheck) -> Vec<&str> {
-    let on = check.filters.iter().filter(|filter| filter.on);
-    on.map(|filter| filter.text.as_str()).collect()
 }
 
 fn ring(rarity: &str, mods: &str) -> String {
@@ -157,12 +151,9 @@ fn a_cluster_jewel_is_searched_by_its_enchantments() -> TestResult {
 }
 
 #[test]
-fn only_an_item_that_a_player_crafts_has_a_base_search() -> TestResult {
+fn only_an_item_with_mods_that_can_change_has_a_base_search() -> TestResult {
     let life = "{ Prefix Modifier \"Virile\" (Tier: 1) — Life }\n+110(100-119) to maximum Life";
     let with = |state: &str| ring("Magic", &format!("{life}\n--------\n{state}"));
-    let flask = "Item Class: Life Flasks\nRarity: Magic\nDivine Life Flask\n--------\n\
-        Item Level: 84\n--------\n{ Suffix Modifier \"of Staunching\" (Tier: 1) }\n\
-        Grants Immunity to Bleeding for 17(15-17) seconds if used while Bleeding";
     let unique = "Item Class: Belts\nRarity: Unique\nHeadhunter\nLeather Belt\n--------\n\
         Item Level: 84\n--------\n+58 to maximum Life";
     for (text, expected) in [
@@ -171,12 +162,50 @@ fn only_an_item_that_a_player_crafts_has_a_base_search() -> TestResult {
         (with("Corrupted"), false),
         (with("Mirrored"), false),
         (with("Unidentified"), false),
-        (flask.to_owned(), false),
         (unique.to_owned(), false),
     ] {
         assert_eq!(base(Game::Poe1, &text)?.is_some(), expected, "{text}");
     }
     let sanctified = base(Game::Poe2, &with("Sanctified"))?;
     assert!(sanctified.is_none());
+    Ok(())
+}
+
+#[test]
+fn a_flask_or_a_charm_as_a_base_leaves_out_its_mods() -> TestResult {
+    let flask = "Item Class: Life Flasks\nRarity: Magic\nDivine Life Flask of Staunching\n\
+        --------\nItem Level: 84\n--------\n{ Suffix Modifier \"of Staunching\" (Tier: 1) }\n\
+        Grants Immunity to Bleeding for 17(15-17) seconds if used while Bleeding";
+    let charm = "Item Class: Charms\nRarity: Magic\nSilver Charm of the Doctor\n--------\n\
+        Item Level: 80\n--------\n{ Suffix Modifier \"of the Doctor\" (Tier: 1) }\n\
+        Recover 106(100-120) Life when Used";
+    for (game, text, name, expected) in [
+        (
+            Game::Poe1,
+            flask,
+            "Divine Life Flask",
+            &["Not corrupted"][..],
+        ),
+        (
+            Game::Poe2,
+            charm,
+            "Silver Charm",
+            &["Magic", "Not corrupted"],
+        ),
+    ] {
+        let check = base(game, text)?.ok_or("no base")?;
+        assert_eq!(on(&check), expected, "{game}");
+        assert_eq!(check.query()["type"], name);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_relic_as_a_base_is_searched_by_its_size() -> TestResult {
+    let text = "Item Class: Relics\nRarity: Magic\nUrn Relic of Honour\n--------\n\
+        Item Level: 80\n--------\n{ Suffix Modifier \"of Honour\" (Tier: 4) }\n\
+        5(4-6)% increased maximum Honour";
+    let check = base(Game::Poe2, text)?.ok_or("no base")?;
+    assert_eq!(check.query()["type"], "Urn Relic");
     Ok(())
 }

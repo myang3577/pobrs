@@ -10,11 +10,11 @@ use super::unmodeled::Unmodeled;
 /// The options and the search lists of the timeless jewel seed finder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFinderState {
-    /// Jewel type, 1 to 11, in the order of `timelessJewelTypes` (`jewelTypeId`). `None` until
-    /// the finder opens.
+    /// Jewel type, 1 to 11 in `PoE` 1 and 6 or 7 in `PoE` 2 (`jewelTypeId`). `None` until the
+    /// finder opens.
     pub jewel_type: Option<u32>,
-    /// Conqueror in the list of the jewel type, from 1 (`conquerorTypeId`). For jewel types 1
-    /// to 6, 1 is `Any` and 2 to 4 are the conquerors.
+    /// Conqueror in the list of the jewel type, from 1 (`conquerorTypeId`). For a jewel
+    /// type with more than one conqueror, 1 is `Any` and 2 is the first conqueror.
     pub conqueror: Option<u32>,
     /// The two Devotion modifiers of Militant Faith (`devotionVariant1`, `devotionVariant2`).
     pub devotion_variants: [u32; 2],
@@ -24,7 +24,8 @@ pub struct TimelessFinderState {
     pub fallback_weight_mode: Option<u32>,
     /// Whether only allocated passives count (`socketFilter`, `Filter Nodes`).
     pub socket_filter: bool,
-    /// Whether a double click on a result sockets the jewel (`socketAllocate`). `PoE` 1 only.
+    /// Whether a double click on a result sockets the jewel (`socketAllocate`). Upstream
+    /// has it only in `PoE` 1.
     pub socket_allocate: bool,
     /// With `socket_filter`, unallocated passives within this many points count too
     /// (`socketFilterDistance`). Upstream reads an absent distance as 0 everywhere.

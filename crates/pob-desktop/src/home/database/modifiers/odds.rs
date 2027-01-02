@@ -9,6 +9,7 @@ use rubigo::{Button, NumberField, NumberFieldEvent, Theme};
 
 use super::super::DatabasePage;
 use super::super::gem::whole;
+use super::currency::{CurrencyChoice, CurrencyRow};
 use crate::widgets::form::view_switch::view_switch;
 use crate::widgets::form::{labeled, muted};
 
@@ -21,6 +22,7 @@ pub(in crate::home::database) struct OddsView {
     /// The highest weight of a modifier. `None` while the weights depend on the enchantment.
     pub(super) highest: Option<u32>,
     level: Entity<NumberField>,
+    currency: Option<CurrencyRow>,
     _subscription: Subscription,
 }
 
@@ -40,10 +42,12 @@ fn highest_weight(sections: &[DetailSection]) -> Option<u32> {
 }
 
 impl OddsView {
-    /// The odds of `sections`, when the entry of `category` shows them and has weights.
+    /// The odds of `sections` with a choice of `currency`, when the entry of `category` shows them
+    /// and has weights.
     pub(in crate::home::database) fn new(
         category: DatabaseCategory,
         sections: &[DetailSection],
+        currency: Vec<CurrencyChoice>,
         window: &mut Window,
         cx: &mut Context<DatabasePage>,
     ) -> Option<Self> {
@@ -78,10 +82,12 @@ impl OddsView {
             highest: highest_weight(sections),
             _subscription: cx.subscribe(&level, follow),
             level,
+            currency: CurrencyRow::new(currency, cx),
         })
     }
 
-    /// Starts again with the modifiers of `sections`. The item level and the open slot stay.
+    /// Starts again with the modifiers of `sections`. The item level, the currency, and the open
+    /// slot stay.
     pub(in crate::home::database) fn restart(&mut self, sections: &[DetailSection]) {
         self.choices.clear();
         self.highest = highest_weight(sections);
@@ -103,7 +109,18 @@ impl OddsView {
             0 => String::new(),
             count => format!(", {} blocked", localize_number(&count.to_string())),
         };
-        let (first, second) = if wanted == 0 {
+        let too_low = self
+            .currency
+            .as_ref()
+            .and_then(CurrencyRow::selected)
+            .filter(|_| !self.choices.can_use_currency());
+        let (first, second) = if let Some(currency) = too_low {
+            let (name, level) = (&currency.name, currency.min_modifier_level);
+            (
+                format!("{name} needs an item level of {level} or higher"),
+                "No modifier can roll".to_owned(),
+            )
+        } else if wanted == 0 {
             (
                 "Click + on the modifiers that you want".to_owned(),
                 format!("Total weight {}{blocked}", number(odds.total)),
@@ -128,6 +145,7 @@ impl OddsView {
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(chance_text(odds.chance()))
         });
+        let currency = self.currency.as_ref().map(|currency| currency.render(cx));
         let level = div().w(px(96.)).child(self.level.clone());
         let panel = div()
             .debug_selector(|| "database-odds".to_owned())
@@ -151,6 +169,7 @@ impl OddsView {
                     .child(first)
                     .child(muted(second, cx)),
             )
+            .children(currency)
             .child(labeled("Item level", level, cx))
             .child(self.render_slots(cx))
             .child(
@@ -186,6 +205,17 @@ impl OddsView {
 }
 
 impl DatabasePage {
+    /// Selects the orb `index` of the currency row, or no orb when it is the selected one.
+    pub(super) fn toggle_currency(&mut self, index: usize, cx: &mut Context<Self>) {
+        let odds = self.entry_mut().and_then(|view| view.odds.as_mut());
+        let Some(currency) = odds.and_then(|odds| odds.currency.as_mut()) else {
+            return;
+        };
+        currency.toggle(index);
+        let level = currency.selected().map_or(0, |orb| orb.min_modifier_level);
+        self.change_odds(cx, |choices, _| choices.min_modifier_level = level);
+    }
+
     /// Changes what the player chooses for the odds.
     pub(super) fn change_odds(
         &mut self,

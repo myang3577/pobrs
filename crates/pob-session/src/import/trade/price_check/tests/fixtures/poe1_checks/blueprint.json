@@ -10,7 +10,7 @@
     "[ ] Reinforcements have 18% increased Cast Speed | min 18 | slider 9 to 18",
     "[ ] Reinforcements have 15% increased Movement Speed | min 15 | slider 8 to 15",
     "[ ] Monsters' Attacks have 60% chance to Impale on Hit | min 60 | slider 30 to 60",
-    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")"
   ],
   "item": "Onslaught Deed (Blueprint: Bunker), Area, Rare",
   "query": {
@@ -29,6 +29,16 @@
         "filters": {
           "area_level": {
             "min": 78
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "true"
+          },
+          "mirrored": {
+            "option": "false"
           }
         }
       },

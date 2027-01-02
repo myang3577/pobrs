@@ -16,7 +16,7 @@ use rustc_hash::FxHashSet;
 use super::DatabasePage;
 use super::catalog::Row;
 use super::gem::GemControls;
-use super::modifiers::{OddsView, SectionSearches};
+use super::modifiers::{CurrencyChoice, OddsView, SectionSearches};
 use super::sections::links::LinkedRows;
 use super::sections::quality::closed_groups;
 use super::sections::wiki::EntryWiki;
@@ -118,6 +118,8 @@ pub(super) struct LoadedEntry {
     pub(super) item_art: Option<ItemArtAsset>,
     gem_art: Option<GemTooltipArt>,
     recipe_icons: RecipeIcons,
+    /// The currency that the odds of modifiers can use.
+    currency: Vec<CurrencyChoice>,
 }
 
 impl LoadedEntry {
@@ -161,12 +163,17 @@ impl LoadedEntry {
             | EntryCard::Tattoo { .. }
             | EntryCard::Text(_) => (manifest(), None),
         };
+        let currency = match id.category {
+            DatabaseCategory::Modifiers => CurrencyChoice::read(session, game)?,
+            _ => Vec::new(),
+        };
         Ok(Some(Self {
             details,
             manifest,
             item_art,
             gem_art,
             recipe_icons,
+            currency,
         }))
     }
 
@@ -200,7 +207,7 @@ impl LoadedEntry {
             .map_or_else(Vec::new, |count| {
                 (0..count).map(|_| ScrollHandle::new()).collect()
             });
-        let odds = OddsView::new(category, &sections, window, cx);
+        let odds = OddsView::new(category, &sections, self.currency, window, cx);
         let searches = SectionSearches::new(&sections, window, cx);
         let closed_effects = closed_groups(&sections);
         let mut view = EntryView {

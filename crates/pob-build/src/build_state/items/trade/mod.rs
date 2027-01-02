@@ -21,8 +21,8 @@ pub use data::{QueryMod, TradeData, TradeStat};
 pub use evaluate::{TradeItemBase, TradeListingRating, TradeListingSnapshot};
 pub use generate::{TradeQuery, TradeQuerySnapshot};
 pub use options::{
-    EldritchMods, TradeMaxPrice, TradeModGroup, TradeModsMode, TradeQueryOptions, TradeResultMods,
-    TradeStatFilter, TradeStatus,
+    EldritchMods, TradeModGroup, TradeModsMode, TradePriceFilter, TradeQueryOptions,
+    TradeResultMods, TradeStatFilter, TradeStatus,
 };
 pub use query::TradeModWeight;
 pub(super) use slot::evaluate_in_slot;

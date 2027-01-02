@@ -20,7 +20,7 @@ pub(in crate::calc::config) fn add_enemy_modifiers(env: &mut Env) {
 pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
     add_enemy_modifiers(env);
     apply_deferred_mods(env);
-    apply_covered_in_effects(env);
+    apply_covered_in_frost(env);
     super::super::condition_effects::apply_blind(&mut env.enemy_db);
     super::super::condition_effects::apply_blind(&mut env.db);
 }
@@ -35,24 +35,18 @@ fn apply_deferred_mods(env: &mut Env) {
     }
 }
 
-/// Covered in Ash and Covered in Frost increase the damage that the enemy takes
-/// (`CalcPerform.lua:891-898`).
-fn apply_covered_in_effects(env: &mut Env) {
-    for (effect, stat, source) in [
-        ("CoveredInAshEffect", "FireDamageTaken", "Covered in Ash"),
-        (
-            "CoveredInFrostEffect",
-            "ColdDamageTaken",
-            "Covered in Frost",
-        ),
-    ] {
-        let effect = env
-            .with_enemy()
-            .sum(ModType::Base, &[effect], &EvalConfig::default());
-        if effect > 0.0 {
-            env.enemy_db
-                .add_mod(Mod::number(stat, ModType::Inc, effect.min(20.0)).with_source(source));
-        }
+/// Covered in Frost increases the cold damage that the enemy takes.
+fn apply_covered_in_frost(env: &mut Env) {
+    let effect = env.with_enemy().sum(
+        ModType::Base,
+        &["CoveredInFrostEffect"],
+        &EvalConfig::default(),
+    );
+    if effect > 0.0 {
+        env.enemy_db.add_mod(
+            Mod::number("ColdDamageTaken", ModType::Inc, effect.min(20.0))
+                .with_source("Covered in Frost"),
+        );
     }
 }
 

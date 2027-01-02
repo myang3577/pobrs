@@ -220,10 +220,10 @@ fn a_jewel_can_open_the_starting_point_of_another_class() -> Result<(), String> 
 }
 
 #[test]
-fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Result<(), String> {
-    // Entwined Realities (3) is an Oracle node after the Oracle start 4. Vaal Pact at 3000 is not
-    // allocated: like upstream, any keystone counts. Medium reaches 966: node 7 is inside, node 8
-    // is not.
+fn entwined_realities_keeps_the_nodes_in_medium_radius_of_an_allocated_keystone()
+-> Result<(), String> {
+    // Entwined Realities (3) is an Oracle node after the Oracle start 4. The start links to Vaal
+    // Pact (10) at 3000. Medium reaches 966: node 7 is inside, node 8 is not.
     let oracle_start = json!({
         "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": 4, "name": "Oracle", "kind": "ascendancy_start", "ascendancy_name": "Oracle",
@@ -239,6 +239,7 @@ fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Resu
     let oracle_tree = |entwined: &Value| {
         tree(
             &[
+                (9, "Keystone Path", "normal", &[1, 10], 100.0),
                 (10, "Vaal Pact", "keystone", &[], 3000.0),
                 (7, "Inside", "normal", &[8], 3900.0),
                 (8, "Outside", "notable", &[], 4000.0),
@@ -250,11 +251,58 @@ fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Resu
         disconnected_from(tree, &build(nodes, "", "")?, &[1, 4])
     };
     let with_oracle = oracle_tree(&entwined)?;
-    assert_eq!(disconnected(&with_oracle, "1,4,3,7,8")?, [8]);
-    assert_eq!(disconnected(&with_oracle, "1,4,7,8")?, [7, 8]);
+    assert_eq!(disconnected(&with_oracle, "1,4,3,9,10,7,8")?, [8]);
+    assert_eq!(disconnected(&with_oracle, "1,4,3,7,8")?, [7, 8]);
+    assert_eq!(disconnected(&with_oracle, "1,4,9,10,7,8")?, [7, 8]);
     // Only an ascendancy node gives the exception.
     entwined["ascendancy_name"] = Value::Null;
     let without_oracle = oracle_tree(&entwined)?;
-    assert_eq!(disconnected(&without_oracle, "1,4,3,7,8")?, [7, 8]);
+    assert_eq!(disconnected(&without_oracle, "1,4,3,9,10,7,8")?, [7, 8]);
+    Ok(())
+}
+
+#[test]
+fn a_node_with_an_unmet_unlock_constraint_connects_no_other_node() -> Result<(), String> {
+    // 1 - 3 (Lunaris), and 5 (Aspect, which needs 3, 4, and 6) links 3, 4, and 6.
+    let mut tree = tree(
+        &[
+            (3, "Lunaris", "notable", &[5], 100.0),
+            (4, "Solaris", "notable", &[], 300.0),
+            (5, "Aspect", "notable", &[4, 6], 200.0),
+            (6, "Viridi", "notable", &[], 300.0),
+        ],
+        &[],
+    )?;
+    for node in &mut tree.nodes {
+        if node.id == 5 {
+            node.unlock_nodes = vec![3, 4, 6];
+        }
+    }
+    let all = build("1,3,4,5,6", "", "")?;
+    assert_eq!(disconnected(&tree, &all)?, Vec::<u32>::new());
+    // Without Viridi, Aspect cannot connect Solaris, and goes with it.
+    let locked = build("1,3,4,5", "", "")?;
+    assert_eq!(disconnected(&tree, &locked)?, [4, 5]);
+    Ok(())
+}
+
+#[test]
+fn a_node_without_a_path_goes_with_the_nodes_that_it_unlocks_and_the_nodes_behind_them()
+-> Result<(), String> {
+    // 1 - 3 (needs 5) - 4, and 5 has no link to the tree.
+    let mut tree = tree(
+        &[
+            (3, "Unlocked", "normal", &[4], 100.0),
+            (4, "Behind", "normal", &[], 200.0),
+            (5, "The Unseen Path", "notable", &[], 5000.0),
+        ],
+        &[],
+    )?;
+    for node in &mut tree.nodes {
+        if node.id == 3 {
+            node.unlock_nodes = vec![5];
+        }
+    }
+    assert_eq!(disconnected(&tree, &build("1,3,4,5", "", "")?)?, [3, 4, 5]);
     Ok(())
 }

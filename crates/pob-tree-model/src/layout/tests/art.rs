@@ -81,6 +81,7 @@ fn keeps_the_art_of_nodes_and_leaves_out_the_backgrounds_of_hidden_groups() -> T
         center,
         size: Size::new(1500.0, 1500.0),
         image: image.to_owned(),
+        flavour: None,
     };
     assert_eq!(
         graph.class_backgrounds(),

@@ -287,6 +287,10 @@ impl ModExtractor {
             stat_order: desc.orders.into_iter().map(round_order).collect(),
             level: col_int(row, "Level")?,
             group: lookup_id(&self.types, type_key, "Type")?,
+            families: match game {
+                Game::Poe1 => Vec::new(),
+                Game::Poe2 => info.family.clone(),
+            },
             weight_key,
             weight_val: col_int_list(row, weight_column)?,
             weight_multiplier_key,

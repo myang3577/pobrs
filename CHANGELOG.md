@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.33.0](https://github.com/myang3577/pobrs/compare/v0.32.0...v0.33.0) (2027-01-02)
+
+
+### Features
+
+* **data:** add the estimated PoE 2 spawn weights of Craft of Exile ([#885](https://github.com/myang3577/pobrs/issues/885)) ([73de7bf](https://github.com/myang3577/pobrs/commit/73de7bf6d40a54360c23dfc1efe45f2a60c01bde))
+* **desktop:** show odds for PoE 2 modifiers with estimated weights ([#881](https://github.com/myang3577/pobrs/issues/881)) ([3425246](https://github.com/myang3577/pobrs/commit/34252466d460735554aef8a3f5358d04a1d4b664))
+* **overlay:** close the gaps of the price check to the other overlay tools ([#878](https://github.com/myang3577/pobrs/issues/878)) ([f1f2172](https://github.com/myang3577/pobrs/commit/f1f2172ef126d348f0b03f48ea87f31ac453854c))
+* **overlay:** show the item of a listing and search the base of more items ([#888](https://github.com/myang3577/pobrs/issues/888)) ([cde2114](https://github.com/myang3577/pobrs/commit/cde211495e1082f9cf53f5792c96d0cff2eec9d6))
+
+
+### Bug Fixes
+
+* **data-gen:** give new PoE 2 bases the spawn weights of their type ([#884](https://github.com/myang3577/pobrs/issues/884)) ([ab9674b](https://github.com/myang3577/pobrs/commit/ab9674b93dacd55c0b5db2fe1def4d345168fc0b))
+
 ## [0.32.0](https://github.com/myang3577/pobrs/compare/v0.31.0...v0.32.0) (2027-01-02)
 
 

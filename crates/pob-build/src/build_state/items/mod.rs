@@ -34,8 +34,8 @@ pub use craft::{
     FoulbornMod, FoulbornPatch, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
     ImplicitSourceOptions, ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCorruptOptions,
     ItemCraftPatch, ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions, SocketLimits,
-    TaggedModLine, base_affixes, base_crucible_mods, base_enchantments, item_craft_state,
-    item_craft_state_with_data, source_affixes,
+    TaggedModLine, base_affixes, base_crucible_mods, base_enchantments, families_overlap,
+    item_craft_state, item_craft_state_with_data, source_affixes,
 };
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::{ItemRanking, ItemRankingSnapshot, RankingPlace};

@@ -7,6 +7,8 @@ use gpui::{
 use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
 use pob_tree_model::camera::{Camera, MAX_SCALE, MIN_SCALE};
+use pob_tree_model::color::Rgba;
+use pob_tree_model::draw::FlavourText;
 use pob_tree_model::geometry::Point;
 
 use super::{
@@ -15,6 +17,7 @@ use super::{
 };
 use crate::app::DesktopApp;
 use crate::app::Documents;
+use crate::tabs::tree::canvas::text::CanvasText;
 use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::{TreeTab, bind_keys};
 
@@ -407,6 +410,34 @@ fn the_hover_ends_when_the_pointer_leaves_the_window(cx: &mut TestAppContext) {
         });
         settle(opened.cx);
         assert_eq!(hovered(&opened), None);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn flavour_text_wraps_around_its_center(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open(cx)?;
+        let mut height = |text: &str| {
+            let flavour = FlavourText {
+                text,
+                color: Rgba::rgb(206, 205, 255),
+                center: Point::new(300.0, 200.0),
+                width: 120.0,
+                line_height: 20.0,
+            };
+            let placed = opened
+                .cx
+                .update(|window, cx| CanvasText::new(&flavour, window, cx))
+                .ok_or("the text has no shape")?;
+            assert_eq!(placed.bounds().center(), point(px(300.), px(200.)));
+            Ok::<_, &'static str>(placed.bounds().size.height)
+        };
+        assert_eq!(height("One")?, px(20.));
+        // An empty line does not show.
+        assert_eq!(height("One\n\nTwo")?, px(40.));
+        assert!(height("There are venoms and virtues aplenty in the wilds")? >= px(40.));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

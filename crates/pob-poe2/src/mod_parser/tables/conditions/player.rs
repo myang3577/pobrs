@@ -82,6 +82,8 @@ phrases! {
             Scope::default().tag(stat_at_least_stat("FrenzyCharges", "FrenzyChargesMax")),
         "while at maximum endurance charges" =>
             Scope::default().tag(stat_at_least_stat("EnduranceCharges", "EnduranceChargesMax")),
+        "while at maximum satiated" =>
+            Scope::default().tag(condition("HaveMaximumSatiated")),
         "while at maximum rage" => Scope::default().tag(condition("HaveMaximumRage")),
         "while at maximum fortification" =>
             Scope::default().tag(condition("HaveMaximumFortification")),

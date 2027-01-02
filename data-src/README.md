@@ -48,6 +48,12 @@ Each game has its own folder (`poe1/`, `poe2/`).
 | `poe1/foulborn.toml`                   | `Data/ModFoulbornMap.jsonc`                                                                               | `foulborn` of `game-data-poe1.json`                                                 |
 | `poe2/tree/connectors.toml`, `orbits/` | `Export/Scripts/passivetree_ggg.lua`, `TreeData/<version>/Character*_orbit_*.png`                         | `connection_art` and orbit `images` of `PoE` 2 `target_tree` in `data/assets/poe2/` |
 
+`spawn_weights_poe2.json` does not derive from Path of Building, so it is not in a game folder or in
+`sources.toml`. It has the estimated spawn weights of the PoE 2 modifiers, which
+[Craft of Exile](https://www.craftofexile.com/weightings?game=poe2) publishes.
+`task update:spawn-weights` writes it, and the export puts it in `spawn_weights` of
+`game-data-poe2.json`.
+
 ### Passive trees
 
 `poe1/tree/ascendancies.toml` holds the ascendancy anchors and added passives from

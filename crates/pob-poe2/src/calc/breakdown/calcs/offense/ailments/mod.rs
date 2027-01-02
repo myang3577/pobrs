@@ -14,7 +14,7 @@ pub(in crate::calc) use self::non_damaging::{chilling_area, non_damaging};
 
 use super::enemy_level_line;
 use crate::calc::damage::Enemy;
-use crate::calc::offense::{HandResult, PoiseDamage};
+use crate::calc::offense::{BuildupScale, HandResult, PoiseDamage};
 use crate::calc::setup::Env;
 
 /// The pass of a skill that inflicts ailments, and where its breakdowns go.
@@ -89,7 +89,7 @@ pub(in crate::calc) fn buildup(
     ailment: &str,
     poise: f64,
     damage: &PoiseDamage,
-    buildup: f64,
+    buildup: BuildupScale,
 ) {
     let (hit, crit) = (damage.hit, damage.crit);
     b.set(
@@ -99,17 +99,17 @@ pub(in crate::calc) fn buildup(
             format!("Enemy poise: {}", num(poise)),
             String::new(),
             format!("Regular Hit {ailment} buildup"),
-            format!("Min: {}%", f(hit.0 * buildup, 1)),
-            format!("Max: {}%", f(hit.1 * buildup, 1)),
-            format!("Avg: {}%", f(hit.2 * buildup, 1)),
+            format!("Min: {}%", f(hit.0 * buildup.hit, 1)),
+            format!("Max: {}%", f(hit.1 * buildup.hit, 1)),
+            format!("Avg: {}%", f(hit.2 * buildup.hit, 1)),
             String::new(),
             format!("Crit {ailment} buildup"),
-            format!("Crit Min: {}%", f(crit.0 * buildup, 1)),
-            format!("Crit Max: {}%", f(crit.1 * buildup, 1)),
-            format!("Crit Avg: {}%", f(crit.2 * buildup, 1)),
+            format!("Crit Min: {}%", f(crit.0 * buildup.crit, 1)),
+            format!("Crit Max: {}%", f(crit.1 * buildup.crit, 1)),
+            format!("Crit Avg: {}%", f(crit.2 * buildup.crit, 1)),
             String::new(),
             format!("Average {ailment} buildup"),
-            format!("= {}%", f(damage.average * buildup, 1)),
+            format!("= {}%", f(damage.average_buildup(buildup), 1)),
         ],
     );
 }

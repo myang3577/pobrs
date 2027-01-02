@@ -8,13 +8,14 @@ use std::fmt;
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::game_data::{
     AbyssComponent, AbyssLut, GameDataBundle, LegionLut, LegionNodeDef, TIMELESS_ADDITIONS,
+    TimelessModRef, TimelessNodeChange, TimelessSeedNode, TimelessSmallPassives,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::timeless::{Change, entry_notable_change, substitute, vaal_base, vaal_small_change};
 use super::timeless_abyss::{abyss_change, abyss_path};
-use super::timeless_catalog::{TimelessJewelKind, TimelessModRef, timeless_jewel_kind};
+use super::timeless_catalog::{TimelessJewelKind, timeless_jewel_kind};
 use crate::calc::cluster::{class_start_id, is_child_expansion_socket};
 
 /// Jewel type of Glorious Vanity, the only Legion jewel whose seed changes small passives.
@@ -42,36 +43,6 @@ impl fmt::Display for TimelessScanError {
 }
 
 impl std::error::Error for TimelessScanError {}
-
-/// How a seed changes one passive.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TimelessNodeChange {
-    /// Name of the passive after the change.
-    pub name: String,
-    /// Stat lines that the jewel gives: all lines of a replaced passive, or the added lines.
-    pub stat_lines: Vec<String>,
-    /// True when the jewel replaces the passive, false when it adds stats.
-    pub replaced: bool,
-}
-
-/// Legion passives that one seed gives to one tree passive.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TimelessSeedNode<'a> {
-    /// Tree passive id.
-    pub node_id: u32,
-    /// The Legion passives, the replacement first.
-    pub mods: Vec<TimelessModRef<'a>>,
-}
-
-/// Small passives in the radius that a scan reads (`targetSmallNodes`). Every seed of Lethal
-/// Pride, Brutal Restraint, and Militant Faith adds an attribute or Devotion to them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct TimelessSmallPassives {
-    /// Passives named `Strength`, `Dexterity`, or `Intelligence`.
-    pub attribute: usize,
-    /// Other small passives.
-    pub other: usize,
-}
 
 /// A conquered tree passive with its lookup table entries of every seed.
 struct RadiusNode<'a> {
@@ -369,12 +340,7 @@ pub fn timeless_radius_nodes_with(
 /// Ids of the passives in the Large radius of `socket` that a Legion jewel conquers, in id
 /// order. Ascendancy passives, sockets, and class starts are never conquered
 /// (`PassiveSpec.lua:1194`).
-#[must_use]
-pub fn timeless_radius_nodes(
-    data: &GameDataBundle,
-    tree: &PassiveTreeData,
-    socket: u32,
-) -> Vec<u32> {
+fn timeless_radius_nodes(data: &GameDataBundle, tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
     timeless_radius_nodes_with(&TreeGeometry::new(tree), (data, tree), socket)
 }
 

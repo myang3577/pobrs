@@ -8,7 +8,9 @@ use pob_data_gen::game_data::{AffixType, ItemAffixDef};
 
 use super::apply::affix_line_prefix;
 use super::identity::{crafted_slots_per_type, with_affix_identity};
-use super::matching::{MatchedAffix, affix_group_key, analyze_existing_mods, roll_count};
+use super::matching::{
+    MatchedAffix, affix_group_key, analyze_existing_mods, families_overlap, roll_count,
+};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
 use super::rolls::{DEFAULT_ROLL, affix_roll_count, rolled_line};
 use crate::build_state::items::craft::identity::resolve_item_base;
@@ -214,7 +216,8 @@ fn item_with_affix_slot(
 }
 
 /// The affix `id` for `slot`: a tier of the affix tables of the item, of the slot type, whose group
-/// no other slot has.
+/// and families no other slot has. The group that the slot already has can keep a shared family,
+/// because the text of an item can have such a combination.
 fn slot_affix<'a>(
     crafted: &CraftedAffixes<'a>,
     slot: usize,
@@ -228,17 +231,28 @@ fn slot_affix<'a>(
         .find(|affix| affix.id == id && affix.affix_type == affix_type)
         .ok_or_else(|| invalid(format!("affix '{id}' cannot be in this slot")))?;
     let group = affix_group_key(affix);
-    let taken = crafted
+    let keeps_group = crafted
+        .slots
+        .get(slot)
+        .and_then(|(_, matched)| matched.as_ref())
+        .is_some_and(|matched| affix_group_key(matched.affix) == group);
+    let others = crafted
         .slots
         .iter()
         .enumerate()
         .filter(|&(index, _)| index != slot)
-        .filter_map(|(_, (_, matched))| matched.as_ref())
-        .any(|matched| affix_group_key(matched.affix) == group);
-    if taken {
-        return Err(invalid(format!(
-            "another affix slot has an affix of group '{group}'"
-        )));
+        .filter_map(|(_, (_, matched))| matched.as_ref());
+    for other in others {
+        if affix_group_key(other.affix) == group {
+            return Err(invalid(format!(
+                "another affix slot has an affix of group '{group}'"
+            )));
+        }
+        if !keeps_group && families_overlap(&affix.families, &other.affix.families) {
+            return Err(invalid(format!(
+                "another affix slot has an affix of the same family as '{id}'"
+            )));
+        }
     }
     Ok(affix)
 }

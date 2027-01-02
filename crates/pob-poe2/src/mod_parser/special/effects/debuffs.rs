@@ -279,17 +279,12 @@ special_lines! {
         "(%d+)%% more maximum life if you have at least (%d+) life masteries allocated" => [
             more("Life", c.num(1)).with_tag(at_least("AllocatedLifeMastery", c.num(2))),
         ],
-        "left ring slot: cover enemies in ash for 5 seconds when you ignite them" => [
-            base("CoveredInAshEffect", 20.0)
-                .with_tag(slot_number(1))
-                .with_tag(enemy_condition("Ignited")),
-        ],
         "right ring slot: cover enemies in frost for 5 seconds when you freeze them" => [
             base("CoveredInFrostEffect", 20.0)
                 .with_tag(slot_number(2))
                 .with_tag(enemy_condition("Frozen")),
         ],
-        "nearby enemies are covered in ash" => [base("CoveredInAshEffect", 20.0)],
+        "nearby enemies are covered in ash" => [enemy(&flag("Condition:CoveredInAsh"))],
         "enemies near targets you shatter have (%d+)%% chance to be covered in frost for (%d+) seconds" => [
             base("CoveredInFrostEffect", 20.0).with_tag(condition("ShatteredEnemyRecently")),
         ],
@@ -313,6 +308,15 @@ special_lines! {
         ],
         "eat a soul when you hit a unique enemy, no more than once every second" => [
             flag("Condition:CanHaveSoulEater"),
+        ],
+        "eat a soul when you hit a unique enemy, no more than once every [%d%.]+ seconds" => [
+            flag("Condition:CanHaveSoulEater"),
+        ],
+        "eat a soul when you hit an enemy with an open weakness" => [
+            flag("Condition:CanHaveSoulEater"),
+        ],
+        "gain (%d+) satiated each second while standing on blood ground" => [
+            flag("Condition:CanGainSatiated"),
         ],
         "eat a soul when you hit a rare or unique enemy, no more than once every [%d%.]+ seconds" => [
             flag("Condition:CanHaveSoulEater"),

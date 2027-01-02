@@ -1,6 +1,7 @@
 //! Tests for the odds of the modifiers, with the real weights.
 
 use pob_build::AffixGroupOption;
+use pob_data_gen::game_data::{AffixSource, SpawnWeightClass, SpawnWeights};
 
 use super::*;
 
@@ -115,6 +116,131 @@ fn only_a_pool_with_known_weights_has_odds() -> TestResult {
     assert!(!has_odds(&cluster), "its weights depend on its skill");
     let database = Database::open(Game::Poe2)?;
     let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
-    assert!(!has_odds(&belt), "the client has no weights");
+    assert!(!has_odds(&belt), "not all of its weights are known");
+    let bow = database.details(DatabaseCategory::Modifiers, "Bow")?;
+    assert!(has_odds(&bow));
+    Ok(())
+}
+
+/// The `PoE` 2 data with the weight 500 for each modifier of the belts, without those whose ID
+/// starts with `unknown`.
+fn belts_with_weights(unknown: &str) -> Result<Database, Box<dyn std::error::Error>> {
+    let database = Database::open(Game::Poe2)?;
+    let mut game_data = GameData::load_from_dir(Game::Poe2, &development_data_dir())?;
+    let data = &mut game_data.data;
+    let belts = data.bases.iter().filter(|base| base.item_type == "Belt");
+    let bases = belts.filter_map(|base| base.base_id.clone()).collect();
+    let affixes = data.item_affixes.iter();
+    let affixes = affixes.filter(|affix| affix.source == AffixSource::Explicit);
+    let known = affixes.filter(|affix| unknown.is_empty() || !affix.id.starts_with(unknown));
+    data.spawn_weights = Some(SpawnWeights {
+        patch: "1.0".to_owned(),
+        classes: vec![SpawnWeightClass {
+            bases,
+            weights: known.map(|affix| (affix.id.clone(), 500)).collect(),
+        }],
+    });
+    database.session.lock()?.load_game_data(game_data);
+    Ok(database)
+}
+
+#[test]
+fn estimated_weights_give_odds_and_name_their_source() -> TestResult {
+    let database = belts_with_weights("")?;
+    let base = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
+    let [pool] = link_names(&base, "Odds of its modifiers")
+        .try_into()
+        .map_err(|_| "no link to the odds")?;
+    let belt = database.details(DatabaseCategory::Modifiers, &pool)?;
+    let normal = "Normal modifiers";
+    let Some(SectionBody::Affixes {
+        lists,
+        note: Some(note),
+        ..
+    }) = section(&belt, normal)
+    else {
+        return Err("no note".into());
+    };
+    assert_eq!(
+        note,
+        "Weights are estimates from Craft of Exile for patch 1.0."
+    );
+    let life = affix(&belt, normal, "to maximum Life").ok_or("no life")?;
+    let mut choices = OddsChoices::default();
+    choices.toggle_wanted(&belt.sections, life, 0);
+    let odds = choices.odds(&belt.sections);
+    let count = u32::try_from(tiers(lists).count())?;
+    assert_eq!((odds.wanted, odds.total), (500, 500 * count));
+    Ok(())
+}
+
+#[test]
+fn a_pool_with_an_unknown_weight_has_no_odds() -> TestResult {
+    let database = belts_with_weights("IncreasedLife")?;
+    let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
+    let Some(SectionBody::Affixes {
+        lists,
+        has_weights: true,
+        pool: None,
+        note: Some(note),
+        ..
+    }) = section(&belt, "Normal modifiers")
+    else {
+        return Err("the belt has odds".into());
+    };
+    assert_eq!(
+        note,
+        "Weights are estimates from Craft of Exile for patch 1.0. There are no odds, because the \
+         weight of 1 modifier is not known."
+    );
+    let groups = lists.iter().flat_map(|list| &list.groups);
+    let unknown: Vec<&str> = groups
+        .filter(|group| !has_known_weights(group))
+        .map(|group| group.group.as_str())
+        .collect();
+    assert_eq!(unknown, ["IncreasedLife"]);
+    Ok(())
+}
+
+#[test]
+fn a_perfect_orb_excludes_the_low_tiers() -> TestResult {
+    let database = Database::open(Game::Poe2)?;
+    let currency = database.session.tiered_currency(Game::Poe2)?;
+    let perfect = currency.iter().find(|it| it.name == "Perfect Exalted Orb");
+    let level = perfect.ok_or("no orb")?.min_modifier_level;
+    assert_eq!(level, 50);
+    let bow = database.details(DatabaseCategory::Modifiers, "Bow")?;
+    let Some(SectionBody::Affixes { lists, .. }) = section(&bow, "Normal modifiers") else {
+        return Err("no modifiers".into());
+    };
+    let levels = |choices: &OddsChoices, text: &str| -> Vec<u16> {
+        let mut groups = lists.iter().flat_map(|list| &list.groups);
+        let group = groups.find(|group| group.display_label.contains(text));
+        let tiers = group.into_iter().flat_map(|group| {
+            let tiers = group.tiers.iter();
+            tiers.filter(|tier| choices.allows(group, tier))
+        });
+        tiers.map(|tier| tier.level).collect()
+    };
+    let mut choices = OddsChoices::default();
+    let total = choices.odds(&bow.sections).total;
+    choices.min_modifier_level = level;
+    assert!(choices.odds(&bow.sections).total < total);
+    assert_eq!(levels(&choices, "to Dexterity"), [74, 66, 55]);
+    // All tiers have a lower level, so only the best one rolls.
+    assert_eq!(levels(&choices, "increased Light Radius"), [30]);
+    // The best tier is the one that the item level allows.
+    choices.item_level = 54;
+    assert_eq!(levels(&choices, "to Dexterity"), [44]);
+    choices.item_level = 49;
+    assert!(!choices.can_use_currency());
+    assert_eq!(choices.odds(&bow.sections).total, 0);
+    Ok(())
+}
+
+#[test]
+fn poe1_has_no_currency_with_a_minimum_modifier_level() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    assert_eq!(database.session.tiered_currency(Game::Poe1)?, []);
     Ok(())
 }

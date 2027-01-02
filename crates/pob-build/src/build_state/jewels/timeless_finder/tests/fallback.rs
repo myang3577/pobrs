@@ -1,8 +1,8 @@
 //! Fallback weights of the timeless jewel finder (`generateFallbackWeights`) and the search that
 //! uses them for the Legion passives that its filters leave out.
 
-use super::tests::{TestResult, filter, finder_state, request};
-use super::*;
+use super::super::*;
+use super::{TestResult, filter, finder_state, request};
 
 fn weights(jewel_type: u8, stat: &str) -> TimelessFallbackWeightsRequest {
     TimelessFallbackWeightsRequest {

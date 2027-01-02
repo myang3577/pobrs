@@ -141,6 +141,8 @@ phrases! {
         "for each of your empty charm slots" => Scope::default().tag(per_stat("EmptyCharms")),
         "per (%d+)%% (%a+) resistance" => Scope::default()
             .tag(per_stat(&format!("{}Resist", capitalize(c.text(2)))).div(c.num(1))),
+        "per (%d+)%% capped (%a+) resistance" => Scope::default()
+            .tag(per_stat(&format!("{}Resist", capitalize(c.text(2)))).div(c.num(1))),
         "per (%d+)%% (%a+) resistance above 75%%" => Scope::default()
             .tag(per_stat(&format!("{}ResistOver75", capitalize(c.text(2)))).div(c.num(1))),
         "per (%d+) devotion" =>

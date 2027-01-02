@@ -1,0 +1,35 @@
+Item Class: Waystones
+Rarity: Rare
+Abandoned Bearings
+Waystone (Tier 15)
+--------
+Monster Level: 79
+Revives Available: 0 (augmented)
+Item Rarity: +37% (augmented)
+Pack Size: +9% (augmented)
+Monster Rarity: +23% (augmented)
+Monster Effectiveness: +44% (augmented)
+Waystone Drop Chance: +125% (augmented)
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Tough" (Tier: 1) }
+25(20-25)% more Monster Life
+{ Prefix Modifier "Impacting" (Tier: 1) }
+Monsters have 98(90-100)% increased Stun Buildup
+{ Prefix Modifier "Fleeting" (Tier: 1) }
+Monsters have 10(10-15)% increased Attack, Cast and Movement Speed
+{ Prefix Modifier "Infernal" (Tier: 1) }
+Monsters deal 17(15-19)% of Damage as Extra Fire
+{ Suffix Modifier "of Overpowering" (Tier: 1) }
+Monster have 111(100-119)% increased Elemental Ailment Application
+{ Suffix Modifier "of the Prism" (Tier: 1) }
++32(30-34)% Monster Elemental Resistances
+{ Suffix Modifier "of Flames" (Tier: 1) }
+Area has patches of Ignited Ground
+{ Suffix Modifier "of Fatigue" (Tier: 1) }
+Players have 25(30-25)% less Cooldown Recovery Rate
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
+--------
+Corrupted
