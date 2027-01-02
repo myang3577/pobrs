@@ -3,10 +3,11 @@
 use pob_build::trade::TradeData;
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::super::matching::StatIndex;
-use super::{TestResult, check, check_text, properties};
+use super::super::PriceCheck;
+use super::{TestResult, check, check_text, check_with, fixtures, on, properties};
 
 #[test]
 fn the_shipped_data_has_each_map_pseudo_stat() -> TestResult {
@@ -77,5 +78,75 @@ fn a_poe1_map_has_atlas_drops_and_more_drops() -> TestResult {
             { "id": "pseudo.pseudo_map_more_card_drops", "value": { "min": 25 } },
         ])
     );
+    Ok(())
+}
+
+fn tablet(rarity: &str, mods: &str) -> String {
+    format!(
+        "Item Class: Tablet\nRarity: {rarity}\nDelirium Tablet\n--------\n\
+         Item Level: 80\n--------\n{{ Implicit Modifier }}\n\
+         Adds a Mirror of Delirium to a Map\n10 uses remaining\n--------\n{mods}"
+    )
+}
+
+/// The option of the search for mirrored items.
+fn mirrored(check: &PriceCheck) -> Value {
+    check.query()["filters"]["misc_filters"]["filters"]["mirrored"]["option"].clone()
+}
+
+const PACK_SIZE: &str = "{ Prefix Modifier \"Breeding\" }\n7(4-10)% increased Pack Size in Map";
+const USES: &str = "Adds a Mirror of Delirium to a Map 10 uses remaining";
+
+#[test]
+fn a_tablet_is_searched_by_its_mods_and_its_uses() -> TestResult {
+    let pack_size = "7% increased Pack Size in Map";
+    let corrupted = format!("{PACK_SIZE}\n--------\nCorrupted");
+    for (rarity, mods, expected) in [
+        ("Normal", "", &[USES][..]),
+        ("Magic", "Unidentified", &[USES]),
+        ("Magic", PACK_SIZE, &[USES, pack_size]),
+        ("Rare\nPlanar Challenge", PACK_SIZE, &[USES, pack_size]),
+        ("Rare\nPlanar Challenge", &corrupted, &[USES, pack_size]),
+    ] {
+        let check = check_text(Game::Poe2, &tablet(rarity, mods))?;
+        assert_eq!(on(&check), expected, "{rarity} {mods}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_tablet_as_a_base_is_searched_by_its_type_and_its_uses() -> TestResult {
+    for rarity in ["Magic", "Rare\nPlanar Challenge"] {
+        let text = tablet(rarity, PACK_SIZE);
+        let check = check_with(Game::Poe2, &text, PriceCheck::of_base)?.ok_or("no base")?;
+        assert_eq!(on(&check), [USES, "Not corrupted"], "{rarity}");
+        assert_eq!(mirrored(&check), "false");
+        assert_eq!(check.query()["type"], "Delirium Tablet");
+    }
+    for (rarity, mods) in [
+        ("Normal", ""),
+        ("Magic", "Unidentified"),
+        ("Magic", &format!("{PACK_SIZE}\n--------\nCorrupted")),
+    ] {
+        let check = check_with(Game::Poe2, &tablet(rarity, mods), PriceCheck::of_base)?;
+        assert!(check.is_none(), "{rarity} {mods}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_map_as_a_base_is_searched_by_its_type_and_its_tier() -> TestResult {
+    for (game, name, tier) in [
+        (Game::Poe1, "map_originator", "Map tier"),
+        (Game::Poe2, "waystone", "Waystone tier"),
+    ] {
+        let folder = fixtures().join(if game == Game::Poe1 { "poe1" } else { "poe2" });
+        let text = std::fs::read_to_string(folder.join(format!("{name}.txt")))?;
+        let stats = check_text(game, &text)?;
+        let base = check_with(game, &text, PriceCheck::of_base)?.ok_or("no base")?;
+        assert_eq!(on(&base), [tier, "Not corrupted"], "{name}");
+        assert_eq!(mirrored(&base), "false", "{name}");
+        assert_eq!(base.query()["type"], stats.query()["type"], "{name}");
+    }
     Ok(())
 }

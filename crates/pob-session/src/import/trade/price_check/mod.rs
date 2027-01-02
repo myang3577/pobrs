@@ -22,7 +22,7 @@ use pob_build::BuildError;
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
-use self::category::{category, is_crafted_from_base, is_searched_by_base};
+use self::category::{category, is_searched_by_base};
 pub use self::filter::{PriceBound, PriceFilter, PriceSlider};
 pub use self::icon::FactIcon;
 use self::mods::{FoundMod, ItemMods};
@@ -48,8 +48,10 @@ pub enum PriceItemKind {
     /// A normal item, or an unidentified item that is not unique: its base, item level, and
     /// influence. Also a magic or rare item as a crafting base, with the mods to keep.
     Base,
-    /// A map, a waystone, or a tablet: its type and tier.
+    /// A map, a waystone, or a tablet: its type and tier. Also the mods of a tablet.
     Map,
+    /// A magic or rare map, waystone, or tablet without its mods.
+    MapBase,
     /// Each other item that opens an area, such as a contract: its area level, and what waits in
     /// the area.
     Area,
@@ -117,9 +119,9 @@ impl PriceCheck {
         Self::of_kind(PriceItemKind::of(game, item), game, item, index, data)
     }
 
-    /// The price check of `item` as a crafting base: the same base with the mods to keep. `None`
-    /// for an item that a player does not craft, and for an item without mods, which
-    /// [`Self::new`] already finds by its base.
+    /// The price check of `item` as a base: the same base with the mods to keep. `None` for an item
+    /// that cannot change, and for an item without known mods, which [`Self::new`] already finds by
+    /// its base.
     #[must_use]
     pub(super) fn of_base(
         game: Game,
@@ -127,10 +129,15 @@ impl PriceCheck {
         index: &StatIndex,
         data: Option<&GameDataBundle>,
     ) -> Option<Self> {
-        let is_base = PriceItemKind::of(game, item) == PriceItemKind::Gear
-            && category(game, item).is_some_and(is_crafted_from_base)
-            && mods::can_craft(item);
-        is_base.then(|| Self::of_kind(PriceItemKind::Base, game, item, index, data))
+        let has_known_mods = matches!(item.rarity, GameItemRarity::Magic | GameItemRarity::Rare)
+            && !item.facts.has(GameItemState::Unidentified);
+        let kind = match PriceItemKind::of(game, item) {
+            PriceItemKind::Gear => PriceItemKind::Base,
+            PriceItemKind::Map => PriceItemKind::MapBase,
+            _ => return None,
+        };
+        (has_known_mods && mods::can_craft(item))
+            .then(|| Self::of_kind(kind, game, item, index, data))
     }
 
     fn of_kind(
@@ -155,11 +162,26 @@ impl PriceCheck {
             search: ItemSearch::new(game, kind, item, data),
         }
     }
+
+    /// Whether a filter that is on searches for the trade stat `stat`, such as
+    /// `explicit.stat_3299347043`, by itself or in a total.
+    #[must_use]
+    pub fn searches_for(&self, stat: &str) -> bool {
+        let stat = stat.strip_prefix("stat.").unwrap_or(stat);
+        if stat.is_empty() {
+            return false;
+        }
+        self.filters
+            .iter()
+            .filter(|filter| filter.on && filter.has_effect())
+            .any(|filter| filter.matches_stat(self.game, stat))
+    }
 }
 
 /// Whether a player who buys `item` as a crafting base pays for its mod `found`.
 fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
-    let is_cluster = category(game, item) == Some("jewel.cluster");
+    let category = category(game, item);
+    let is_cluster = category == Some("jewel.cluster");
     match found.kind {
         GameItemModKind::Fractured => true,
         // The enchantments of a cluster jewel tell what the jewel is.
@@ -169,8 +191,9 @@ fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
             // A craft of a rare `PoE` 1 item, or of an item with a fractured mod or synthesis
             // implicits, starts with new mods.
             let can_keep = item.rarity == GameItemRarity::Magic || game == Game::Poe2;
+            // The stats search of an item such as a flask already has its base and its mods.
             can_keep
-                && !is_cluster
+                && !category.is_some_and(is_searched_by_base)
                 && !item.facts.has(GameItemState::Fractured)
                 && !item.facts.has(GameItemState::Synthesised)
                 && found.tier.is_some_and(|tier| tier <= LAST_GOOD_TIER)
@@ -196,15 +219,24 @@ fn first_filters(
     let category = category(game, item);
     // The enchantments of a cluster jewel tell what the jewel is.
     let is_cluster = category == Some("jewel.cluster");
+    let is_tablet = item.class == "Tablet";
     let mut filters = match kind {
         PriceItemKind::Gear => {
             let mut filters = properties::property_filters(game, item, true);
             let in_properties = properties::mods_in_properties(item);
             mods.remove(&in_properties);
-            filters.extend(totals::take_totals(game, &mut mods.known));
+            filters.extend(totals::take_totals(game, &mut mods.known, index));
             filters
         }
         PriceItemKind::Map => properties::map_filters(game, item, index),
+        PriceItemKind::MapBase => {
+            let mut filters = properties::map_filters(game, item, index);
+            for filter in filters.iter_mut().filter(|filter| !filter.is_fact) {
+                filter.on = false;
+                filter.selected = false;
+            }
+            filters
+        }
         PriceItemKind::Area => {
             mods.unknown
                 .retain(|line| !area::is_part_of_logbook(line, index));
@@ -226,6 +258,11 @@ fn first_filters(
             (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
             (PriceItemKind::Gear, GameItemModKind::Enchant) => is_cluster,
             (PriceItemKind::Base, _) => is_worth_keeping(game, item, &found),
+            (PriceItemKind::Map, kind) if is_tablet && kind.is_explicit() => {
+                item.rarity != GameItemRarity::Unique || found.rolls
+            }
+            // The number of uses is in the implicit mod.
+            (PriceItemKind::Map | PriceItemKind::MapBase, GameItemModKind::Implicit) => is_tablet,
             // The enchantment tells the targets of a blueprint; the implicits set a viscera.
             (PriceItemKind::Area, GameItemModKind::Enchant)
             | (PriceItemKind::Viscera, GameItemModKind::Implicit) => true,
@@ -267,8 +304,8 @@ impl Sessions {
         })
     }
 
-    /// The price check of `item` of `game` as a crafting base. `None` for an item that a player
-    /// does not craft.
+    /// The price check of `item` of `game` as a base. `None` for an item without known mods and
+    /// for one that cannot change.
     ///
     /// # Errors
     ///

@@ -24,9 +24,12 @@ use crate::widgets::keywords::KeywordText;
 use rubigo::TextTooltip;
 
 /// Color of a modified value and of an explicit modifier.
-pub(super) const VALUE: u32 = 0x88_88_ff;
+pub(crate) const VALUE: u32 = 0x88_88_ff;
 
-fn kind_color(kind: CardLineKind) -> Hsla {
+/// Color of a state flag, such as `Corrupted`.
+pub(crate) const FLAG_COLOR: u32 = 0xd0_20_20;
+
+pub(crate) fn kind_color(kind: CardLineKind) -> Hsla {
     match kind {
         CardLineKind::Explicit => rgb(VALUE),
         CardLineKind::Implicit => rgb(0xa0_a0_ff),
@@ -37,7 +40,7 @@ fn kind_color(kind: CardLineKind) -> Hsla {
     .into()
 }
 
-fn value_color(modified: bool, theme: &Theme) -> Hsla {
+pub(crate) fn value_color(modified: bool, theme: &Theme) -> Hsla {
     if modified {
         rgb(VALUE).into()
     } else {
@@ -46,7 +49,7 @@ fn value_color(modified: bool, theme: &Theme) -> Hsla {
 }
 
 /// A centered line of `parts`, each in its own color.
-pub(super) fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
+pub(crate) fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
     div()
         .w_full()
         .text_color(base)
@@ -307,7 +310,7 @@ pub(super) fn blocks(
             .map(|flag| {
                 div()
                     .w_full()
-                    .text_color(rgb(0xd0_20_20))
+                    .text_color(rgb(FLAG_COLOR))
                     .child(flag.clone())
                     .into_any_element()
             })

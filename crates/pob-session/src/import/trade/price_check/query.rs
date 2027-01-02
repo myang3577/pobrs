@@ -72,7 +72,7 @@ impl ItemSearch {
     fn leave_out_worse_bases(&mut self, kind: PriceItemKind, item: &GameItem) {
         let has_known_mods =
             item.rarity != GameItemRarity::Normal && !item.facts.has(GameItemState::Unidentified);
-        if kind != PriceItemKind::Base || !has_known_mods {
+        if !matches!(kind, PriceItemKind::Base | PriceItemKind::MapBase) || !has_known_mods {
             return;
         }
         self.fix("misc_filters", "mirrored", "false");
@@ -89,7 +89,7 @@ impl ItemSearch {
                 let is_imbued = has_line(item, "Supported by Level ");
                 self.fix("misc_filters", "gem_imbued", yes_or_no(is_imbued));
             }
-            PriceItemKind::Map => {
+            PriceItemKind::Map | PriceItemKind::MapBase => {
                 let is = |name: &str| yes_or_no(item.base_type.contains(name));
                 self.fix("map_filters", "map_blighted", is("Blighted Map"));
                 self.fix("map_filters", "map_uberblighted", is("Blight-ravaged Map"));
@@ -160,7 +160,9 @@ fn base_type(
     data: Option<&GameDataBundle>,
 ) -> Value {
     match (game, kind) {
-        (Game::Poe1, PriceItemKind::Map) if is_map_with_tier(&item.base_type) => {
+        (Game::Poe1, PriceItemKind::Map | PriceItemKind::MapBase)
+            if is_map_with_tier(&item.base_type) =>
+        {
             variant("Map", "map")
         }
         (Game::Poe1, PriceItemKind::Gem) => data
