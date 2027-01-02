@@ -4,52 +4,75 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use pob_core::Game;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::extract::pins::ExtractedTable;
-use crate::game_data::{LegionNodeDef, LegionStat};
+use crate::game_data::{LegionNodeDef, LegionSource, LegionStat};
 
 use crate::extract::data_parity::compare::FieldDiffs;
 use crate::extract::data_parity::compare::keyed::{compare_keyed_rows, push_diff_eq};
 use crate::extract::data_parity::{DataParityReport, check_table_parity};
 
-/// Compares extracted and upstream Legion passives (`nodes` and `additions`) by row position
-/// against the ledger.
+/// Compares extracted and upstream Legion passives (`nodes` and `additions`) and jewel slots by
+/// row position, and the override notables and their input by passive id, against the ledger.
+/// Upstream keeps the notable pools only in its lookup tables.
 ///
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
 pub(in crate::extract) fn check_legion_parity(
     game: Game,
-    extracted: (&[LegionNodeDef], &[LegionNodeDef]),
-    upstream: (&[LegionNodeDef], &[LegionNodeDef]),
+    extracted: &LegionSource,
+    upstream: &LegionSource,
     ledger_root: &Path,
     repository: Option<&Path>,
 ) -> Result<DataParityReport, String> {
-    let ext_rows = index_legion(game, extracted.0, extracted.1);
-    let up_rows = index_legion(game, upstream.0, upstream.1);
-    let diffs = compare_keyed_rows(&ext_rows, &up_rows, |ext, up| diff_legion_node(ext, up));
+    let ext_rows = index_legion(game, extracted);
+    let up_rows = index_legion(game, upstream);
+    let mut diffs = compare_keyed_rows(&ext_rows, &up_rows, |ext, up| diff_legion_node(ext, up));
+    let ext_values = index_conquest_values(game, extracted);
+    let up_values = index_conquest_values(game, upstream);
+    diffs.extend(compare_keyed_rows(&ext_values, &up_values, |ext, up| {
+        let mut diffs = FieldDiffs::new();
+        push_diff_eq(&mut diffs, "value", ext, up);
+        diffs
+    }));
     check_table_parity(
         game,
         ExtractedTable::Legion,
-        [ext_rows.len(), up_rows.len()],
+        [
+            ext_rows.len() + ext_values.len(),
+            up_rows.len() + up_values.len(),
+        ],
         diffs,
         ledger_root,
         repository,
     )
 }
 
-fn index_legion<'a>(
-    game: Game,
-    nodes: &'a [LegionNodeDef],
-    additions: &'a [LegionNodeDef],
-) -> BTreeMap<String, &'a LegionNodeDef> {
+fn index_legion(game: Game, source: &LegionSource) -> BTreeMap<String, &LegionNodeDef> {
     let mut rows = BTreeMap::new();
-    for (idx, node) in nodes.iter().enumerate() {
+    for (idx, node) in source.nodes.iter().enumerate() {
         rows.insert(format!("{game}/legion/node/{idx:04}"), node);
     }
-    for (idx, addition) in additions.iter().enumerate() {
+    for (idx, addition) in source.additions.iter().enumerate() {
         rows.insert(format!("{game}/legion/addition/{idx:04}"), addition);
+    }
+    for notable in &source.conquest.overrides {
+        let hash = notable.hash;
+        rows.insert(format!("{game}/legion/override/{hash}"), &notable.passive);
+    }
+    rows
+}
+
+/// The conquest input that is not a passive.
+fn index_conquest_values(game: Game, source: &LegionSource) -> BTreeMap<String, Value> {
+    let mut rows = BTreeMap::new();
+    for (node, input) in &source.conquest.override_inputs {
+        rows.insert(format!("{game}/legion/override_input/{node}"), json!(input));
+    }
+    for (idx, slot) in source.conquest.jewel_slots.iter().enumerate() {
+        rows.insert(format!("{game}/legion/jewel_slot/{idx:04}"), json!(slot));
     }
     rows
 }

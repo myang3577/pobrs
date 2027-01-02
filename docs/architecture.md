@@ -1180,6 +1180,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
     `data-src/poe1/timeless/timeless_index.json`. It fails on a mismatch with `legion.json`. It
     swaps the table folder and the bundle together, so the tables and the index always come from
     the same run.
+  - PoE 2 has no tables. The app rolls each conquest from the seed and the socket, as the client
+    does (`pob-poe2/src/calc/tree/timeless/`). `legion.conquest` has the rows that the rolls read:
+    the spawn weights of the notables, the overrides of desecrated jewels, and the order of the
+    sockets in `PassiveJewelSlots`. The finder rolls all seeds of a socket for each search.
 - **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
   in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
   `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned
