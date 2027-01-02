@@ -18,7 +18,7 @@ const POE1_EXCLUDED_LOCATIONS: [&str; 6] = [
 ];
 
 /// Precomputed spawn locations keyed by `MonsterVarieties.Name`.
-pub(super) struct SpawnIndex {
+pub(in crate::extract) struct SpawnIndex {
     /// Monster display name -> pack IDs that spawn it.
     packs_by_monster_name: HashMap<String, Vec<String>>,
     /// Pack ID -> display names from `MonsterPacks.WorldAreas` and map native packs.
@@ -27,7 +27,7 @@ pub(super) struct SpawnIndex {
 
 impl SpawnIndex {
     /// Builds the spawn index once for all monsters in `dat`.
-    pub(super) fn build(game: Game, dat: &Dat) -> Result<Self, String> {
+    pub(in crate::extract) fn build(game: Game, dat: &Dat) -> Result<Self, String> {
         let mut packs_by_monster_name: HashMap<String, Vec<String>> = HashMap::new();
         let seen_pack_ids = collect_pack_entries(dat, &mut packs_by_monster_name)?;
         collect_pack_boss_and_additional(game, dat, &seen_pack_ids, &mut packs_by_monster_name)?;
@@ -43,7 +43,7 @@ impl SpawnIndex {
     }
 
     /// Returns the sorted spawn locations for a monster variety display name.
-    pub(super) fn locations(&self, game: Game, monster_name: &str) -> Vec<String> {
+    pub(in crate::extract) fn locations(&self, game: Game, monster_name: &str) -> Vec<String> {
         let mut unique = BTreeSet::new();
         for pack_id in self
             .packs_by_monster_name

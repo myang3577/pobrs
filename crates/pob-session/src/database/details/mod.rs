@@ -20,6 +20,7 @@ use pob_build::{AffixGroupOption, GameData, GemTooltip};
 use pob_core::item::card::ItemCard;
 use pob_core::keywords::Keyword;
 use pob_data_gen::game_data::FoulbornModDef;
+use pob_data_gen::reference::ReferenceCategory;
 
 pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::gems::GemPreview;
@@ -298,6 +299,12 @@ pub(super) fn details(
         DatabaseCategory::Runes => cards::rune(session, game_data, key)?,
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key)?,
         DatabaseCategory::Pantheon => cards::god(game_data, key),
-        DatabaseCategory::Monsters => cards::monster(session, game_data, key)?,
+        DatabaseCategory::Monsters => {
+            if let Some(spectre) = cards::monster(session, game_data, key)? {
+                return Ok(Some(spectre));
+            }
+            let data = session.reference_data(game_data.game)?;
+            reference::reference(&data, ReferenceCategory::Monsters, key)
+        }
     })
 }

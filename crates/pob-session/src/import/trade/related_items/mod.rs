@@ -243,7 +243,10 @@ impl Sessions {
                 PriceSource::Ninja("Beast") => self.beast_art(game),
                 _ => self.named_item_art(game, rarity, name),
             },
-            entry: self.named_entry(data, rarity, name),
+            entry: match source {
+                PriceSource::Ninja("Beast") => self.monster_entry(data, name).ok().flatten(),
+                _ => self.named_entry(data, rarity, name),
+            },
             is_checked: is_same_name(name, checked),
             unidentified,
             source,

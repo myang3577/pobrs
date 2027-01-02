@@ -32,7 +32,7 @@ pub enum DatabaseCategory {
     Tattoos,
     /// The gods of the pantheon (`PoE` 1).
     Pantheon,
-    /// The monsters that the player can raise as spectres.
+    /// The monsters, with those that the player can raise as spectres.
     Monsters,
 }
 
@@ -63,7 +63,7 @@ impl CategoryGroup {
 
     /// The categories of the group that `game` has, in the order of the page.
     pub fn categories(self, game: Game) -> impl Iterator<Item = DatabaseCategory> {
-        let categories = DatabaseCategory::for_game(game).iter().copied();
+        let categories = DatabaseCategory::for_game(game);
         categories.filter(move |category| category.group() == self)
     }
 }
@@ -88,43 +88,49 @@ fn section(name: &str) -> EntryArt {
 }
 
 impl DatabaseCategory {
-    /// The categories of `game`, in the order of the page. The categories of a group are next to
-    /// each other.
-    #[must_use]
-    pub const fn for_game(game: Game) -> &'static [Self] {
-        match game {
-            Game::Poe1 => &[
-                Self::Gems,
-                Self::Uniques,
-                Self::Bases,
-                Self::Modifiers,
-                Self::Tattoos,
-                Self::Reference(ReferenceCategory::Currency),
-                Self::Reference(ReferenceCategory::Fragments),
-                Self::Reference(ReferenceCategory::DivinationCards),
-                Self::Reference(ReferenceCategory::CraftingBench),
-                Self::Reference(ReferenceCategory::BeastRecipes),
-                Self::Passives,
-                Self::Pantheon,
-                Self::Keywords,
-                Self::Atlas,
-                Self::Reference(ReferenceCategory::Maps),
-                Self::Monsters,
-            ],
-            Game::Poe2 => &[
-                Self::Gems,
-                Self::Uniques,
-                Self::Bases,
-                Self::Modifiers,
-                Self::Runes,
-                Self::Reference(ReferenceCategory::Currency),
-                Self::Reference(ReferenceCategory::Fragments),
-                Self::Passives,
-                Self::Keywords,
-                Self::Atlas,
-                Self::Reference(ReferenceCategory::Maps),
-                Self::Monsters,
-            ],
+    /// The categories of both games, in the order of the page. The categories of a group are next
+    /// to each other.
+    const ALL: [Self; 20] = [
+        Self::Gems,
+        Self::Uniques,
+        Self::Bases,
+        Self::Modifiers,
+        Self::Runes,
+        Self::Tattoos,
+        Self::Reference(ReferenceCategory::Currency),
+        Self::Reference(ReferenceCategory::Fragments),
+        Self::Reference(ReferenceCategory::DivinationCards),
+        Self::Reference(ReferenceCategory::CraftingBench),
+        Self::Reference(ReferenceCategory::BeastRecipes),
+        Self::Passives,
+        Self::Pantheon,
+        Self::Keywords,
+        Self::Atlas,
+        Self::Reference(ReferenceCategory::Maps),
+        Self::Reference(ReferenceCategory::Areas),
+        Self::Reference(ReferenceCategory::Quests),
+        Self::Monsters,
+        Self::Reference(ReferenceCategory::Shrines),
+    ];
+
+    /// The categories of `game`, in the order of the page.
+    pub fn for_game(game: Game) -> impl Iterator<Item = Self> {
+        let all = Self::ALL.into_iter();
+        all.filter(move |category| category.only_game().is_none_or(|only| only == game))
+    }
+
+    /// The game of a category that the other game does not have.
+    const fn only_game(self) -> Option<Game> {
+        match self {
+            Self::Tattoos
+            | Self::Pantheon
+            | Self::Reference(
+                ReferenceCategory::DivinationCards
+                | ReferenceCategory::CraftingBench
+                | ReferenceCategory::BeastRecipes,
+            ) => Some(Game::Poe1),
+            Self::Runes => Some(Game::Poe2),
+            _ => None,
         }
     }
 
@@ -148,7 +154,10 @@ impl DatabaseCategory {
             Self::Runes => "Runes",
             Self::Tattoos => "Tattoos",
             Self::Pantheon => "Pantheon",
-            Self::Monsters => "Monsters",
+            Self::Reference(ReferenceCategory::Areas) => "Areas",
+            Self::Reference(ReferenceCategory::Quests) => "Quests",
+            Self::Reference(ReferenceCategory::Shrines) => "Shrines",
+            Self::Monsters | Self::Reference(ReferenceCategory::Monsters) => "Monsters",
         }
     }
 
@@ -170,9 +179,15 @@ impl DatabaseCategory {
                 | ReferenceCategory::BeastRecipes,
             ) => CategoryGroup::Items,
             Self::Passives | Self::Pantheon | Self::Keywords => CategoryGroup::Character,
-            Self::Atlas | Self::Monsters | Self::Reference(ReferenceCategory::Maps) => {
-                CategoryGroup::World
-            }
+            Self::Atlas
+            | Self::Monsters
+            | Self::Reference(
+                ReferenceCategory::Maps
+                | ReferenceCategory::Areas
+                | ReferenceCategory::Quests
+                | ReferenceCategory::Monsters
+                | ReferenceCategory::Shrines,
+            ) => CategoryGroup::World,
         }
     }
 
@@ -216,7 +231,12 @@ impl DatabaseCategory {
             (Self::Tattoos, _) => base("Currency/AncestralTattooNgamahu1"),
             (Self::Pantheon, _) => base("MapFragments/CurrencyFragmentPantheonFlask"),
             (Self::Atlas, _) => section("atlas"),
-            (Self::Monsters, _) => section("monsters"),
+            (Self::Reference(ReferenceCategory::Areas), _) => section("areas"),
+            (Self::Reference(ReferenceCategory::Quests), _) => section("quests"),
+            (Self::Reference(ReferenceCategory::Shrines), _) => section("shrines"),
+            (Self::Monsters | Self::Reference(ReferenceCategory::Monsters), _) => {
+                section("monsters")
+            }
         }
     }
 }
@@ -232,7 +252,10 @@ mod tests {
                 .into_iter()
                 .flat_map(|group| group.categories(game))
                 .collect();
-            assert_eq!(grouped, DatabaseCategory::for_game(game));
+            assert_eq!(
+                grouped,
+                DatabaseCategory::for_game(game).collect::<Vec<_>>()
+            );
         }
     }
 }

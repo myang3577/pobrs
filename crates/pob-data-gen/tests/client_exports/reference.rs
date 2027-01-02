@@ -201,3 +201,49 @@ fn a_crafting_option_has_a_row_for_each_rank_with_its_cost() -> TestResult {
     assert!(rows.iter().all(|row| row[cost].contains("x ")), "{rows:?}");
     Ok(())
 }
+
+#[test]
+fn each_category_about_the_world_has_its_entries() -> TestResult {
+    for (game, area, quest, monster, shrine) in [
+        (
+            Game::Poe1,
+            "The Mud Flats",
+            "Breaking Some Eggs",
+            "Craicic Sand Spitter",
+            "Gloom Shrine",
+        ),
+        (
+            Game::Poe2,
+            "The Grelwood",
+            "Ominous Altars",
+            "Quill Crab",
+            "Tempest Shrine",
+        ),
+    ] {
+        let data = load(game)?;
+        let find = |category, name: &str| {
+            let mut entries = data.entries[&category].iter();
+            entries
+                .find(|entry| entry.name == name)
+                .ok_or(format!("{game}: no {name}"))
+        };
+        let has_table = |entry: &ReferenceEntry, title: &str| {
+            entry
+                .tables
+                .iter()
+                .any(|table| table.title == title && !table.rows.is_empty())
+        };
+        let area = find(ReferenceCategory::Areas, area)?;
+        assert_eq!(area.kind, "Act 1");
+        assert!(has_table(area, "Monsters"), "{area:?}");
+        let quest = find(ReferenceCategory::Quests, quest)?;
+        assert!(
+            has_table(quest, "Steps") && has_table(quest, "Rewards"),
+            "{quest:?}"
+        );
+        assert_eq!(find(ReferenceCategory::Monsters, monster)?.kind, "Beast");
+        let shrine = find(ReferenceCategory::Shrines, shrine)?;
+        assert!(shrine.text.len() > 1 && shrine.art.is_some(), "{shrine:?}");
+    }
+    Ok(())
+}

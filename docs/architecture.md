@@ -795,9 +795,9 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  modifiers, currency, fragments, maps, passives, Atlas passives, keywords, and the monsters that a
-  build can raise as Spectres. PoE 1 also has tattoos, the Pantheon, divination cards, the crafting
-  bench, and beast recipes, and PoE 2 runes. The session makes the entries of all categories
+  modifiers, currency, fragments, maps, passives, Atlas passives, keywords, areas, quests, monsters,
+  and shrines. PoE 1 also has tattoos, the Pantheon, divination cards, the crafting bench, and beast
+  recipes, and PoE 2 runes. The session makes the entries of all categories
   (`database_entries`), which the page keeps for each game, and the details of an entry when it
   opens (`database_details`).
   - The categories are in a list at the left of the page, in groups (`render/sidebar.rs`,
@@ -813,6 +813,10 @@ flowchart TD
     the exchange does not have needs a rule in `kinds.rs`. An entry that is not an item, or that has
     better art than its item, names a picture of the game (`ReferenceArt`), which the export writes
     to `assets/<game>/reference/` (`reference/art.rs`).
+  - Areas, quests, monsters, and shrines come from `reference/world/`. The monsters that a build can
+    raise as Spectres keep their values of `game-data-<game>.json` and have the filter "Spectre".
+    The other monsters, such as bosses, come from the reference data, with one entry for each name.
+    A captured beast opens its monster (`item_entry.rs`).
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the

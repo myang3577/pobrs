@@ -259,21 +259,45 @@ fn a_click_on_the_game_does_not_return_to_the_price_check(cx: &mut TestAppContex
     price(cx);
 }
 
-#[gpui::test]
-fn only_a_related_item_with_an_entry_is_a_link(cx: &mut TestAppContext) {
-    let Some((overlay, _window)) = with_shipped_data("overlay_entry_related", cx) else {
+/// The link of the related item `name` of the group `title`.
+fn related(title: &str, name: &str) -> &'static str {
+    Box::leak(format!("related-open: {title}: {name}").into_boxed_str())
+}
+
+/// Opens the related item `name` of an Orb of Fusing, whose entry has a key with the start `start`.
+fn assert_related_opens(label: &str, name: &str, start: &str, cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = with_shipped_data(label, cx) else {
         return;
     };
     check(Game::Poe1, &currency("Orb of Fusing"), &overlay, cx);
     let mut card = price(cx);
     assert!(card.debug_bounds(LINK).is_some());
-    let link = |name: &str| -> &'static str {
-        Box::leak(format!("related-open: Ways to get six links: {name}").into_boxed_str())
-    };
-    // A beast is not an item of the database.
-    assert!(card.debug_bounds(link("Craicic Sand Spitter")).is_none());
-    click(link("Omen of Connections"), &mut card);
+    click(related("Ways to get six links", name), &mut card);
     cx.run_until_parked();
     let entry = shown_entry(cx).unwrap_or_default();
-    assert!(entry.starts_with("Metadata/Items/"), "{entry}");
+    assert!(entry.starts_with(start), "{entry}");
+}
+
+#[gpui::test]
+fn a_related_item_opens_its_entry(cx: &mut TestAppContext) {
+    let name = "Omen of Connections";
+    assert_related_opens("overlay_entry_related", name, "Metadata/Items/", cx);
+}
+
+#[gpui::test]
+fn a_related_beast_opens_its_monster(cx: &mut TestAppContext) {
+    let name = "Craicic Sand Spitter";
+    assert_related_opens("overlay_entry_beast", name, "Metadata/Monsters/", cx);
+}
+
+#[gpui::test]
+fn a_related_item_without_an_entry_is_no_link(cx: &mut TestAppContext) {
+    let Some((overlay, _window)) = with_shipped_data("overlay_entry_no_link", cx) else {
+        return;
+    };
+    check(Game::Poe1, &currency("Devouring Fragment"), &overlay, cx);
+    let mut card = price(cx);
+    let link = |name| related("The Eater of Worlds (Uber)", name);
+    assert!(card.debug_bounds(link("Nimis")).is_some());
+    assert!(card.debug_bounds(link("Curio of Consumption")).is_none());
 }

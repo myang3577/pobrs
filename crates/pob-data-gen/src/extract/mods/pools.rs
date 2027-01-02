@@ -184,6 +184,23 @@ impl ModExtractor {
         })
     }
 
+    /// The lines of `stats`, each an ID with its value, with `descriptors`.
+    pub(in crate::extract) fn describe_values(
+        &self,
+        stats: &[(String, f64)],
+        descriptors: &StatDescriptorTable,
+    ) -> Vec<String> {
+        let ranges = stats.iter().map(|(id, value)| {
+            let (min, max) = (*value, *value);
+            (id.clone(), StatRange { min, max })
+        });
+        let lookups = match &self.lookups {
+            Lookups::Poe1(lookups) => &lookups.formatters,
+            Lookups::Poe2(lookups) => lookups,
+        };
+        describe_stats(descriptors, &ranges.collect(), lookups).lines
+    }
+
     fn describe(
         &self,
         row: DatRow<'_>,

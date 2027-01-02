@@ -223,3 +223,22 @@ fn an_item_outside_the_database_has_no_entry() -> TestResult {
     assert_eq!(entry(&sessions, Game::Poe1, item)?, None);
     Ok(())
 }
+
+#[test]
+fn a_captured_beast_opens_its_monster() -> TestResult {
+    let folder = DesktopFixture::new("beast_entry")?;
+    let sessions = sessions(&folder);
+    let database = Database::open(Game::Poe1)?;
+    let monsters = database.entries(DatabaseCategory::Monsters);
+    for species in ["Craicic Sand Spitter", "Wild Bristle Matron"] {
+        let text = format!(
+            "Silverband the Drooling\n{species}\n--------\nRight-click to add this to your bestiary."
+        );
+        let item = ("Stackable Currency", "Rare", text.as_str());
+        let (category, key) = entry(&sessions, Game::Poe1, item)?.ok_or("no entry")?;
+        assert_eq!(category, DatabaseCategory::Monsters);
+        let monster = monsters.iter().find(|entry| entry.key == key);
+        assert_eq!(monster.map(|entry| entry.name.as_str()), Some(species));
+    }
+    Ok(())
+}

@@ -2,6 +2,7 @@
 
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use pob_core::Game;
+use pob_data_gen::reference::ReferenceCategory;
 
 use super::host;
 use crate::database::entries::SMALL_PASSIVE;
@@ -39,14 +40,16 @@ pub fn gem_page(game: Game, name: &str, is_support: bool) -> String {
 }
 
 /// The names that the page about `entry` of `category` can have, the most exact one first. Empty
-/// for a group of modifiers, which has no page.
+/// for an entry without a page.
 #[must_use]
 pub fn entry_pages(game: Game, category: DatabaseCategory, entry: &DatabaseEntry) -> Vec<String> {
     let name = entry.name.as_str();
     match category {
-        DatabaseCategory::Modifiers => Vec::new(),
         // The name is a modifier or what a recipe does.
-        DatabaseCategory::Reference(category) if !category.has_items() => Vec::new(),
+        DatabaseCategory::Modifiers
+        | DatabaseCategory::Reference(
+            ReferenceCategory::CraftingBench | ReferenceCategory::BeastRecipes,
+        ) => Vec::new(),
         DatabaseCategory::Gems => {
             let is_support = entry.kind() == Some("Support gem");
             let page = gem_page(game, name, is_support);

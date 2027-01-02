@@ -186,6 +186,11 @@ impl ModText {
             .describe_row(game, index, &self.descriptors)
             .map_err(|err| format!("Mods row {index}: {err}"))
     }
+
+    /// The lines of `stats`, each an ID with its value.
+    fn describe_stats(&self, stats: &[(String, f64)]) -> Vec<String> {
+        self.extractor.describe_values(stats, &self.descriptors)
+    }
 }
 
 #[cfg(test)]

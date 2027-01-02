@@ -19,6 +19,10 @@ fn entry(category: ReferenceCategory, entry: &ReferenceEntry) -> DatabaseEntry {
         key: entry.id.clone(),
         name: entry.name.clone(),
         detail: match category {
+            // The values of an area or a monster are too many for a row, and a quest has none.
+            ReferenceCategory::Areas | ReferenceCategory::Quests | ReferenceCategory::Monsters => {
+                entry.kind.clone()
+            }
             // The name of a recipe, such as `Gloves`, needs the kind to say what it does.
             ReferenceCategory::BeastRecipes => format!("{detail} · {}", entry.kind),
             _ => detail,
@@ -31,7 +35,8 @@ fn entry(category: ReferenceCategory, entry: &ReferenceEntry) -> DatabaseEntry {
         art: match &entry.art {
             Some(ReferenceArt::File(path)) => EntryArt::File(path.clone()),
             Some(ReferenceArt::Item(id)) => EntryArt::Base(id.clone()),
-            None => EntryArt::Base(entry.id.clone()),
+            None if category.has_items() => EntryArt::Base(entry.id.clone()),
+            None => EntryArt::None,
         },
     }
 }
