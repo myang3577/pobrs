@@ -50,7 +50,9 @@ impl ItemSearch {
         } else if !matches!(item.rarity, GameItemRarity::Gem | GameItemRarity::Other)
             && kind != PriceItemKind::Named
         {
-            search.fix("type_filters", "rarity", rarity(game, kind, item));
+            if kind != PriceItemKind::Viscera {
+                search.fix("type_filters", "rarity", rarity(game, kind, item));
+            }
             search.leave_out_worse_bases(kind, item);
             if let Some(category) = category {
                 search.fix("type_filters", "category", category);
@@ -197,6 +199,7 @@ impl PriceFilter {
                 Some(vec![json!({ "id": id, "value": value })])
             }
             FilterTarget::Property(_)
+            | FilterTarget::ScaledProperty(..)
             | FilterTarget::Choice(..)
             | FilterTarget::BaseType(_)
             | FilterTarget::Duplicates { .. } => None,
@@ -227,6 +230,11 @@ impl PriceFilter {
     fn property_filter(&self) -> Option<(FilterKey, Value)> {
         match &self.target {
             FilterTarget::Property(key) => Some((*key, range_value(self.min, self.max, false)?)),
+            FilterTarget::ScaledProperty(key, scale) => {
+                let scale = |value: f64| (value * scale).round();
+                let value = range_value(self.min.map(scale), self.max.map(scale), false)?;
+                Some((*key, value))
+            }
             FilterTarget::Choice(key, option) => Some((*key, json!({ "option": option.as_ref() }))),
             FilterTarget::Stats { .. }
             | FilterTarget::StatValue { .. }

@@ -55,6 +55,8 @@ pub enum PriceItemKind {
     Area,
     /// A captured beast: its species. Its mods and its level do not change its price.
     Beast,
+    /// A viscera (`PoE` 1): its body part and its implicit mods.
+    Viscera,
     /// Currency and each other item that has only a name.
     Named,
 }
@@ -64,6 +66,7 @@ impl PriceItemKind {
         match (item.class.as_str(), item.rarity) {
             (_, GameItemRarity::Gem) => Self::Gem,
             _ if item.is_beast() => Self::Beast,
+            ("Viscera", _) if game == Game::Poe1 => Self::Viscera,
             ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             (_, GameItemRarity::Unique) => Self::Unique,
             _ if area::opens_area(game, item) => Self::Area,
@@ -201,7 +204,7 @@ fn first_filters(
             filters.extend(totals::take_totals(game, &mut mods.known));
             filters
         }
-        PriceItemKind::Map => properties::map_filters(game, item),
+        PriceItemKind::Map => properties::map_filters(game, item, index),
         PriceItemKind::Area => {
             mods.unknown
                 .retain(|line| !area::is_part_of_logbook(line, index));
@@ -209,7 +212,8 @@ fn first_filters(
         }
         _ => {
             let facts = facts::first_filters(game, kind, item).into_iter();
-            facts.map(PriceFilter::fact).collect()
+            let facts = facts.map(PriceFilter::fact);
+            facts.chain(facts::stored_experience(game, item)).collect()
         }
     };
     // Without a total, such as for a jewel or a wand, the mods themselves are the value.
@@ -222,8 +226,9 @@ fn first_filters(
             (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
             (PriceItemKind::Gear, GameItemModKind::Enchant) => is_cluster,
             (PriceItemKind::Base, _) => is_worth_keeping(game, item, &found),
-            // It tells the targets of a blueprint.
-            (PriceItemKind::Area, GameItemModKind::Enchant) => true,
+            // The enchantment tells the targets of a blueprint; the implicits set a viscera.
+            (PriceItemKind::Area, GameItemModKind::Enchant)
+            | (PriceItemKind::Viscera, GameItemModKind::Implicit) => true,
             _ => false,
         };
         keeps_mod |= on && found.kind == GameItemModKind::Explicit;
