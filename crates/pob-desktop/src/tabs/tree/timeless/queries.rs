@@ -104,20 +104,14 @@ impl TimelessFinderEntity {
         }
         let catalog = self.catalog.as_ref()?;
         let conqueror = self.current_conqueror()?;
-        if !conqueror.lut_available {
+        if !conqueror.searchable {
             return None;
         }
         let socket = self.current_socket()?;
-        let (filters, unweighted_desired_ids) = parse_search_list(
-            self.desired_text(),
-            &catalog.searchable_mods,
-            self.jewel_type,
-        );
-        let (fallback_filters, _) = parse_search_list(
-            self.fallback_text(),
-            &catalog.searchable_mods,
-            self.jewel_type,
-        );
+        let (filters, unweighted_desired_ids) =
+            parse_search_list(self.desired_text(), &catalog.searchable_mods);
+        let (fallback_filters, _) =
+            parse_search_list(self.fallback_text(), &catalog.searchable_mods);
         if filters.is_empty() && fallback_filters.is_empty() && unweighted_desired_ids.is_empty() {
             return None;
         }

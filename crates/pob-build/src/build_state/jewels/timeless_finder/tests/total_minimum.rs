@@ -1,7 +1,7 @@
 //! `Total Minimum Weight` of the seed search.
 
-use super::TimelessSeedSearchRequest;
-use super::tests::{TestResult, filter, finder_state, request};
+use super::super::TimelessSeedSearchRequest;
+use super::{TestResult, filter, finder_state, request};
 use crate::{BuildError, TimelessSeedSearchResult};
 
 fn seeds(result: &TimelessSeedSearchResult) -> Vec<u32> {

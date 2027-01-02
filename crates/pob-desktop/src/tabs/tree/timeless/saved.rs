@@ -1,6 +1,7 @@
 //! Saved `<TimelessData>` view-state mapping and Militant Faith Devotion modifier constants.
 
 use pob_build::TimelessJewelTypeOption;
+use pob_core::Game;
 use pob_session::settings::view_state::TimelessFinderView;
 
 pub(crate) const MILITANT_FAITH: u8 = 4;
@@ -27,11 +28,11 @@ pub(crate) const DEVOTION_MODIFIERS: [&str; 17] = [
     "Defences from Shield",
 ];
 
-/// Saved conqueror index offset: jewel types 1..=6 reserve index 1 for upstream `"Any"`, while
-/// Abyss jewels (7..=11) start concrete conquerors at 1.
+/// The saved index of the first conqueror of `jewel`. Index 1 is upstream `"Any"`, which a jewel
+/// with one conqueror does not have.
 #[must_use]
-pub(crate) const fn first_conqueror_saved_id(jewel_type: u8) -> u32 {
-    if jewel_type <= 6 { 2 } else { 1 }
+fn first_conqueror_saved_id(jewel: &TimelessJewelTypeOption) -> u32 {
+    if jewel.conquerors.len() > 1 { 2 } else { 1 }
 }
 
 /// Resolves the saved conqueror name for `jewel` from `saved`, returning `None` for `"Any"` or
@@ -42,7 +43,7 @@ pub(crate) fn saved_conqueror_name(
     saved: &TimelessFinderView,
 ) -> Option<String> {
     let raw = saved.conqueror?;
-    let first = first_conqueror_saved_id(jewel.id);
+    let first = first_conqueror_saved_id(jewel);
     let idx = raw.checked_sub(first)? as usize;
     jewel.conquerors.get(idx).map(|c| c.name.clone())
 }
@@ -50,7 +51,7 @@ pub(crate) fn saved_conqueror_name(
 /// Converts a conqueror name back into its saved 1-based index for `jewel`.
 #[must_use]
 pub(crate) fn conqueror_saved_id(jewel: &TimelessJewelTypeOption, name: &str) -> u32 {
-    let first = first_conqueror_saved_id(jewel.id);
+    let first = first_conqueror_saved_id(jewel);
     jewel
         .conquerors
         .iter()
@@ -76,14 +77,18 @@ pub(crate) fn ensure_saved_defaults(
     saved
 }
 
-/// Initial jewel type in `1..=11`, defaulting to `1` (Glorious Vanity).
+/// The saved jewel type, or the first one of `game`: Glorious Vanity or Heroic Tragedy.
 #[must_use]
-pub(crate) fn initial_jewel_type(saved: &TimelessFinderView) -> u8 {
+pub(crate) fn initial_jewel_type(game: Game, saved: &TimelessFinderView) -> u8 {
+    let types = match game {
+        Game::Poe1 => 1..=11,
+        Game::Poe2 => 6..=7,
+    };
     saved
         .jewel_type
         .and_then(|v| u8::try_from(v).ok())
-        .filter(|&v| (1..=11).contains(&v))
-        .unwrap_or(1)
+        .filter(|jewel_type| types.contains(jewel_type))
+        .unwrap_or(*types.start())
 }
 
 #[cfg(test)]
@@ -91,7 +96,9 @@ mod tests {
     use pob_build::{TimelessConquerorOption, TimelessJewelTypeOption};
     use pob_session::settings::view_state::TimelessFinderView;
 
-    use super::{conqueror_saved_id, saved_conqueror_name};
+    use pob_core::Game;
+
+    use super::{conqueror_saved_id, initial_jewel_type, saved_conqueror_name};
 
     fn jewel(id: u8) -> TimelessJewelTypeOption {
         TimelessJewelTypeOption {
@@ -106,13 +113,13 @@ mod tests {
                     name: "First".to_owned(),
                     keystone: None,
                     variant_text: "First".to_owned(),
-                    lut_available: true,
+                    searchable: true,
                 },
                 TimelessConquerorOption {
                     name: "Second".to_owned(),
                     keystone: None,
                     variant_text: "Second".to_owned(),
-                    lut_available: true,
+                    searchable: true,
                 },
             ],
         }
@@ -135,7 +142,7 @@ mod tests {
     }
 
     #[test]
-    fn offsets_conqueror_indices_for_types_one_to_six_only() {
+    fn only_a_jewel_with_a_choice_of_conquerors_saves_any() {
         let gv = jewel(1);
         assert_eq!(saved_conqueror_name(&gv, &empty_saved(Some(1))), None);
         assert_eq!(
@@ -144,11 +151,22 @@ mod tests {
         );
         assert_eq!(conqueror_saved_id(&gv, "Second"), 3);
 
-        let abyss = jewel(7);
+        let mut abyss = jewel(7);
+        abyss.conquerors.truncate(1);
         assert_eq!(
             saved_conqueror_name(&abyss, &empty_saved(Some(1))).as_deref(),
             Some("First")
         );
-        assert_eq!(conqueror_saved_id(&abyss, "Second"), 2);
+        assert_eq!(conqueror_saved_id(&abyss, "First"), 1);
+    }
+
+    #[test]
+    fn a_game_starts_with_its_first_jewel_when_the_saved_one_is_not_of_the_game() {
+        let mut saved = empty_saved(None);
+        assert_eq!(initial_jewel_type(Game::Poe1, &saved), 1);
+        assert_eq!(initial_jewel_type(Game::Poe2, &saved), 6);
+        saved.jewel_type = Some(7);
+        assert_eq!(initial_jewel_type(Game::Poe1, &saved), 7);
+        assert_eq!(initial_jewel_type(Game::Poe2, &saved), 7);
     }
 }

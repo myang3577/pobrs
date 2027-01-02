@@ -161,11 +161,11 @@ pub(crate) fn power_stat_options(game: Game) -> Vec<PowerStatOption> {
     out
 }
 
-/// `PoE` 1 stats available for Timeless Jewel fallback weight generation (excludes
+/// The stats of `game` available for Timeless Jewel fallback weight generation (excludes
 /// `Offense/Defense`).
 #[must_use]
-pub(crate) fn timeless_fallback_stats() -> Vec<(String, String)> {
-    power_stat_options(Game::Poe1)
+pub(crate) fn timeless_fallback_stats(game: Game) -> Vec<(String, String)> {
+    power_stat_options(game)
         .into_iter()
         .filter_map(|opt| match opt.metric {
             PowerMetric::Stat(stat) => Some((opt.label, stat)),
@@ -213,9 +213,9 @@ mod tests {
             poe2.iter()
                 .any(|o| o.metric == PowerMetric::Stat("LifeLeechRateTotal".to_owned()))
         );
-        assert_eq!(timeless_fallback_stats().len(), 83);
+        assert_eq!(timeless_fallback_stats(Game::Poe1).len(), 83);
         assert_eq!(
-            timeless_fallback_stats()[0],
+            timeless_fallback_stats(Game::Poe1)[0],
             ("Full DPS".to_owned(), "FullDPS".to_owned())
         );
     }

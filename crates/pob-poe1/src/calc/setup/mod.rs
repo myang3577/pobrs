@@ -57,11 +57,10 @@ use items::{ItemEntry, usable_items};
 pub(super) use passive_tree::is_jewel_line;
 use passive_tree::{Conquests, RadiusJewels, add_tree_effects, final_node_mods, node_mods};
 pub use passive_tree::{
-    TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
+    TimelessJewelKind, TimelessScanError, TimelessSeedScan, TreeGeometry, active_ascendancy,
     jewel_radii, node_granted_skills, passive_tree_annotations, rolled_legion_lines,
-    timeless_conqueror, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
-    timeless_radius_nodes_with, unconnected_nodes, unsupported_stat_lines,
+    timeless_conqueror, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes_with,
+    unconnected_nodes, unsupported_stat_lines,
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;

@@ -196,6 +196,27 @@ fn green_support_speed_applies_only_during_the_warcrys_offense_pass() -> Result<
 }
 
 #[test]
+fn warcry_speed_reads_tribute() -> Result<(), String> {
+    let hit = hit_skill(
+        &["Attack", "Melee", "MeleeSingleTarget"],
+        &["attack", "hit", "melee"],
+    );
+    let config = r#"<Input name="customMods" string="+255 to Tribute&#10;4% increased Warcry Speed per 25 Tribute"/>"#;
+    let out = eval_build_with_gems(
+        &json!([hit, ancestral_cry()]),
+        &json!([]),
+        &json!([]),
+        "",
+        r#"<Skill enabled="true"><Gem skillId="Hit" enabled="true"/></Skill>
+        <Skill enabled="true"><Gem skillId="Ancestral Cry" enabled="true"/></Skill>"#,
+        config,
+    )?;
+    let time = num(&out, "AncestralCryCastTime")?;
+    assert!((time - 0.8 / 1.4).abs() < 1e-9, "{time}");
+    Ok(())
+}
+
+#[test]
 fn uptime_uses_the_combined_dual_wield_attack_rate() -> Result<(), String> {
     let mut cry = infernal_cry();
     cry["levels"][0]["cooldown"] = json!(20.0);

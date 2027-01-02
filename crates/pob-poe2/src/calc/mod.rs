@@ -58,8 +58,9 @@ pub use skill::{
 };
 pub use stat_map::skill_type_name;
 pub use tree::{
-    disconnected_nodes, jewel_radii, node_granted_skills, passive_tree_annotations, spec_class,
-    timeless_conqueror, unconnected_nodes, unsupported_stat_lines,
+    TimelessJewelKind, TimelessSeedScan, TimelessSockets, disconnected_nodes, jewel_radii,
+    node_granted_skills, passive_tree_annotations, spec_class, timeless_conqueror,
+    timeless_jewel_kinds, unconnected_nodes, unsupported_stat_lines,
 };
 
 /// Highest character level `PoB` calculates.
@@ -225,6 +226,7 @@ fn perform<'a>(
         config::apply_consecrated_ground(&mut env);
     }
     skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
+    defense::set_devotion_and_tribute(&mut env);
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
     buffs::apply_party_extra_auras(&mut env, &doc.party);

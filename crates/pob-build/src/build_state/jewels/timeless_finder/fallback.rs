@@ -6,19 +6,16 @@ use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, CustomModifierBlock, Unmodeled};
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef};
-use pob_poe1::calc::{TimelessJewelKind, rolled_legion_lines};
+use pob_poe1::calc::rolled_legion_lines;
 
+use super::game::JewelKind;
+use super::searchable_mods;
 use super::totals::total_stat;
 use super::types::{TimelessFallbackWeightsRequest, TimelessModFilter};
-use super::{jewel_kind, searchable_mods};
 use crate::build_state::config::{CUSTOM_MODS_INPUT, active_config_set_mut};
 use crate::build_state::passive::stat_value;
 use crate::evaluate::evaluate_parallel;
 use crate::{BuildError, BuildState, GameData, evaluate_build, node_power_workers};
-
-/// Jewel types whose Legion passives have fixed values. The other jewels roll the stats of
-/// their passives, so a weight measures one point of a roll (`usesVariableRolls`).
-const FIXED_VALUE_TYPES: std::ops::RangeInclusive<u8> = 2..=6;
 
 /// Roll of the measured stat of a passive that rolls its stats. The gain divides by it.
 const MEASURED_ROLL: f64 = 100.0;
@@ -64,14 +61,14 @@ impl BuildState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no `PoE` 1 build is imported, its game data is not loaded, it has no
+    /// Returns an error if no build is imported, its game data is not loaded, it has no
     /// passive spec, the jewel type is unknown, or the stat is empty.
     pub fn timeless_fallback_snapshot(
         &self,
         request: &TimelessFallbackWeightsRequest,
     ) -> Result<TimelessFallbackSnapshot, BuildError> {
         let context = self.finder_context()?;
-        let kind = jewel_kind(request.jewel_type)?;
+        let kind = JewelKind::find(context.doc.game, request.jewel_type)?;
         if request.stat.trim().is_empty() {
             return Err(BuildError::InvalidInput(
                 "fallback weights need a stat".to_owned(),
@@ -163,9 +160,9 @@ impl TimelessFallbackSnapshot {
 
 /// The searchable Legion passives with the stat lines of their weights. A total filter measures
 /// one stat point of the first passive that it sums.
-fn fallback_mods(kind: &TimelessJewelKind, data: &GameDataBundle) -> Vec<FallbackMod> {
-    let total = total_stat(kind.id);
-    let rolls = !FIXED_VALUE_TYPES.contains(&kind.id);
+fn fallback_mods(kind: JewelKind, data: &GameDataBundle) -> Vec<FallbackMod> {
+    let total = total_stat(kind.id());
+    let rolls = !kind.has_fixed_values();
     let legion = || data.legion.nodes.iter().chain(&data.legion.additions);
     searchable_mods(kind, data)
         .into_iter()

@@ -86,16 +86,14 @@ impl TreeTab {
                 |tab: &mut Self, window, cx| tab.compare_trees(&CompareTrees, window, cx),
             )
             .checked(is_comparing);
-            let timeless = (game == Game::Poe1).then(|| {
-                view_entry(
-                    "Find a timeless jewel",
-                    IconName::Gem,
-                    &tab,
-                    |tab: &mut Self, window, cx| {
-                        tab.find_timeless_jewel(&FindTimelessJewel, window, cx);
-                    },
-                )
-            });
+            let timeless = view_entry(
+                "Find a timeless jewel",
+                IconName::Gem,
+                &tab,
+                |tab: &mut Self, window, cx| {
+                    tab.find_timeless_jewel(&FindTimelessJewel, window, cx);
+                },
+            );
             let show_all = view_entry(
                 "Show whole tree",
                 IconName::Maximize2,
@@ -118,8 +116,7 @@ impl TreeTab {
                 has_another
                     .then_some(compare)
                     .into_iter()
-                    .chain(timeless)
-                    .chain([show_all])
+                    .chain([timeless, show_all])
                     .collect(),
                 vec![reset],
             ])

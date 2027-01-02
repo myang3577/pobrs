@@ -8,6 +8,7 @@ use pob_build::{
     TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption, TimelessModOption,
     TimelessNodeOption, TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };
+use pob_core::Game;
 use pob_session::settings::view_state::TimelessFinderView;
 use rubigo::{Select, SelectEntry, SelectOption, Slider, TextArea, TextInput, Theme};
 use rustc_hash::FxHashSet;
@@ -56,6 +57,7 @@ pub(crate) struct TimelessFinderEntity {
     pub(crate) tree: Entity<TreeTab>,
     pub(crate) socket_preview: SocketPreview,
     pub(crate) build_generation: u64,
+    pub(super) game: Game,
     pub(crate) saved: TimelessFinderView,
     pub(crate) jewel_type: u8,
     pub(crate) conqueror_pick: Option<String>,
@@ -123,21 +125,21 @@ impl TimelessFinderEntity {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (generation, saved) = {
+        let (generation, game, saved) = {
             let session = session.read(cx);
             let saved = session
                 .build()
                 .map_or_else(default_timeless_view, |b| b.view_state.timeless.clone());
-            (session.build_generation(), saved)
+            (session.build_generation(), session.active_game(), saved)
         };
-        let jewel_type = initial_jewel_type(&saved);
+        let jewel_type = initial_jewel_type(game, &saved);
         let socket_pick = saved
             .socket
             .filter(|&s| s >= 0)
             .and_then(|s| u32::try_from(s).ok());
         let allocated_only = saved.socket_filter;
         let node_distance = saved.socket_filter_distance.min(10);
-        let fallback_stats = timeless_fallback_stats();
+        let fallback_stats = timeless_fallback_stats(game);
         let controls = build_controls(&saved, node_distance, &fallback_stats, window, cx);
         let subscriptions = wire_subscriptions(&controls, cx);
 
@@ -146,6 +148,7 @@ impl TimelessFinderEntity {
             tree,
             socket_preview: SocketPreview::with_side(SOCKET_PREVIEW_SIDE),
             build_generation: generation,
+            game,
             saved,
             jewel_type,
             conqueror_pick: None,
@@ -194,7 +197,7 @@ impl TimelessFinderEntity {
             socket_ids: Vec::new(),
             outcome_ids: Vec::new(),
             node_ids: vec![None],
-            trade: TimelessTrade::new(cx),
+            trade: TimelessTrade::new(game, cx),
             _subscriptions: subscriptions,
         };
         entity.load_catalog(cx);

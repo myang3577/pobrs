@@ -7,7 +7,25 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 
 use super::{lua_number, read_json, read_toml};
-use crate::game_data::{LegionNodeDef, LegionSource, TimelessIndex, ZORATH};
+use crate::game_data::{LegionNodeDef, LegionSource, NotableConquest, TimelessIndex, ZORATH};
+
+/// The conquest input with the override stats in the Lua format.
+fn encode_conquest(mut conquest: NotableConquest) -> Result<Value, String> {
+    let (hashes, passives): (Vec<u32>, Vec<LegionNodeDef>) =
+        std::mem::take(&mut conquest.overrides)
+            .into_iter()
+            .map(|notable| (notable.hash, notable.passive))
+            .unzip();
+    let overrides = hashes
+        .into_iter()
+        .zip(encode_legion_nodes(passives)?)
+        .map(|(hash, passive)| json!({ "hash": hash, "passive": passive }))
+        .collect();
+    let mut value = serde_json::to_value(conquest)
+        .map_err(|err| format!("failed to encode the notable conquests: {err}"))?;
+    value["overrides"] = Value::Array(overrides);
+    Ok(value)
+}
 
 fn encode_legion_nodes(nodes: Vec<LegionNodeDef>) -> Result<Vec<Value>, String> {
     nodes
@@ -49,6 +67,9 @@ pub(crate) fn encode_legion_source(source: LegionSource) -> Result<Map<String, V
         "nodes".to_owned(),
         Value::Array(encode_legion_nodes(source.nodes)?),
     );
+    if !source.conquest.is_empty() {
+        legion.insert("conquest".to_owned(), encode_conquest(source.conquest)?);
+    }
     Ok(legion)
 }
 

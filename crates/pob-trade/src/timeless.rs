@@ -2,10 +2,11 @@
 //! (`TreeTab` "Open Trade URL" and `Data/TimelessJewelData/LegionTradeIds.lua`).
 
 use pob_build::trade::TradeStatus;
+use pob_core::Game;
 use serde_json::{Value, json};
 
-/// The conquerors of each jewel type, 1 to 11, in the order of the finder. The trade site has a
-/// pseudo stat for the seed of each conqueror.
+/// The conquerors of each `PoE` 1 jewel type, 1 to 11, in the order of the finder. The trade site
+/// has a pseudo stat for the seed of each conqueror.
 const CONQUERORS: [&[&str]; 11] = [
     &["doryani", "xibaqua", "ahuana"],
     &["kaom", "rakiata", "akoya"],
@@ -19,6 +20,13 @@ const CONQUERORS: [&[&str]; 11] = [
     &["amanamu"],
     &["zorath"],
 ];
+
+/// The first `PoE` 2 jewel type.
+const HEROIC_TRAGEDY: u8 = 6;
+
+/// The options of the stat for the seed of each conqueror of each `PoE` 2 jewel type, in the order
+/// of the finder.
+const POE2_CONQUERORS: [&[u32]; 2] = [&[21, 22, 23], &[24, 25, 26, 27, 28]];
 
 /// The trade stats of the Devotion modifiers of Militant Faith, in the order of the finder.
 const DEVOTION: [&str; 16] = [
@@ -40,13 +48,15 @@ const DEVOTION: [&str; 16] = [
     "explicit.stat_1355915086",
 ];
 
-/// The jewel type of Militant Faith, the only type with Devotion modifiers.
+/// The jewel type of Militant Faith in `PoE` 1, the only type with Devotion modifiers.
 const MILITANT_FAITH: u8 = 4;
 
 /// A trade search for timeless jewels of some seeds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessTradeSearch<'a> {
-    /// Jewel type, 1 to 11.
+    /// The game of the jewel.
+    pub game: Game,
+    /// Jewel type of the finder.
     pub jewel_type: u8,
     /// The conqueror, from 0 in the order of the jewel type. `None` is any conqueror.
     pub conqueror: Option<usize>,
@@ -61,26 +71,36 @@ pub struct TimelessTradeSearch<'a> {
 /// The trade stats of the seed of `search`: one for the conqueror, or one for each conqueror of
 /// a jewel type with a choice.
 fn seed_stats(search: &TimelessTradeSearch<'_>) -> Option<Vec<String>> {
-    let conquerors = CONQUERORS.get(usize::from(search.jewel_type).checked_sub(1)?)?;
-    let names: Vec<&str> = match search.conqueror {
-        // The abyss jewels have one conqueror stat.
-        _ if conquerors.len() == 1 => conquerors.to_vec(),
-        Some(index) => vec![*conquerors.get(index)?],
-        None => conquerors.to_vec(),
-    };
-    Some(
-        names
-            .into_iter()
+    let jewel_type = usize::from(search.jewel_type);
+    let stats: Vec<String> = match search.game {
+        Game::Poe1 => CONQUERORS
+            .get(jewel_type.checked_sub(1)?)?
+            .iter()
             .map(|name| format!("explicit.pseudo_timeless_jewel_{name}"))
             .collect(),
-    )
+        Game::Poe2 => POE2_CONQUERORS
+            .get(jewel_type.checked_sub(usize::from(HEROIC_TRAGEDY))?)?
+            .iter()
+            .map(|option| format!("explicit.stat_3418580811|{option}"))
+            .collect(),
+    };
+    match search.conqueror {
+        // The abyss jewels of `PoE` 1 have one conqueror stat.
+        Some(index) if stats.len() > 1 => Some(vec![stats.get(index)?.clone()]),
+        _ => Some(stats),
+    }
 }
 
 /// The number of seeds that one search finds: the trade site sorts at most 10 stat filters,
 /// and allows 180 when the order does not matter.
 #[must_use]
-pub fn timeless_seeds_per_search(jewel_type: u8, conqueror: Option<usize>, most: bool) -> usize {
+pub fn timeless_seeds_per_search(
+    (game, jewel_type): (Game, u8),
+    conqueror: Option<usize>,
+    most: bool,
+) -> usize {
     let search = TimelessTradeSearch {
+        game,
         jewel_type,
         conqueror,
         seeds: &[],
@@ -107,7 +127,7 @@ pub fn timeless_query(search: &TimelessTradeSearch<'_>) -> Option<Value> {
         })
         .collect();
     let mut groups = vec![json!({ "type": "count", "value": { "min": 1 }, "filters": filters })];
-    if search.jewel_type == MILITANT_FAITH {
+    if search.game == Game::Poe1 && search.jewel_type == MILITANT_FAITH {
         let devotion: Vec<Value> = search
             .devotion
             .iter()
@@ -128,6 +148,7 @@ mod tests {
 
     fn search(jewel_type: u8, conqueror: Option<usize>) -> TimelessTradeSearch<'static> {
         TimelessTradeSearch {
+            game: Game::Poe1,
             jewel_type,
             conqueror,
             seeds: &[100, 200],
@@ -159,9 +180,35 @@ mod tests {
 
     #[test]
     fn one_search_holds_ten_or_most_stat_filters() {
-        assert_eq!(timeless_seeds_per_search(1, Some(0), false), 10);
-        assert_eq!(timeless_seeds_per_search(1, None, false), 3);
-        assert_eq!(timeless_seeds_per_search(1, None, true), 60);
-        assert_eq!(timeless_seeds_per_search(8, None, true), 180);
+        let seeds = |jewel, conqueror, most| timeless_seeds_per_search(jewel, conqueror, most);
+        assert_eq!(seeds((Game::Poe1, 1), Some(0), false), 10);
+        assert_eq!(seeds((Game::Poe1, 1), None, false), 3);
+        assert_eq!(seeds((Game::Poe1, 1), None, true), 60);
+        assert_eq!(seeds((Game::Poe1, 8), None, true), 180);
+        assert_eq!(seeds((Game::Poe2, 6), None, false), 3);
+        assert_eq!(seeds((Game::Poe2, 7), None, false), 2);
+        assert_eq!(seeds((Game::Poe2, 7), Some(4), false), 10);
+    }
+
+    #[test]
+    fn a_poe2_search_takes_the_option_of_the_conqueror() -> Result<(), &'static str> {
+        let poe2 = |jewel_type, conqueror| TimelessTradeSearch {
+            game: Game::Poe2,
+            ..search(jewel_type, conqueror)
+        };
+        let olroth = timeless_query(&poe2(6, Some(2))).ok_or("no query")?;
+        assert_eq!(
+            olroth["stats"],
+            json!([{ "type": "count", "value": { "min": 1 }, "filters": [
+                { "id": "explicit.stat_3418580811|23", "value": { "min": 100, "max": 100 } },
+                { "id": "explicit.stat_3418580811|23", "value": { "min": 200, "max": 200 } }
+            ] }])
+        );
+        let any = timeless_query(&poe2(7, None)).ok_or("no query")?;
+        let filters = any["stats"][0]["filters"].as_array().ok_or("no filters")?;
+        assert_eq!(filters.len(), 10);
+        assert_eq!(filters[0]["id"], "explicit.stat_3418580811|24");
+        assert_eq!(timeless_query(&poe2(1, None)), None);
+        Ok(())
     }
 }

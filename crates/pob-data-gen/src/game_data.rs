@@ -62,9 +62,11 @@ pub use timeless::dispatch_timeless_cli;
 pub use timeless::tables as timeless_tables;
 pub use timeless::{
     AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef,
-    LegionSource, LegionStat, LegionTarget, TIMELESS_ADDITIONS, TimelessConquerorDef,
-    TimelessIndex, TimelessJewelTypeDef, TimelessKeystoneDef, TimelessLuts, TimelessNodeIndex,
-    ZORATH, legion_seed_range,
+    LegionSource, LegionStat, LegionTarget, NotableConquest, OverrideInput, OverrideNotable,
+    PoolNotable, TIMELESS_ADDITIONS, TimelessConqueror, TimelessConquerorDef, TimelessIndex,
+    TimelessJewelTypeDef, TimelessKeystoneDef, TimelessLuts, TimelessModRef, TimelessNodeChange,
+    TimelessNodeIndex, TimelessSeedNode, TimelessSmallPassives, TinyMt32, ZORATH,
+    legion_seed_range,
 };
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 #[cfg(feature = "game-files")]
