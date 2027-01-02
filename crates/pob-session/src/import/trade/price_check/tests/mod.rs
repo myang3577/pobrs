@@ -8,6 +8,7 @@ mod directions;
 mod gear;
 mod known;
 mod unidentified;
+mod viscera;
 
 use std::fmt::Write as _;
 use std::fs;

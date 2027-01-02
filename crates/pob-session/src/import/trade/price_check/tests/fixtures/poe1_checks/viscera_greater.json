@@ -1,0 +1,32 @@
+{
+  "filters": ["[x] Ignites you inflict deal Damage 10% Faster | min 10 | slider 5 to 10"],
+  "item": "Scorched Arm (Scorched Arm), Viscera, Normal",
+  "query": {
+    "filters": {
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "viscera.arm"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "id": "implicit.stat_2443492284",
+            "value": {
+              "min": 10
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "securable"
+    }
+  },
+  "unknown": []
+}
