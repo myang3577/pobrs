@@ -2,6 +2,8 @@
 //! lookup tables.
 
 mod abyss;
+mod conquest;
+mod finder;
 mod legion;
 mod lut;
 mod passives;
@@ -24,6 +26,10 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub use self::abyss::{AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH};
+pub use self::conquest::{NotableConquest, OverrideInput, OverrideNotable, PoolNotable};
+pub use self::finder::{
+    TimelessConqueror, TimelessModRef, TimelessNodeChange, TimelessSeedNode, TimelessSmallPassives,
+};
 pub use self::legion::{LegionLut, legion_seed_range};
 pub use self::lut::TimelessLuts;
 pub use self::passives::{LegionTarget, TimelessConquerorDef};
@@ -186,6 +192,9 @@ pub struct LegionData {
     /// Display names of the Abyss notable additions by their first stat id
     /// (`AbyssNotableNames.lua`). Only `PoE` 1 has them.
     pub abyss_notable_names: BTreeMap<String, String>,
+    /// Only `PoE` 2 has it.
+    #[serde(default, skip_serializing_if = "NotableConquest::is_empty")]
+    pub conquest: NotableConquest,
 }
 
 impl LegionData {
@@ -225,6 +234,9 @@ pub struct LegionSource {
     pub nodes: Vec<LegionNodeDef>,
     /// Additional stats in `AlternatePassiveAdditions` row order.
     pub additions: Vec<LegionNodeDef>,
+    /// Only `PoE` 2 has it.
+    #[serde(default, skip_serializing_if = "NotableConquest::is_empty")]
+    pub conquest: NotableConquest,
 }
 
 impl LegionSource {
