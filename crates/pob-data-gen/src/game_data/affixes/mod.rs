@@ -2,9 +2,11 @@
 
 mod crucible;
 mod enchantments;
+mod spawn_weights;
 mod vestigial;
 pub use crucible::{CrucibleCatalog, CrucibleMod};
 pub use enchantments::{EnchantmentCatalog, EnchantmentSourceDef};
+pub use spawn_weights::{SpawnWeightClass, SpawnWeights};
 pub use vestigial::VestigialModDef;
 
 use serde::{Deserialize, Serialize};

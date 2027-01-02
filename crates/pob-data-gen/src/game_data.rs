@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 pub use affixes::{
     AffixSource, AffixType, CrucibleCatalog, CrucibleMod, EnchantmentCatalog, EnchantmentSourceDef,
-    ItemAffixDef, VestigialModDef,
+    ItemAffixDef, SpawnWeightClass, SpawnWeights, VestigialModDef,
 };
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use config_options::{
@@ -140,6 +140,9 @@ struct RawGameDataBundle {
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
     item_affixes: Vec<ItemAffixDef>,
+    /// Only `PoE` 2 has estimated weights.
+    #[serde(default)]
+    spawn_weights: Option<SpawnWeights>,
     /// Only `PoE` 1 has Crucible modifiers.
     #[serde(default)]
     crucible: Option<CrucibleCatalog>,
@@ -243,6 +246,10 @@ pub struct GameDataBundle {
     pub foulborn: Vec<FoulbornModDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Estimated spawn weights of the affixes. Only `PoE` 2 has them, because its client has only
+    /// 0 and 1 as weights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spawn_weights: Option<SpawnWeights>,
     /// Crucible modifiers and unique item eligibility tags from `PoE` 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crucible: Option<CrucibleCatalog>,
@@ -451,6 +458,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             pantheons: raw.pantheons,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
+            spawn_weights: raw.spawn_weights,
             crucible: raw.crucible,
             enchantments: raw.enchantments,
             vestigial_mods: raw.vestigial_mods,

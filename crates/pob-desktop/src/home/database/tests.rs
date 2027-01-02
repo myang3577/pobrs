@@ -15,6 +15,7 @@ mod quality;
 mod runes;
 mod special_modifiers;
 mod timeless;
+mod weights;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
@@ -198,6 +199,7 @@ fn try_open_app<'a>(
     fixture.write_game_data_with_tree("data", &tree, &data)?;
     let mut poe2 = quality::poe2_data()?;
     runes::add_to(&mut poe2)?;
+    weights::add_to(&mut poe2)?;
     let affinity = AffinityDef {
         tag: "energy_shield".to_owned(),
         lines: vec!["+50 to maximum Energy Shield".to_owned()],

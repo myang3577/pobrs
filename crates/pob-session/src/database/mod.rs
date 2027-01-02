@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 pub use self::details::{
     AdditionalQuality, AffixList, ColumnGroup, DetailSection, EffectGroup, EntryCard, EntryDetails,
     EntryEffect, EntryLink, GemCard, GemPreview, ItemText, LevelTable, MinionStats, PassiveCard,
-    PoolPart, SectionBody, Table, TextBlock, VariantChoice,
+    PoolPart, SectionBody, Table, TextBlock, VariantChoice, has_known_weights,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
 pub(crate) use self::item_entry::named_entry;
