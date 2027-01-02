@@ -101,16 +101,17 @@ impl PricePopup {
             sessions,
             ninja,
             item,
-            check,
+            shown,
             uniques,
             ..
         } = self.item.clone();
         let Some(choice) = uniques.into_iter().nth(index) else {
             return;
         };
+        let game = shown.check.game;
         let item = item.with_unique_name(choice.name);
         let priced =
-            cx.background_spawn(async move { PricedItem::new(sessions, ninja, check.game, item) });
+            cx.background_spawn(async move { PricedItem::new(sessions, ninja, game, item) });
         self.unique_task = Some(cx.spawn_in(window, async move |popup, cx| {
             if let Some(priced) = priced.await {
                 let _ = popup.update_in(cx, |popup, window, cx| {

@@ -3,7 +3,7 @@
 //! mod, such as `{ Prefix Modifier "Stout" (Tier: 4) — Life }`, and the range of each value.
 
 use super::SEPARATOR;
-use super::facts::GameItemState;
+use super::facts::{GameItemState, number_after};
 
 /// The end of a line whose values do not scale.
 const UNSCALABLE: &str = " — Unscalable Value";
@@ -72,6 +72,8 @@ pub struct GameItemModLine {
 pub struct GameItemMod {
     /// The kind of the mod.
     pub kind: GameItemModKind,
+    /// The tier of the mod, of which 1 is the best. Only the advanced format has it.
+    pub tier: Option<u32>,
     /// The lines of the mod.
     pub lines: Vec<GameItemModLine>,
 }
@@ -111,6 +113,7 @@ fn read_section(section: &[&str], can_be_unmarked: bool) -> Vec<GameItemMod> {
             header = Some(kind);
             mods.push(GameItemMod {
                 kind,
+                tier: number_after(line, "(Tier: "),
                 lines: Vec::new(),
             });
             continue;
@@ -130,6 +133,7 @@ fn read_section(section: &[&str], can_be_unmarked: bool) -> Vec<GameItemMod> {
             Some(last) if last.kind == kind => last.lines.push(text),
             _ => mods.push(GameItemMod {
                 kind,
+                tier: None,
                 lines: vec![text],
             }),
         }

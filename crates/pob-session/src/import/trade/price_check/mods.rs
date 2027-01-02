@@ -6,6 +6,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::matching::{StatIndex, StatMatch, pattern, stat_types};
+use super::PriceItemKind;
 use super::filter::{FilterTarget, PriceFilter};
 use super::lower_is_better::lower_is_better;
 use crate::views::items::clipboard::game_item::{
@@ -46,17 +47,21 @@ pub(super) fn has_veiled(item: &GameItem) -> bool {
     lines.any(|line| VEILED.contains(&line.text.as_str()))
 }
 
+/// Whether a player can still craft `item`.
+pub(super) fn can_craft(item: &GameItem) -> bool {
+    let final_states = [
+        GameItemState::Corrupted,
+        GameItemState::Mirrored,
+        GameItemState::Sanctified,
+        GameItemState::Unmodifiable,
+    ];
+    !final_states.iter().any(|state| item.facts.has(*state))
+}
+
 /// The filter for a rare item with room for one more mod. A mod of the crafting bench of `PoE` 1
 /// leaves the room, because a player can remove it. Only the advanced format tells the prefixes.
 pub(super) fn room_for_mod(game: Game, item: &GameItem) -> Option<PriceFilter> {
-    let cannot_change = [
-        GameItemState::Corrupted,
-        GameItemState::Mirrored,
-        GameItemState::Unmodifiable,
-    ];
-    if item.rarity != GameItemRarity::Rare
-        || cannot_change.iter().any(|state| item.facts.has(*state))
-    {
+    if item.rarity != GameItemRarity::Rare || !can_craft(item) {
         return None;
     }
     let has_bench = game == Game::Poe1;
@@ -97,6 +102,8 @@ pub(super) struct FoundMod {
     pub(super) kind: GameItemModKind,
     text: String,
     pub(super) stat: StatMatch,
+    /// The best tier of the mods.
+    pub(super) tier: Option<u32>,
     /// How many times the item has the mod. Only a [`LEGACY`] can have more than one.
     count: u32,
     /// Whether the value differs between items with the mod.
@@ -114,8 +121,18 @@ pub(super) struct ItemMods {
     pub(super) unknown: Vec<String>,
 }
 
-/// The types of the trade stats of a mod of `item`, the best one first.
-fn types_of(game: Game, item: &GameItem, kind: GameItemModKind) -> &'static [&'static str] {
+/// The types of the trade stats of a mod of `item`, the best one first. `search` is the kind of the
+/// price check.
+fn types_of(
+    game: Game,
+    search: PriceItemKind,
+    item: &GameItem,
+    kind: GameItemModKind,
+) -> &'static [&'static str] {
+    // A crafting base with the same mod that can change is not worth the same.
+    if search == PriceItemKind::Base && kind == GameItemModKind::Fractured {
+        return &["fractured", "explicit"];
+    }
     // The explicit mods of a relic of the Trial of the Sekhemas or the Sanctum have a type of
     // their own.
     if item.class.ends_with("Relics") && kind.is_explicit() {
@@ -125,10 +142,11 @@ fn types_of(game: Game, item: &GameItem, kind: GameItemModKind) -> &'static [&'s
 }
 
 impl ItemMods {
-    /// The mods of `item`. A mod can have more than one line, and so can a trade stat: the
-    /// longest run of lines that a stat has wins.
+    /// The mods of `item` for a price check of the kind `search`. A mod can have more than one
+    /// line, and so can a trade stat: the longest run of lines that a stat has wins.
     pub(super) fn find(
         game: Game,
+        search: PriceItemKind,
         item: &GameItem,
         index: &StatIndex,
         data: Option<&GameDataBundle>,
@@ -145,11 +163,12 @@ impl ItemMods {
         };
         let mut mods = Self::default();
         for found in &item.mods {
+            let types = types_of(game, search, item, found.kind);
             let mut lines = found.lines.as_slice();
             while let Some(first) = lines.first() {
                 let run = (1..=lines.len()).rev().find_map(|count| {
                     let text = join(&lines[..count]);
-                    let stat = index.find(types_of(game, item, found.kind), &text)?;
+                    let stat = index.find(types, &text)?;
                     Some((count, text, stat))
                 });
                 let Some((count, text, stat)) = run else {
@@ -163,15 +182,13 @@ impl ItemMods {
                     .iter()
                     .any(|line| line.rolls || rolls.contains(&pattern(&line.text).0));
                 let range = (item.rarity == GameItemRarity::Unique)
-                    .then(|| {
-                        let types = types_of(game, item, found.kind);
-                        range_of(&lines[..count], &stat, |text| index.find(types, text))
-                    })
+                    .then(|| range_of(&lines[..count], &stat, |text| index.find(types, text)))
                     .flatten();
                 mods.add(FoundMod {
                     kind: found.kind,
                     text,
                     stat,
+                    tier: found.tier,
                     count: 1,
                     rolls: can_roll,
                     range,
@@ -238,6 +255,7 @@ impl ItemMods {
             same.range = Some((low + ends.0.min(ends.1), high + ends.0.max(ends.1)));
         }
         same.stat.value = Some(same_value + sign * value);
+        same.tier = same.tier.into_iter().chain(new.tier).min();
         same.rolls |= new.rolls;
         same.text = format!("{} + {}", same.text, new.text);
     }

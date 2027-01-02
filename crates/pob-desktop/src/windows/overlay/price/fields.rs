@@ -15,6 +15,7 @@ pub(super) struct FilterFields {
     pub(super) max: Option<Entity<NumberField>>,
     /// Changes the minimum, or the maximum when a lower value is better.
     pub(super) slider: Option<Entity<Slider>>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl FilterFields {
@@ -22,7 +23,6 @@ impl FilterFields {
     pub(super) fn new(
         index: usize,
         filter: &PriceFilter,
-        subscriptions: &mut Vec<Subscription>,
         window: &mut Window,
         cx: &mut Context<PricePopup>,
     ) -> Self {
@@ -31,6 +31,7 @@ impl FilterFields {
             PriceBound::Min if filter.is_fact => (true, false),
             PriceBound::Min | PriceBound::Max | PriceBound::Both => (true, true),
         };
+        let mut subscriptions = Vec::new();
         let mut field = |is_min: bool, cx: &mut Context<PricePopup>| {
             let (field, changes) = PricePopup::field(index, filter, is_min, window, cx);
             subscriptions.extend(changes);
@@ -42,7 +43,12 @@ impl FilterFields {
             subscriptions.push(moved);
             slider
         });
-        Self { min, max, slider }
+        Self {
+            min,
+            max,
+            slider,
+            _subscriptions: subscriptions,
+        }
     }
 }
 
@@ -108,7 +114,7 @@ impl PricePopup {
         input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
         let typed = cx.subscribe(&input, move |popup, input, event, cx| {
             if matches!(event, TextInputEvent::Change) {
-                let mut filter = popup.item.check.filters[index].clone();
+                let mut filter = popup.item.shown.check.filters[index].clone();
                 let value = if is_min {
                     &mut filter.min
                 } else {
@@ -135,7 +141,7 @@ impl PricePopup {
         value: Option<f64>,
         cx: &mut Context<Self>,
     ) {
-        let filter = &mut self.item.check.filters[index];
+        let filter = &mut self.item.shown.check.filters[index];
         let fields = &self.fields[index];
         if let (Some(slider), Some(value)) = (&fields.slider, value)
             && is_min == filter.slides_minimum()
@@ -175,7 +181,7 @@ impl PricePopup {
                 });
             }
         };
-        for (fields, filter) in self.fields.iter().zip(&mut self.item.check.filters) {
+        for (fields, filter) in self.fields.iter().zip(&mut self.item.shown.check.filters) {
             read(&fields.min, filter.on, &mut filter.min, cx);
             read(&fields.max, filter.on, &mut filter.max, cx);
             for (field, other) in [(&fields.min, filter.max), (&fields.max, filter.min)] {
@@ -185,7 +191,7 @@ impl PricePopup {
             }
         }
         if valid {
-            for filter in &mut self.item.check.filters {
+            for filter in &mut self.item.shown.check.filters {
                 filter.on &= filter.has_effect();
             }
         }

@@ -245,3 +245,35 @@ fn the_text_for_no_result_stays_until_the_next_search(cx: &mut TestAppContext) {
     click("price-filter-1", &mut popup);
     assert!(popup.debug_bounds("Nothing matches").is_some());
 }
+
+#[gpui::test]
+fn the_base_of_an_item_has_its_own_search(cx: &mut TestAppContext) {
+    let (_overlay, site, mut popup) = check_price("price_base", Vec::new(), cx);
+    let kind = |search: &Value| search["query"]["type"].clone();
+    assert_eq!(kind(&site.searches()[0]), Value::Null);
+
+    click("price-min-0", &mut popup);
+    popup.simulate_keystrokes("secondary-a");
+    popup.simulate_input("50");
+    click("price-search", &mut popup);
+    click("price-search-base", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 3, "the base is searched at once");
+    assert_eq!(kind(&searches[2]), "Ruby Ring");
+    assert!(popup.debug_bounds("price-listing-0").is_some());
+
+    // The stats keep the edit, and their search has its answer from before.
+    click("price-search-stats", &mut popup);
+    assert_eq!(site.searches().len(), 3);
+    assert!(popup.debug_bounds("price-listing-0").is_some());
+    switch_filter(&mut popup);
+    switch_filter(&mut popup);
+    click("price-search", &mut popup);
+    assert_eq!(site.searches().len(), 3, "the same search as with the edit");
+}
+
+#[gpui::test]
+fn a_unique_item_has_one_search(cx: &mut TestAppContext) {
+    let (_overlay, _site, mut popup) = check_price_of(BELT, "price_no_base", Vec::new(), cx);
+    assert!(popup.debug_bounds("price-search-base").is_none());
+}

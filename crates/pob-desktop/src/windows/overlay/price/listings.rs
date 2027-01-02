@@ -172,7 +172,7 @@ impl PricePopup {
         let now = Timestamp::now();
         let offers = offers(&found.listings);
         // A column without a number tells nothing.
-        let columns: Vec<Column> = columns(self.item.check.kind)
+        let columns: Vec<Column> = columns(self.item.shown.check.kind)
             .iter()
             .filter(|column| offers.iter().any(|offer| offer.number(**column).is_some()))
             .copied()

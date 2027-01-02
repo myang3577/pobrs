@@ -51,6 +51,7 @@ impl ItemSearch {
             && kind != PriceItemKind::Named
         {
             search.fix("type_filters", "rarity", rarity(game, kind, item));
+            search.leave_out_fractured(kind, item);
             if let Some(category) = category {
                 search.fix("type_filters", "category", category);
                 if kind != PriceItemKind::Base && !is_searched_by_base(category) {
@@ -62,6 +63,19 @@ impl ItemSearch {
             search.fix_variant(kind, item);
         }
         search
+    }
+
+    /// Leaves out the fractured items from the search of a crafting base without a fractured mod: a
+    /// base with a bad fractured mod costs less.
+    fn leave_out_fractured(&mut self, kind: PriceItemKind, item: &GameItem) {
+        let has_known_mods =
+            item.rarity != GameItemRarity::Normal && !item.facts.has(GameItemState::Unidentified);
+        if kind == PriceItemKind::Base
+            && has_known_mods
+            && !item.facts.has(GameItemState::Fractured)
+        {
+            self.fix("misc_filters", "fractured_item", "false");
+        }
     }
 
     /// Leaves out the gems and the maps of `PoE` 1 that have the type of `item` but are different.

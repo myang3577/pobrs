@@ -77,7 +77,7 @@ impl RelatedPanel {
         (!groups.is_empty()).then(|| Self {
             sessions: item.sessions.clone(),
             ninja: Arc::clone(&item.ninja),
-            game: item.check.game,
+            game: item.shown.check.game,
             groups,
             prices: HashMap::new(),
             unidentified: HashMap::new(),

@@ -160,7 +160,7 @@ fn leading_number(value: &str) -> Option<u32> {
 }
 
 /// The number after `start` in a name such as `Waystone (Tier 14)`.
-fn number_after(name: &str, start: &str) -> Option<u32> {
+pub(super) fn number_after(name: &str, start: &str) -> Option<u32> {
     leading_number(name.split_once(start)?.1)
 }
 
