@@ -174,6 +174,7 @@ impl DatabasePage {
             .gap(px(20.))
             .child(row)
             .child(column(beside..view.sections.len()))
+            .children(view.wiki.as_ref().map(|wiki| wiki.render(cx)))
             .into_any_element()
     }
 

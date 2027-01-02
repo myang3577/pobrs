@@ -9,6 +9,7 @@ pub(crate) mod wiki;
 
 use gpui::{App, ClipboardItem, Context, ElementId, IntoElement, SharedString, WeakEntity, Window};
 use pob_core::Game;
+use pob_session::database::wiki::wiki_url;
 use pob_session::views::items::BuildItemView;
 use rubigo::{ContextMenu, IconName, MenuItem};
 
@@ -124,7 +125,7 @@ pub(crate) fn stat_menu(
 
 /// "Open wiki page" for the wiki page `name` of `game`, in the browser of the system.
 pub(crate) fn wiki_entry(game: Game, name: &str) -> MenuItem {
-    let url = wiki::wiki_url(game, name);
+    let url = wiki_url(game, name);
     MenuItem::action("Open wiki page", move |_, cx| cx.open_url(&url)).icon(IconName::ExternalLink)
 }
 

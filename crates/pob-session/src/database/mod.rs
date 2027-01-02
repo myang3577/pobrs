@@ -15,6 +15,7 @@ mod search;
 mod special;
 #[cfg(test)]
 mod tests;
+pub mod wiki;
 
 use std::sync::Arc;
 

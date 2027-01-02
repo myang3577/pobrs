@@ -11,7 +11,7 @@ mod modifiers;
 mod overview;
 mod place;
 mod render;
-mod sections;
+pub(crate) mod sections;
 mod skills;
 #[cfg(test)]
 mod tests;

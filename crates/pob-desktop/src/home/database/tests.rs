@@ -3,20 +3,20 @@
 //! its additional quality effect.
 
 mod enchantments;
-mod items;
 mod levels;
 mod list;
 mod minions;
 mod named_effects;
 mod overview;
 mod passives;
-mod price;
 mod quality;
 mod runes;
 mod sidebar;
 mod special_modifiers;
 mod timeless;
+mod unique;
 mod weights;
+mod wiki;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;

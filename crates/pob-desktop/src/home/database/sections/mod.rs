@@ -2,6 +2,7 @@
 
 pub(super) mod links;
 pub(super) mod quality;
+pub(crate) mod wiki;
 
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, Role, Stateful, TextAlign, div, prelude::*, px,
