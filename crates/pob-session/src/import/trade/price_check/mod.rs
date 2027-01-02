@@ -73,6 +73,7 @@ impl PriceItemKind {
             (_, GameItemRarity::Unique) => Self::Unique,
             ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             _ if area::opens_area(game, item) => Self::Area,
+            ("Misc Map Items", _) if game == Game::Poe1 => Self::Named,
             (_, GameItemRarity::Magic | GameItemRarity::Rare)
                 if item.facts.has(GameItemState::Unidentified) =>
             {
@@ -242,10 +243,13 @@ impl ModRule {
             }
             (PriceItemKind::Base, _) => is_worth_keeping(game, item, found),
             (PriceItemKind::Map, kind) if self.is_tablet && kind.is_explicit() => true,
-            // The number of uses is in the implicit mod.
-            (PriceItemKind::Map | PriceItemKind::MapBase, GameItemModKind::Implicit) => {
-                self.is_tablet
+            // Map implicits and enchantments carry guardian, influence, and delirium value, except
+            // blighted maps whose implicits belong to every map of that type.
+            (PriceItemKind::Map, GameItemModKind::Implicit | GameItemModKind::Enchant) => {
+                !is_blighted_map(item)
             }
+            // The number of uses is in the implicit mod.
+            (PriceItemKind::MapBase, GameItemModKind::Implicit) => self.is_tablet,
             // The enchantment tells the targets of a blueprint; the implicits set a viscera.
             (PriceItemKind::Area, GameItemModKind::Enchant)
             | (PriceItemKind::Viscera, GameItemModKind::Implicit) => true,
@@ -269,6 +273,9 @@ fn first_filters(
     let is_caster = category::is_caster_or_minion_gear(game, category)
         && !properties::has_attack_damage_mod(&mods.known);
     let mut filters = leading_filters(game, kind, item, &mut mods, index, !is_caster);
+    if kind == PriceItemKind::Named {
+        return (filters, Vec::new());
+    }
     let is_cluster = category == Some("jewel.cluster");
     let keeps_all_explicits = is_caster
         || matches!(category, Some("jewel" | "jewel.abyss"))
@@ -360,14 +367,19 @@ fn append_trailing_filters(
     if kind == PriceItemKind::Base {
         filters.extend(facts::magic(game, item, keeps_mod));
     } else if mods::has_veiled(item) {
-        // A buyer pays for the mod to choose, and not for the mods that the item has.
-        for filter in filters.iter_mut() {
+        // A buyer pays for the mod to choose, and not for the mods that the item has, while
+        // keeping facts such as the tier of a waystone.
+        for filter in filters.iter_mut().filter(|filter| !filter.is_fact) {
             filter.on = false;
             filter.selected = false;
         }
     }
     let facts = facts::last_filters(game, kind, item).into_iter();
     filters.extend(facts.map(PriceFilter::fact));
+}
+
+fn is_blighted_map(item: &GameItem) -> bool {
+    item.base_type.contains("Blighted Map") || item.base_type.contains("Blight-ravaged Map")
 }
 
 impl Sessions {

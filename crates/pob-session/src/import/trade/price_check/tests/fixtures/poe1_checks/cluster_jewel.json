@@ -13,6 +13,13 @@
   "item": "Fulgent Scar (Medium Cluster Jewel), Gear, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {

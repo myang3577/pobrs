@@ -28,6 +28,7 @@ fn a_contract_has_its_job_and_a_priceless_target() -> TestResult {
             "[x] Area level | min 80 | fact",
             "[x] Counter-Thaumaturgy | min 4 | fact",
             "[x] Priceless target | fact",
+            "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
         ]
     );
     let query = check_text(Game::Poe1, text)?.query();

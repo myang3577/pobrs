@@ -64,6 +64,7 @@ fn a_poe1_map_has_atlas_drops_and_more_drops() -> TestResult {
         json!([
             { "id": "pseudo.pseudo_map_more_map_drops", "value": { "min": 35 } },
             { "id": "pseudo.pseudo_map_more_scarab_drops", "value": { "min": 95 } },
+            { "id": "implicit.stat_2696470877" },
         ])
     );
 
@@ -162,5 +163,64 @@ fn a_map_as_a_base_is_searched_by_its_type_and_its_tier() -> TestResult {
         assert_eq!(on(&base), [tier, "Not corrupted"], "{name}");
         assert_eq!(base.query()["type"], stats.query()["type"], "{name}");
     }
+    Ok(())
+}
+
+#[test]
+fn map_and_waystone_implicits_enchants_veiled_tier_and_non_void_valdo() -> TestResult {
+    let guardian = "Item Class: Maps\nRarity: Rare\nDire Bluff\nMap (Tier 16)\n--------\n\
+                    Item Level: 83\n--------\nMap is occupied by The Purifier (implicit)\n\
+                    --------\n60% less effect of Curses on Monsters";
+    let check = check_text(Game::Poe1, guardian)?;
+    assert_eq!(on(&check), ["Map tier", "Map is occupied by The Purifier"]);
+
+    let delirious_map = "Item Class: Maps\nRarity: Rare\nDire Bluff\nMap (Tier 16)\n--------\n\
+                         Item Level: 83\n--------\n\
+                         Players in Area are 100% Delirious (enchant)\n--------\n\
+                         60% less effect of Curses on Monsters";
+    let check = check_text(Game::Poe1, delirious_map)?;
+    assert_eq!(
+        on(&check),
+        ["Map tier", "Players in Area are 100% Delirious"]
+    );
+    let base = check_with(Game::Poe1, delirious_map, PriceCheck::of_base)?.ok_or("no base")?;
+    assert_eq!(on(&base), ["Map tier", "Not corrupted"]);
+
+    let delirious_waystone = "Item Class: Waystones\nRarity: Rare\nDire Way\nWaystone (Tier 15)\n\
+                              --------\nItem Level: 82\n--------\n\
+                              Players in Area are 60% Delirious (enchant)\n--------\n\
+                              20% more Monster Life";
+    let check = check_text(Game::Poe2, delirious_waystone)?;
+    assert_eq!(
+        on(&check),
+        ["Waystone tier", "Players in Area are 60% Delirious"]
+    );
+
+    let unrevealed_waystone = "Item Class: Waystones\nRarity: Rare\nDire Way\nWaystone (Tier 15)\n\
+                               --------\nItem Level: 82\n--------\n\
+                               { Prefix Modifier \"Chosen\" }\nDesecrated Prefix\n\
+                               { Prefix Modifier \"Tough\" (Tier: 1) }\n20(20-25)% more Monster Life";
+    let check = check_text(Game::Poe2, unrevealed_waystone)?;
+    assert_eq!(on(&check), ["Waystone tier", "Unrevealed mods"]);
+
+    let non_void_valdo = "Item Class: Maps\nRarity: Rare\nSpectre Nexus\nValdo Map\n--------\n\
+                          Reward: Foil Headhunter\n--------\nItem Level: 100\n--------\n\
+                          Area contains The Feared\n--------\nUnmodifiable";
+    let found = check_text(Game::Poe1, non_void_valdo)?;
+    assert_eq!(on(&found), ["Reward: Headhunter"]);
+    assert_eq!(
+        found.query()["stats"][1],
+        json!({
+            "type": "not",
+            "filters": [{ "id": "explicit.stat_1095765106" }],
+        })
+    );
+
+    // A Valdo map that already has the Void mod does not add a NOT Void filter.
+    let void_valdo = super::check(Game::Poe1, "map_valdo")?;
+    assert_eq!(
+        void_valdo.query()["stats"].as_array().map(Vec::len),
+        Some(1)
+    );
     Ok(())
 }

@@ -6,7 +6,7 @@
     "[ ] Atlas drops | min 52 | slider 26 to 52",
     "[ ] More maps | min 35 | slider 18 to 35",
     "[x] More threads | min 95 | slider 48 to 95",
-    "[ ] Area is Influenced by the Originator's Memories",
+    "[x] Area is Influenced by the Originator's Memories",
     "[ ] Players are Cursed with Vulnerability",
     "[ ] Players are Cursed with Temporal Chains",
     "[ ] Players are Cursed with Elemental Weakness",
@@ -33,6 +33,13 @@
           }
         }
       },
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "rarity": {
@@ -49,6 +56,9 @@
             "value": {
               "min": 95
             }
+          },
+          {
+            "id": "implicit.stat_2696470877"
           }
         ],
         "type": "and"

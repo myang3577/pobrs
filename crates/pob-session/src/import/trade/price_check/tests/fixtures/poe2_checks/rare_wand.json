@@ -13,6 +13,13 @@
   "item": "Doom Bite (Withered Wand), Gear, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {

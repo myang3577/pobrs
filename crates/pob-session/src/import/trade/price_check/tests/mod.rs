@@ -11,6 +11,7 @@ mod jewels_and_weapons;
 mod known;
 mod maps;
 mod searched_stats;
+mod states_and_facts;
 mod unidentified;
 mod uniques;
 mod viscera;

@@ -4,7 +4,7 @@
     "[x] Shaper influence | fact | Symbol(\"shapericon\")",
     "[x] Hunter influence | fact | Symbol(\"huntericon\")",
     "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
-    "[ ] Quality | min 28 | fact | Currency(\"Armourer's Scrap\")",
+    "[x] Quality | min 28 | fact | Currency(\"Armourer's Scrap\")",
     "[ ] Linked sockets | min 5 | fact | Currency(\"Orb of Fusing\")"
   ],
   "item": "Vaal Regalia (Vaal Regalia), Base, Normal",
@@ -17,6 +17,12 @@
           },
           "ilvl": {
             "min": 86
+          },
+          "mirrored": {
+            "option": "false"
+          },
+          "quality": {
+            "min": 28
           }
         }
       },

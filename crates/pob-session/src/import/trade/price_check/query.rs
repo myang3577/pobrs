@@ -12,11 +12,13 @@ use super::super::matching::StatIndex;
 use super::super::similar::{range_value, stat_groups};
 use super::category::{CANNON_IMPLICIT, is_trarthan_cannon, uses_base_in_stats};
 use super::filter::{FilterKey, FilterTarget};
-use super::{PriceCheck, PriceFilter, PriceItemKind, category};
+use super::{PriceCheck, PriceFilter, PriceItemKind, category, facts, mods};
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The ends of the ID of a transfigured gem, and what the trade site calls each one.
 const TRANSFIGURED: [(&str, &str); 3] = [("AltX", "alt_x"), ("AltY", "alt_y"), ("AltZ", "alt_z")];
+/// The lethal Valdo map mod left out when the item does not have it.
+const VALDO_VOID: &str = "Players who Die in area are sent to the Void";
 
 /// What the search looks for with each choice of filters.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -57,7 +59,7 @@ impl ItemSearch {
             search.set_non_unique(game, kind, item, index);
         }
         if game == Game::Poe1 {
-            search.fix_variant(kind, item);
+            search.fix_variant(kind, item, index);
         }
         search
     }
@@ -71,8 +73,11 @@ impl ItemSearch {
     ) {
         if kind != PriceItemKind::Viscera {
             self.fix("type_filters", "rarity", rarity(game, kind, item));
+            if !item.facts.has(GameItemState::Mirrored) {
+                self.fix("misc_filters", "mirrored", "false");
+            }
         }
-        self.leave_out_worse_bases(kind, item);
+        self.leave_out_worse_bases(game, kind, item);
         let category = category(game, item);
         if let Some(category) = category {
             self.fix("type_filters", "category", category);
@@ -97,22 +102,25 @@ impl ItemSearch {
         }
     }
 
-    /// Leaves out the items that are a worse crafting base than `item`: a mirrored item cannot
-    /// change, and a base with a bad fractured mod costs less than a base without one.
-    fn leave_out_worse_bases(&mut self, kind: PriceItemKind, item: &GameItem) {
+    /// Leaves out the items that are a worse crafting base than `item`: a base with a bad
+    /// fractured mod costs less than one without, and a split base or blueprint cannot be split.
+    fn leave_out_worse_bases(&mut self, game: Game, kind: PriceItemKind, item: &GameItem) {
         let has_known_mods =
             item.rarity != GameItemRarity::Normal && !item.facts.has(GameItemState::Unidentified);
-        if kind != PriceItemKind::Base || !has_known_mods {
-            return;
-        }
-        self.fix("misc_filters", "mirrored", "false");
-        if !item.facts.has(GameItemState::Fractured) {
+        if kind == PriceItemKind::Base
+            && has_known_mods
+            && !item.facts.has(GameItemState::Fractured)
+        {
             self.fix("misc_filters", "fractured_item", "false");
+        }
+        let can_be_split = kind == PriceItemKind::Base || item.class == "Blueprints";
+        if game == Game::Poe1 && can_be_split && can_split(item) {
+            self.fix("misc_filters", "split", "false");
         }
     }
 
     /// Leaves out the gems and the maps of `PoE` 1 that have the type of `item` but are different.
-    fn fix_variant(&mut self, kind: PriceItemKind, item: &GameItem) {
+    fn fix_variant(&mut self, kind: PriceItemKind, item: &GameItem, index: &StatIndex) {
         match kind {
             // The corruption can add a support gem to a gem.
             PriceItemKind::Gem if item.facts.has(GameItemState::Corrupted) => {
@@ -123,6 +131,12 @@ impl ItemSearch {
                 let is = |name: &str| yes_or_no(item.base_type.contains(name));
                 self.fix("map_filters", "map_blighted", is("Blighted Map"));
                 self.fix("map_filters", "map_uberblighted", is("Blight-ravaged Map"));
+                let is_valdo = item
+                    .property("Reward")
+                    .is_some_and(|reward| reward.starts_with("Foil "));
+                if kind == PriceItemKind::Map && is_valdo && !has_line(item, VALDO_VOID) {
+                    self.exclude_stat(index, &["explicit"], VALDO_VOID);
+                }
             }
             _ => {}
         }
@@ -160,6 +174,15 @@ fn rarity(game: Game, kind: PriceItemKind, item: &GameItem) -> &'static str {
         (_, GameItemRarity::Magic) if is_jewel && kind == PriceItemKind::Gear => "magic",
         _ => "nonunique",
     }
+}
+
+/// Whether a `PoE` 1 item can still be split by a beastcraft.
+fn can_split(item: &GameItem) -> bool {
+    mods::can_craft(item)
+        && !item.facts.has(GameItemState::Split)
+        && !item.facts.has(GameItemState::Fractured)
+        && !item.facts.has(GameItemState::Synthesised)
+        && !facts::has_influence(item)
 }
 
 /// Whether a line of the text of `item` starts with `start`.

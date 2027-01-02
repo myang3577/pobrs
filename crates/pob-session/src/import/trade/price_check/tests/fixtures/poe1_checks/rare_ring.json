@@ -15,6 +15,9 @@
     "filters": {
       "misc_filters": {
         "filters": {
+          "mirrored": {
+            "option": "false"
+          },
           "quality": {
             "max": 0
           }

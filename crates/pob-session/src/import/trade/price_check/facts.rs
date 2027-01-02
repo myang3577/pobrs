@@ -53,6 +53,8 @@ const MANY_STRANDS: u32 = 60;
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
+/// The number of support sockets from which a `PoE` 2 gem costs more.
+const VALUABLE_GEM_SOCKETS: usize = 3;
 /// The scale of stored experience in the popup, so that the number fits in its field.
 const EXPERIENCE_MILLIONS: f64 = 1_000_000.0;
 /// The item classes that a catalyst can improve in each game. `PoE` 2 has them in
@@ -253,8 +255,9 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             if game == Game::Poe2 && item.facts.sockets > 0 {
                 let key = FilterKey(MISC, "gem_sockets");
                 let sockets = count(item.facts.sockets);
+                let on = item.facts.sockets >= VALUABLE_GEM_SOCKETS;
                 filters.push(
-                    PriceFilter::at_least("Sockets", false, sockets, key)
+                    PriceFilter::at_least("Sockets", on, sockets, key)
                         .with_icon(FactIcon::Currency("Lesser Jeweller's Orb")),
                 );
             }
@@ -272,7 +275,8 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             .collect(),
         PriceItemKind::Base => {
             let category = category(game, item);
-            let on = !category.is_some_and(|category| LOW_MOD_LEVELS.contains(&category));
+            let on = item.class != "Idols"
+                && !category.is_some_and(|category| LOW_MOD_LEVELS.contains(&category));
             let mut filters: Vec<PriceFilter> = item_level(game, item, on).into_iter().collect();
             filters.extend(influences(item, true));
             filters
@@ -313,20 +317,15 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
     filters.extend(veiled(game, item));
     filters.extend(memory_strands(kind, item));
     filters.extend(unidentified(game, item));
-    filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
-        (PriceItemKind::Unique, _) => Some(corruption(item)),
-        (_, true) => Some(corrupted(false)),
-        // A corrupted item has no use as a crafting base.
-        (PriceItemKind::Base | PriceItemKind::MapBase, false) => Some(not_corrupted(true)),
-        (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
-        _ => None,
-    });
+    filters.extend(corruption_filter(game, kind, item));
     if item
         .facts
         .quality
         .is_some_and(|quality| quality > NORMAL_QUALITY)
     {
-        filters.push(quality(game, item, false));
+        let on = kind == PriceItemKind::Base
+            || matches!(category(game, item), Some("flask" | "tincture"));
+        filters.push(quality(game, item, on));
     } else {
         filters.extend(no_quality(game, kind, item));
     }
@@ -340,13 +339,40 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             .iter()
             .filter(|(known, ..)| item.facts.has(*known))
             .map(|(known, text, key)| {
-                // They stay on a base, and a base without them costs less.
-                let stays = matches!(known, GameItemState::Fractured | GameItemState::Synthesised);
+                // They stay on a base, and a base without them has a different price.
+                let stays = matches!(
+                    known,
+                    GameItemState::Fractured | GameItemState::Synthesised | GameItemState::Mirrored
+                );
                 let on = kind == PriceItemKind::Base && stays;
                 state(text, on, key, "true").with_icon(FactIcon::of_state(game, *known))
             }),
     );
     filters
+}
+
+fn corruption_filter(game: Game, kind: PriceItemKind, item: &GameItem) -> Option<PriceFilter> {
+    let is_magic_jewel = item.rarity == GameItemRarity::Magic
+        && matches!(category(game, item), Some("jewel" | "jewel.abyss"));
+    let is_rollable_area = matches!(
+        item.class.as_str(),
+        "Blueprints" | "Contracts" | "Expedition Logbooks"
+    );
+    match (kind, item.facts.has(GameItemState::Corrupted)) {
+        (PriceItemKind::Unique, _) => Some(corruption(item)),
+        (_, true) => Some(corrupted(kind == PriceItemKind::Base || is_magic_jewel)),
+        // A corrupted item has no use as a crafting base, and a corrupted heist or logbook cannot
+        // be rolled or split.
+        (PriceItemKind::Base | PriceItemKind::MapBase, false) => Some(not_corrupted(true)),
+        (PriceItemKind::Area, false) if is_rollable_area => Some(not_corrupted(true)),
+        (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
+        _ => None,
+    }
+}
+
+/// Whether `item` has a `PoE` 1 conqueror, Shaper, or Elder influence.
+pub(super) fn has_influence(item: &GameItem) -> bool {
+    INFLUENCES.iter().any(|(state, ..)| item.facts.has(*state))
 }
 
 /// The base of an item that the search finds by its category. A player who wants to craft needs the
