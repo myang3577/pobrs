@@ -10,6 +10,7 @@ mod item_facts;
 mod known;
 mod maps;
 mod unidentified;
+mod viscera;
 
 use std::fmt::Write as _;
 use std::fs;

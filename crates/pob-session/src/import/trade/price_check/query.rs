@@ -50,7 +50,9 @@ impl ItemSearch {
         } else if !matches!(item.rarity, GameItemRarity::Gem | GameItemRarity::Other)
             && kind != PriceItemKind::Named
         {
-            search.fix("type_filters", "rarity", rarity(game, kind, item));
+            if kind != PriceItemKind::Viscera {
+                search.fix("type_filters", "rarity", rarity(game, kind, item));
+            }
             search.leave_out_worse_bases(kind, item);
             if let Some(category) = category {
                 search.fix("type_filters", "category", category);
