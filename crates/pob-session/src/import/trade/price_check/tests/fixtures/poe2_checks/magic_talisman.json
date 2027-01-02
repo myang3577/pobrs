@@ -6,7 +6,7 @@
     "[ ] 121% increased Elemental Damage with Attacks | min 121 | slider 61 to 121",
     "[ ] Base: Spiny Talisman | fact",
     "[ ] Item level | min 81 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Spiny Talisman (Spiny Talisman), Gear, Magic",
   "query": {
@@ -20,6 +20,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

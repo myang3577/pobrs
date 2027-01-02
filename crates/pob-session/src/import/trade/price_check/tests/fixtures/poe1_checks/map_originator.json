@@ -14,7 +14,8 @@
     "[ ] Unique Boss has 70% increased Area of Effect | min 70 | slider 35 to 70",
     "[ ] All Monster Damage can Ignite, Freeze and Shock",
     "[ ] Monsters gain 80% of Maximum Life as Extra Maximum Energy Shield | min 80 | slider 40 to 80",
-    "[ ] Monsters Ignite, Freeze and Shock on Hit | min 100 | slider 50 to 100"
+    "[ ] Monsters Ignite, Freeze and Shock on Hit | min 100 | slider 50 to 100",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Steel Realm (Map (Tier 3)), Map, Rare",
   "query": {
@@ -35,6 +36,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

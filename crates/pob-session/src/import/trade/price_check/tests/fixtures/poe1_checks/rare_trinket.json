@@ -5,13 +5,16 @@
     "[x] 4% chance in Heists for Orbs of Transmutation to drop as Orbs of Alchemy instead | min 4 | slider 2 to 4",
     "[ ] Base: Thief's Trinket | fact",
     "[ ] Item level | min 85 | fact",
-    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")"
   ],
   "item": "Havoc Bauble (Thief's Trinket), Gear, Rare",
   "query": {
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "true"
+          },
           "mirrored": {
             "option": "false"
           }

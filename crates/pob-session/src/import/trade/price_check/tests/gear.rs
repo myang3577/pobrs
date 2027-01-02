@@ -137,7 +137,7 @@ fn a_mod_to_choose_is_a_filter_and_not_an_unknown_mod() -> TestResult {
         assert_eq!(check.unknown, [] as [String; 0]);
         let on = check.filters.iter().filter(|filter| filter.on);
         let on: Vec<&str> = on.map(|filter| filter.text.as_str()).collect();
-        assert_eq!(on, ["Item level", name]);
+        assert_eq!(on, ["Item level", name, "Not corrupted"]);
     }
     Ok(())
 }

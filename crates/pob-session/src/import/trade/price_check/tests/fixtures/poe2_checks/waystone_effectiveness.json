@@ -15,7 +15,7 @@
     "[ ] +32% Monster Elemental Resistances | min 32 | slider 16 to 32",
     "[ ] Area has patches of Ignited Ground",
     "[ ] Players have 25% less Cooldown Recovery Rate | max 25 | slider 25 to 37",
-    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")"
   ],
   "item": "Abandoned Bearings (Waystone (Tier 15)), Map, Rare",
   "query": {
@@ -30,6 +30,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "true"
+          },
           "mirrored": {
             "option": "false"
           }

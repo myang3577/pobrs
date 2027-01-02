@@ -11,7 +11,8 @@
     "[ ] Monsters deal 17% of Damage as Extra Chaos | min 17 | slider 9 to 17",
     "[ ] +31% Monster Elemental Resistances | min 31 | slider 16 to 31",
     "[ ] Players are periodically Cursed with Elemental Weakness",
-    "[ ] 40% less effect of Curses on Monsters | max 40 | slider 40 to 60"
+    "[ ] 40% less effect of Curses on Monsters | max 40 | slider 40 to 60",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Twisted Vector (Waystone (Tier 14)), Map, Rare",
   "query": {
@@ -26,6 +27,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

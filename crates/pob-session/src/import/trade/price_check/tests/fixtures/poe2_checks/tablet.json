@@ -4,13 +4,17 @@
     "[x] Monsters have 14% increased Effectiveness | min 14 | slider 7 to 14",
     "[x] 26% increased Gold found in Map | min 26 | slider 13 to 26",
     "[x] Map contains an additional Strongbox",
-    "[x] 31% increased Quantity of Waystones found in Map | min 31 | slider 16 to 31"
+    "[x] 31% increased Quantity of Waystones found in Map | min 31 | slider 16 to 31",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Cosmic Incitement (Overseer Tablet), Map, Rare",
   "query": {
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

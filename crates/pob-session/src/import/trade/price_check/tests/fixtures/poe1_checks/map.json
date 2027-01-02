@@ -5,7 +5,8 @@
     "[ ] Item rarity | min 50 | slider 25 to 50",
     "[ ] Pack size | min 32 | slider 16 to 32",
     "[ ] 60% less effect of Curses on Monsters | max 60 | slider 60 to 90",
-    "[ ] Players have 60% less Recovery Rate of Life and Energy Shield | max 60 | slider 60 to 90"
+    "[ ] Players have 60% less Recovery Rate of Life and Energy Shield | max 60 | slider 60 to 90",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Dire Bluff (Map (Tier 16)), Map, Rare",
   "query": {
@@ -26,6 +27,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

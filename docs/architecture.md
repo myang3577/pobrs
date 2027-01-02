@@ -377,9 +377,9 @@ flowchart TD
     by its base and other crossbows leave it out, because it cannot fire bolts. Non-blighted maps
     and waystones include their implicits and enchantments in **Stats**, unrevealed waystones keep
     their tier, non-Void Valdo maps leave out Void maps, and invitations search by type only.
-    Non-mirrored items leave out mirrored copies, unsplit `PoE` 1 bases and blueprints leave out
-    split copies, uncorrupted blueprints, logbooks, and contracts leave out corrupted copies as a
-    fact, and corrupted magic jewels and corrupted or mirrored bases keep their state.
+    Each item is compared with items of the same corruption, because it changes the price.
+    Non-mirrored items leave out mirrored copies, mirrored bases keep their state, and unsplit
+    `PoE` 1 bases and blueprints leave out split copies.
     A tablet is searched by its type, its uses, and its mods, because the type alone costs much less
     than a good tablet. A magic or rare item that can still change has a second search, **Base
     item** (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks

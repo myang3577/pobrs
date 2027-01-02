@@ -10,7 +10,7 @@
     "[ ] Loads 2 additional bolts | min 2 | slider 1 to 2",
     "[ ] Base: Siege Crossbow | fact",
     "[ ] Item level | min 82 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[ ] Quality | min 29 | fact | Currency(\"Blacksmith's Whetstone\")",
     "[ ] Sockets | min 2 | fact | Currency(\"Artificer's Orb\")",
     "[ ] Fractured | fact | Symbol(\"fractureditemsymbol\")"
@@ -27,6 +27,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }
