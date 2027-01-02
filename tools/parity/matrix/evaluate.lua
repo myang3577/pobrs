@@ -87,7 +87,12 @@ local function reload(xml, loaded)
 	for _, name in ipairs(SECTIONS) do
 		local text = section_text(xml, name)
 		if text ~= loaded[name] then
-			if name == "Items" then
+			if name == "Config" then
+				-- The controls of the tab keep the state that a boss skill option gives them.
+				build.configTab = new("ConfigTab"):ConfigTab(build)
+				build.savers.Config = build.configTab
+				build.configTab:BuildModList()
+			elseif name == "Items" then
 				build.itemsTab.items = {}
 				build.itemsTab.itemOrderList = {}
 			end
