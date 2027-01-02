@@ -19,6 +19,7 @@ pub use self::ui_files::poe1_ui_files;
 use super::export::frozen::{
     FrozenCopier, load_frozen_poe1_legion_sprites, preserve_frozen_atlas_tree, preserve_frozen_tree,
 };
+use super::export::section_icons::{SECTION_ICONS_DIR, export_section_icons};
 use super::export::{ExportAssetsConfig, copy_file};
 use super::manifest::{GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
@@ -240,7 +241,8 @@ pub(crate) fn export_poe1_assets(
     let game_ui_files = poe1_ui_files();
     let generated_ui: BTreeSet<&str> = game_ui_files.iter().map(|f| f.file.as_str()).collect();
     export_ui_files(install, &ui, &game_ui_files, out_dir, &mut ui_icons)?;
-    copier.preserve_ui_icons(frozen, &generated_ui, &[], &mut ui_icons)?;
+    export_section_icons(install, out_dir, &mut ui_icons)?;
+    copier.preserve_ui_icons(frozen, &generated_ui, &[SECTION_ICONS_DIR], &mut ui_icons)?;
     check_conqueror_rings(&ui_icons)?;
 
     let mut ascendancy_portraits = BTreeMap::new();

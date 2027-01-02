@@ -1,0 +1,47 @@
+//! The icons of the database categories that have no item to show them. The export reads them from
+//! the local game install.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use pob_core::Game;
+
+use crate::assets::dds::write_png;
+use crate::assets::game_files::{OpenInstall, read_texture};
+
+/// The folder of the icons in the assets of a game.
+pub(crate) const SECTION_ICONS_DIR: &str = "ui/sections/";
+
+/// The name and the texture of each icon of `game`.
+#[must_use]
+pub const fn section_icons(game: Game) -> &'static [(&'static str, &'static str)] {
+    match game {
+        Game::Poe1 => &[
+            ("atlas", "Art/2DItems/Hideout/MapDevice.dds"),
+            ("monsters", "Art/2DArt/QuestIcons/Brutus.dds"),
+        ],
+        Game::Poe2 => &[
+            ("atlas", "Art/2DItems/Hideout/MapAffinityStash.dds"),
+            (
+                "monsters",
+                "Art/Textures/Interface/2D/2DArt/UIImages/InGame/ConsoleNew/Achievements/Defeat100Bosses.dds",
+            ),
+        ],
+    }
+}
+
+/// Writes each icon of the game as a `PNG` file into [`SECTION_ICONS_DIR`] and adds its
+/// `ui_icons` entry `sections/<name>`.
+pub(crate) fn export_section_icons(
+    install: &OpenInstall,
+    out_dir: &Path,
+    ui_icons: &mut BTreeMap<String, String>,
+) -> Result<(), String> {
+    for (name, texture) in section_icons(install.game) {
+        let image = read_texture(&install.files, texture)?.require(texture)?;
+        let path = format!("{SECTION_ICONS_DIR}{name}.png");
+        write_png(&out_dir.join(&path), &image)?;
+        ui_icons.insert(format!("sections/{name}"), path);
+    }
+    Ok(())
+}

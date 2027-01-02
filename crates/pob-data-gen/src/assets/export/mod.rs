@@ -1,6 +1,7 @@
 //! Orchestration and shared filesystem helpers for `PoE 1` and `PoE 2` visual asset export.
 
 pub(crate) mod frozen;
+pub(crate) mod section_icons;
 
 use std::collections::BTreeMap;
 use std::fs;

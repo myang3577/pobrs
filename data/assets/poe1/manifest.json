@@ -1,6 +1,6 @@
 {
   "game": "poe1",
-  "upstream_commit": "440bbac6f362c08eaa53d3488f64f2a9e95ee645",
+  "upstream_commit": "11929ff38506da149e3c4b1f1926a8291eee1267",
   "trees": {
     "2_6": {
       "sprites": {
@@ -806886,6 +806886,8 @@
     "range_guide": "ui/range_guide.png",
     "redeemericon": "ui/redeemericon.png",
     "ring": "ui/ring.png",
+    "sections/atlas": "ui/sections/atlas.png",
+    "sections/monsters": "ui/sections/monsters.png",
     "shapericon": "ui/shapericon.png",
     "small_ring": "ui/small_ring.png",
     "synthesisicon": "ui/synthesisicon.png",
@@ -806924,5 +806926,5 @@
   },
   "gem_icons": {},
   "gem_backgrounds": {},
-  "export_hash": "7c71248c7c315d21"
+  "export_hash": "e56f57df079a478d"
 }

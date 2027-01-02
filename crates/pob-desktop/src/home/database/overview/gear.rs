@@ -3,14 +3,13 @@
 use gpui::{AnyElement, Context, Div, IntoElement, Window, div, prelude::*, px};
 use pob_format::localize_number;
 use pob_session::database::{DatabaseCategory, EntryFilter};
-use rubigo::{Button, IconName, Panel, Theme};
+use rubigo::{Button, Panel, Theme};
 
-use super::{BUTTON_GAP_PX, GAP_PX, columns, counted, lines};
-use crate::assets::row_icon::{RowIcon, render_icon};
+use super::{BUTTON_GAP_PX, GAP_PX, TITLE_ICON_PX, columns, counted, lines};
+use crate::assets::row_icon::{Picture, RowIcon, render_icon};
 use crate::home::database::DatabasePage;
 use crate::home::database::catalog::{CategoryRows, FilterRows};
 use crate::home::database::render::on_button;
-use crate::widgets::colors::tone_color;
 use crate::widgets::form::muted;
 
 /// The width of the name of a row of item types.
@@ -139,8 +138,10 @@ impl DatabasePage {
                     ),
             );
         }
-        let color = tone_color(Some("unique"), Theme::get(cx).colors.accent);
-        let mut panel = Panel::new("Gear").icon(IconName::Shirt, color);
+        let mut panel = Panel::new("Gear").w_full().picture(Picture {
+            icon: bases.icon.clone(),
+            size: TITLE_ICON_PX,
+        });
         for list in [uniques, bases, modifiers] {
             let category = list.category;
             let label = if category == DatabaseCategory::Modifiers {

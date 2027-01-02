@@ -40,6 +40,8 @@ pub(super) struct FilterRows {
 #[derive(Debug)]
 pub(super) struct CategoryRows {
     pub(super) category: DatabaseCategory,
+    /// The picture of the category.
+    pub(super) icon: RowIcon,
     pub(super) filters: Vec<FilterRows>,
     pub(super) rows: Vec<Arc<Row>>,
 }
@@ -103,6 +105,7 @@ pub(super) fn load(
             .collect();
         CategoryRows {
             category: category.category,
+            icon: icons.icon(&category.category.art(game)),
             filters: filters
                 .into_iter()
                 .map(|(filter, passing)| {

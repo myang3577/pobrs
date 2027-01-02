@@ -351,7 +351,8 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
 
 /// Checks the UI images of an export of a fixture: `ui/<from_game>.png` is the `1 1 2 2` rectangle
 /// of the `4x4` UI texture, whose pixel `i` is `[i, 2i, 3i, 255]`, and the export preserves the
-/// frozen `ui/icon_helmet.png` (the game has no slot icons). `ui_icons` names both and `header`.
+/// frozen `ui/icon_helmet.png` (the game has no slot icons). `ui_icons` names both, `header`, and
+/// the icon of a database category.
 pub(crate) fn assert_ui_files(out: &Path, from_game: &str, header: &str) -> Result<(), String> {
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
     let image = read_png_rgba(&out.join(format!("ui/{from_game}.png")))?;
@@ -364,7 +365,7 @@ pub(crate) fn assert_ui_files(out: &Path, from_game: &str, header: &str) -> Resu
         read_png_rgba(&out.join("ui/icon_helmet.png"))?,
         sample_img_2x2()
     );
-    for key in [from_game, header, "icon_helmet"] {
+    for key in [from_game, header, "icon_helmet", "sections/atlas"] {
         assert_eq!(
             manifest.ui_icons.get(key),
             Some(&format!("ui/{key}.png")),

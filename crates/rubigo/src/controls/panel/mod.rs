@@ -13,13 +13,19 @@ pub use chip::Chip;
 pub use progress_bar::ProgressBar;
 pub use section_header::SectionHeader;
 
+/// What a panel draws before its title.
+enum PanelIcon {
+    Named(IconName, Hsla),
+    Picture(AnyElement),
+}
+
 /// A titled container for one subject of a page. The icon and its color let the user find the
 /// subject without reading the title.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Panel {
     title: SharedString,
-    icon: Option<(IconName, Hsla)>,
+    icon: Option<PanelIcon>,
     actions: Vec<AnyElement>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
@@ -39,7 +45,13 @@ impl Panel {
 
     /// Draw `icon` in `color` before the title.
     pub fn icon(mut self, icon: IconName, color: Hsla) -> Self {
-        self.icon = Some((icon, color));
+        self.icon = Some(PanelIcon::Named(icon, color));
+        self
+    }
+
+    /// Draw `picture` before the title, for a subject that has art of its own.
+    pub fn picture(mut self, picture: impl IntoElement) -> Self {
+        self.icon = Some(PanelIcon::Picture(picture.into_any_element()));
         self
     }
 
@@ -72,10 +84,15 @@ impl RenderOnce for Panel {
             .gap(theme.space.sm)
             .px(theme.space.lg)
             .py(theme.space.md)
-            .children(
-                self.icon
-                    .map(|(icon, color)| Icon::new(icon).size(theme.text.title).color(color)),
-            )
+            .children(self.icon.map(|icon| {
+                match icon {
+                    PanelIcon::Named(icon, color) => Icon::new(icon)
+                        .size(theme.text.title)
+                        .color(color)
+                        .into_any_element(),
+                    PanelIcon::Picture(picture) => picture,
+                }
+            }))
             .child(
                 div()
                     .flex_1()

@@ -799,6 +799,10 @@ flowchart TD
   Spectres. PoE 1 also has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries
   of all categories (`database_entries`), which the page keeps for each game, and the details of an
   entry when it opens (`database_details`), so the page needs no data files of its own.
+  - The categories are in a list at the left of the page, in groups (`render/sidebar.rs`,
+    `CategoryGroup`), and stay in view. A narrow page shows only their pictures. The picture of a
+    category is an item of the game (`DatabaseCategory::art`), or an icon that the asset export
+    writes to `ui/sections/` (`assets/export/section_icons.rs` of `pob-data-gen`).
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the

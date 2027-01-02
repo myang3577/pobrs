@@ -13,6 +13,7 @@ mod passives;
 mod price;
 mod quality;
 mod runes;
+mod sidebar;
 mod special_modifiers;
 mod timeless;
 

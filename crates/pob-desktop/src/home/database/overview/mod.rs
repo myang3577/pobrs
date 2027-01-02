@@ -4,21 +4,17 @@ mod gear;
 mod results;
 pub(super) mod viewed;
 
-use std::rc::Rc;
-
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Stateful, Window, div, prelude::*, px,
 };
 use pob_format::localize_number;
-use pob_session::database::{DatabaseCategory, EntryFilter, EntryId};
-use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use pob_session::database::{CategoryGroup, DatabaseCategory, EntryFilter, EntryId};
+use rubigo::{Button, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::DatabasePage;
 use super::catalog::{CategoryRows, FilterRows, Row};
-use super::render::{row_content, tile};
-use crate::assets::row_icon::render_icon;
-use crate::widgets::breakdown::bounds_probe;
-use crate::widgets::colors::tone_color;
+use super::render::{row_content, tile, width_probe};
+use crate::assets::row_icon::{Picture, render_icon};
 use crate::widgets::form::muted;
 
 /// The most width of the page.
@@ -32,6 +28,8 @@ const WIDE_PANEL_MIN_PX: f32 = 420.;
 const PANEL_MIN_PX: f32 = 250.;
 const CLASS_WIDTH_PX: f32 = 70.;
 const PORTRAIT_PX: f32 = 60.;
+/// The size of the picture of a category before its name.
+const TITLE_ICON_PX: f32 = 28.;
 
 /// The gem tags that show. The list of the gems can filter by each tag.
 const TAGS: [&str; 17] = [
@@ -80,21 +78,12 @@ pub(super) fn columns(width: f32, min: f32, gap: f32) -> u16 {
     ((width + gap) / (min + gap)).floor().max(1.) as u16
 }
 
-/// The icon of the panel of `category` and the tone of its color.
-pub(super) const fn category_icon(category: DatabaseCategory) -> (IconName, &'static str) {
-    match category {
-        DatabaseCategory::Gems => (IconName::Gem, "gem"),
-        DatabaseCategory::Uniques | DatabaseCategory::Bases | DatabaseCategory::Modifiers => {
-            (IconName::Shirt, "unique")
-        }
-        DatabaseCategory::Passives => (IconName::Waypoints, "rare"),
-        DatabaseCategory::Atlas => (IconName::Map, "unique"),
-        DatabaseCategory::Keywords => (IconName::BookOpen, "currency"),
-        DatabaseCategory::Runes => (IconName::Zap, "es"),
-        DatabaseCategory::Tattoos => (IconName::Brush, "custom"),
-        DatabaseCategory::Pantheon => (IconName::Crown, "spirit"),
-        DatabaseCategory::Monsters => (IconName::Skull, "life"),
-    }
+/// An empty panel with the picture and the name of the category of `rows`.
+pub(super) fn category_title(rows: &CategoryRows) -> Panel {
+    Panel::new(rows.category.label()).picture(Picture {
+        icon: rows.icon.clone(),
+        size: TITLE_ICON_PX,
+    })
 }
 
 /// `count` with its noun.
@@ -120,13 +109,7 @@ impl DatabasePage {
         } else {
             self.render_types(window, cx)
         };
-        let width = Rc::clone(&self.overview_width);
-        let page = cx.entity().downgrade();
-        let probe = bounds_probe(move |bounds, cx| {
-            if width.replace(bounds.size.width) != bounds.size.width {
-                let _ = page.update(cx, |_, cx| cx.notify());
-            }
-        });
+        let probe = width_probe(&self.overview_width, cx);
         let scroll = &self.overview_scroll;
         div()
             .relative()
@@ -160,33 +143,51 @@ impl DatabasePage {
         self.overview_width.get().into()
     }
 
+    /// The groups of the categories, each under its name.
     fn render_types(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let viewed = self.render_viewed(window, cx);
-        let gems = self.render_gems(window, cx);
-        let passives = self.render_passives(window, cx);
-        let atlas = self.render_small_category(DatabaseCategory::Atlas, window, cx);
-        let gear = self.render_gear(window, cx);
-        let others: Vec<AnyElement> = [
-            DatabaseCategory::Runes,
-            DatabaseCategory::Tattoos,
-            DatabaseCategory::Pantheon,
-            DatabaseCategory::Monsters,
-            DatabaseCategory::Keywords,
-        ]
-        .into_iter()
-        .filter_map(|category| self.render_small_category(category, window, cx))
-        .collect();
-        let row = || div().flex().flex_wrap().gap(px(GAP_PX));
+        let mut groups = Vec::new();
+        for group in CategoryGroup::ALL {
+            let panels = self.render_group(group, window, cx);
+            let theme = Theme::get(cx);
+            groups.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(GAP_PX))
+                    .child(
+                        div()
+                            .pt(theme.space.sm)
+                            .text_size(theme.text.heading)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(group.label()),
+                    )
+                    .child(panels),
+            );
+        }
         div()
             .flex()
             .flex_col()
             .gap(px(GAP_PX))
             .children(viewed)
-            .child(row().children(gems).children(passives))
-            .children(atlas.map(|atlas| row().child(atlas)))
-            .children(gear)
-            .child(row().children(others))
+            .children(groups)
             .into_any_element()
+    }
+
+    /// The panels of `group`. The item types have one panel for their uniques, bases, and
+    /// modifiers.
+    fn render_group(&self, group: CategoryGroup, window: &Window, cx: &mut Context<Self>) -> Div {
+        let mut panels = Vec::new();
+        for category in group.categories(self.shown.game) {
+            panels.extend(match category {
+                DatabaseCategory::Gems => self.render_gems(window, cx),
+                DatabaseCategory::Passives => self.render_passives(window, cx),
+                DatabaseCategory::Uniques => self.render_gear(window, cx),
+                DatabaseCategory::Bases | DatabaseCategory::Modifiers => None,
+                _ => self.render_small_category(category, window, cx),
+            });
+        }
+        div().flex().flex_wrap().gap(px(GAP_PX)).children(panels)
     }
 
     /// The button that opens the entry `id`, whose row is `row`.
@@ -212,10 +213,8 @@ impl DatabasePage {
     /// The panel of `category` with its icon, and the button that shows all of its entries.
     fn category_panel(rows: &CategoryRows, cx: &Context<Self>) -> Panel {
         let category = rows.category;
-        let (icon, tone) = category_icon(category);
-        let color = tone_color(Some(tone), Theme::get(cx).colors.accent);
         let count = localize_number(&rows.rows.len().to_string());
-        Panel::new(category.label()).icon(icon, color).action(
+        category_title(rows).action(
             Button::new(
                 format!("database-all-{category:?}"),
                 format!("Show all {count}"),
