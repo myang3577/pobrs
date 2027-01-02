@@ -932,7 +932,7 @@ flowchart TD
     client has only 0 or 1 as weights. `spawn_weights` of the PoE 2 bundle has estimates from
     Craft of Exile by item class (`data-src/spawn_weights_poe2.json`,
     `task update:spawn-weights`). The page names their source and patch, and shows `?` for a
-    weight that is not known. Without that file, the page shows no weights and no odds for PoE 2.
+    weight that is not known.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a

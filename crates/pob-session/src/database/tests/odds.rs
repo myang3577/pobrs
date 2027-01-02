@@ -116,7 +116,9 @@ fn only_a_pool_with_known_weights_has_odds() -> TestResult {
     assert!(!has_odds(&cluster), "its weights depend on its skill");
     let database = Database::open(Game::Poe2)?;
     let belt = database.details(DatabaseCategory::Bases, "Heavy Belt")?;
-    assert!(!has_odds(&belt), "the client has no weights");
+    assert!(!has_odds(&belt), "not all of its weights are known");
+    let bow = database.details(DatabaseCategory::Modifiers, "Bow")?;
+    assert!(has_odds(&bow));
     Ok(())
 }
 
