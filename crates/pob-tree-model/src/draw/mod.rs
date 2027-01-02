@@ -15,6 +15,7 @@ mod tests;
 
 use rustc_hash::FxHashSet;
 
+pub use self::background::{FlavourText, flavour_texts};
 pub use self::frame::BasePointer;
 use self::frame::Frame;
 pub use self::items::{

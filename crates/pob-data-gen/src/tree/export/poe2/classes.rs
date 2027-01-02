@@ -3,9 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use pob_game_files::PassiveGraph;
+use pob_game_files::{DatRow, PassiveGraph};
 
-use super::super::super::{AscendancyBackground, AttributeOption, TreeAscendancy, TreeClass};
+use super::super::super::{
+    AscendancyBackground, AscendancyFlavour, AttributeOption, TreeAscendancy, TreeClass,
+};
 use super::tables::TreeTables;
 use crate::extract::tables::{col_bool, col_int, col_key, col_key_list, col_str};
 
@@ -130,9 +132,40 @@ fn build_ascendancies(
                 height: 1500.0,
                 image: format!("Classes{asc_name}"),
             }),
+            flavour: flavour(asc_row).map_err(|err| format!("{asc_name}: {err}"))?,
         });
     }
     Ok(ascendancies)
+}
+
+/// The flavour text of an `Ascendancy` row (`passivetree.lua:597-612`). `None` without a text.
+fn flavour(row: DatRow<'_>) -> Result<Option<AscendancyFlavour>, String> {
+    let text = col_str(row, "Flavour")?.replace('\r', "");
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    let (color, rect) = (col_str(row, "FlavourColour")?, col_str(row, "FlavourRect")?);
+    let invalid = || format!("invalid flavour color '{color}' or place '{rect}'");
+    let color = numbers(&color).ok_or_else(invalid)?;
+    let place: Vec<i32> = numbers(&rect).ok_or_else(invalid)?;
+    let (&[x, y, width, _], Ok(color)) = (place.as_slice(), color.try_into()) else {
+        return Err(invalid());
+    };
+    Ok(Some(AscendancyFlavour {
+        text,
+        color,
+        x,
+        y,
+        width: u32::try_from(width).map_err(|_| invalid())?,
+    }))
+}
+
+/// The numbers of a list with commas or spaces.
+fn numbers<T: std::str::FromStr>(text: &str) -> Option<Vec<T>> {
+    text.split([',', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| part.parse().ok())
+        .collect()
 }
 
 /// Builds the 6 `PoE` 2 attribute options (`passivetree.lua:691-727`).

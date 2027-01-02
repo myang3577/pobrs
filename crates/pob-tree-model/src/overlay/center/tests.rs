@@ -8,8 +8,9 @@ use serde_json::{Value, json};
 
 use super::CenterAscendancy;
 use crate::camera::Camera;
-use crate::draw::{DrawItem, DrawList, Segment};
-use crate::geometry::Point;
+use crate::color::Rgba;
+use crate::draw::{DrawItem, DrawList, Segment, flavour_texts};
+use crate::geometry::{Point, Size};
 use crate::hit_test::HitQuery;
 use crate::layout::TreeGraph;
 use crate::radii::NodeRadii;
@@ -47,6 +48,7 @@ fn lich_graph(game: Game) -> Result<TreeGraph, Box<dyn Error>> {
         for index in 0..2 {
             class["ascendancies"][index]["background"] = background(5000.0);
         }
+        class["ascendancies"][0]["flavour"] = json!({"text": "Rule the dead.", "color": [255, 0, 51], "x": 100, "y": -600, "width": 560});
     }
     let data: PassiveTreeData = serde_json::from_value(json!({
         "game": game, "tree_version": "test", "upstream_commit": "test", "classes": [class],
@@ -156,5 +158,35 @@ fn the_pointer_finds_the_nodes_at_both_places() -> TestResult {
     // Only the ascendancy has a copy: node 3 has none at its distance from the center.
     assert_eq!(node_at(-4700.0, center.as_ref()), None);
     assert_eq!(node_at(100.0, None), None);
+    Ok(())
+}
+
+#[test]
+fn the_flavour_text_shows_on_the_art_at_both_places() -> TestResult {
+    let graph = lich_graph(Game::Poe2)?;
+    let texts = |ascendancy, scale: f64| {
+        let camera = Camera {
+            scale,
+            offset: Point::new(0.0, 1500.0 * scale),
+        };
+        let view = Size::new(6000.0, 4000.0);
+        flavour_texts(&graph, &build(ascendancy, &[]), (camera, view))
+            .iter()
+            .map(|text| (text.center, text.color))
+            .collect::<Vec<_>>()
+    };
+    let red = Rgba::rgb(255, 0, 51);
+    // The text is above the center of the art, whose drawn size is twice its size in the data.
+    let (center, place) = (Point::new(200.0, 300.0), Point::new(5200.0, 300.0));
+    assert_eq!(texts(Some("Lich"), 1.0), [(center, red), (place, red)]);
+    let dark = Rgba {
+        r: 0.5,
+        g: 0.0,
+        b: 0.1,
+        a: 1.0,
+    };
+    assert_eq!(texts(None, 1.0), [(place, dark)]);
+    // A text that is too small to read does not show.
+    assert_eq!(texts(Some("Lich"), 0.1), []);
     Ok(())
 }
