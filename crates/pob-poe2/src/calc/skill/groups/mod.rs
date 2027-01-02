@@ -252,7 +252,12 @@ impl ItemSkill<'_> {
             group.source = Some(self.source.clone());
         }
         group.slot = Some(self.slot.to_owned());
-        grant_first_gem(group, &self.skill.id, &self.skill.name, self.level);
+        grant_first_gem(
+            group,
+            (&self.skill.id, &self.skill.name),
+            self.level,
+            self.quality,
+        );
         if !self.supports {
             group.gems.truncate(1);
         }
@@ -269,7 +274,12 @@ fn is_item_group(group: &SkillGroup) -> bool {
 }
 
 /// Makes the skill `skill_id` the first gem of `group`, with the settings of a granted skill.
-fn grant_first_gem(group: &mut SkillGroup, skill_id: &str, name: &str, level: u32) {
+fn grant_first_gem(
+    group: &mut SkillGroup,
+    (skill_id, name): (&str, &str),
+    level: u32,
+    quality: u32,
+) {
     if group.gems.is_empty() {
         group.gems.push(GemSpec {
             name_spec: name.to_owned(),
@@ -279,7 +289,7 @@ fn grant_first_gem(group: &mut SkillGroup, skill_id: &str, name: &str, level: u3
     let gem = &mut group.gems[0];
     gem.skill_id = Some(skill_id.to_owned());
     gem.level = Some(level);
-    gem.quality = Some(0);
+    gem.quality = Some(quality);
     gem.enabled = true;
     gem.count = SkillCount::ONE;
     gem.corrupted = false;

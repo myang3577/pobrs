@@ -1,6 +1,6 @@
 {
   "game": "poe2",
-  "upstream_commit": "4ca8cb203a5220c38c9be970bf7124c62391b790",
+  "upstream_commit": "fcd1c1804309f949c2f6d117757f3b172666729e",
   "trees": {
     "0_1": {
       "sprites": {
@@ -49985,58 +49985,51 @@
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/AllDamageCanChill.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/AllDamageCanShock.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
             "x": 384,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/AllDamageCanShock.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/ChillAddditionalTime.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
             "x": 512,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/ChillAddditionalTime.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsArcaneSurge.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
             "x": 640,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsArcaneSurge.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsElementalStorm.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
             "x": 768,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsElementalStorm.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedArcaneSurge.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
             "x": 896,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedArcaneSurge.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedElementalStorm.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
             "x": 1024,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedElementalStorm.dds": {
-            "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1152,
-            "y": 1024,
-            "w": 128,
-            "h": 128
-          },
           "Art/2DArt/SkillIcons/passives/Stormweaver/ShockAddditionalTime.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1024,
             "w": 128,
             "h": 128
@@ -50050,21 +50043,21 @@
           },
           "Art/2DArt/SkillIcons/passives/Stormweaver/StormweaverRemnant1.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Stormweaver/StormweaverRemnant2.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/StunAvoidNotable.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1024,
             "w": 128,
             "h": 128
@@ -50078,49 +50071,49 @@
           },
           "Art/2DArt/SkillIcons/passives/SwordparryNotable.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianAlliesGainAttack.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 0,
-            "y": 1152,
+            "x": 1920,
+            "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianDeathFromAboveCommand.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 128,
+            "x": 0,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianEvasionArmourHigher.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 256,
+            "x": 128,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianGainStunThresholdArmour.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 384,
+            "x": 256,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianLessSpiritCostBuff.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 512,
+            "x": 384,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianMultipleBanners.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 640,
+            "x": 512,
             "y": 1152,
             "w": 128,
             "h": 128
@@ -50134,78 +50127,78 @@
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianPinnedEnemiesCannotAct.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 768,
+            "x": 640,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianProjectileBuildsPin.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 896,
+            "x": 768,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianTotemAura.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1024,
+            "x": 896,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianTotems.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistChanceSkillNoCooldownSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistFasterRecoup.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGainMoreCastSpeed8Seconds.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGrantsReloadCooldownsSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGrantsTemporalRiftSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGrantsTimeStopSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistNearbyEnemiesProjectilesSlowed.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 0,
-            "y": 1280,
+            "x": 1920,
+            "y": 1152,
             "w": 128,
             "h": 128
           },
@@ -50218,7 +50211,7 @@
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistSynchronisationofPain.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 128,
+            "x": 0,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -50232,35 +50225,35 @@
           },
           "Art/2DArt/SkillIcons/passives/ThornsNotable1.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 256,
+            "x": 128,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanAdditionalInventory.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 384,
+            "x": 256,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanMoreBodyArmour.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 512,
+            "x": 384,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanMoreMaxLife.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 640,
+            "x": 512,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanMountainSplitter.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 768,
+            "x": 640,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -50274,49 +50267,49 @@
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanSlamSkillsAftershock.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 896,
+            "x": 768,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanSlamSkillsFistOfWar.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1024,
+            "x": 896,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanSmallPassiveDoubled.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanYourHitsCrushEnemies.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Trap.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/TrarthanRebellionTechnique.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/VampireKnightCompanionFlask.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -50344,42 +50337,42 @@
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerBlockChance.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 0,
-            "y": 1408,
+            "x": 1920,
+            "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerBreakEnemyArmour.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 128,
+            "x": 0,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerCanBlockAllDamageShieldNotRaised.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 256,
+            "x": 128,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerDamageTakenByTotems.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 384,
+            "x": 256,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerEncasedInJade.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 512,
+            "x": 384,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerEnemyArmourBrokenBelowZero.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 640,
+            "x": 512,
             "y": 1408,
             "w": 128,
             "h": 128
@@ -50393,35 +50386,35 @@
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerTotemsDefendedByAncestors.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 768,
+            "x": 640,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerWarcryExplodesCorpses.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 896,
+            "x": 768,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warrior.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1024,
+            "x": 896,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerBonusPerSocketedTalisman.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerCompanionDmgWeapon.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1408,
             "w": 128,
             "h": 128
@@ -50435,84 +50428,84 @@
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerOwlFeatherHigherCritDmg.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerOwlFeathers.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerSacredWisp.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerTameBeastTargetUnique.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerVividStags.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerVividWisps.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 0,
-            "y": 1536,
+            "x": 1920,
+            "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerWildBear.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 128,
+            "x": 0,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterArmourEvasionConvertedSpellAegis.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 256,
+            "x": 128,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterCullingStrike.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 384,
+            "x": 256,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterDamageMonsterMissingFocus.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 512,
+            "x": 384,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterDrainMonsterFocus.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 640,
+            "x": 512,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterMonsterHolyExplosion.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 768,
+            "x": 640,
             "y": 1536,
             "w": 128,
             "h": 128
@@ -50526,28 +50519,28 @@
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterRemovePercentageFullLifeEnemies.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 896,
+            "x": 768,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterSpecPoints.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1024,
+            "x": 896,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterStrongerSpellAegis.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/WitheringDisintegration.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1536,
             "w": 128,
             "h": 128
@@ -51114,7 +51107,7 @@
           },
           "Art/2DArt/SkillIcons/passives/strongarm.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1024,
             "w": 128,
             "h": 128
@@ -51156,7 +51149,7 @@
           },
           "Art/2DArt/SkillIcons/passives/totemmax.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -51177,7 +51170,7 @@
           },
           "Art/2DArt/SkillIcons/passives/vaalpact.dds": {
             "sheet": "tree/1_0/skills_128_128_1.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -54775,58 +54768,51 @@
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/AllDamageCanChill.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/AllDamageCanShock.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
             "x": 384,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/AllDamageCanShock.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/ChillAddditionalTime.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
             "x": 512,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/ChillAddditionalTime.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsArcaneSurge.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
             "x": 640,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsArcaneSurge.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsElementalStorm.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
             "x": 768,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/GrantsElementalStorm.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedArcaneSurge.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
             "x": 896,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedArcaneSurge.dds": {
+          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedElementalStorm.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
             "x": 1024,
             "y": 1024,
             "w": 128,
             "h": 128
           },
-          "Art/2DArt/SkillIcons/passives/Stormweaver/ImprovedElementalStorm.dds": {
-            "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1152,
-            "y": 1024,
-            "w": 128,
-            "h": 128
-          },
           "Art/2DArt/SkillIcons/passives/Stormweaver/ShockAddditionalTime.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1024,
             "w": 128,
             "h": 128
@@ -54840,21 +54826,21 @@
           },
           "Art/2DArt/SkillIcons/passives/Stormweaver/StormweaverRemnant1.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Stormweaver/StormweaverRemnant2.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/StunAvoidNotable.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1024,
             "w": 128,
             "h": 128
@@ -54868,49 +54854,49 @@
           },
           "Art/2DArt/SkillIcons/passives/SwordparryNotable.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianAlliesGainAttack.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 0,
-            "y": 1152,
+            "x": 1920,
+            "y": 1024,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianDeathFromAboveCommand.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 128,
+            "x": 0,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianEvasionArmourHigher.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 256,
+            "x": 128,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianGainStunThresholdArmour.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 384,
+            "x": 256,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianLessSpiritCostBuff.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 512,
+            "x": 384,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianMultipleBanners.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 640,
+            "x": 512,
             "y": 1152,
             "w": 128,
             "h": 128
@@ -54924,78 +54910,78 @@
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianPinnedEnemiesCannotAct.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 768,
+            "x": 640,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianProjectileBuildsPin.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 896,
+            "x": 768,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianTotemAura.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1024,
+            "x": 896,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Tactician/TacticianTotems.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistChanceSkillNoCooldownSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistFasterRecoup.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGainMoreCastSpeed8Seconds.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGrantsReloadCooldownsSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGrantsTemporalRiftSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistGrantsTimeStopSkill.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1152,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistNearbyEnemiesProjectilesSlowed.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 0,
-            "y": 1280,
+            "x": 1920,
+            "y": 1152,
             "w": 128,
             "h": 128
           },
@@ -55008,7 +54994,7 @@
           },
           "Art/2DArt/SkillIcons/passives/Temporalist/TemporalistSynchronisationofPain.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 128,
+            "x": 0,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -55022,35 +55008,35 @@
           },
           "Art/2DArt/SkillIcons/passives/ThornsNotable1.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 256,
+            "x": 128,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanAdditionalInventory.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 384,
+            "x": 256,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanMoreBodyArmour.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 512,
+            "x": 384,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanMoreMaxLife.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 640,
+            "x": 512,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanMountainSplitter.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 768,
+            "x": 640,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -55064,49 +55050,49 @@
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanSlamSkillsAftershock.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 896,
+            "x": 768,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanSlamSkillsFistOfWar.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1024,
+            "x": 896,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanSmallPassiveDoubled.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Titan/TitanYourHitsCrushEnemies.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Trap.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/TrarthanRebellionTechnique.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/VampireKnightCompanionFlask.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -55134,42 +55120,42 @@
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerBlockChance.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 0,
-            "y": 1408,
+            "x": 1920,
+            "y": 1280,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerBreakEnemyArmour.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 128,
+            "x": 0,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerCanBlockAllDamageShieldNotRaised.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 256,
+            "x": 128,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerDamageTakenByTotems.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 384,
+            "x": 256,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerEncasedInJade.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 512,
+            "x": 384,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerEnemyArmourBrokenBelowZero.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 640,
+            "x": 512,
             "y": 1408,
             "w": 128,
             "h": 128
@@ -55183,35 +55169,35 @@
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerTotemsDefendedByAncestors.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 768,
+            "x": 640,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warbringer/WarbringerWarcryExplodesCorpses.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 896,
+            "x": 768,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Warrior.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1024,
+            "x": 896,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerBonusPerSocketedTalisman.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerCompanionDmgWeapon.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1408,
             "w": 128,
             "h": 128
@@ -55225,84 +55211,84 @@
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerOwlFeatherHigherCritDmg.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerOwlFeathers.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1536,
+            "x": 1408,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerSacredWisp.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerTameBeastTargetUnique.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerVividStags.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1920,
+            "x": 1792,
             "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerVividWisps.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 0,
-            "y": 1536,
+            "x": 1920,
+            "y": 1408,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Wildspeaker/WildspeakerWildBear.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 128,
+            "x": 0,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterArmourEvasionConvertedSpellAegis.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 256,
+            "x": 128,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterCullingStrike.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 384,
+            "x": 256,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterDamageMonsterMissingFocus.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 512,
+            "x": 384,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterDrainMonsterFocus.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 640,
+            "x": 512,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterMonsterHolyExplosion.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 768,
+            "x": 640,
             "y": 1536,
             "w": 128,
             "h": 128
@@ -55316,28 +55302,28 @@
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterRemovePercentageFullLifeEnemies.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 896,
+            "x": 768,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterSpecPoints.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1024,
+            "x": 896,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/Witchhunter/WitchunterStrongerSpellAegis.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1152,
+            "x": 1024,
             "y": 1536,
             "w": 128,
             "h": 128
           },
           "Art/2DArt/SkillIcons/passives/WitheringDisintegration.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1280,
+            "x": 1152,
             "y": 1536,
             "w": 128,
             "h": 128
@@ -55904,7 +55890,7 @@
           },
           "Art/2DArt/SkillIcons/passives/strongarm.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1664,
+            "x": 1536,
             "y": 1024,
             "w": 128,
             "h": 128
@@ -55946,7 +55932,7 @@
           },
           "Art/2DArt/SkillIcons/passives/totemmax.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1408,
+            "x": 1280,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -55967,7 +55953,7 @@
           },
           "Art/2DArt/SkillIcons/passives/vaalpact.dds": {
             "sheet": "tree/1_0/skills_128_128_1-disabled.png",
-            "x": 1792,
+            "x": 1664,
             "y": 1280,
             "w": 128,
             "h": 128
@@ -65369,6 +65355,7 @@
     "PurityOfIcePlayer": "Art/2DArt/SkillIcons/PurityofColdWeaponSkill.dds",
     "PurityOfLightningPlayer": "Art/2DArt/SkillIcons/PurityofLightningWeaponSkill.dds",
     "PyromanticPactPlayer": "Art/2DArt/SkillIcons/PyromanticPactSkill.dds",
+    "QueensProcessionReservationPlayer": "Art/2DArt/SkillIcons/RitualistQueenInTheMistsSkill.dds",
     "RadiancePlayer": "Art/2DArt/SkillIcons/RadiantGrief.dds",
     "RagingSpiritsPlayer": "Art/2DArt/SkillIcons/WitchReservationRaginSpirits.dds",
     "RainOfArrowsPlayer": "Art/2DArt/SkillIcons/RangerRainOfArrowsSkill.dds",
@@ -65673,6 +65660,7 @@
     "UnleashPlayer": "Art/2DArt/SkillIcons/SorceressTemporalistUnleash.dds",
     "UnloadAmmoPlayer": "Art/2DArt/SkillIcons/StandardBolts.dds",
     "VaalBloodPriestExsanguinate": "Art/2DArt/SkillIcons/BloodTendrilsSkill.dds",
+    "VaalStormcallerBallLightning": "Art/2DArt/SkillIcons/SorceressBallLightning.dds",
     "ValakosChargePlayer": "Art/2DArt/SkillIcons/ValakosLuckLightningCoilSkill.dds",
     "VaultingImpactPlayer": "Art/2DArt/SkillIcons/MonkVaultingImpact.dds",
     "VerisiumManifestationPlayer": "Art/2DArt/SkillIcons/ExpeditionRunewordManifest.dds",
@@ -65731,5 +65719,5 @@
     "WyvernFlameBreathPlayer": "Art/2DArt/SkillIcons/DruidFlameBreath.dds",
     "WyvernRendPlayer": "Art/2DArt/SkillIcons/DruidWyvernSwipe.dds"
   },
-  "export_hash": "281c443c87222357"
+  "export_hash": "55705be6d93c76f2"
 }

@@ -26,6 +26,7 @@ pub(super) fn exported_mod(
         lines: lines.iter().map(|s| (*s).to_owned()).collect(),
         stat_order: stat_order.to_vec(),
         level: 1,
+        families: Vec::new(),
         group: group.to_owned(),
         weight_key: weights.iter().map(|(k, _)| (*k).to_owned()).collect(),
         weight_val: weights.iter().map(|(_, v)| *v).collect(),

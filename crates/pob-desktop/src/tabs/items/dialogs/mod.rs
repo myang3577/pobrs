@@ -30,6 +30,7 @@ pub use self::enchant::EnchantDialog;
 pub use self::implicit::ImplicitDialog;
 pub use self::item_text::ItemTextDialog;
 use self::ranking::ModRanking;
+pub(super) use self::trade::KeptTradeSettings;
 use super::ItemsTab;
 use super::hover::tagged;
 use super::select::choice;

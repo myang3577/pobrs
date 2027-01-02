@@ -7,6 +7,7 @@ use super::super::level::SkillLevel;
 use super::super::lua::differs;
 use super::Stat;
 use super::skill::Skill;
+use super::stat_set::FirstSet;
 
 /// The values of a `GrantedEffectStatSets` row that a stat set copies.
 #[derive(Clone)]
@@ -104,7 +105,7 @@ pub(super) fn add_base_row(
     level: &mut SkillLevel,
     row: &mut StatRow,
     base_row: Row<'_>,
-    base_values: &SetValues,
+    first_set: FirstSet<'_>,
 ) -> Result<(), String> {
     if row.attack_crit != 0.0 {
         let crit = f64::from(base_row.int("AttackCritChance")?) + row.attack_crit;
@@ -114,12 +115,12 @@ pub(super) fn add_base_row(
         let crit = f64::from(base_row.int("OffhandCritChance")?) + row.offhand_crit;
         level.extra.insert("critChance".to_owned(), crit / 100.0);
     }
-    // With or without `UseSetAttackMulti`, upstream ends with the multiplier of this row.
-    if row.base_multiplier != 0.0 {
+    // With `UseSetAttackMulti`, a zero means 100% and replaces the multiplier of the first set.
+    if row.base_multiplier != 0.0 || first_set.use_set_attack_multi {
         let multiplier = row.base_multiplier / 10000.0 + 1.0;
         level.extra.insert("baseMultiplier".to_owned(), multiplier);
     }
-    row.merge_base(&StatRow::read(base_row)?, base_values);
+    row.merge_base(&StatRow::read(base_row)?, first_set.values);
     Ok(())
 }
 

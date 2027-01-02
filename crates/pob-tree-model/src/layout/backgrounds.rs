@@ -1,7 +1,7 @@
 //! Art that the tree data places on the tree: group backgrounds, class and ascendancy
 //! backgrounds, and the image-only nodes.
 
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{AscendancyFlavour, PassiveTreeData};
 use rustc_hash::FxHashSet;
 
 use crate::geometry::{Point, Size};
@@ -30,6 +30,8 @@ pub struct ClassBackground {
     pub size: Size,
     /// Upstream sprite key (for example `ClassesStormweaver`).
     pub image: String,
+    /// The text on the art of an ascendancy.
+    pub flavour: Option<AscendancyFlavour>,
 }
 
 /// The art of an image-only node (`PoE` 2). Upstream draws it faintly behind the groups.
@@ -73,16 +75,17 @@ pub(super) fn class_backgrounds(tree: &PassiveTreeData) -> Vec<ClassBackground> 
             class
                 .ascendancies
                 .iter()
-                .map(|asc| (Some(asc.name.clone()), asc.background.as_ref())),
+                .map(|asc| (Some(asc), asc.background.as_ref())),
         );
-        for (ascendancy_name, background) in owned {
+        for (ascendancy, background) in owned {
             if let Some(bg) = background {
                 backgrounds.push(ClassBackground {
                     class_name: class.name.clone(),
-                    ascendancy_name,
+                    ascendancy_name: ascendancy.map(|asc| asc.name.clone()),
                     center: Point::new(bg.x, bg.y),
                     size: Size::new(bg.width, bg.height),
                     image: bg.image.clone(),
+                    flavour: ascendancy.and_then(|asc| asc.flavour.clone()),
                 });
             }
         }

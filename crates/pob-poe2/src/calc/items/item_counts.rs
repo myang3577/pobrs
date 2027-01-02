@@ -7,8 +7,14 @@ use pob_data_gen::game_data::{BaseItemDef, RuneDef};
 use crate::calc::setup::Env;
 use crate::item::{Item, ItemState, Rarity};
 
-/// Adds an equipped item to the counts. Flasks, charms, and jewels do not count.
-pub(super) fn count_item(env: &mut Env, item: &Item, base: Option<&BaseItemDef>, slot: &str) {
+/// Adds an equipped item to the counts. Flasks, charms, and jewels do not count. `effective` is
+/// the item whose modifiers and corruption apply: for Kalandra's Touch the ring that it reflects.
+pub(super) fn count_item(
+    env: &mut Env,
+    (item, effective): (&Item, &Item),
+    base: Option<&BaseItemDef>,
+    slot: &str,
+) {
     let item_type = base.map_or("", |base| base.item_type.as_str());
     if item_type.ends_with("Flask") || matches!(item_type, "Charm" | "Jewel") {
         return;
@@ -19,7 +25,7 @@ pub(super) fn count_item(env: &mut Env, item: &Item, base: Option<&BaseItemDef>,
         Rarity::Magic => "MagicItem",
         Rarity::Normal => "NormalItem",
     };
-    let corruption = if item.states.contains(&ItemState::Corrupted) {
+    let corruption = if effective.states.contains(&ItemState::Corrupted) {
         "CorruptedItem"
     } else {
         "NonCorruptedItem"
@@ -38,8 +44,13 @@ pub(super) fn count_item(env: &mut Env, item: &Item, base: Option<&BaseItemDef>,
         .set_condition(&format!("{rarity}In{slot}"), true);
     // Affinities count each equipped item once per modifier tag (`CalcSetup.lua:1781-1794`).
     let mut item_tags = BTreeSet::new();
-    for line in item.implicit_lines.iter().chain(&item.explicit_lines) {
-        if item.is_line_active(line) {
+    let lines = [
+        &effective.enchant_lines,
+        &effective.implicit_lines,
+        &effective.explicit_lines,
+    ];
+    for line in lines.into_iter().flatten() {
+        if effective.is_line_active(line) {
             for tag in &line.tags {
                 item_tags.insert(tag.as_str());
             }
@@ -129,9 +140,9 @@ mod tests {
             rarity: Rarity::Rare,
             ..Item::default()
         };
-        count_item(&mut env, &item, None, "Ring 1");
+        count_item(&mut env, (&item, &item), None, "Ring 1");
         item.states.insert(ItemState::Corrupted);
-        count_item(&mut env, &item, None, "Ring 2");
+        count_item(&mut env, (&item, &item), None, "Ring 2");
         let counts = &env.db.state.multipliers;
         assert_eq!(counts.get("RareItem"), Some(&2.0));
         assert_eq!(counts.get("CorruptedItem"), Some(&1.0));
@@ -155,8 +166,8 @@ mod tests {
              {tags:speed,energy_shield}+10 to maximum Energy Shield",
             &parser,
         );
-        count_item(&mut env, &boots, None, "Boots");
-        count_item(&mut env, &ring, None, "Ring 1");
+        count_item(&mut env, (&boots, &boots), None, "Boots");
+        count_item(&mut env, (&ring, &ring), None, "Ring 1");
         let counts = &env.db.state.multipliers;
         assert_eq!(counts.get("AffinityItemspeed"), Some(&2.0));
         assert_eq!(counts.get("AffinityItemlife"), Some(&1.0));

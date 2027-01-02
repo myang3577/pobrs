@@ -42,7 +42,6 @@ pub(super) fn calc_sections<'a>(
     let player = Actor::player(output);
     let minion = Actor::minion(output);
     CalcSections {
-        game: output.game,
         actor: minion.filter(|_| show_minion).unwrap_or(player),
         player,
         minion,

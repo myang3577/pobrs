@@ -3,8 +3,8 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::{
-    AilmentEnv, AilmentParts, AilmentSpec, DamagingAilmentOut, ailment_source_damage, dot_cfg_for,
-    enemy_dot_eff_mult, mod_mult, number_override,
+    AilmentEnv, AilmentParts, AilmentSpec, DamagingAilmentOut, ailment_crit_chance,
+    ailment_source_damage, dot_cfg_for, enemy_dot_eff_mult, mod_mult, number_override,
 };
 use crate::calc::damage::TYPES;
 use crate::calc::offense::HandResult;
@@ -173,7 +173,11 @@ fn ailment_roll_source(
     } else {
         0.5
     };
-    let ailment_crit = 100.0 * (1.0 - (1.0 - crit_frac).powf(stack_potential.max(1.0)));
+    let ailment_crit = ailment_crit_chance(
+        ctx.db,
+        cfg,
+        100.0 * (1.0 - (1.0 - crit_frac).powf(stack_potential.max(1.0))),
+    );
     let source = ailment_source_damage(ctx.db, cfg, &pass.hits, spec.name, spec.scales_from);
     let (hit_min, hit_max, crit_min, crit_max) = source;
     let c_hit = on_hit * (1.0 - ailment_crit / 100.0);
@@ -301,7 +305,7 @@ pub(in crate::calc::offense) fn calc_damaging_ailment(
         unmitigated_damage: application_damage(
             roll.source,
             (on_hit, chance_on_crit),
-            pass.crit_chance,
+            ailment_crit_chance(ctx.db, cfg, pass.crit_chance),
         ) * roll.source_mult
             * percent_base
             * effect_mod

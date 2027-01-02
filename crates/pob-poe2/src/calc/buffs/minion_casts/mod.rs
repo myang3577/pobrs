@@ -5,6 +5,8 @@
 
 mod effects;
 
+pub(super) use self::effects::extra_aura_mods;
+
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, StatTag};

@@ -1,7 +1,7 @@
 {
   "game": "poe1",
   "tree_version": "3_29",
-  "upstream_commit": "11929ff38506da149e3c4b1f1926a8291eee1267",
+  "upstream_commit": "50c13571b721265578befae0603ed7756524da12",
   "classes": [
     {
       "id": 0,

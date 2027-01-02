@@ -44,6 +44,8 @@ pub(in crate::extract) struct ExportedMod {
     pub(in crate::extract) stat_order: Vec<f64>,
     pub(in crate::extract) level: i32,
     pub(in crate::extract) group: String,
+    /// `ModFamily` IDs of a `PoE` 2 modifier. An item has at most one modifier of a family.
+    pub(in crate::extract) families: Vec<String>,
     pub(in crate::extract) weight_key: Vec<String>,
     pub(in crate::extract) weight_val: Vec<i32>,
     pub(in crate::extract) weight_multiplier_key: Vec<String>,

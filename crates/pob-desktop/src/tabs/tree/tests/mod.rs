@@ -2,6 +2,7 @@
 
 mod camera;
 mod canvas;
+mod center_ascendancy;
 mod choice_popup;
 mod ctrl_click;
 mod interactions;

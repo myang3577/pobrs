@@ -51,7 +51,7 @@ pub use build_state::{
     base_crucible_mods, base_enchantments, belt_allows_any_flask_slot, character_rune_slots,
     charm_slot_warning, check_custom_mod_lines, class_options, cluster_subgraphs,
     compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
-    equipment_slots, find_class, first_equipped_slots, gem_error, gem_is_support,
+    equipment_slots, families_overlap, find_class, first_equipped_slots, gem_error, gem_is_support,
     gem_quality_effects, gem_ranking_workers, gem_skill, gem_spec_base_id, gem_spec_color,
     gem_spec_uncut_support_level, gem_supports, gem_tooltip, group_active_skill_options,
     group_display_label, group_sockets, group_source, is_attribute_node, is_bandit, is_granted_gem,

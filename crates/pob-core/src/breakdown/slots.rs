@@ -88,7 +88,6 @@ pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
     table.gear_rows = (0..rows.len())
         .filter(|&index| rows[index].item && rows[index].base > 0.0)
         .collect();
-    table.gear_rows_all = (0..rows.len()).filter(|&index| rows[index].item).collect();
     table.row_slots = rows
         .iter()
         .map(|row| row.item.then(|| row.source.clone()))
@@ -111,11 +110,10 @@ pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
 }
 
 /// The breakdown that a cell of the base from armors shows (`gearOnly`,
-/// `CalcBreakdownControl.lua:244-257`): the slots table has only the armor items, and their base,
-/// source, and name. `PoE` 1 requires a positive base; `PoE` 2 includes listed armor items
-/// regardless of base.
+/// `CalcBreakdownControl.lua`): the slots table has only the armor items with a positive base, and
+/// their base, source, and name.
 #[must_use]
-pub fn gear_only(breakdown: &CalcBreakdown, require_positive_base: bool) -> CalcBreakdown {
+pub fn gear_only(breakdown: &CalcBreakdown) -> CalcBreakdown {
     let slots = BreakdownTable::slots();
     let tables = breakdown.tables.iter().filter_map(|table| {
         if table.columns != slots.columns {
@@ -123,12 +121,7 @@ pub fn gear_only(breakdown: &CalcBreakdown, require_positive_base: bool) -> Calc
         }
         let mut gear = BreakdownTable::new(&["Value", "Source", "Name"]);
         gear.right_columns = vec![0];
-        let indexes = if require_positive_base {
-            &table.gear_rows
-        } else {
-            &table.gear_rows_all
-        };
-        for &index in indexes {
+        for &index in &table.gear_rows {
             if let Some(row) = table.rows.get(index) {
                 gear.rows
                     .push(vec![row[0].clone(), row[4].clone(), row[5].clone()]);
@@ -150,7 +143,7 @@ mod tests {
     use crate::mod_db::{EvalConfig, ModDB};
 
     #[test]
-    fn the_gear_only_view_has_the_armor_items_alone() {
+    fn the_gear_only_view_has_the_armor_items_with_a_base_alone() {
         let db = ModDB::new();
         let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Armour"]);
         let table = slot_table(vec![
@@ -166,26 +159,15 @@ mod tests {
             radius: None,
             mods: Vec::new(),
         };
-        // `PoE` 1 `CalcBreakdownControl.lua:254`: positive-base armor items only.
-        let gear_poe1 = gear_only(&breakdown, true);
-        assert_eq!(gear_poe1.tables.len(), 1);
-        assert_eq!(gear_poe1.tables[0].columns, ["Value", "Source", "Name"]);
-        assert_eq!(gear_poe1.tables[0].right_columns, [0]);
+        let gear = gear_only(&breakdown);
+        assert_eq!(gear.tables.len(), 1);
+        assert_eq!(gear.tables[0].columns, ["Value", "Source", "Name"]);
+        assert_eq!(gear.tables[0].right_columns, [0]);
         assert_eq!(
-            gear_poe1.tables[0].rows,
+            gear.tables[0].rows,
             [
                 ["400", "Body Armour", "^xFFFF77Plate"],
                 ["120", "Helmet", "^xC8C8C8Iron Hat"],
-            ]
-        );
-        // `PoE` 2 `CalcBreakdownControl.lua:254`: listed armor items regardless of base.
-        let gear_poe2 = gear_only(&breakdown, false);
-        assert_eq!(
-            gear_poe2.tables[0].rows,
-            [
-                ["400", "Body Armour", "^xFFFF77Plate"],
-                ["120", "Helmet", "^xC8C8C8Iron Hat"],
-                ["0", "Gloves", "^xC8C8C8Rawhide Gloves"],
             ]
         );
         // Without an armor item, the cell shows no table.
@@ -193,7 +175,14 @@ mod tests {
             tables: vec![slot_table(vec![row(10.0).with_source("Global", "")])],
             ..CalcBreakdown::default()
         };
-        assert!(gear_only(&global, true).is_empty());
-        assert!(gear_only(&global, false).is_empty());
+        assert!(gear_only(&global).is_empty());
+        // An armor item with base 0 gives no row.
+        let without_base = CalcBreakdown {
+            tables: vec![slot_table(vec![
+                row(0.0).with_item("Gloves", "Rawhide Gloves"),
+            ])],
+            ..CalcBreakdown::default()
+        };
+        assert!(gear_only(&without_base).is_empty());
     }
 }

@@ -13,7 +13,7 @@ pub(super) struct ModsFile {
 }
 
 /// One modifier entry inside a pool of `mods.json`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ModEntry {
     #[serde(rename = "type")]

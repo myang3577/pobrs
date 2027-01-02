@@ -96,8 +96,12 @@ fn minion_buff(
     }
 }
 
-/// Extra modifiers attached to a minion's auras (`ExtraAuraEffect`, `CalcPerform.lua:2726-2739`).
-fn extra_aura_mods(casting_db: &ModDB<'_>, cfg: &EvalConfig) -> Vec<Mod> {
+/// Extra modifiers of the auras of an actor (`ExtraAuraEffect`), with the same parameters added
+/// together.
+pub(in crate::calc::buffs) fn extra_aura_mods(
+    casting_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+) -> Vec<Mod> {
     let mut mods: Vec<Mod> = Vec::new();
     for entry in casting_db.tabulate(Some(ModType::List), &["ExtraAuraEffect"], cfg) {
         let Some(candidate) = list_entry_mod(casting_db, entry.source_mod, cfg, "") else {
