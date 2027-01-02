@@ -1,7 +1,7 @@
 {
   "filters": [
     "[ ] 20% of Flask Recovery applied Instantly | min 20 | slider 10 to 20",
-    "[ ] Has 2 Charm Slots | min 2 | slider 1 to 2",
+    "[x] Has 2 Charm Slots | min 2 | slider 1 to 2",
     "[x] Legacy of Gold",
     "[x] Legacy of Silver",
     "[x] Legacy of Quicksilver",
@@ -24,6 +24,12 @@
     "stats": [
       {
         "filters": [
+          {
+            "id": "implicit.stat_1416292992",
+            "value": {
+              "min": 2
+            }
+          },
           {
             "id": "explicit.stat_264262054|5"
           },

@@ -78,6 +78,8 @@ struct Overlay {
     card: Option<Card>,
     /// The number of cards that the overlay opened.
     cards_opened: u64,
+    /// The number of preview windows that the overlay opened.
+    previews_opened: u64,
     /// The app over the game.
     app: Option<OverlayApp>,
     /// The price check from which the user opened the app. It shows again after the app closes.
@@ -204,6 +206,7 @@ impl Overlay {
             work: None,
             card: None,
             cards_opened: 0,
+            previews_opened: 0,
             app: None,
             covered_price: None,
             app_page: Page::Overlay,

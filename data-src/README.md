@@ -52,7 +52,7 @@ Each game has its own folder (`poe1/`, `poe2/`).
 `sources.toml`. It has the estimated spawn weights of the PoE 2 modifiers, which
 [Craft of Exile](https://www.craftofexile.com/weightings?game=poe2) publishes.
 `task update:spawn-weights` writes it, and the export puts it in `spawn_weights` of
-`game-data-poe2.json`. Craft of Exile allows its use, see `data/NOTICE.md`.
+`game-data-poe2.json`.
 
 ### Passive trees
 

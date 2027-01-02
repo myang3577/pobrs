@@ -12,6 +12,9 @@
         "filters": {
           "corrupted": {
             "option": "false"
+          },
+          "mirrored": {
+            "option": "false"
           }
         }
       },

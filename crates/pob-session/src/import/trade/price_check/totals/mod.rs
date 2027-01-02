@@ -6,6 +6,7 @@ mod poe2;
 
 use pob_core::Game;
 
+use super::super::matching::StatIndex;
 use super::filter::{FilterTarget, PriceFilter};
 use super::mods::FoundMod;
 
@@ -137,7 +138,11 @@ pub(super) const fn totals(game: Game) -> &'static [Total] {
 }
 
 /// Moves the mods that are parts of a total out of `mods`, and returns the filters of the totals.
-pub(super) fn take_totals(game: Game, mods: &mut Vec<FoundMod>) -> Vec<PriceFilter> {
+pub(super) fn take_totals(
+    game: Game,
+    mods: &mut Vec<FoundMod>,
+    index: &StatIndex,
+) -> Vec<PriceFilter> {
     let mut filters = Vec::new();
     let mut used = Vec::new();
     for total in totals(game) {
@@ -168,11 +173,34 @@ pub(super) fn take_totals(game: Game, mods: &mut Vec<FoundMod>) -> Vec<PriceFilt
             invert: false,
         };
         let on = total.selected && sum > 0.0;
-        filters.push(PriceFilter::as_good_as(total.text, on, sum, false, target));
+        let filter = PriceFilter::as_good_as(total.text, on, sum, false, target)
+            .covering(covered_stats(total, index));
+        filters.push(filter);
         used.extend(parts);
     }
     mods.retain(|found| !used.contains(&found.stat.pattern.as_str()));
     filters
+}
+
+/// The trade stat keys without their type prefix (such as `stat_3299347043`) for each part of
+/// `total`.
+fn covered_stats(total: &Total, index: &StatIndex) -> Vec<String> {
+    let mut covered = Vec::new();
+    for (part, _) in total.parts {
+        let line = part.replace('#', "1");
+        for kind in ["explicit", "implicit", "rune"] {
+            let Some(found) = index.find(&[kind], &line) else {
+                continue;
+            };
+            for id in found.ids {
+                let suffix = id.split_once('.').map_or(id.as_str(), |(_, rest)| rest);
+                if !covered.iter().any(|known| known == suffix) {
+                    covered.push(suffix.to_owned());
+                }
+            }
+        }
+    }
+    covered
 }
 
 /// The value of a mod for its trade stat.

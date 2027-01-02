@@ -10,6 +10,13 @@
   "item": "Havoc Bauble (Thief's Trinket), Gear, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {

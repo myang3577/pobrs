@@ -1,15 +1,21 @@
 {
   "filters": [
-    "[ ] Adds a Mirror of Delirium to a Map 17 uses remaining | min 17 | slider 9 to 17",
-    "[ ] 7% increased Pack Size in Map | min 7 | slider 4 to 7",
-    "[ ] Map has 16% increased Magic Monsters | min 16 | slider 8 to 16",
-    "[ ] 6% increased Stack size of Simulacrum Splinters found in Map | min 6 | slider 3 to 6",
-    "[ ] Delirium Encounters in Map are 5% more likely to spawn Unique Bosses | min 5 | slider 3 to 5",
-    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")"
+    "[x] Empowers the Map Boss of a Map 10 uses remaining | min 10 | slider 5 to 10",
+    "[x] Monsters have 14% increased Effectiveness | min 14 | slider 7 to 14",
+    "[x] 26% increased Gold found in Map | min 26 | slider 13 to 26",
+    "[x] Map contains an additional Strongbox",
+    "[x] 31% increased Quantity of Waystones found in Map | min 31 | slider 16 to 31"
   ],
-  "item": "Planar Challenge (Delirium Precursor Tablet), Map, Rare",
+  "item": "Cosmic Incitement (Overseer Tablet), Map, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "rarity": {
@@ -20,14 +26,42 @@
     },
     "stats": [
       {
-        "filters": [],
+        "filters": [
+          {
+            "id": "implicit.stat_3376302538",
+            "value": {
+              "min": 10
+            }
+          },
+          {
+            "id": "explicit.stat_2065500219",
+            "value": {
+              "min": 14
+            }
+          },
+          {
+            "id": "explicit.stat_1276056105",
+            "value": {
+              "min": 26
+            }
+          },
+          {
+            "id": "explicit.stat_3040603554"
+          },
+          {
+            "id": "explicit.stat_2777224821",
+            "value": {
+              "min": 31
+            }
+          }
+        ],
         "type": "and"
       }
     ],
     "status": {
       "option": "securable"
     },
-    "type": "Delirium Precursor Tablet"
+    "type": "Overseer Tablet"
   },
   "unknown": []
 }
