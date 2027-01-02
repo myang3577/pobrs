@@ -112,6 +112,7 @@ fn corrupt_mod(id: &str, group: &str) -> CorruptModOption {
     CorruptModOption {
         id: id.to_owned(),
         group: group.to_owned(),
+        families: Vec::new(),
         affix_type: AffixType::Corrupted,
         label: id.to_owned(),
         lines: vec![id.to_owned()],
@@ -192,6 +193,49 @@ fn a_chosen_corrupted_implicit_excludes_its_group_from_the_other_slot() {
             roll_ranges: Vec::new(),
         }
     );
+}
+
+#[test]
+fn only_corrupted_modifiers_exclude_their_families_from_the_other_slot() {
+    let with_family = |id: &str| CorruptModOption {
+        families: strings(&["Resistance"]),
+        ..corrupt_mod(id, id)
+    };
+    for (source, offered) in [
+        ("Corrupted", vec!["Life1"]),
+        ("Glimpse of Chaos", vec!["Cold1", "Life1"]),
+    ] {
+        let source = CorruptSourceOptions {
+            source: source.to_owned(),
+            slot_count: 2,
+            mods: vec![
+                with_family("Fire1"),
+                with_family("Cold1"),
+                corrupt_mod("Life1", "Life"),
+            ],
+            downside_mods: Vec::new(),
+            implicits_locked: false,
+        };
+        assert_eq!(
+            ids(&slot_options(
+                &source,
+                1,
+                &source.mods,
+                &strings(&["Fire1"])
+            )),
+            offered
+        );
+        // The selected modifier stays, also when the other slot has its family.
+        assert!(
+            ids(&slot_options(
+                &source,
+                1,
+                &source.mods,
+                &strings(&["Fire1", "Cold1"])
+            ))
+            .contains(&"Cold1".to_owned())
+        );
+    }
 }
 
 #[test]
