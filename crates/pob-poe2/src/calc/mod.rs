@@ -226,6 +226,7 @@ fn perform<'a>(
         config::apply_consecrated_ground(&mut env);
     }
     skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
+    defense::set_devotion_and_tribute(&mut env);
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
     buffs::apply_party_extra_auras(&mut env, &doc.party);

@@ -213,7 +213,7 @@ fn desktop_timeless_rejects_invalid_requests_and_builds_without_game_data() -> T
             .map(|_| ()),
         desktop.apply_timeless_seed(&timeless_apply()).map(|_| ()),
     ] {
-        assert!(rejected.is_err());
+        assert!(rejected.is_err_and(|err| err.to_string().contains("no game data loaded")));
     }
     Ok(())
 }

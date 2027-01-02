@@ -3,12 +3,13 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use pob_core::build_xml::TreeSpec;
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, TimelessConquerorDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::kinds::{ABYSS, TimelessJewelKind, kind_of};
 use super::rolls::{break_value, conquer_notable, place_overrides};
-use crate::calc::tree::geometry::TreeGeometry;
+use crate::calc::tree::choices::attribute_option;
 use crate::calc::tree::radius::{RadiusJewel, RadiusLine};
 
 /// Stat that conquered attribute passives gain.
@@ -75,6 +76,9 @@ impl<'a> SocketRolls<'a> {
 pub(in crate::calc::tree) struct Conquest<'a> {
     pub(in crate::calc::tree) socket: u32,
     nodes: HashSet<u32>,
+    /// The attribute passives in the radius. One that grants a Pathfinder option of Traveller's
+    /// Wisdom has the name of the option, so it does not count.
+    attributes: HashSet<u32>,
     conqueror: &'static TimelessConquerorDef,
     /// What each notable in the radius becomes.
     notables: BTreeMap<u32, &'a LegionNodeDef>,
@@ -84,6 +88,7 @@ impl<'a> Conquest<'a> {
     /// The conquest of `jewel`, or `None` when it names no conqueror.
     pub(in crate::calc::tree) fn new(
         jewel: &RadiusJewel,
+        spec: &TreeSpec,
         (tree, data): (&PassiveTreeData, &'a GameDataBundle),
     ) -> Option<Self> {
         let (conqueror, seed) = jewel.lines.iter().find_map(|line| match line {
@@ -96,11 +101,20 @@ impl<'a> Conquest<'a> {
             let in_radius = jewel.nodes.iter().copied();
             let conquerable = in_radius.filter(|&id| tree.node(id).is_some_and(is_notable));
             notables.extend(rolls.conquer(seed, conquerable));
-            notables.extend(placed_overrides(&rolls, seed, jewel, (tree, data)));
+            notables.extend(placed_overrides(&rolls, seed, jewel, data));
         }
+        let is_attribute = |node: &TreeNode| {
+            let option = attribute_option(spec, tree, node);
+            let name = option.map_or(node.name.as_str(), |option| &option.name);
+            ATTRIBUTE_NAMES.contains(&name)
+        };
+        let in_radius = jewel.nodes.iter().copied();
         Some(Self {
             socket: jewel.socket,
             nodes: jewel.nodes.clone(),
+            attributes: in_radius
+                .filter(|&id| tree.node(id).is_some_and(is_attribute))
+                .collect(),
             conqueror,
             notables,
         })
@@ -132,7 +146,7 @@ impl<'a> Conquest<'a> {
                 .timeless_keystone(self.conqueror.jewel_type, index, version)
                 .map(Conquered::Replace),
             NodeKind::Normal if self.conqueror.jewel_type == ABYSS => {
-                if ATTRIBUTE_NAMES.contains(&node.name.as_str()) {
+                if self.attributes.contains(&node.id) {
                     Some(Conquered::Add(ABYSS_ATTRIBUTE_LINE))
                 } else {
                     data.legion
@@ -156,7 +170,7 @@ fn placed_overrides<'a>(
     rolls: &SocketRolls<'_>,
     seed: u32,
     jewel: &RadiusJewel,
-    (tree, data): (&PassiveTreeData, &'a GameDataBundle),
+    data: &'a GameDataBundle,
 ) -> Vec<(u32, &'a LegionNodeDef)> {
     let conquest = &data.legion.conquest;
     let (hashes, passives): (Vec<_>, Vec<_>) = jewel
@@ -171,15 +185,8 @@ fn placed_overrides<'a>(
     if hashes.is_empty() {
         return Vec::new();
     }
-    let inputs = &conquest.override_inputs;
-    let notables = jewel.nodes.iter().copied();
-    let candidates = TreeGeometry::new(tree).client_order(
-        tree,
-        jewel.socket,
-        notables.filter(|id| inputs.contains_key(id)).collect(),
-    );
     place_overrides(
-        (&candidates, inputs),
+        (&jewel.override_candidates, &conquest.override_inputs),
         (jewel.socket, rolls.kind.id),
         &hashes,
         rolls.break_value(seed),

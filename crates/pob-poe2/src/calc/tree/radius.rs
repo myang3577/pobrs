@@ -170,6 +170,9 @@ pub(super) struct RadiusJewel {
     /// Index of the radius, see [`super::geometry::ring`].
     pub(super) radius: usize,
     pub(super) nodes: HashSet<u32>,
+    /// The passives that a [`RadiusLine::NotableBecomes`] line can land on, in the order of the
+    /// client.
+    pub(super) override_candidates: Vec<u32>,
     pub(super) lines: Vec<RadiusLine>,
 }
 
@@ -252,11 +255,21 @@ fn radius_jewel(
     if sinister || !geometry.has_position(socket) {
         return None;
     }
+    let nodes = geometry.nodes_in_radius(tree, data, socket, radius);
+    let is_override = |line: &RadiusLine| matches!(line, RadiusLine::NotableBecomes(_));
+    let override_candidates = if lines.iter().any(is_override) {
+        let inputs = &data.legion.conquest.override_inputs;
+        let candidates = nodes.iter().copied().filter(|id| inputs.contains_key(id));
+        geometry.client_order(tree, socket, candidates.collect())
+    } else {
+        Vec::new()
+    };
     Some(RadiusJewel {
         socket,
         item_id: raw.id,
         radius,
-        nodes: geometry.nodes_in_radius(tree, data, socket, radius),
+        nodes,
+        override_candidates,
         lines,
     })
 }
@@ -305,7 +318,7 @@ impl<'a> RadiusJewels<'a> {
             .as_ref()
             .unwrap_or(&jewels)
             .iter()
-            .filter_map(|jewel| Conquest::new(jewel, (tree, data)))
+            .filter_map(|jewel| Conquest::new(jewel, spec, (tree, data)))
             .collect();
         jewels.retain(|jewel| !jewel.lines.is_empty());
         Self { jewels, conquests }

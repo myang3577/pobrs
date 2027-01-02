@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{AttributeOverride, BuildDocument, OtherAttribute, Unmodeled};
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_poe2::calc::{
     CalcOutput, Poe2GameData, TimelessSeedScan, TimelessSockets, passive_tree_annotations,
@@ -287,5 +287,37 @@ fn a_socket_has_the_name_of_its_closest_keystone_or_notable() -> Result<(), Stri
     let sockets = TimelessSockets::new(&shipped.data, &shipped.tree);
     assert_eq!(sockets.area_name(SOCKET), Some("Staggering Wounds"));
     assert_eq!(sockets.area_name(47_055), Some("Chaos Inoculation"));
+    Ok(())
+}
+
+/// The passive has the name of the option (`PassiveSpec.lua` `SwitchAttributeNode`), so the Abyss
+/// replaces it instead of adding Tribute to it.
+#[test]
+fn the_abyss_replaces_the_attribute_options_of_the_pathfinder() -> Result<(), String> {
+    const ATTRIBUTE: u32 = 11_604;
+    const WISDOM: u32 = 46_454;
+    let conquest = |option: &str| -> Result<(bool, String), String> {
+        let mut doc = build(
+            32_671,
+            &undying_hate(5000, "Ulaman", &[]),
+            &[ATTRIBUTE, WISDOM],
+            None,
+        )?;
+        let spec = doc.specs.first_mut().ok_or("no spec")?;
+        spec.attribute_overrides.push(AttributeOverride {
+            others: vec![OtherAttribute {
+                node_id: ATTRIBUTE,
+                name: option.to_owned(),
+                unmodeled: Unmodeled::default(),
+            }],
+            ..AttributeOverride::default()
+        });
+        let nodes = passive_tree_annotations(&doc, game()?).timeless_nodes;
+        let node = nodes.into_iter().find(|node| node.node_id == ATTRIBUTE);
+        let node = node.ok_or("the passive is not conquered")?;
+        Ok((node.replaced, node.stats.join(", ")))
+    };
+    assert_eq!(conquest("Strength")?, (false, "+3 to Tribute".to_owned()));
+    assert_eq!(conquest("Damage")?, (true, "+5 to Tribute".to_owned()));
     Ok(())
 }

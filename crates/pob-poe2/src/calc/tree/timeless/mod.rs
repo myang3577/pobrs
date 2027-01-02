@@ -76,7 +76,7 @@ pub(super) fn timeless_annotations(
 ) -> Vec<TimelessNodeAnnotation> {
     let mut conquered = BTreeMap::new();
     for jewel in socketed_radii(doc, spec, (tree, data, parser), active, 0.0) {
-        let Some(conquest) = Conquest::new(&jewel, (tree, data)) else {
+        let Some(conquest) = Conquest::new(&jewel, spec, (tree, data)) else {
             continue;
         };
         let jewel_name = doc
