@@ -101,6 +101,8 @@ pub(super) struct Env<'a> {
     pub allocated_nodes: BTreeSet<u32>,
     /// The `ExtraSkill` modifiers of the lines of the allocated passive nodes, with the node ID.
     pub tree_granted_skills: Vec<(u32, Mod)>,
+    /// The stat lines of the keystones and notables that a timeless jewel replaces, by passive ID.
+    pub conquered_passives: BTreeMap<u32, Vec<String>>,
     /// Sources of the unallocated nodes in the radius of a jewel that let enemies explode.
     pub radius_explode_sources: Vec<String>,
     /// Passive node IDs of keystones whose tree node stats have already been merged.
@@ -187,6 +189,7 @@ impl Env<'_> {
             allocates: Vec::new(),
             allocated_nodes: BTreeSet::new(),
             tree_granted_skills: Vec::new(),
+            conquered_passives: BTreeMap::new(),
             radius_explode_sources: Vec::new(),
             applied_keystones: BTreeSet::new(),
             skill_exposure_effect: BTreeMap::new(),
@@ -371,7 +374,7 @@ fn passive_env(
         env.class_id = class.id;
         seed_base(&mut env, class, character_class, constants);
     }
-    config::condition_effects::add_effects(&mut env.db);
+    config::condition_effects::add_effects(&mut env.db, &constants.game_constants);
     let weapon_set_cond = format!("Condition:WeaponSet{weapon_set}");
     env.db.add_mod(Mod::flag(&weapon_set_cond));
     tree::apply_tree(&mut env, doc, game);

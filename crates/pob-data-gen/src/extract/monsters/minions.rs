@@ -9,6 +9,7 @@ use serde_json::{Number, Value};
 use super::object_template::ObjectTemplateReader;
 use super::source::{MinionDirective, MinionSources};
 use super::spawn::SpawnIndex;
+use super::spirit::spirit_reservation;
 use crate::assets::game_files::OpenInstall;
 use crate::constants::{SkillStatMapping, StatModTemplate};
 use crate::extract::skills::dat::{Dat, Row};
@@ -226,7 +227,7 @@ fn build_minion(
         Game::Poe1 => None,
         Game::Poe2 => {
             let exp = f64::from(variety.int("ExperienceMultiplier")?);
-            Some(((exp / 100.0).powf(0.75) * 50.0).floor())
+            Some(spirit_reservation(exp, is_spectre))
         }
     };
     let crit_chance = match ctx.game {

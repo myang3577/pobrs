@@ -1,6 +1,6 @@
 {
   "game": "poe2",
-  "upstream_commit": "cce19dded62c037ef570ebbcb7080dc18adb83cb",
+  "upstream_commit": "fcd1c1804309f949c2f6d117757f3b172666729e",
   "trees": {
     "0_1": {
       "sprites": {
@@ -65669,6 +65669,7 @@
     "UnleashPlayer": "Art/2DArt/SkillIcons/SorceressTemporalistUnleash.dds",
     "UnloadAmmoPlayer": "Art/2DArt/SkillIcons/StandardBolts.dds",
     "VaalBloodPriestExsanguinate": "Art/2DArt/SkillIcons/BloodTendrilsSkill.dds",
+    "VaalStormcallerBallLightning": "Art/2DArt/SkillIcons/SorceressBallLightning.dds",
     "ValakosChargePlayer": "Art/2DArt/SkillIcons/ValakosLuckLightningCoilSkill.dds",
     "VaultingImpactPlayer": "Art/2DArt/SkillIcons/MonkVaultingImpact.dds",
     "VerisiumManifestationPlayer": "Art/2DArt/SkillIcons/ExpeditionRunewordManifest.dds",
@@ -65727,5 +65728,5 @@
     "WyvernFlameBreathPlayer": "Art/2DArt/SkillIcons/DruidFlameBreath.dds",
     "WyvernRendPlayer": "Art/2DArt/SkillIcons/DruidWyvernSwipe.dds"
   },
-  "export_hash": "58bc3eb590ba6ef7"
+  "export_hash": "0d800b13fb479560"
 }

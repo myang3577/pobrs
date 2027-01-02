@@ -43,12 +43,12 @@ pub(super) fn jewel_unconnected_nodes(
             let socket = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
             let node_ids = jewel_nodes(socket, parsed, mods, (data, tree), geometry, parser);
             (!node_ids.is_empty()).then_some(UnconnectedNodes {
-                socket_id: socket,
+                holders: vec![socket],
                 node_ids,
             })
         })
         .collect();
-    sockets.sort_by_key(|socket| socket.socket_id);
+    sockets.sort_by(|a, b| a.holders.cmp(&b.holders));
     sockets
 }
 

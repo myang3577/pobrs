@@ -4,7 +4,7 @@ use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
     PercentStatTag,
 };
-use pob_data_gen::constants::{CharacterClass, Poe2Constants};
+use pob_data_gen::constants::{CharacterClass, Poe2Constants, Poe2GameConstants};
 use pob_data_gen::tree::TreeClass;
 
 use super::Env;
@@ -92,7 +92,7 @@ fn tailwind_mods() -> Vec<Mod> {
         Mod::number("MovementSpeed", ModType::Inc, 1.0)
             .with_source("Base")
             .with_tag(tag.clone()),
-        Mod::number("DeflectEffect", ModType::Inc, 1.0)
+        Mod::number("DeflectEffect", ModType::Base, 1.0)
             .with_source("Base")
             .with_tag(tag.clone()),
         Mod::number("Evasion", ModType::Inc, 10.0)
@@ -101,7 +101,7 @@ fn tailwind_mods() -> Vec<Mod> {
     ]
 }
 
-/// Attack, cast, and warcry speed from Soul Eater.
+/// Attack, cast, warcry, and totem placement speed from Soul Eater.
 fn soul_eater_mods() -> Vec<Mod> {
     let speed = |flags| {
         Mod::number("Speed", ModType::Inc, 1.0)
@@ -110,14 +110,41 @@ fn soul_eater_mods() -> Vec<Mod> {
             .with_tag(ModTag::multiplier("SoulEater"))
     };
     vec![
-        base("SoulEaterMax", 45.0),
+        base("SoulEaterMax", 50.0),
         speed(ModFlags::ATTACK),
         speed(ModFlags::CAST),
         Mod::number("WarcrySpeed", ModType::Inc, 1.0)
             .with_source("Base")
             .with_keyword_flags(KeywordFlags::WARCRY)
             .with_tag(ModTag::multiplier("SoulEater")),
+        Mod::number("TotemPlacementSpeed", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(ModTag::multiplier("SoulEater")),
     ]
+}
+
+/// Effects of Lunaris Boost. The boost is a condition, so two sources of it do not stack.
+fn lunaris_boost_mods(game: &Poe2GameConstants) -> Vec<Mod> {
+    [
+        Mod::number(
+            "PhysicalDamageConvertToCold",
+            ModType::Base,
+            game.lunaris_boost_physical_to_cold,
+        ),
+        Mod::number(
+            "EnemyFreezeBuildup",
+            ModType::Inc,
+            game.lunaris_boost_freeze_buildup,
+        ),
+        Mod::flag("Condition:Empowered"),
+        Mod::flag("MaxEmpoweredUptimeRatio"),
+    ]
+    .map(|modifier| {
+        modifier
+            .with_source("Lunaris Boost")
+            .with_tag(ModTag::condition("LunarisBoosted"))
+    })
+    .to_vec()
 }
 
 /// Bleeding deals more damage to a moving enemy, and when it is aggravated.
@@ -158,6 +185,10 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
         base("FrenzyChargesMax", character.max_frenzy_charges),
         base("EnduranceChargesMax", character.max_endurance_charges),
         base("MaximumRage", env.game_constants.base_maximum_rage),
+        base(
+            "MaximumSatiated",
+            env.game_constants.satiation_base_maximum_stacks,
+        ),
         base("WarcryCastTime", 0.8),
         // The Power of a Unique enemy.
         base("MonsterPower", 20.0),
@@ -268,6 +299,7 @@ pub(super) fn seed_base(
     mods.extend(soul_eater_mods());
     mods.push(aggravated_bleed_mod());
     mods.extend(offense::ancestral_boost_mods(&constants.game_constants));
+    mods.extend(lunaris_boost_mods(&constants.game_constants));
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));

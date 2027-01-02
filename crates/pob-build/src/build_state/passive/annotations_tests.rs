@@ -103,7 +103,7 @@ fn poe1_anointed_notable_and_radius_jewel_are_annotated() -> TestResult {
 /// The nodes in the radius of socket 10 that its jewel lets the spec allocate without a path.
 fn near_nodes() -> UnconnectedNodes {
     UnconnectedNodes {
-        socket_id: 10,
+        holders: vec![10],
         node_ids: vec![11, 15],
     }
 }

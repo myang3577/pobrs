@@ -129,6 +129,8 @@ pub struct Text {
     pub heading_family: SharedString,
     /// Monospace family.
     pub mono_family: SharedString,
+    /// Family of the game, for the cards that are tooltips in the game.
+    pub game_family: SharedString,
     /// Font features of all text. Set them on the root element of a window.
     pub features: FontFeatures,
     /// Body and control text size.

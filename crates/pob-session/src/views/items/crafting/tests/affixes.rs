@@ -1,9 +1,10 @@
-use pob_build::{AffixType, ItemAffixSlot};
+use pob_build::{AffixGroupOption, AffixType, ItemAffixSlot};
 
 use super::fixtures::{armor, bench_life, fire, life, strength};
 use crate::views::items::crafting::affixes::{
-    group_label, has_roll, later_roll_positions, middle_tier_id, roll_patch, roll_position,
-    slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys, tier_at_roll,
+    group_label, has_roll, later_roll_positions, middle_tier_id, offered_groups, roll_patch,
+    roll_position, selected_groups, slot_groups, slot_number, slot_patch, slot_position,
+    tier_at_roll,
 };
 
 fn slot(affix_type: AffixType, affix_id: Option<&str>, range: f64) -> ItemAffixSlot {
@@ -92,15 +93,37 @@ fn keeps_a_group_to_one_slot_and_numbers_the_slots_of_each_type() {
         slot(AffixType::Prefix, None, 0.5),
         slot(AffixType::Suffix, Some("Strength2"), 0.5),
     ];
-    let keys = slot_keys(&slots, &[life(), strength()]);
-    assert!(keys[1].is_none());
-    let taken = taken_keys(&keys, 1);
-    assert_eq!(taken.len(), 2);
-    assert!(!taken_keys(&keys, 0).contains(keys[0].as_deref().unwrap_or_default()));
+    let groups = [life(), strength(), armor()];
+    let selected = selected_groups(&slots, &groups);
+    assert_eq!(selected, [Some(&groups[0]), None, Some(&groups[1])]);
+    assert_eq!(offered_groups(&groups, &selected, 1), [&groups[2]]);
+    assert_eq!(
+        offered_groups(&groups, &selected, 0),
+        [&groups[0], &groups[2]]
+    );
     assert_eq!(
         (0..3).map(|at| slot_number(&slots, at)).collect::<Vec<_>>(),
         [1, 2, 1]
     );
+}
+
+#[test]
+fn hides_the_family_of_another_slot_but_keeps_the_selected_affix() {
+    let slots = [
+        slot(AffixType::Prefix, Some("Life8"), 0.5),
+        slot(AffixType::Prefix, None, 0.5),
+        slot(AffixType::Prefix, Some("Armour1"), 0.5),
+    ];
+    let mut armor = armor();
+    armor.families.extend(life().families);
+    let groups = [life(), armor];
+    let empty = selected_groups(&slots[..2], &groups);
+    assert_eq!(
+        offered_groups(&groups, &empty, 1),
+        Vec::<&AffixGroupOption>::new()
+    );
+    let both = selected_groups(&slots, &groups);
+    assert_eq!(offered_groups(&groups, &both, 2), [&groups[1]]);
 }
 
 #[test]

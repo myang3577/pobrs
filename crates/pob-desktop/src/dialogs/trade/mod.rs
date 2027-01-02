@@ -22,7 +22,9 @@ use crate::widgets::colors;
 use crate::widgets::item_card::rarity_color;
 
 pub(crate) use self::buy_similar::BuySimilarDialog;
-pub(crate) use self::search::{TradeResult, TradeResults, TradeSearchDialog, TradeSearchRow};
+pub(crate) use self::search::{
+    SearchSettings, TradeResult, TradeResults, TradeSearchDialog, TradeSearchRow,
+};
 
 /// A trade dialog closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

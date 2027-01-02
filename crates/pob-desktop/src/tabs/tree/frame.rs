@@ -10,11 +10,12 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_tree_model::camera::Camera;
-use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
+use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, flavour_texts, has_turning_rings};
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::layout::{NodeStyle, TreeGraph};
 use pob_tree_model::scene::TreeScene;
 
+use super::canvas::text::CanvasText;
 use super::canvas::{CanvasLayers, Frame, Revisions, TreeCanvas, fill_tiles, snapped};
 use super::tiles::job::SceneParts;
 use super::tiles::warm;
@@ -84,6 +85,12 @@ impl TreeTab {
             overlay: self.overlay_revision,
         };
         fill_tiles(self, &mut frame, (camera, view, device), revisions, cx);
+        if let Some(tree) = &self.tree {
+            frame.texts = flavour_texts(&tree.build.graph, &tree.build.marks, (camera, view))
+                .iter()
+                .filter_map(|text| CanvasText::new(text, window, cx))
+                .collect();
+        }
         frame
     }
 

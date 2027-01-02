@@ -1,9 +1,12 @@
 //! Node clicks and the rules of the global nodes in a weapon set.
 
+use pob_core::Game;
+
 use super::{chain_graph, kinds_graph, set};
 use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::path::{GlobalNodeBlock, NodeClick, PathFinder, UnconnectedNodes};
+use crate::test_support::{graph, node};
 
 /// 1 - 10 (a node of `kind`), 3 - 10, and 7 with no edge.
 fn global_graph(kind: NodeStyle) -> TreeGraph {
@@ -212,4 +215,24 @@ fn a_mastery_does_not_link_a_node_to_the_start() {
     assert!(!unconnected.is_floating(2));
     assert!(unconnected.is_floating(4));
     assert!(unconnected.is_floating(5));
+}
+
+#[test]
+fn a_node_with_an_unmet_unlock_constraint_does_not_link_a_node_to_the_start() {
+    let mut aspect = node(2, NodeStyle::Notable, 2.0, 0.0);
+    aspect.unlock_nodes = vec![4];
+    let graph = graph(
+        Game::Poe2,
+        vec![
+            node(1, NodeStyle::Start, 1.0, 0.0),
+            aspect,
+            node(3, NodeStyle::Normal, 3.0, 0.0),
+            node(4, NodeStyle::Normal, 4.0, 0.0),
+        ],
+        &[(1, 2), (2, 3)],
+    );
+    for (allocated, floating) in [(set(&[1, 2, 3]), true), (set(&[1, 2, 3, 4]), false)] {
+        let unconnected = UnconnectedNodes::new(&graph, &allocated, set(&[3]));
+        assert_eq!(unconnected.is_floating(3), floating);
+    }
 }

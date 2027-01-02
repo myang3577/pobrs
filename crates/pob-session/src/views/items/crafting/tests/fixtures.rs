@@ -46,6 +46,7 @@ fn group(
 ) -> AffixGroupOption {
     AffixGroupOption {
         group: name.to_owned(),
+        families: vec![name.to_owned()],
         affix_type,
         source,
         display_label: tiers

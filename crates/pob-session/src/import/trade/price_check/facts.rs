@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use super::category::{category, is_searched_by_base};
+use super::category::{category, uses_base_in_stats};
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
 use super::icon::{FactIcon, VAAL_ORB};
 use super::{PriceItemKind, mods};
@@ -53,6 +53,16 @@ const MANY_STRANDS: u32 = 60;
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
+/// The number of support sockets from which a `PoE` 2 gem costs more.
+const VALUABLE_GEM_SOCKETS: usize = 3;
+/// The scale of stored experience in the popup, so that the number fits in its field.
+const EXPERIENCE_MILLIONS: f64 = 1_000_000.0;
+/// The item classes that a catalyst can improve in each game. `PoE` 2 has them in
+/// `catalysts[].item_classes` of the game data; the `PoE` 1 client data has no such column.
+const POE1_CATALYST_CLASSES: [&str; 3] = ["Amulets", "Belts", "Rings"];
+pub(super) const POE2_CATALYST_CLASSES: [&str; 3] = ["Amulets", "Jewels", "Rings"];
+/// The pseudo stat for the unrevealed mods of a `PoE` 2 item.
+pub(super) const UNREVEALED_MODS: &str = "pseudo.pseudo_number_of_unrevealed_mods";
 
 /// The influences and their pseudo stats.
 pub(super) const INFLUENCES: [(GameItemState, &str, &str); 6] = [
@@ -143,6 +153,16 @@ fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
     Some(at_least_level(game, on, level))
 }
 
+/// The tier of a map or a waystone.
+pub(super) fn map_tier(game: Game, tier: u32) -> PriceFilter {
+    let text = match game {
+        Game::Poe1 => "Map tier",
+        Game::Poe2 => "Waystone tier",
+    };
+    let target = FilterTarget::Property(FilterKey("map_filters", "map_tier"));
+    PriceFilter::exactly(text, true, f64::from(tier), target).fact()
+}
+
 fn at_least_level(game: Game, on: bool, level: u32) -> PriceFilter {
     let key = FilterKey(type_group(game), "ilvl");
     PriceFilter::at_least("Item level", on, f64::from(level), key)
@@ -203,21 +223,14 @@ fn quality_icon(game: Game, item: &GameItem) -> Option<FactIcon> {
     }))
 }
 
-fn corrupted(on: bool) -> PriceFilter {
-    state("Corrupted", on, "corrupted", "true").with_icon(FactIcon::Currency(VAAL_ORB))
-}
-
-fn not_corrupted(on: bool) -> PriceFilter {
-    state("Not corrupted", on, "corrupted", "false").with_icon(FactIcon::Unused(VAAL_ORB))
-}
-
-/// The filter for an item with a price that depends on its corruption.
+/// The same corruption as `item` has, because it changes the price.
 fn corruption(item: &GameItem) -> PriceFilter {
-    if item.facts.has(GameItemState::Corrupted) {
-        corrupted(true)
+    let (text, option, icon) = if item.facts.has(GameItemState::Corrupted) {
+        ("Corrupted", "true", FactIcon::Currency(VAAL_ORB))
     } else {
-        not_corrupted(true)
-    }
+        ("Not corrupted", "false", FactIcon::Unused(VAAL_ORB))
+    };
+    state(text, true, "corrupted", option).with_icon(icon)
 }
 
 /// The facts that are the value of the item.
@@ -235,8 +248,9 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             if game == Game::Poe2 && item.facts.sockets > 0 {
                 let key = FilterKey(MISC, "gem_sockets");
                 let sockets = count(item.facts.sockets);
+                let on = item.facts.sockets >= VALUABLE_GEM_SOCKETS;
                 filters.push(
-                    PriceFilter::at_least("Sockets", false, sockets, key)
+                    PriceFilter::at_least("Sockets", on, sockets, key)
                         .with_icon(FactIcon::Currency("Lesser Jeweller's Orb")),
                 );
             }
@@ -254,16 +268,24 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             .collect(),
         PriceItemKind::Base => {
             let category = category(game, item);
-            let on = !category.is_some_and(|category| LOW_MOD_LEVELS.contains(&category));
+            let on = item.class != "Idols"
+                && !category.is_some_and(|category| LOW_MOD_LEVELS.contains(&category));
             let mut filters: Vec<PriceFilter> = item_level(game, item, on).into_iter().collect();
             filters.extend(influences(item, true));
             filters
         }
-        PriceItemKind::Unique
-        | PriceItemKind::Gear
+        PriceItemKind::Unique => item
+            .facts
+            .map_tier
+            .map(|tier| map_tier(game, tier))
+            .into_iter()
+            .collect(),
+        PriceItemKind::Gear
         | PriceItemKind::Map
+        | PriceItemKind::MapBase
         | PriceItemKind::Area
-        | PriceItemKind::Beast => Vec::new(),
+        | PriceItemKind::Beast
+        | PriceItemKind::Viscera => Vec::new(),
     }
 }
 
@@ -271,7 +293,10 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
 pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> Vec<PriceFilter> {
     let mut filters = Vec::new();
     match kind {
-        PriceItemKind::Gem | PriceItemKind::Named | PriceItemKind::Beast => return filters,
+        PriceItemKind::Gem
+        | PriceItemKind::Named
+        | PriceItemKind::Beast
+        | PriceItemKind::Viscera => return filters,
         PriceItemKind::Gear => {
             filters.extend(base(game, item));
             // A player who reveals the mod wants the best ones.
@@ -279,25 +304,23 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             filters.extend(influences(item, false));
         }
         PriceItemKind::Unique => filters.extend(agnerod(game, item)),
-        PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::Area => {}
+        PriceItemKind::Base | PriceItemKind::Map | PriceItemKind::MapBase | PriceItemKind::Area => {
+        }
     }
     filters.extend(veiled(game, item));
     filters.extend(memory_strands(kind, item));
     filters.extend(unidentified(game, item));
-    filters.extend(match (kind, item.facts.has(GameItemState::Corrupted)) {
-        (PriceItemKind::Unique, _) => Some(corruption(item)),
-        (_, true) => Some(corrupted(false)),
-        // A corrupted item has no use as a crafting base.
-        (PriceItemKind::Base, false) => Some(not_corrupted(true)),
-        (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
-        _ => None,
-    });
+    filters.push(corruption(item));
     if item
         .facts
         .quality
         .is_some_and(|quality| quality > NORMAL_QUALITY)
     {
-        filters.push(quality(game, item, false));
+        let on = kind == PriceItemKind::Base
+            || matches!(category(game, item), Some("flask" | "tincture"));
+        filters.push(quality(game, item, on));
+    } else {
+        filters.extend(no_quality(game, kind, item));
     }
     filters.extend(sockets(game, item));
     if item.facts.has(GameItemState::Foil) {
@@ -309,8 +332,11 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             .iter()
             .filter(|(known, ..)| item.facts.has(*known))
             .map(|(known, text, key)| {
-                // They stay on a base, and a base without them costs less.
-                let stays = matches!(known, GameItemState::Fractured | GameItemState::Synthesised);
+                // They stay on a base, and a base without them has a different price.
+                let stays = matches!(
+                    known,
+                    GameItemState::Fractured | GameItemState::Synthesised | GameItemState::Mirrored
+                );
                 let on = kind == PriceItemKind::Base && stays;
                 state(text, on, key, "true").with_icon(FactIcon::of_state(game, *known))
             }),
@@ -318,10 +344,15 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
     filters
 }
 
+/// Whether `item` has a `PoE` 1 conqueror, Shaper, or Elder influence.
+pub(super) fn has_influence(item: &GameItem) -> bool {
+    INFLUENCES.iter().any(|(state, ..)| item.facts.has(*state))
+}
+
 /// The base of an item that the search finds by its category. A player who wants to craft needs the
 /// same base.
 fn base(game: Game, item: &GameItem) -> Option<PriceFilter> {
-    category(game, item).filter(|category| !is_searched_by_base(category))?;
+    category(game, item).filter(|category| !uses_base_in_stats(game, item, category))?;
     let target = FilterTarget::BaseType(item.base_type.clone());
     Some(PriceFilter::fixed(
         format!("Base: {}", item.base_type),
@@ -353,13 +384,72 @@ fn agnerod(game: Game, item: &GameItem) -> Option<PriceFilter> {
         .then(|| at_least_level(game, true, *step))
 }
 
+/// The filter for an item without catalyst quality: catalysts raise the values of mods, so the
+/// trade site otherwise compares the item with worse items that have quality.
+fn no_quality(game: Game, kind: PriceItemKind, item: &GameItem) -> Option<PriceFilter> {
+    if !matches!(kind, PriceItemKind::Gear | PriceItemKind::Unique)
+        || item.facts.has(GameItemState::Unidentified)
+        || !mods::can_craft(item)
+    {
+        return None;
+    }
+    let classes = match game {
+        Game::Poe1 => &POE1_CATALYST_CLASSES[..],
+        Game::Poe2 => &POE2_CATALYST_CLASSES[..],
+    };
+    if !classes.contains(&item.class.as_str()) || has_quality_line(item) {
+        return None;
+    }
+    let target = FilterTarget::Property(FilterKey(type_group(game), "quality"));
+    Some(PriceFilter {
+        max: Some(0.0),
+        ..PriceFilter::fixed("No quality", !mods::has_veiled(item), target)
+    })
+}
+
+/// Whether the text of `item` has a normal quality line or a catalyst quality line.
+fn has_quality_line(item: &GameItem) -> bool {
+    item.text.lines().any(|line| {
+        let line = line.trim();
+        line.starts_with("Quality:") || line.starts_with("Quality (")
+    })
+}
+
+/// The experience in a Facetor's Lens (`PoE` 1). It is a stat with a slider, not a fact.
+pub(super) fn stored_experience(game: Game, item: &GameItem) -> Option<PriceFilter> {
+    if game != Game::Poe1 {
+        return None;
+    }
+    let digits: String = item
+        .property("Stored Experience")?
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | ' '))
+        .filter(char::is_ascii_digit)
+        .collect();
+    let experience = digits.parse::<f64>().ok().filter(|value| *value > 0.0)?;
+    let key = FilterKey(MISC, "stored_experience");
+    Some(PriceFilter::as_good_as(
+        "Stored experience (millions)",
+        true,
+        experience / EXPERIENCE_MILLIONS,
+        false,
+        FilterTarget::ScaledProperty(key, EXPERIENCE_MILLIONS),
+    ))
+}
+
 /// The filter for an item with a mod that its owner can still choose.
 fn veiled(game: Game, item: &GameItem) -> Option<PriceFilter> {
-    let text = match game {
-        Game::Poe1 => "Veiled",
-        Game::Poe2 => "Unrevealed mod",
-    };
-    mods::has_veiled(item).then(|| state(text, true, "veiled", "true"))
+    match game {
+        Game::Poe1 => mods::has_veiled(item).then(|| state("Veiled", true, "veiled", "true")),
+        Game::Poe2 => {
+            let count = mods::unrevealed_mods(item);
+            let target = FilterTarget::Stats {
+                ids: vec![UNREVEALED_MODS.to_owned()],
+                invert: false,
+            };
+            (count > 0).then(|| PriceFilter::count("Unrevealed mods", true, count, target))
+        }
+    }
 }
 
 /// The memory strands of an item. Only a player who crafts the item can use them.
@@ -400,8 +490,8 @@ fn sockets(game: Game, item: &GameItem) -> Option<PriceFilter> {
                 .with_icon(FactIcon::Currency("Orb of Fusing"))
         }),
         Game::Poe2 => (sockets > 0).then(|| {
-            let key = FilterKey("equipment_filters", "rune_sockets");
-            PriceFilter::at_least("Rune sockets", false, count(sockets), key)
+            let key = FilterKey("equipment_filters", "total_augment_sockets");
+            PriceFilter::at_least("Sockets", false, count(sockets), key)
                 .with_icon(FactIcon::Currency("Artificer's Orb"))
         }),
     }

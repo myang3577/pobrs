@@ -1,9 +1,12 @@
 //! Regression tests for the committed `PoE` 1 timeless jewel tables generated from the client
-//! install and GGG's passive tree export, plus a data-change check on table lookup.
+//! install and GGG's passive tree export, plus a data-change check on table lookup, and for the
+//! committed input of the `PoE` 2 notable conquests.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use pob_core::Game;
 use pob_data_gen::game_data::{
     LegionSource, TIMELESS_ADDITIONS, TimelessIndex, TimelessLuts, ZORATH,
 };
@@ -20,9 +23,9 @@ fn committed_index() -> Result<TimelessIndex, Box<dyn std::error::Error>> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-fn committed_legion() -> Result<LegionSource, Box<dyn std::error::Error>> {
+fn committed_legion(game: Game) -> Result<LegionSource, Box<dyn std::error::Error>> {
     Ok(LegionSource::from_path(
-        &repo().join("data-src/poe1/timeless/legion.json"),
+        &repo().join(format!("data-src/{game}/timeless/legion.json")),
     )?)
 }
 
@@ -34,7 +37,7 @@ fn resolve_replacement_id(legion: &LegionSource, global_id: u32) -> Option<&str>
 #[test]
 fn committed_tables_match_client_rng_and_tree_walk() -> TestResult {
     let index = committed_index()?;
-    let legion = committed_legion()?;
+    let legion = committed_legion(Game::Poe1)?;
     let luts = TimelessLuts::new(repo().join("data/timeless"));
 
     // Glorious Vanity rejection-sampling fixes resize these five passives in timeless_index.
@@ -85,7 +88,7 @@ fn committed_tables_match_client_rng_and_tree_walk() -> TestResult {
 #[test]
 fn changing_table_and_index_data_changes_the_lookup_result() -> TestResult {
     let mut index = committed_index()?;
-    let legion = committed_legion()?;
+    let legion = committed_legion(Game::Poe1)?;
     let temp = DesktopFixture::new("timeless_data_change")?;
 
     // Copy HeroicTragedy.zip and flip the cell for passive 33718, seed 1095 via local_to_global.
@@ -135,5 +138,41 @@ fn changing_table_and_index_data_changes_the_lookup_result() -> TestResult {
         .abyss_lut(ZORATH)?
         .lookup_for_ascendancy(&index, 6696, 0, &[], Some("Assassin"));
     assert!(second.contains_key(&19_598) && !second.contains_key(&19_083));
+    Ok(())
+}
+
+#[test]
+fn committed_poe2_pools_have_the_weights_of_the_client() -> TestResult {
+    const HEROIC_TRAGEDY: u8 = 6;
+    const UNDYING_HATE: u8 = 7;
+    let conquest = committed_legion(Game::Poe2)?.conquest;
+    let weights = |version: u8| -> BTreeMap<u32, usize> {
+        let mut counts = BTreeMap::new();
+        for notable in &conquest.pools[&version] {
+            *counts.entry(notable.weight).or_default() += 1;
+        }
+        counts
+    };
+    assert_eq!(
+        weights(HEROIC_TRAGEDY),
+        BTreeMap::from([(250, 3), (500, 27), (1000, 7)])
+    );
+    assert_eq!(weights(UNDYING_HATE), BTreeMap::from([(100, 29)]));
+    assert_eq!(conquest.pools[&HEROIC_TRAGEDY][0].id, "kalguur_notable1");
+    assert_eq!(conquest.pools[&UNDYING_HATE][0].id, "abyss_notable_1");
+    assert_eq!(conquest.overrides.len(), 25);
+    let terse_curses = conquest.override_by_name("terse curses");
+    assert!(terse_curses.is_some_and(|notable| !notable.passive.stat_lines.is_empty()));
+    // The slot of a socket is its row in the client table, also for rows without a tree socket.
+    assert_eq!(conquest.slot_index(26_725), Some(0));
+    assert_eq!(conquest.slot_index(60_735), Some(4));
+    assert_eq!(conquest.slot_index(62_152), Some(25));
+    assert_eq!(conquest.slot_index(1), None);
+    Ok(())
+}
+
+#[test]
+fn committed_poe1_passives_have_no_rolled_conquest() -> TestResult {
+    assert!(committed_legion(Game::Poe1)?.conquest.is_empty());
     Ok(())
 }

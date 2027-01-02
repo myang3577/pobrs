@@ -4,8 +4,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use super::rng::{PassiveRng, SingleSeedRng};
 use super::tree::{Passive, PassiveTree};
+use crate::game_data::TinyMt32;
 
 /// The number of passives that the socket walk visits.
 pub(super) const ABYSS_SIZE: u8 = 60;
@@ -77,7 +77,7 @@ pub(super) fn socket_walk<'p>(
     socket: &'p Passive,
     seed: u32,
 ) -> Vec<&'p Passive> {
-    let mut rng = PassiveRng::new(socket.id, seed);
+    let mut rng = TinyMt32::from_keys(&[socket.id, seed]);
     let mut frontier = vec![Weighted {
         passive: socket,
         weight: 1,
@@ -181,7 +181,7 @@ pub(super) fn ascendancy_walk<'p>(
     }) else {
         return Vec::new();
     };
-    let mut rng = SingleSeedRng::new(seed);
+    let mut rng = TinyMt32::from_seed(seed);
     let mut frontier = vec![class, start];
     let mut visited = HashSet::from([class.id, start.id]);
     let mut affected = Vec::new();

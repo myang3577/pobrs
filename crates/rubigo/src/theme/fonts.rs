@@ -28,13 +28,14 @@ impl Error for FontRegistrationError {
 ///
 /// Returns an error if GPUI cannot register the fonts.
 pub fn init(cx: &mut App) -> Result<(), FontRegistrationError> {
-    let fonts: [&[u8]; 6] = [
+    let fonts: [&[u8]; 7] = [
         include_bytes!("../../assets/fonts/Barlow-Regular.ttf"),
         include_bytes!("../../assets/fonts/Barlow-Medium.ttf"),
         include_bytes!("../../assets/fonts/Barlow-SemiBold.ttf"),
         include_bytes!("../../assets/fonts/BarlowSemiCondensed-SemiBold.ttf"),
         include_bytes!("../../assets/fonts/GeistMono-Regular.ttf"),
         include_bytes!("../../assets/fonts/GeistMono-Medium.ttf"),
+        include_bytes!("../../assets/fonts/Fontin-SmallCaps.ttf"),
     ];
     cx.text_system()
         .add_fonts(fonts.into_iter().map(Cow::Borrowed).collect())

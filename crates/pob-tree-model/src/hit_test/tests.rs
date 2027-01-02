@@ -40,6 +40,7 @@ fn query(
         skip_class_starts,
         locked: &NO_NODES,
         allocated: &NO_NODES,
+        center: None,
     }
 }
 

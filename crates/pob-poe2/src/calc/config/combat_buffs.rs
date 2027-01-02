@@ -1,8 +1,11 @@
-//! Effects of Adrenaline, Chaotic Might, Soul Eater, and the presences (`CalcPerform.lua`).
+//! Effects of Adrenaline, Chaotic Might, Satiated, Soul Eater, and the presences
+//! (`CalcPerform.lua`).
 
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
 };
+
+use pob_data_gen::constants::Poe2GameConstants;
 
 use super::has_condition;
 use crate::calc::setup::Env;
@@ -48,6 +51,7 @@ pub(super) fn apply(env: &mut Env) {
         env.game_constants.mysticism_buff_more_spell_damage,
     );
     apply_presence(&mut env.enemy_db);
+    apply_satiated(&mut env.db, &env.game_constants);
     apply_soul_eater(&mut env.db);
     apply_unraveling(&mut env.db);
     apply_incision(env);
@@ -113,6 +117,42 @@ fn apply_presence(db: &mut ModDB<'_>) {
                 }),
             );
         }
+    }
+}
+
+/// Adds the effects of the Satiated stacks.
+fn apply_satiated(db: &mut ModDB<'_>, game: &Poe2GameConstants) {
+    let cfg = EvalConfig::default();
+    if !db.get_condition("CanGainSatiated", &cfg) {
+        return;
+    }
+    let names = ["MaximumSatiated"];
+    let max_stacks = db.sum(ModType::Base, &names, &cfg)
+        * (1.0 + db.sum(ModType::Inc, &names, &cfg) / 100.0)
+        * db.more(&names, &cfg);
+    let per_stack = |name, mod_type, value| {
+        Mod::number(name, mod_type, value)
+            .with_source("Satiated")
+            .with_tag(ModTag::Multiplier(MultiplierTag {
+                var: "SatiatedStack".to_owned(),
+                limit: Some(max_stacks),
+                ..MultiplierTag::default()
+            }))
+    };
+    db.add_list(&[
+        per_stack(
+            "Life",
+            ModType::Inc,
+            game.satiation_base_maximum_life_plus_percent_per_stack,
+        ),
+        per_stack(
+            "DamageGainAsPhysical",
+            ModType::Base,
+            game.satiation_base_percent_damage_gained_as_phys_per_stack,
+        ),
+    ]);
+    if db.sum(ModType::Base, &["Multiplier:SatiatedStack"], &cfg) >= max_stacks {
+        db.add_mod(Mod::flag("Condition:HaveMaximumSatiated"));
     }
 }
 

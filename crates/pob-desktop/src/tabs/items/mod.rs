@@ -37,6 +37,7 @@ pub use self::actions::{
 };
 use self::confirm::ConfirmState;
 use self::detail::OpenControls;
+use self::dialogs::KeptTradeSettings;
 use self::equipment::EquipmentState;
 pub use self::hover::HoverPlace;
 use self::hover::HoverState;
@@ -75,6 +76,8 @@ pub struct ItemsTab {
     craft_choice: Rc<RefCell<CraftChoice>>,
     /// The settings of the anoint ranking, kept for the next Anoint Item dialog.
     anoint_settings: Rc<Cell<AnointRankSettings>>,
+    /// The settings of the last trade search, kept for the next search of the same items.
+    trade_settings: Option<KeptTradeSettings>,
     /// Feedback of the last copy or paste shortcut.
     clipboard_status: Option<String>,
     /// Counts up each time an item opens as the display item.
@@ -130,6 +133,7 @@ impl ItemsTab {
             controls: None,
             craft_choice: Rc::default(),
             anoint_settings: Rc::default(),
+            trade_settings: None,
             clipboard_status: None,
             open_count: 0,
             page: PageState::default(),

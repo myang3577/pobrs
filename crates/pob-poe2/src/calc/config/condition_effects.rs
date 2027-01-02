@@ -4,9 +4,10 @@ use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
     MultiplierThresholdTag,
 };
+use pob_data_gen::constants::Poe2GameConstants;
 
 /// Adds the effects of the conditions of an actor.
-pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>) {
+pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>, game: &Poe2GameConstants) {
     db.add_list(&[
         Mod::while_condition("MovementSpeed", ModType::Inc, -30.0, "Maimed"),
         Mod::while_condition("Evasion", ModType::Inc, -15.0, "Maimed"),
@@ -18,6 +19,13 @@ pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>) {
         Mod::while_condition("Damage", ModType::More, -10.0, "Debilitated"),
         Mod::while_condition("PhysicalDamageReduction", ModType::Base, -15.0, "Crushed"),
         Mod::while_condition("HeavyStunBuildup", ModType::More, 50.0, "Dazed"),
+        Mod::number(
+            "SelfIgniteChance",
+            ModType::Inc,
+            game.covered_in_ash_flammability_on_self_to_apply,
+        )
+        .with_source("Covered in Ash")
+        .with_tag(ModTag::condition("CoveredInAsh")),
         Mod::flag("Blind")
             .with_source("Base")
             .with_tag(ModTag::condition("Blinded")),

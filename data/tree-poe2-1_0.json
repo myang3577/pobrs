@@ -1,7 +1,7 @@
 {
   "game": "poe2",
   "tree_version": "1_0",
-  "upstream_commit": "cce19dded62c037ef570ebbcb7080dc18adb83cb",
+  "upstream_commit": "fcd1c1804309f949c2f6d117757f3b172666729e",
   "classes": [
     {
       "id": 2,
@@ -21,6 +21,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesDeadeye"
+          },
+          "flavour": {
+            "text": "A woman can change the world with a single well-placed arrow.",
+            "color": [
+              206,
+              205,
+              255
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         },
         {
@@ -33,6 +44,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesPathfinder"
+          },
+          "flavour": {
+            "text": "There are venoms and virtues aplenty in the wilds, if you know where to look.",
+            "color": [
+              159,
+              234,
+              178
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         }
       ],
@@ -62,6 +84,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesAmazon"
+          },
+          "flavour": {
+            "text": "You became a weapon of war so that others could live in peace.",
+            "color": [
+              220,
+              245,
+              203
+            ],
+            "x": 0,
+            "y": -550,
+            "width": 1000
           }
         },
         {
@@ -74,6 +107,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesSpirit Walker"
+          },
+          "flavour": {
+            "text": "You were chosen by the Sacred Wisps to enact the Spirit's will.",
+            "color": [
+              238,
+              146,
+              102
+            ],
+            "x": 0,
+            "y": -550,
+            "width": 1000
           }
         },
         {
@@ -86,6 +130,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesRitualist"
+          },
+          "flavour": {
+            "text": "Corruption cost you your home, but taught you so much more...",
+            "color": [
+              240,
+              229,
+              255
+            ],
+            "x": 0,
+            "y": -550,
+            "width": 1000
           }
         }
       ],
@@ -115,6 +170,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesTitan"
+          },
+          "flavour": {
+            "text": "Incredible might has always laid buried within you. Now is the time to rise.",
+            "color": [
+              246,
+              184,
+              138
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         },
         {
@@ -127,6 +193,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesWarbringer"
+          },
+          "flavour": {
+            "text": "Your home has been threatened. A good man must be roused to war.",
+            "color": [
+              221,
+              193,
+              163
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         },
         {
@@ -139,6 +216,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesSmith of Kitava"
+          },
+          "flavour": {
+            "text": "You hunger for power, and by force of arms, you will take it.",
+            "color": [
+              120,
+              179,
+              173
+            ],
+            "x": 150,
+            "y": -550,
+            "width": 700
           }
         }
       ],
@@ -168,6 +256,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesMaster at Arms"
+          },
+          "flavour": {
+            "text": "You've travelled far and wide to hone your craft: in your hands, all the world is a weapon.",
+            "color": [
+              150,
+              175,
+              200
+            ],
+            "x": -260,
+            "y": -500,
+            "width": 530
           }
         },
         {
@@ -180,6 +279,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesKnight"
+          },
+          "flavour": {
+            "text": "You will deliver the righteous justice this cruel world did not afford you.",
+            "color": [
+              239,
+              191,
+              4
+            ],
+            "x": 450,
+            "y": -190,
+            "width": 700
           }
         }
       ],
@@ -209,6 +319,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesTactician"
+          },
+          "flavour": {
+            "text": "Countless wars have left you with skills somewhat resembling a decent officer...",
+            "color": [
+              240,
+              230,
+              174
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         },
         {
@@ -221,6 +342,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesWitchhunter"
+          },
+          "flavour": {
+            "text": "There's something very wrong with this world... and you're going to fix it.",
+            "color": [
+              189,
+              233,
+              225
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         },
         {
@@ -233,6 +365,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesGemling Legionnaire"
+          },
+          "flavour": {
+            "text": "The more you embrace virtue gems, the more power they offer...",
+            "color": [
+              224,
+              221,
+              179
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         }
       ],
@@ -262,6 +405,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesOracle"
+          },
+          "flavour": {
+            "text": "There are many paths to achieve your goals... and you see them all.",
+            "color": [
+              199,
+              213,
+              255
+            ],
+            "x": 0,
+            "y": 530,
+            "width": 800
           }
         },
         {
@@ -274,6 +428,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesShaman"
+          },
+          "flavour": {
+            "text": "Wraeclast has suffered for too long.\nYou are vengeance incarnate.",
+            "color": [
+              255,
+              175,
+              168
+            ],
+            "x": 0,
+            "y": -600,
+            "width": 1000
           }
         }
       ],
@@ -303,6 +468,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesInfernalist"
+          },
+          "flavour": {
+            "text": "You seek power at any cost... and there is no price too high to pay.",
+            "color": [
+              255,
+              165,
+              126
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         },
         {
@@ -315,6 +491,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesBlood Mage"
+          },
+          "flavour": {
+            "text": "Your search for power took you on a journey inwards.",
+            "color": [
+              234,
+              213,
+              159
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         },
         {
@@ -327,6 +514,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesLich"
+          },
+          "flavour": {
+            "text": "Death is your domain, your flesh merely a material to be mastered.",
+            "color": [
+              214,
+              229,
+              254
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         },
         {
@@ -340,6 +538,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesAbyssal Lich"
+          },
+          "flavour": {
+            "text": "The Well of Souls is yours to command.",
+            "color": [
+              214,
+              229,
+              254
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         }
       ],
@@ -369,6 +578,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesStormweaver"
+          },
+          "flavour": {
+            "text": "The rumble of thunder heralds your approach. Woe to those that draw your ire.",
+            "color": [
+              227,
+              191,
+              255
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         },
         {
@@ -381,6 +601,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesChronomancer"
+          },
+          "flavour": {
+            "text": "The tapestry of time is yours to weave; an element you alone may master.",
+            "color": [
+              191,
+              209,
+              255
+            ],
+            "x": 0,
+            "y": 550,
+            "width": 800
           }
         },
         {
@@ -393,6 +624,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesDisciple of Varashta"
+          },
+          "flavour": {
+            "text": "By your command, they will earn redemption...one duty at a time.",
+            "color": [
+              154,
+              195,
+              201
+            ],
+            "x": 0,
+            "y": 650,
+            "width": 700
           }
         }
       ],
@@ -422,6 +664,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesAssassin"
+          },
+          "flavour": {
+            "text": "The Silent Brotherhood taught \nyou the fine art of murder. \nProspero shall have the \nsouls you owe.",
+            "color": [
+              114,
+              129,
+              141
+            ],
+            "x": -150,
+            "y": 400,
+            "width": 700
           }
         },
         {
@@ -434,6 +687,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesInfiltrator"
+          },
+          "flavour": {
+            "text": "Wraeclast holds many secrets, begging to be stolen.",
+            "color": [
+              114,
+              129,
+              141
+            ],
+            "x": -120,
+            "y": 200,
+            "width": 700
           }
         }
       ],
@@ -463,6 +727,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesMartial Artist"
+          },
+          "flavour": {
+            "text": "They made you a human weapon... but that strength has set you free.",
+            "color": [
+              115,
+              181,
+              245
+            ],
+            "x": 0,
+            "y": 600,
+            "width": 1000
           }
         },
         {
@@ -475,6 +750,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesInvoker"
+          },
+          "flavour": {
+            "text": "True strength lies within. One must only focus... and believe.",
+            "color": [
+              199,
+              184,
+              238
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         },
         {
@@ -487,6 +773,17 @@
             "width": 1500.0,
             "height": 1500.0,
             "image": "ClassesAcolyte of Chayula"
+          },
+          "flavour": {
+            "text": "The truth of your faith threatens to break your very soul... but in that struggle lies power beyond belief.",
+            "color": [
+              255,
+              211,
+              220
+            ],
+            "x": 0,
+            "y": 400,
+            "width": 1000
           }
         }
       ],

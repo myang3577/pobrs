@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 pub use affixes::{
     AffixSource, AffixType, CrucibleCatalog, CrucibleMod, EnchantmentCatalog, EnchantmentSourceDef,
-    ItemAffixDef, VestigialModDef,
+    ItemAffixDef, SpawnWeightClass, SpawnWeights, VestigialModDef,
 };
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use config_options::{
@@ -41,7 +41,7 @@ pub use config_options::{
 pub use item_tables::dispatch_item_tables_cli;
 pub use items::{
     ArmorStats, BaseItemDef, CatalystDef, FlaskStats, ItemTypeDef, PlannerModOrder, SHIELD_TYPES,
-    TinctureStats, WeaponStats, WeaponTypeDef,
+    TieredCurrencyDef, TinctureStats, WeaponStats, WeaponTypeDef,
 };
 use items::{BaseNames, check_catalysts, check_weapon_types, index_bases};
 use jewels::check_jewel_radii;
@@ -62,9 +62,11 @@ pub use timeless::dispatch_timeless_cli;
 pub use timeless::tables as timeless_tables;
 pub use timeless::{
     AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef,
-    LegionSource, LegionStat, LegionTarget, TIMELESS_ADDITIONS, TimelessConquerorDef,
-    TimelessIndex, TimelessJewelTypeDef, TimelessKeystoneDef, TimelessLuts, TimelessNodeIndex,
-    ZORATH, legion_seed_range,
+    LegionSource, LegionStat, LegionTarget, NotableConquest, OverrideInput, OverrideNotable,
+    PoolNotable, TIMELESS_ADDITIONS, TimelessConqueror, TimelessConquerorDef, TimelessIndex,
+    TimelessJewelTypeDef, TimelessKeystoneDef, TimelessLuts, TimelessModRef, TimelessNodeChange,
+    TimelessNodeIndex, TimelessSeedNode, TimelessSmallPassives, TinyMt32, ZORATH,
+    legion_seed_range,
 };
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 #[cfg(feature = "game-files")]
@@ -126,6 +128,9 @@ struct RawGameDataBundle {
     weapon_types: BTreeMap<String, WeaponTypeDef>,
     item_types: BTreeMap<String, ItemTypeDef>,
     catalysts: Vec<CatalystDef>,
+    /// Only `PoE` 2 has currency with a minimum modifier level.
+    #[serde(default)]
+    tiered_currency: Vec<TieredCurrencyDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Viscera items.
@@ -138,6 +143,9 @@ struct RawGameDataBundle {
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
     item_affixes: Vec<ItemAffixDef>,
+    /// Only `PoE` 2 has estimated weights.
+    #[serde(default)]
+    spawn_weights: Option<SpawnWeights>,
     /// Only `PoE` 1 has Crucible modifiers.
     #[serde(default)]
     crucible: Option<CrucibleCatalog>,
@@ -226,6 +234,9 @@ pub struct GameDataBundle {
     pub item_types: BTreeMap<String, ItemTypeDef>,
     /// Catalysts of jewellery, as upstream lists them.
     pub catalysts: Vec<CatalystDef>,
+    /// Currency whose new modifiers have a minimum level, in client order. Only `PoE` 2 has it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tiered_currency: Vec<TieredCurrencyDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -241,6 +252,10 @@ pub struct GameDataBundle {
     pub foulborn: Vec<FoulbornModDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Estimated spawn weights of the affixes. Only `PoE` 2 has them, because its client has only
+    /// 0 and 1 as weights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spawn_weights: Option<SpawnWeights>,
     /// Crucible modifiers and unique item eligibility tags from `PoE` 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crucible: Option<CrucibleCatalog>,
@@ -443,12 +458,14 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             weapon_types: raw.weapon_types,
             item_types: raw.item_types,
             catalysts: raw.catalysts,
+            tiered_currency: raw.tiered_currency,
             uniques: raw.uniques,
             rares: raw.rares,
             viscera: raw.viscera,
             pantheons: raw.pantheons,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
+            spawn_weights: raw.spawn_weights,
             crucible: raw.crucible,
             enchantments: raw.enchantments,
             vestigial_mods: raw.vestigial_mods,

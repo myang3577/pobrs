@@ -2,8 +2,8 @@
 //! word at the end of the line, such as `(implicit)`, and the advanced one has a line above each
 //! mod, such as `{ Prefix Modifier "Stout" (Tier: 4) — Life }`, and the range of each value.
 
-use super::SEPARATOR;
 use super::facts::{GameItemState, number_after};
+use super::{GameItemRarity, SEPARATOR};
 
 /// The end of a line whose values do not scale.
 const UNSCALABLE: &str = " — Unscalable Value";
@@ -79,7 +79,7 @@ pub struct GameItemMod {
 }
 
 /// The mods in the text of an item. They are below the item level.
-pub(super) fn read_mods(text: &str) -> Vec<GameItemMod> {
+pub(super) fn read_mods(text: &str, rarity: GameItemRarity) -> Vec<GameItemMod> {
     let is_level = |line: &str| line.trim().starts_with("Item Level: ");
     let lines: Vec<&str> = text.lines().skip_while(|line| !is_level(line)).collect();
     let advanced = lines.iter().any(|line| line.starts_with("{ "));
@@ -88,7 +88,7 @@ pub(super) fn read_mods(text: &str) -> Vec<GameItemMod> {
         .any(|line| GameItemState::of_line(line.trim()) == Some(GameItemState::Unidentified));
     let mut mods: Vec<GameItemMod> = Vec::new();
     // The text after the mods, such as the story of a unique item, looks like mods without marks.
-    let mut can_be_unmarked = !advanced && !hidden && !text.contains("\nRarity: Normal\n");
+    let mut can_be_unmarked = !advanced && !hidden && rarity != GameItemRarity::Normal;
     for section in lines.split(|line| line.trim() == SEPARATOR).skip(1) {
         let found = read_section(section, can_be_unmarked);
         if found.iter().any(|m| m.kind.is_explicit()) {
@@ -104,9 +104,13 @@ fn read_section(section: &[&str], can_be_unmarked: bool) -> Vec<GameItemMod> {
     let mut mods: Vec<GameItemMod> = Vec::new();
     // The kind of the line above the mod in the advanced format.
     let mut header = None;
-    let is_mods = section.iter().any(|line| line.starts_with("{ "))
-        || section.iter().any(|line| read_line(line).1.is_some());
-    let unmarked = (is_mods || can_be_unmarked).then_some(GameItemModKind::Explicit);
+    let mut marks = section.iter().filter_map(|line| read_line(line).1);
+    // In the simple format, a multi-line implicit, enchant, rune, or scourge mod has its mark only
+    // on its last line, and never shares a section with unmarked explicit mods.
+    let non_explicit = marks.clone().find(|kind| !kind.is_explicit());
+    let is_mods = section.iter().any(|line| line.starts_with("{ ")) || marks.next().is_some();
+    let unmarked =
+        non_explicit.or_else(|| (is_mods || can_be_unmarked).then_some(GameItemModKind::Explicit));
     for line in lines_of_mods(section) {
         if line.starts_with("{ ") {
             let kind = header_kind(line);
@@ -324,7 +328,13 @@ Note: ~price 1 chaos";
 
     /// The kind and the lines of each mod of `text`.
     fn mods(text: &str) -> Vec<(GameItemModKind, Vec<String>)> {
-        let mods = read_mods(text).into_iter();
+        let rarity =
+            if text.contains("\nRarity: Normal\n") || text.starts_with("Item Class: Viscera\n") {
+                GameItemRarity::Normal
+            } else {
+                GameItemRarity::Rare
+            };
+        let mods = read_mods(text, rarity).into_iter();
         mods.map(|found| {
             let lines = found.lines.into_iter().map(|line| line.text);
             (found.kind, lines.collect())
@@ -379,6 +389,27 @@ Note: ~price 1 chaos";
     }
 
     #[test]
+    fn reads_a_two_line_implicit_in_the_simple_format() {
+        let text = "Item Class: Tablet\nRarity: Magic\nBreeding Delirium Tablet\n--------\n\
+                    Item Level: 80\n--------\nAdds a Mirror of Delirium to a Map\n\
+                    10 uses remaining (implicit)\n--------\n7% increased Pack Size in Map\n\
+                    --------\nCan be used in a personal Map Device to add modifiers to a Map.";
+        assert_eq!(
+            mods(text),
+            [
+                (
+                    GameItemModKind::Implicit,
+                    lines(&["Adds a Mirror of Delirium to a Map", "10 uses remaining"])
+                ),
+                (
+                    GameItemModKind::Explicit,
+                    lines(&["7% increased Pack Size in Map"])
+                ),
+            ]
+        );
+    }
+
+    #[test]
     fn a_header_tells_the_kind_of_the_mod() {
         for (header, kind) in [
             (
@@ -407,6 +438,17 @@ Note: ~price 1 chaos";
         let hidden = "Item Class: Maps\nRarity: Rare\nMap (Tier 16)\n--------\nItem Level: 80\n\
                       --------\nUnidentified\n--------\nTravel to this Map.";
         assert_eq!(mods(hidden), []);
+        let viscera = "Item Class: Viscera\nGreater Scorched Arm\n--------\nUpper Limb\n\
+                       --------\nItem Level: 83\n--------\n\
+                       Ignites you inflict deal Damage 10% Faster (implicit)\n--------\n\
+                       Take this to the Wickerman in a town or hideout to attach it.";
+        assert_eq!(
+            mods(viscera),
+            [(
+                GameItemModKind::Implicit,
+                lines(&["Ignites you inflict deal Damage 10% Faster"])
+            )]
+        );
     }
 
     #[test]

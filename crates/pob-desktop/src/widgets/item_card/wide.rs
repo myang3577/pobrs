@@ -134,6 +134,7 @@ impl RenderOnce for WideItemCard {
             .border_1()
             .border_color(color.opacity(0.6))
             .bg(theme.colors.background)
+            .font_family(theme.text.game_family.clone())
             .text_color(theme.colors.text)
             .child(header)
             .child(body)

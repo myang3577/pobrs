@@ -3,19 +3,19 @@
 //! its additional quality effect.
 
 mod enchantments;
-mod items;
 mod levels;
 mod list;
 mod minions;
 mod named_effects;
 mod overview;
 mod passives;
-mod price;
 mod quality;
 mod runes;
 mod sidebar;
 mod special_modifiers;
 mod timeless;
+mod unique;
+mod weights;
 mod wiki;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
@@ -200,6 +200,7 @@ fn try_open_app<'a>(
     fixture.write_game_data_with_tree("data", &tree, &data)?;
     let mut poe2 = quality::poe2_data()?;
     runes::add_to(&mut poe2)?;
+    weights::add_to(&mut poe2)?;
     let affinity = AffinityDef {
         tag: "energy_shield".to_owned(),
         lines: vec!["+50 to maximum Energy Shield".to_owned()],

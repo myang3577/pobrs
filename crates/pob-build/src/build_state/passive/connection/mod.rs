@@ -3,6 +3,8 @@
 //! unallocated node takes with it.
 
 mod dependents;
+#[cfg(test)]
+mod dependents_tests;
 mod disconnected;
 #[cfg(test)]
 mod disconnected_tests;

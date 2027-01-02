@@ -1,29 +1,47 @@
 //! The trade dialogs of the Gear page: "Trade for these items", "Find on trade" of the selected
 //! slot, and Buy Similar of an item from the editor and from the menus of the items.
 
-use gpui::{AppContext, Context, Entity, EventEmitter, Render, Window};
+use gpui::{App, AppContext, Context, Entity, EventEmitter, Render, Window};
 use pob_build::trade::{TradeSlot, TradeTarget, TradeUnique, trade_slot_supported};
 use pob_core::Game;
 use rubigo::{IconName, MenuItem};
 
 use super::super::ItemsTab;
 use crate::dialogs::trade::{
-    BuySimilarDialog, TradeDialogClosed, TradeResults, TradeSearchDialog, TradeSearchRow,
+    BuySimilarDialog, SearchSettings, TradeDialogClosed, TradeResults, TradeSearchDialog,
+    TradeSearchRow,
 };
 use crate::session::SessionController;
 use crate::widgets::context_menu::view_entry;
 
+/// What a trade search was for: the build, and each row with the item that it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchedItems {
+    build_generation: u64,
+    rows: Vec<(TradeTarget, Option<u32>)>,
+}
+
+/// The settings of a closed trade search.
+#[derive(Debug)]
+pub(in crate::tabs::items) struct KeptTradeSettings {
+    searched: SearchedItems,
+    settings: SearchSettings,
+}
+
 impl ItemsTab {
-    /// Shows the trade dialog that `make` creates for the active game until it closes.
+    /// Shows the trade dialog that `make` creates for the active game until it closes. `on_close`
+    /// runs before the dialog goes away.
     fn open_trade_dialog<D: Render + EventEmitter<TradeDialogClosed>>(
         &mut self,
         make: impl FnOnce(Entity<SessionController>, Game, &mut Context<D>) -> D,
+        on_close: impl Fn(&mut Self, &D, &App) + 'static,
         cx: &mut Context<Self>,
     ) -> Entity<D> {
         let session = self.session.clone();
         let game = session.read(cx).active_game();
         let dialog = cx.new(|cx| make(session, game, cx));
-        let subscription = cx.subscribe(&dialog, |tab, _, _: &TradeDialogClosed, cx| {
+        let subscription = cx.subscribe(&dialog, move |tab, dialog, _: &TradeDialogClosed, cx| {
+            on_close(tab, dialog.read(cx), cx);
             tab.dialog = None;
             cx.notify();
         });
@@ -77,15 +95,54 @@ impl ItemsTab {
         }
     }
 
-    /// Opens the trade search of `rows`. The list of items gets what it finds for a slot.
+    fn searched_items(&self, rows: &[TradeSearchRow], cx: &Context<Self>) -> SearchedItems {
+        let build = self.build(cx);
+        let item_of = |target: &TradeTarget| match target {
+            TradeTarget::Slot(TradeSlot::Slot(slot)) => build?
+                .items
+                .iter()
+                .find(|item| item.slot == *slot)
+                .map(|item| item.id),
+            TradeTarget::Slot(TradeSlot::Socket(node_id)) => {
+                build?
+                    .jewel_sockets
+                    .iter()
+                    .find(|socket| socket.node_id == *node_id)?
+                    .item_id
+            }
+            TradeTarget::Unique(_) => None,
+        };
+        SearchedItems {
+            build_generation: self.session.read(cx).build_generation(),
+            rows: rows
+                .iter()
+                .map(|row| (row.target.clone(), item_of(&row.target)))
+                .collect(),
+        }
+    }
+
+    /// Opens the trade search of `rows`. The list of items gets what it finds for a slot. A search
+    /// of the same items as the last one starts with its settings.
     fn open_trade_rows(
         &mut self,
         rows: Vec<TradeSearchRow>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let searched = self.searched_items(&rows, cx);
+        let settings = self
+            .trade_settings
+            .as_ref()
+            .filter(|kept| kept.searched == searched)
+            .map_or_else(SearchSettings::default, |kept| kept.settings.clone());
         let dialog = self.open_trade_dialog(
-            |session, game, cx| TradeSearchDialog::new(session, game, rows, window, cx),
+            |session, game, cx| TradeSearchDialog::new(session, game, rows, settings, window, cx),
+            move |tab, dialog, cx| {
+                tab.trade_settings = Some(KeptTradeSettings {
+                    searched: searched.clone(),
+                    settings: dialog.settings(cx),
+                });
+            },
             cx,
         );
         cx.subscribe(&dialog, |tab, _, results: &TradeResults, cx| {
@@ -108,6 +165,7 @@ impl ItemsTab {
     ) {
         self.open_trade_dialog(
             |session, game, cx| BuySimilarDialog::new(&session, raw, slot, game, window, cx),
+            |_, _, _| {},
             cx,
         );
     }

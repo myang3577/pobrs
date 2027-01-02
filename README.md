@@ -28,8 +28,8 @@ and Windows, with instant in-place game switching.
 - Skills, Calcs (with full stat breakdowns), Config, and Notes pages, plus item, skill, and config
   sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.
-- Timeless jewel lookup table (LUT) loaders for PoE 1 Legion and Abyss jewels, and PoE 2
-  `Heroic Tragedy` and `Undying Hate` conquests.
+- Timeless jewels with their seeds: PoE 1 Legion and Abyss jewels from lookup tables (LUT), and
+  PoE 2 `Heroic Tragedy` and `Undying Hate`. Includes a seed finder for both games.
 - An in-game overlay on macOS and Windows: price check, chat keys, wiki key, and stash tab scrolling.
   See [In-game overlay](#in-game-overlay).
 - Calculation engines for PoE 1 and PoE 2, verified against upstream PoB output. See

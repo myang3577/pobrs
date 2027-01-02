@@ -22,7 +22,7 @@ pub use affix::pool::{
 };
 pub use affix::{
     AffixSlotPatch, ApplyAffixRequest, BaseAffixes, ItemAffixPreviews, ItemAffixSlot, base_affixes,
-    source_affixes,
+    families_overlap, source_affixes,
 };
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{

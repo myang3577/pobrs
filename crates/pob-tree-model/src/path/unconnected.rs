@@ -1,6 +1,7 @@
 //! The nodes that jewels let a spec allocate without a path to them (`PassiveSpec.lua`
 //! `intuitiveLeapLikesAffecting`), and which of them hang free of the class start.
 
+use super::locked::is_unlocked;
 use crate::layout::{NodeStyle, TreeGraph};
 use crate::scene::NodeSet;
 
@@ -15,8 +16,8 @@ pub struct UnconnectedNodes {
 
 impl UnconnectedNodes {
     /// The `nodes` that jewels let the spec allocate without a path, with the `allocated` nodes
-    /// of `graph`. A link to a start goes through allocated nodes and does not leave a mastery,
-    /// as upstream `PassiveSpec:FindStartFromNode`.
+    /// of `graph`. A link to a start goes through allocated nodes and does not leave a mastery or
+    /// a node whose unlock constraint is unmet, as upstream `PassiveSpec:FindStartFromNode`.
     #[must_use]
     pub fn new(graph: &TreeGraph, allocated: &NodeSet, nodes: NodeSet) -> Self {
         let is_kind =
@@ -28,7 +29,10 @@ impl UnconnectedNodes {
             .collect();
         let mut queue: Vec<u32> = linked.iter().copied().collect();
         while let Some(id) = queue.pop() {
-            if is_kind(id, NodeStyle::Mastery) {
+            let locked = graph
+                .node(id)
+                .is_some_and(|node| !is_unlocked(&node.unlock_nodes, allocated, false));
+            if locked || is_kind(id, NodeStyle::Mastery) {
                 continue;
             }
             for next in graph.neighbors(id) {

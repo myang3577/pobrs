@@ -15,6 +15,12 @@
           },
           "ilvl": {
             "min": 84
+          },
+          "mirrored": {
+            "option": "false"
+          },
+          "split": {
+            "option": "false"
           }
         }
       },

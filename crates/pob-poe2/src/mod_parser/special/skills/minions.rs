@@ -297,6 +297,13 @@ special_lines! {
         "every rage also grants you (%d+)%% increased minion damage" => [
             minion(&inc("Damage", c.num(1)).with_tag(multiplier("RageEffect").actor("player"))),
         ],
+        "every five rage also grants you (%d+)%% increased minion attack speed" => [
+            minion(
+                &inc("Speed", c.num(1))
+                    .with_flags(ModFlags::ATTACK)
+                    .with_tag(multiplier("RageEffect").div(5.0).actor("player")),
+            ),
+        ],
         "every rage also grants you (%d+)%% increased minion attack speed" => [
             minion(&inc("Speed", c.num(1)).with_flags(ModFlags::ATTACK).with_tag(multiplier("RageEffect").actor("player"))),
         ],

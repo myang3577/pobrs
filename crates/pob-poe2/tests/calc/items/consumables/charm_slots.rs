@@ -143,3 +143,22 @@ fn sixth_active_charm_applies_and_caps_at_six() -> Result<(), String> {
     assert_eq!(num(&four, "FireResist")?, base_fire);
     Ok(())
 }
+
+/// The empty slots count before the charm applies (`CalcPerform.lua:2026-2034`).
+#[test]
+fn charm_effect_grows_with_each_empty_slot() -> Result<(), String> {
+    let fire = |mods: &str| -> Result<f64, String> {
+        let items = r#"<Items activeItemSet="1">
+                <Item id="1">Rarity: NORMAL
+Ruby Charm</Item>
+                <ItemSet id="1"><Slot name="Charm 1" itemId="1" active="true"/></ItemSet>
+            </Items>"#;
+        let config = format!(r#"<Input name="customMods" string="{mods}"/>"#);
+        num(&eval_real("", items, "", &config)?, "FireResist")
+    };
+    let plain = fire("+3 Charm Slots")?;
+    let line = "Charms applied to you have 20% increased Effect per empty Charm slot";
+    // The Ruby Charm gives +25% and two slots are empty.
+    assert_eq!(fire(&format!("+3 Charm Slots&#10;{line}"))? - plain, 10.0);
+    Ok(())
+}

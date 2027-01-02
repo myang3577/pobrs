@@ -5,7 +5,7 @@ mod ailment_chances;
 pub(in crate::calc) mod ancestral_boost;
 mod area;
 mod buildup;
-pub(in crate::calc) use buildup::PoiseDamage;
+pub(in crate::calc) use buildup::{BuildupScale, PoiseDamage};
 mod conversions;
 mod hit_effects;
 mod hit_time;
