@@ -9,7 +9,7 @@ use pob_poe1::calc::ClusterSubgraphs;
 
 use super::super::choices::settle_choices;
 use super::super::weapon_sets::{
-    reachable_allocated_with, remove_from_weapon_sets, unallocate_orphans,
+    is_unlocked, reachable_allocated_with, remove_from_weapon_sets, unallocate_orphans,
 };
 use super::super::{forget_node_choices, neighbors_with_clusters, root_nodes};
 use crate::BuildError;
@@ -77,7 +77,7 @@ pub(in crate::build_state::passive) fn unallocate_nodes(
         let linked = reachable_allocated_with(tree, roots, spec, |id| {
             neighbors_with_clusters(tree, subgraphs, id)
         });
-        held_nodes(spec, linked, unconnected)
+        held_nodes(spec, tree, linked, unconnected)
     };
     let held_before = roots.as_ref().map(|(tree, roots)| held(spec, tree, roots));
     spec.nodes.retain(|id| !node_ids.contains(id));
@@ -98,8 +98,13 @@ pub(in crate::build_state::passive) fn unallocate_nodes(
 /// The allocated nodes of `spec` that stay allocated: the `linked` nodes, which have a path to a
 /// root, and the nodes that something else holds (see [`UnconnectedNodes`]). Like upstream
 /// (`PassiveSpec:BuildAllDependsAndPaths`), such a node goes when its last holder goes. A keystone
-/// that a jewel holds can hold nodes itself.
-fn held_nodes(spec: &TreeSpec, linked: Vec<u32>, unconnected: &[UnconnectedNodes]) -> HashSet<u32> {
+/// that a jewel holds can hold nodes itself. Nothing holds a node whose unlock constraint is unmet.
+fn held_nodes(
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    linked: Vec<u32>,
+    unconnected: &[UnconnectedNodes],
+) -> HashSet<u32> {
     let mut held: HashSet<u32> = linked.into_iter().collect();
     loop {
         let supported: Vec<u32> = unconnected
@@ -107,7 +112,9 @@ fn held_nodes(spec: &TreeSpec, linked: Vec<u32>, unconnected: &[UnconnectedNodes
             .filter(|support| support.holders.iter().all(|id| held.contains(id)))
             .flat_map(|support| &support.node_ids)
             .copied()
-            .filter(|id| spec.nodes.contains(id) && !held.contains(id))
+            .filter(|&id| {
+                spec.nodes.contains(&id) && !held.contains(&id) && is_unlocked(tree, spec, id)
+            })
             .collect();
         if supported.is_empty() {
             return held;

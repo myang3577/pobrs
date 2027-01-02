@@ -171,11 +171,6 @@ fn family_ring(lines: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
 fn a_slot_rejects_the_family_of_another_slot_but_keeps_its_own_affix() -> TestResult {
     let mut state = family_ring("+7% to Fire Resistance")?;
     assert!(set(&mut state, 4, Some("Cold1"), 0.5).is_err());
-    let request = ApplyAffixRequest {
-        affix_id: "Cold1".to_owned(),
-        tag: None,
-    };
-    assert!(state.apply_item_affix(1, &request).is_err());
     set(&mut state, 3, Some("Cold1"), 0.5)?;
 
     // The text of an item can already have both affixes.
@@ -193,4 +188,16 @@ fn slots_of(
         .iter()
         .filter_map(|(id, _)| id.clone())
         .collect())
+}
+
+#[test]
+fn an_added_modifier_can_be_of_the_family_of_an_affix() -> TestResult {
+    let mut state = family_ring("+7% to Fire Resistance")?;
+    let request = ApplyAffixRequest {
+        affix_id: "Cold1".to_owned(),
+        tag: None,
+    };
+    state.apply_item_affix(1, &request)?;
+    assert_eq!(slots_of(&state, 3..5)?, ["Fire1", "Cold1"]);
+    Ok(())
 }
