@@ -448,7 +448,7 @@ pub(super) fn evaluate_hits(
         }
         let hit_min = hit.0 * hit_multiplier;
         let hit_max = hit.1 * hit_multiplier;
-        let hit_avg = avg_roll(hit_min, hit_max, lucky_chance(db, cfg, index, false));
+        let hit_avg = avg_roll(hit_min, hit_max, lucky_chance(db, &hit_cfg, index, false));
         pass.stored_hit_min[index] = hit_min;
         pass.stored_hit_max[index] = hit_max;
         pass.stored_hit_avg[index] = hit_avg;
@@ -465,7 +465,7 @@ pub(super) fn evaluate_hits(
 
         let crit_min = crit.0 * hit_multiplier * crit_multiplier;
         let crit_max = crit.1 * hit_multiplier * crit_multiplier;
-        let crit_avg = avg_roll(crit_min, crit_max, lucky_chance(db, cfg, index, true));
+        let crit_avg = avg_roll(crit_min, crit_max, lucky_chance(db, &crit_cfg, index, true));
         pass.stored_crit_min[index] = crit_min;
         pass.stored_crit_max[index] = crit_max;
         pass.stored_crit_avg[index] = crit_avg;

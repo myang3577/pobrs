@@ -3,7 +3,8 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::threshold::{SHOCK_THRESHOLD, threshold_ailment_chances};
-use super::{AilmentEnv, ailment_source_damage, can_do_ailment, mod_mult};
+use super::{AilmentEnv, ailment_crit_chance, ailment_source_damage, can_do_ailment, mod_mult};
+use crate::calc::damage::crit_cfg;
 use crate::calc::offense::HandResult;
 use crate::calc::offense::skill_cfg::allows_ailment;
 use crate::calc::output::CalcOutput;
@@ -41,6 +42,10 @@ pub(in crate::calc) struct NonDamagingParts {
     pub source: (f64, f64),
     /// More multiplier of `<Ailment>AsThoughDealing`.
     pub source_mult: f64,
+    /// Chance that a hit inflicts the ailment as a critical hit.
+    pub crit_chance: f64,
+    /// Magnitude modifiers of the ailments from hits and from critical hits.
+    pub magnitudes: (f64, f64),
     /// Effect modifier.
     pub effect_mod: f64,
     /// Increased and more duration, and the duration.
@@ -109,20 +114,6 @@ fn add_chance(sum: &mut Option<f64>, chance: Option<f64>) {
     }
 }
 
-/// The pass configuration as upstream leaves it for the non-damaging ailments. Upstream's flat
-/// ailment chance loop shares the skill condition table and leaves `CriticalStrike` set when the
-/// skill hits and can bleed or poison; otherwise the last damage pass (non-critical) remains.
-fn crit_ailment_cfg(ctx: &AilmentEnv<'_>, cfg: &EvalConfig) -> EvalConfig {
-    let can = |ailment| {
-        allows_ailment(ctx.setup, cfg, ailment) && !ctx.db.flag(&[&format!("Cannot{ailment}")], cfg)
-    };
-    let flat_ailment_possible = ctx.is_hit && (can("Bleed") || can("Poison"));
-    let mut cfg = cfg.clone();
-    cfg.conditions
-        .insert("CriticalStrike".to_owned(), flat_ailment_possible);
-    cfg
-}
-
 /// Increased and more duration of a non-damaging ailment, and its duration.
 fn non_damaging_duration(
     ctx: &AilmentEnv<'_>,
@@ -131,7 +122,6 @@ fn non_damaging_duration(
     base_dur: f64,
 ) -> (f64, f64, f64) {
     let e_cfg = EvalConfig::default();
-    let cfg = &crit_ailment_cfg(ctx, cfg);
     let p_names = [
         format!("Enemy{ailment}Duration"),
         "EnemyElementalAilmentDuration".to_owned(),
@@ -151,12 +141,95 @@ fn non_damaging_duration(
     (inc_dur, more_dur, duration)
 }
 
-fn non_damaging_effect_mod(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str) -> f64 {
-    let cfg = &crit_ailment_cfg(ctx, cfg);
-    let p_name = format!("Enemy{ailment}Magnitude");
-    let e_name = format!("Self{ailment}Magnitude");
-    mod_mult(ctx.db, cfg, &[&p_name, "AilmentMagnitude"])
-        * mod_mult(&ctx.env.enemy_db, cfg, &[&e_name, "AilmentMagnitude"])
+/// The chances that a hit inflicts a non-damaging ailment.
+#[derive(Debug, Clone, Copy)]
+struct InflictChance {
+    /// Chance of a hit that is not critical, times the share of these hits.
+    from_hit: f64,
+    /// Chance of a critical hit, times the share of these hits.
+    from_crit: f64,
+    /// Share of the critical hits, in percent.
+    crit_chance: f64,
+}
+
+impl InflictChance {
+    fn new(ctx: &AilmentEnv<'_>, pass: &HandResult, (on_hit, on_crit): (f64, f64)) -> Self {
+        let crit_chance = ailment_crit_chance(ctx.db, &pass.cfg, pass.crit_chance);
+        Self {
+            from_hit: on_hit * (1.0 - crit_chance / 100.0),
+            from_crit: on_crit * crit_chance / 100.0,
+            crit_chance,
+        }
+    }
+
+    fn total(self) -> f64 {
+        self.from_hit + self.from_crit
+    }
+
+    /// Average of a value of the ailments that hits and critical hits inflict.
+    fn average(self, (hit, crit): (f64, f64)) -> f64 {
+        if self.total() > 0.0 {
+            (hit * self.from_hit + crit * self.from_crit) / self.total()
+        } else {
+            0.0
+        }
+    }
+}
+
+/// Magnitude modifiers of the ailments from hits and from critical hits, and the effect modifier
+/// with the average of them.
+fn non_damaging_effect_mod(
+    ctx: &AilmentEnv<'_>,
+    cfg: &EvalConfig,
+    ailment: &str,
+    chance: InflictChance,
+) -> ((f64, f64), f64) {
+    let player = format!("Enemy{ailment}Magnitude");
+    let enemy = format!("Self{ailment}Magnitude");
+    let magnitude = |crit| mod_mult(ctx.db, &crit_cfg(cfg, crit), &[&player, "AilmentMagnitude"]);
+    let magnitudes = (magnitude(false), magnitude(true));
+    let enemy = mod_mult(&ctx.env.enemy_db, cfg, &[&enemy, "AilmentMagnitude"]);
+    (magnitudes, chance.average(magnitudes) * enemy)
+}
+
+/// A non-damaging ailment that the hits of a pass can inflict.
+struct Inflicted {
+    parts: NonDamagingParts,
+    /// Chance of a hit to inflict the ailment.
+    chance: f64,
+    /// Average damage of the hits that inflict it.
+    damage: f64,
+}
+
+impl Inflicted {
+    fn new(
+        ctx: &AilmentEnv<'_>,
+        pass: &HandResult,
+        (ailment, scales): (&str, [bool; 5]),
+        chances: (f64, f64),
+        base_duration: f64,
+    ) -> Self {
+        let cfg = &pass.cfg;
+        let (hm, hx, cm, cx) = ailment_source_damage(ctx.db, cfg, &pass.hits, ailment, scales);
+        let chance = InflictChance::new(ctx, pass, chances);
+        let as_though = format!("{ailment}AsThoughDealing");
+        let source_mult = ctx.db.more(&[&as_though], cfg);
+        let source = (f64::midpoint(hm, hx), f64::midpoint(cm, cx));
+        let (magnitudes, effect_mod) = non_damaging_effect_mod(ctx, cfg, ailment, chance);
+        Self {
+            parts: NonDamagingParts {
+                chances,
+                source: average_source_damage(ctx, pass, ailment, scales),
+                source_mult,
+                crit_chance: chance.crit_chance,
+                magnitudes,
+                effect_mod,
+                duration: non_damaging_duration(ctx, cfg, ailment, base_duration),
+            },
+            chance: chance.total(),
+            damage: chance.average(source) * source_mult,
+        }
+    }
 }
 
 /// Average damage of a hit and of a critical hit of the types that inflict `ailment`
@@ -185,7 +258,6 @@ fn average_source_damage(
 }
 
 fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagingAilments) {
-    let cfg = &pass.cfg;
     let (s_hit_raw, s_crit) = threshold_ailment_chances(ctx, pass, &SHOCK_THRESHOLD);
     let s_hit = if ctx.ailment_mode_crit {
         0.0
@@ -195,42 +267,21 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
     if (s_hit + s_crit) <= 0.0 {
         return;
     }
-    let (hm, hx, cm, cx) = ailment_source_damage(
-        ctx.db,
-        cfg,
-        &pass.hits,
-        "Shock",
-        SHOCK_THRESHOLD.scales_from,
-    );
-    let crit_frac = pass.crit_chance / 100.0;
-    let ch_hit = s_hit * (1.0 - crit_frac);
-    let ch_crit = s_crit * crit_frac;
-    let chance = ch_hit + ch_crit;
-    let source_mult = ctx.db.more(&["ShockAsThoughDealing"], cfg);
-    let src = (f64::midpoint(hm, hx) * ch_hit + f64::midpoint(cm, cx) * ch_crit) * source_mult;
-    let duration = non_damaging_duration(
+    let inflicted = Inflicted::new(
         ctx,
-        cfg,
-        "Shock",
+        pass,
+        ("Shock", SHOCK_THRESHOLD.scales_from),
+        (s_hit, s_crit),
         ctx.env.game_constants.base_shock_duration,
     );
-    let eff_mod = non_damaging_effect_mod(ctx, cfg, "Shock");
-    res.shock = Some(NonDamagingParts {
-        chances: (s_hit, s_crit),
-        source: average_source_damage(ctx, pass, "Shock", SHOCK_THRESHOLD.scales_from),
-        source_mult,
-        effect_mod: eff_mod,
-        duration,
-    });
     // `calcAilmentDamage` sets the chance before it checks the damage (`CalcOffence.lua:5463`).
-    add_chance(&mut res.shock_chance, Some(chance));
-    if src <= 0.0 {
-        return;
+    add_chance(&mut res.shock_chance, Some(inflicted.chance));
+    if inflicted.damage > 0.0 {
+        res.shock_active = true;
+        res.shock_dur_sum += inflicted.parts.duration.2;
+        res.shock_eff_sum += inflicted.parts.effect_mod;
     }
-    let dur = duration.2;
-    res.shock_active = true;
-    res.shock_dur_sum += dur;
-    res.shock_eff_sum += eff_mod;
+    res.shock = Some(inflicted.parts);
 }
 
 fn eval_chill_pass(
@@ -241,13 +292,12 @@ fn eval_chill_pass(
 ) {
     let cfg = &pass.cfg;
     if setup.types.contains("ChillingArea") || setup.types.contains("NonHitChill") {
-        let crit_cfg = crit_ailment_cfg(ctx, cfg);
         let inc_chill = ctx.db.sum(
             ModType::Inc,
             &["EnemyChillMagnitude", "AilmentMagnitude"],
-            &crit_cfg,
+            cfg,
         );
-        let more_chill = ctx.db.more(&["EnemyChillMagnitude"], &crit_cfg);
+        let more_chill = ctx.db.more(&["EnemyChillMagnitude"], cfg);
         let cap = super::number_override(ctx.db, "ChillMax", &EvalConfig::default())
             .unwrap_or(ctx.env.game_constants.chill_max_effect);
         res.chill_area = Some(((inc_chill, more_chill), cap));
@@ -271,39 +321,23 @@ fn eval_chill_pass(
         return;
     }
     let hit_chance_val = if ctx.ailment_mode_crit { 0.0 } else { 100.0 };
-    let crit_chance_val = 100.0;
-    let (hm, hx, cm, cx) = ailment_source_damage(ctx.db, cfg, &pass.hits, "Chill", scales);
-    let crit_frac = pass.crit_chance / 100.0;
-    let weighted_hit = hit_chance_val * (1.0 - crit_frac);
-    let weighted_crit = crit_chance_val * crit_frac;
-    let source_mult = ctx.db.more(&["ChillAsThoughDealing"], cfg);
-    let src = (f64::midpoint(hm, hx) * weighted_hit + f64::midpoint(cm, cx) * weighted_crit)
-        * source_mult;
-    let duration = non_damaging_duration(
+    let inflicted = Inflicted::new(
         ctx,
-        cfg,
-        "Chill",
+        pass,
+        ("Chill", scales),
+        (hit_chance_val, 100.0),
         ctx.env.game_constants.base_chill_duration,
     );
-    let eff_mod = non_damaging_effect_mod(ctx, cfg, "Chill");
-    res.chill = Some(NonDamagingParts {
-        chances: (hit_chance_val, crit_chance_val),
-        source: average_source_damage(ctx, pass, "Chill", scales),
-        source_mult,
-        effect_mod: eff_mod,
-        duration,
-    });
     // `ChillChanceOnHit` and `ChillChanceOnCrit` are both 100 once the hit exceeds the threshold,
     // and upstream sets the chance before it checks the damage (`CalcOffence.lua:5463`).
     add_chance(&mut res.chill_chance, Some(100.0));
-    if src <= 0.0 {
-        return;
+    if inflicted.damage > 0.0 {
+        res.chill_dur_active = true;
+        res.chill_dur_sum += inflicted.parts.duration.2;
+        res.chill_eff_active = true;
+        res.chill_eff_sum += inflicted.parts.effect_mod;
     }
-    let dur = duration.2;
-    res.chill_dur_active = true;
-    res.chill_dur_sum += dur;
-    res.chill_eff_active = true;
-    res.chill_eff_sum += eff_mod;
+    res.chill = Some(inflicted.parts);
 }
 
 pub(in crate::calc::offense) fn eval_shock_and_chill(

@@ -31,9 +31,9 @@ use self::burst::{apply_repeats, apply_seals};
 pub(in crate::calc) use self::burst::{repeat_penalty, repeats};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::dot::decay;
-pub(in crate::calc) use self::extra::PoiseDamage;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
+pub(in crate::calc) use self::extra::{BuildupScale, PoiseDamage};
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_far_shot,
@@ -77,8 +77,9 @@ fn inherited_level_offset(
     let (Some(supported), Some(gem)) = (skill::supported_skill(granted, data), granted.gem) else {
         return 0.0;
     };
-    let level = resolve_skill(env, &supported, group_slot, data, constants).level;
-    skill::inherited_level_offset(level, supported.gem, gem)
+    let setup = resolve_skill(env, &supported, group_slot, data, constants).setup;
+    let bonus = setup.level_bonus + setup.support_level_bonus;
+    skill::inherited_level_offset(bonus, supported.gem, gem)
 }
 
 fn base_skill_setup(main: &MainSkill<'_>) -> SkillSetup {

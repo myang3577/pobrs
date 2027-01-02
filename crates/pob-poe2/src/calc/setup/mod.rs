@@ -371,7 +371,7 @@ fn passive_env(
         env.class_id = class.id;
         seed_base(&mut env, class, character_class, constants);
     }
-    config::condition_effects::add_effects(&mut env.db);
+    config::condition_effects::add_effects(&mut env.db, &constants.game_constants);
     let weapon_set_cond = format!("Condition:WeaponSet{weapon_set}");
     env.db.add_mod(Mod::flag(&weapon_set_cond));
     tree::apply_tree(&mut env, doc, game);

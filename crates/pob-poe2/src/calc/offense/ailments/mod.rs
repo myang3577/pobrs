@@ -10,7 +10,7 @@ pub(super) use damaging::calc_damaging_ailment;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2MiscConstants;
 
-use crate::calc::damage::{Enemy, HitPass, TYPES, is_elemental};
+use crate::calc::damage::{Enemy, HitPass, TYPES, crit_cfg, is_elemental};
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
 
@@ -214,10 +214,7 @@ pub(super) fn flat_ailment_chances(
         return (0.0, 0.0);
     }
     let eval = |crit: bool| {
-        let mut crit_cfg = cfg.clone();
-        crit_cfg
-            .conditions
-            .insert("CriticalStrike".to_owned(), crit);
+        let crit_cfg = crit_cfg(cfg, crit);
         let c_name = format!("{ailment}Chance");
         let e_name = format!("Self{ailment}Chance");
         let base = db.sum(ModType::Base, &[&c_name, "AilmentChance"], &crit_cfg)
@@ -230,6 +227,15 @@ pub(super) fn flat_ailment_chances(
         (base * (1.0 + inc / 100.0) * more).clamp(0.0, 100.0)
     };
     (eval(false), eval(true))
+}
+
+/// Chance in percent that a hit inflicts ailments as a critical hit, of hits with `crit_chance`.
+pub(super) fn ailment_crit_chance(db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> f64 {
+    if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
+        0.0
+    } else {
+        crit_chance
+    }
 }
 
 /// Numeric override of the stat `name`, if any.

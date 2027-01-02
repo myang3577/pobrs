@@ -248,6 +248,20 @@ pub struct Poe2GameConstants {
     pub ancestral_boost_area_plus_percent: f64,
     /// More damage of ancestrally boosted slams in percent.
     pub ancestral_boost_damage_plus_percent_final: f64,
+    /// Physical damage that Lunaris Boost converts to cold damage in percent.
+    #[serde(rename = "LunarisBoostPhysicalDamagePercentToConvertToCold")]
+    pub lunaris_boost_physical_to_cold: f64,
+    /// Increased freeze buildup of Lunaris Boost in percent.
+    #[serde(rename = "LunarisBoostFreezeBuildupPluspercent")]
+    pub lunaris_boost_freeze_buildup: f64,
+    /// Increased flammability on an actor that is Covered in Ash, in percent.
+    pub covered_in_ash_flammability_on_self_to_apply: f64,
+    /// Highest number of Satiated stacks.
+    pub satiation_base_maximum_stacks: f64,
+    /// Increased maximum life for each Satiated stack in percent.
+    pub satiation_base_maximum_life_plus_percent_per_stack: f64,
+    /// Damage gained as extra physical damage for each Satiated stack in percent.
+    pub satiation_base_percent_damage_gained_as_phys_per_stack: f64,
     /// Base more spell damage of Mysticism in percent.
     pub mysticism_buff_more_spell_damage: f64,
     /// Share of maximum life that gives base player ailment threshold.

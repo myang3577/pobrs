@@ -87,19 +87,34 @@ pub(in crate::calc) fn non_damaging(
         let max = skill.chill.0.unwrap_or(constants.chill_max_effect);
         (Rules::chill(constants), (max, skill.chill.1))
     };
-    b.set(
-        format!("{ailment}EffectMod"),
-        vec![pob_core::breakdown::ailment::mode_line(skill.crits_only)],
-    );
+    let mut effect_lines = vec![pob_core::breakdown::ailment::mode_line(skill.crits_only)];
     let app = Application {
         chances: parts.chances,
-        crit_chance: pass.hand.crit_chance,
+        crit_chance: parts.crit_chance,
         damage: parts.source,
         source_mult: parts.source_mult,
     };
     let dps = pass.name(&format!("{ailment}DPS"));
     application(b, pass, ailment, &app);
     let damage = app.base() * parts.source_mult;
+    let (hit, crit) = parts.magnitudes;
+    if damage > 0.0 && ne(hit, crit) {
+        let magnitude = |value, source: &str| format!("x {} ^8({source})", f(value, 2));
+        let average = Application {
+            damage: parts.magnitudes,
+            ..app
+        }
+        .base();
+        effect_lines.extend([
+            magnitude(hit, "magnitude from non-crits"),
+            magnitude(crit, "magnitude from crits"),
+            format!(
+                "= {}",
+                magnitude(average, &format!("average per {ailment} inflicted"))
+            ),
+        ]);
+    }
+    b.set(format!("{ailment}EffectMod"), effect_lines);
     if damage <= 0.0 {
         return;
     }
