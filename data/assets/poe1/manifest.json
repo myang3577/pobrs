@@ -806887,6 +806887,7 @@
     "redeemericon": "ui/redeemericon.png",
     "ring": "ui/ring.png",
     "sections/atlas": "ui/sections/atlas.png",
+    "sections/crafting-bench": "ui/sections/crafting-bench.png",
     "sections/monsters": "ui/sections/monsters.png",
     "shapericon": "ui/shapericon.png",
     "small_ring": "ui/small_ring.png",
@@ -806926,5 +806927,5 @@
   },
   "gem_icons": {},
   "gem_backgrounds": {},
-  "export_hash": "e56f57df079a478d"
+  "export_hash": "f69eadb69315f491"
 }

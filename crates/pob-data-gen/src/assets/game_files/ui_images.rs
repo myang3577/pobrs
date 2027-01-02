@@ -9,6 +9,8 @@ use super::textures::read_texture;
 use crate::assets::dds::{RgbaImage, crop_rgba};
 
 const UI_IMAGES_PATH: &str = "Art/UIImages1.txt";
+/// The same list for the pictures of the divination cards (`PoE` 1).
+const CARD_IMAGES_PATH: &str = "Art/UIDivinationImages.txt";
 
 /// A rectangle of a texture, with inclusive pixel bounds as the file gives them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,9 +56,18 @@ pub(crate) struct UiImages(BTreeMap<String, UiImage>);
 impl UiImages {
     /// Reads `Art/UIImages1.txt` of the install.
     pub(crate) fn read(files: &GameFiles) -> Result<Self, String> {
+        Self::read_list(files, UI_IMAGES_PATH)
+    }
+
+    /// Reads the pictures of the divination cards.
+    pub(crate) fn read_cards(files: &GameFiles) -> Result<Self, String> {
+        Self::read_list(files, CARD_IMAGES_PATH)
+    }
+
+    fn read_list(files: &GameFiles, path: &str) -> Result<Self, String> {
         let data = files
-            .read(UI_IMAGES_PATH)
-            .map_err(|err| format!("failed to read {UI_IMAGES_PATH}: {err}"))?;
+            .read(path)
+            .map_err(|err| format!("failed to read {path}: {err}"))?;
         let body = data.strip_prefix(&[0xFF, 0xFE]).unwrap_or(&data);
         let units: Vec<u16> = body
             .as_chunks::<2>()
@@ -64,8 +75,8 @@ impl UiImages {
             .iter()
             .map(|unit| u16::from_le_bytes(*unit))
             .collect();
-        let text = String::from_utf16(&units)
-            .map_err(|err| format!("{UI_IMAGES_PATH} is not UTF-16: {err}"))?;
+        let text =
+            String::from_utf16(&units).map_err(|err| format!("{path} is not UTF-16: {err}"))?;
         Self::parse(&text)
     }
 

@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use super::files::{file_key, write_art};
 use super::manifest::ItemArtManifest;
+use super::map_art::MapBackground;
 use super::tables::{ArtSources, art_sources};
 use crate::assets::export::export_staged;
 use crate::assets::game_files::GameInstall;
@@ -57,8 +58,9 @@ pub struct ItemArtSummary {
 pub fn export_item_art(config: &ItemArtConfig) -> Result<ItemArtSummary, String> {
     let install = config.install.open(config.game)?;
     let sources = art_sources(&install)?;
+    let map = MapBackground::load(&install)?;
     export_staged(&config.out_dir, config.game, |staging| {
-        write_items(config, &install.files, &sources, staging)
+        write_items(config, &install.files, &sources, &map, staging)
     })
 }
 
@@ -66,6 +68,7 @@ fn write_items(
     config: &ItemArtConfig,
     files: &GameFiles,
     sources: &ArtSources,
+    map: &MapBackground,
     staging: &Path,
 ) -> Result<ItemArtSummary, String> {
     let dds_paths: Vec<&str> = sources
@@ -74,7 +77,7 @@ fn write_items(
         .chain(sources.uniques.values().flatten())
         .map(String::as_str)
         .collect();
-    let written = write_art(files, &dds_paths, staging)?;
+    let written = write_art(files, &dds_paths, map, staging)?;
     // Art paths that differ only in case share the file of the first path.
     let file_of = |art: &String| written.files.get(&file_key(art)).cloned();
     let bases: BTreeMap<String, String> = sources

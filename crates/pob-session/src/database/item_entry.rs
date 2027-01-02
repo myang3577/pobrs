@@ -5,6 +5,7 @@ use std::cmp::Reverse;
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
 use pob_data_gen::game_data::BaseItemDef;
+use pob_data_gen::reference::ReferenceData;
 
 use super::entries::{base_key, gem_options, unique_key};
 use super::mechanics::viscera;
@@ -38,19 +39,45 @@ impl Sessions {
         }
         let name = item.wiki_page();
         Ok(match item.rarity {
-            GameItemRarity::Unique => unique(data, name, &item.base_type),
+            GameItemRarity::Unique => match unique(data, name, &item.base_type) {
+                Some(entry) => Some(entry),
+                None => self.reference_entry(game, name)?,
+            },
             GameItemRarity::Gem => gem(data, &item.base_type).or_else(|| gem(data, name)),
-            _ => thing(data, name, &item.text),
+            _ => match thing(data, name, &item.text) {
+                Some(entry) => Some(entry),
+                None => self.reference_entry(game, &item.base_type)?,
+            },
         })
     }
-}
 
-/// The entry of the item `name`, which a group of related items names.
-pub(crate) fn named_entry(data: &GameData, rarity: GameItemRarity, name: &str) -> Option<EntryId> {
-    match rarity {
-        GameItemRarity::Unique => unique(data, name, ""),
-        GameItemRarity::Gem => gem(data, name),
-        _ => thing(data, name, ""),
+    /// The entry of the item `name`, which a group of related items names.
+    pub(crate) fn named_entry(
+        &self,
+        data: &GameData,
+        rarity: GameItemRarity,
+        name: &str,
+    ) -> Option<EntryId> {
+        let entry = match rarity {
+            GameItemRarity::Unique => unique(data, name, ""),
+            GameItemRarity::Gem => return gem(data, name),
+            _ => thing(data, name, ""),
+        };
+        // Without the reference data, the name is only no link.
+        entry.or_else(|| self.reference_entry(data.game, name).ok().flatten())
+    }
+
+    /// The currency, the fragment, the divination card or the map `name`. A blighted map has the
+    /// entry of its tier.
+    fn reference_entry(&self, game: Game, name: &str) -> Result<Option<EntryId>, SessionError> {
+        let dir = self.assets().data_dir(game);
+        let data = self.game_data().reference(game, dir.as_deref())?;
+        let blighted = ["Blighted ", "Blight-ravaged "]
+            .iter()
+            .find_map(|prefix| name.strip_prefix(prefix));
+        let names = [Some(name), blighted];
+        let mut names = names.into_iter().flatten();
+        Ok(names.find_map(|name| item_of(&data, name)))
     }
 }
 
@@ -102,6 +129,18 @@ fn thing(data: &GameData, name: &str, text: &str) -> Option<EntryId> {
     let base = bases.min_by_key(|base| Reverse(common_lines(base, text)))?;
     let key = base_key(base.base_id.as_deref(), &base.name);
     Some(entry(DatabaseCategory::Bases, key))
+}
+
+/// The entry of `data` of the item `name`.
+fn item_of(data: &ReferenceData, name: &str) -> Option<EntryId> {
+    data.entries.iter().find_map(|(category, entries)| {
+        let mut entries = entries.iter().filter(|_| category.has_items());
+        let found = entries.find(|entry| is_same_name(&entry.name, name))?;
+        Some(entry(
+            DatabaseCategory::Reference(*category),
+            found.id.clone(),
+        ))
+    })
 }
 
 /// The number of defences and implicits of `base` that the item text `text` has. Some bases share

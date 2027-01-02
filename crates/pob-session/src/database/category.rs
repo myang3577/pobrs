@@ -101,10 +101,14 @@ impl DatabaseCategory {
                 Self::Tattoos,
                 Self::Reference(ReferenceCategory::Currency),
                 Self::Reference(ReferenceCategory::Fragments),
+                Self::Reference(ReferenceCategory::DivinationCards),
+                Self::Reference(ReferenceCategory::CraftingBench),
+                Self::Reference(ReferenceCategory::BeastRecipes),
                 Self::Passives,
                 Self::Pantheon,
                 Self::Keywords,
                 Self::Atlas,
+                Self::Reference(ReferenceCategory::Maps),
                 Self::Monsters,
             ],
             Game::Poe2 => &[
@@ -118,6 +122,7 @@ impl DatabaseCategory {
                 Self::Passives,
                 Self::Keywords,
                 Self::Atlas,
+                Self::Reference(ReferenceCategory::Maps),
                 Self::Monsters,
             ],
         }
@@ -136,6 +141,10 @@ impl DatabaseCategory {
             Self::Keywords => "Keywords",
             Self::Reference(ReferenceCategory::Currency) => "Currency",
             Self::Reference(ReferenceCategory::Fragments) => "Fragments",
+            Self::Reference(ReferenceCategory::DivinationCards) => "Divination cards",
+            Self::Reference(ReferenceCategory::Maps) => "Maps",
+            Self::Reference(ReferenceCategory::CraftingBench) => "Crafting bench",
+            Self::Reference(ReferenceCategory::BeastRecipes) => "Beast recipes",
             Self::Runes => "Runes",
             Self::Tattoos => "Tattoos",
             Self::Pantheon => "Pantheon",
@@ -153,12 +162,24 @@ impl DatabaseCategory {
             | Self::Modifiers
             | Self::Runes
             | Self::Tattoos
-            | Self::Reference(ReferenceCategory::Currency | ReferenceCategory::Fragments) => {
-                CategoryGroup::Items
-            }
+            | Self::Reference(
+                ReferenceCategory::Currency
+                | ReferenceCategory::Fragments
+                | ReferenceCategory::DivinationCards
+                | ReferenceCategory::CraftingBench
+                | ReferenceCategory::BeastRecipes,
+            ) => CategoryGroup::Items,
             Self::Passives | Self::Pantheon | Self::Keywords => CategoryGroup::Character,
-            Self::Atlas | Self::Monsters => CategoryGroup::World,
+            Self::Atlas | Self::Monsters | Self::Reference(ReferenceCategory::Maps) => {
+                CategoryGroup::World
+            }
         }
+    }
+
+    /// Whether the picture of an entry is an illustration, which the card of the entry shows large.
+    #[must_use]
+    pub const fn has_illustrations(self) -> bool {
+        matches!(self, Self::Reference(ReferenceCategory::DivinationCards))
     }
 
     /// The picture of the category in `game`: a thing that players know it by.
@@ -182,6 +203,14 @@ impl DatabaseCategory {
             }
             (Self::Reference(ReferenceCategory::Fragments), Game::Poe2) => {
                 base("Pinnacle/PinnacleKey1")
+            }
+            (Self::Reference(ReferenceCategory::DivinationCards), _) => {
+                base("DivinationCards/DivinationCardDeck")
+            }
+            (Self::Reference(ReferenceCategory::Maps), _) => base("Maps/MapKeyTier16"),
+            (Self::Reference(ReferenceCategory::CraftingBench), _) => section("crafting-bench"),
+            (Self::Reference(ReferenceCategory::BeastRecipes), _) => {
+                base("Currency/CurrencyItemisedCapturedMonster")
             }
             (Self::Runes, _) => base("SoulCores/RuneEnhanceGreater"),
             (Self::Tattoos, _) => base("Currency/AncestralTattooNgamahu1"),

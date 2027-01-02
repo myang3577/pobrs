@@ -20,6 +20,7 @@ const CLIENT_BUILD: u32 = 333_804;
 const RED: [u8; 4] = [220, 20, 20, 255];
 const BLUE: [u8; 4] = [20, 20, 220, 255];
 const GREEN: [u8; 4] = [20, 220, 20, 255];
+const CLEAR: [u8; 4] = [0; 4];
 
 fn column(name: &str, ty: ColumnType) -> DatColumn {
     DatColumn {
@@ -41,8 +42,23 @@ fn solid_dds(rgba: [u8; 4]) -> Vec<u8> {
 /// The tables of a `PoE 1` install: three bases share the ring art (one names it in lower case), a
 /// unique has a base art and an alternate art, a unique has a row for each of two variants (and a
 /// second row of the first variant), and one base and one unique name art that the install does
-/// not hold.
+/// not hold. The art of a map is a clear symbol over the map of the last version of the Atlas.
 type TableFiles = Vec<(String, Vec<u8>)>;
+
+/// The ID and the art of each visual identity.
+const VISUALS: [(&str, &str); 8] = [
+    ("Ring", "Art/2DItems/Rings/IronRing.dds"),
+    ("Bramble", "Art/2DItems/Armours/Uniques/Bramblejack.dds"),
+    ("Gone", "Art/2DItems/Gone.dds"),
+    ("None", ""),
+    ("RingLower", "art/2ditems/rings/ironring.dds"),
+    ("SpectrumRuby", "Art/2DItems/Jewels/GrandSpectrumRuby.dds"),
+    (
+        "SpectrumEmerald",
+        "Art/2DItems/Jewels/GrandSpectrumEmerald.dds",
+    ),
+    ("Map", "Art/2DItems/Maps/Atlas2Maps/New/Symbol.dds"),
+];
 
 /// The schema and the `.datc64` tables of the synthetic `PoE 1` install.
 fn tables() -> Result<(SpecSchema, TableFiles), String> {
@@ -66,19 +82,10 @@ fn tables() -> Result<(SpecSchema, TableFiles), String> {
         column("ItemVisualIdentity", ColumnType::Key),
         column("IsAlternateArt", ColumnType::Bool),
     ];
-    let visual_rows = [
-        ("Ring", "Art/2DItems/Rings/IronRing.dds"),
-        ("Bramble", "Art/2DItems/Armours/Uniques/Bramblejack.dds"),
-        ("Gone", "Art/2DItems/Gone.dds"),
-        ("None", ""),
-        ("RingLower", "art/2ditems/rings/ironring.dds"),
-        ("SpectrumRuby", "Art/2DItems/Jewels/GrandSpectrumRuby.dds"),
-        (
-            "SpectrumEmerald",
-            "Art/2DItems/Jewels/GrandSpectrumEmerald.dds",
-        ),
-    ]
-    .map(|(id, file)| vec![text(id), text(file)]);
+    let series = [column("BaseIcon_DDSFile", ColumnType::String)];
+    let series_rows = ["Base1", "Base2"]
+        .map(|map| vec![text(&format!("Art/2DItems/Maps/Atlas2Maps/New/{map}.dds"))]);
+    let visual_rows = VISUALS.map(|(id, file)| vec![text(id), text(file)]);
     let base_rows = [
         ("Metadata/Items/Rings/Ring1", "Iron Ring", Some(0)),
         ("Metadata/Items/Rings/Ring1Copy", "Iron Ring", Some(0)),
@@ -87,6 +94,7 @@ fn tables() -> Result<(SpecSchema, TableFiles), String> {
         ("Metadata/Items/NoArt", "No Art", Some(3)),
         ("Metadata/Items/NoVisual", "No Visual", None),
         ("Metadata/Items/Rings/RingLower", "Iron Ring", Some(4)),
+        ("Metadata/Items/Maps/Map1", "Map (Tier 1)", Some(7)),
     ]
     .map(|(id, name, key)| {
         let width = if id.ends_with("Copy") { 2 } else { 1 };
@@ -120,6 +128,7 @@ fn tables() -> Result<(SpecSchema, TableFiles), String> {
         ("BaseItemTypes", &bases),
         ("Words", &words),
         ("UniqueStashLayout", &layout),
+        ("MapSeries", &series),
     ]);
     Ok((
         schema,
@@ -136,6 +145,10 @@ fn tables() -> Result<(SpecSchema, TableFiles), String> {
             (
                 "Data/UniqueStashLayout.datc64".to_owned(),
                 datc64(&layout, &layout_rows)?,
+            ),
+            (
+                "Data/MapSeries.datc64".to_owned(),
+                datc64(&series, &series_rows)?,
             ),
         ],
     ))
@@ -158,6 +171,14 @@ fn write_poe1_install(root: &Path, layout: Layout) -> Result<(ItemArtConfig, usi
         ),
         ("Art/2DItems/Rings/IronRingArt.dds", solid_dds(RED)),
         ("Art/2DItems/Jewels/GrandSpectrumRuby.dds", solid_dds(RED)),
+        (
+            "Art/2DItems/Maps/Atlas2Maps/New/Symbol.dds",
+            solid_dds(CLEAR),
+        ),
+        (
+            "Art/2DItems/Maps/Atlas2Maps/New/Base2.dds",
+            solid_dds(GREEN),
+        ),
         (
             "Art/2DItems/Jewels/GrandSpectrumEmerald.dds",
             solid_dds(GREEN),
@@ -227,7 +248,7 @@ fn exports_base_and_unique_art() -> Result<(), String> {
             summary.unique_count,
             summary.image_count
         ),
-        (3, 2, 4)
+        (4, 2, 5)
     );
     assert_eq!(summary.multi_art_uniques, ["Grand Spectrum"]);
     assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
@@ -238,6 +259,7 @@ fn exports_base_and_unique_art() -> Result<(), String> {
     let bramblejack = "items/Armours/Uniques/Bramblejack.webp".to_owned();
     let ruby = "items/Jewels/GrandSpectrumRuby.webp".to_owned();
     let emerald = "items/Jewels/GrandSpectrumEmerald.webp".to_owned();
+    let map = "items/Maps/Atlas2Maps/New/Symbol.webp".to_owned();
     assert_eq!(
         manifest,
         ItemArtManifest {
@@ -247,11 +269,13 @@ fn exports_base_and_unique_art() -> Result<(), String> {
                 ("Metadata/Items/Rings/Ring1".to_owned(), ring.clone()),
                 ("Metadata/Items/Rings/Ring1Copy".to_owned(), ring.clone()),
                 ("Metadata/Items/Rings/RingLower".to_owned(), ring.clone()),
+                ("Metadata/Items/Maps/Map1".to_owned(), map.clone()),
             ]),
             cells: BTreeMap::from([
                 ("Metadata/Items/Rings/Ring1".to_owned(), cells(1, 1)),
                 ("Metadata/Items/Rings/Ring1Copy".to_owned(), cells(2, 1)),
                 ("Metadata/Items/Rings/RingLower".to_owned(), cells(1, 1)),
+                ("Metadata/Items/Maps/Map1".to_owned(), cells(1, 1)),
             ]),
             uniques: BTreeMap::from([
                 ("Bramblejack".to_owned(), vec![bramblejack.clone()]),
@@ -268,6 +292,7 @@ fn exports_base_and_unique_art() -> Result<(), String> {
         (bramblejack, BLUE),
         (ruby, RED),
         (emerald, GREEN),
+        (map, GREEN),
     ] {
         let (width, height, pixels) = decode_webp(&assets.join(&file))?;
         let channels = pixels.len() / 16;
@@ -312,7 +337,7 @@ fn skips_not_downloaded_art_and_records_it() -> Result<(), String> {
             summary.unique_count,
             summary.image_count
         ),
-        (3, 1, 3)
+        (4, 1, 4)
     );
     assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
     assert_eq!(
@@ -323,7 +348,7 @@ fn skips_not_downloaded_art_and_records_it() -> Result<(), String> {
     let manifest = ItemArtManifest::from_path(&config.out_dir.join("manifest.json"))?;
     assert!(!manifest.uniques.contains_key("Bramblejack"));
     assert!(manifest.uniques.contains_key("Grand Spectrum"));
-    assert_eq!(manifest.bases.len(), 3);
+    assert_eq!(manifest.bases.len(), 4);
     assert!(
         !config
             .out_dir

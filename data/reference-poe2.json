@@ -11942,6 +11942,88 @@
           ]
         ]
       }
+    ],
+    "maps": [
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier1",
+        "name": "Waystone (Tier 1)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier2",
+        "name": "Waystone (Tier 2)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier3",
+        "name": "Waystone (Tier 3)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier4",
+        "name": "Waystone (Tier 4)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier5",
+        "name": "Waystone (Tier 5)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier6",
+        "name": "Waystone (Tier 6)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier7",
+        "name": "Waystone (Tier 7)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier8",
+        "name": "Waystone (Tier 8)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier9",
+        "name": "Waystone (Tier 9)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier10",
+        "name": "Waystone (Tier 10)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier11",
+        "name": "Waystone (Tier 11)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier12",
+        "name": "Waystone (Tier 12)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier13",
+        "name": "Waystone (Tier 13)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier14",
+        "name": "Waystone (Tier 14)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier15",
+        "name": "Waystone (Tier 15)",
+        "kind": "Waystones"
+      },
+      {
+        "id": "Metadata/Items/Maps/MapKeyTier16",
+        "name": "Waystone (Tier 16)",
+        "kind": "Waystones"
+      }
     ]
   }
 }

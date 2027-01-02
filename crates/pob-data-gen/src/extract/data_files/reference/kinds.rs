@@ -14,6 +14,9 @@ type Kinds = &'static [(&'static str, ReferenceCategory, &'static str)];
 pub(super) const VAULT_KEY: &str = "VaultKey";
 pub(super) const RELIQUARY_KEYS: &str = "Reliquary Keys";
 
+/// The end of the title of a kind that the game no longer has. These kinds come last.
+pub(super) const LEGACY: &str = "(legacy)";
+
 /// The title of the scarabs, which no longer drop.
 pub(super) const SCARABS: &str = "Scarabs (legacy)";
 
@@ -90,6 +93,12 @@ const POE2: Kinds = &[
         "Ultimatum Fragments",
     ),
 ];
+
+/// The kind of a divination card without trade.
+pub(super) const OTHER_CARDS: &str = "Other Divination Cards";
+
+/// The kind of the divination cards that the game has turned off.
+pub(super) const DISABLED_CARDS: &str = "Divination Cards (legacy)";
 
 /// The category and the kind of the item `id` of `game`, which the currency exchange does not have.
 /// `None` for an item that the page does not show.

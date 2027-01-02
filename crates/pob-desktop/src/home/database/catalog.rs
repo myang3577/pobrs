@@ -72,6 +72,7 @@ fn name_color(entry: &DatabaseEntry) -> Option<Hsla> {
         }
         EntryArt::Item { raw, .. } => Some(item_name_color(raw)),
         EntryArt::Base(_)
+        | EntryArt::File(_)
         | EntryArt::TreeIcon(_)
         | EntryArt::AtlasIcon(_)
         | EntryArt::Kind(_)

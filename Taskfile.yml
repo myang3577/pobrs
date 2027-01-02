@@ -166,7 +166,7 @@ tasks:
     cmds:
       - >-
         ./target/release/pob-data-gen export-reference poe1 docs/upstream-pins.toml
-        "{{.POE1_INSTALL}}" data/reference-poe1.json
+        "{{.POE1_INSTALL}}" data
 
   export:poe1:tree:
     internal: true
@@ -234,7 +234,7 @@ tasks:
     cmds:
       - >-
         ./target/release/pob-data-gen export-reference poe2 docs/upstream-pins.toml
-        "{{.POE2_INSTALL}}" data/reference-poe2.json
+        "{{.POE2_INSTALL}}" data
 
   export:poe2:tree:
     internal: true

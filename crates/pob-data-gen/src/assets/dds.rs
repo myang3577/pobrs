@@ -407,6 +407,31 @@ pub fn crop_rgba(img: &RgbaImage, x: u32, y: u32, w: u32, h: u32) -> Result<Rgba
     })
 }
 
+/// Draws `top` over `bottom`, which has the same size.
+#[cfg(feature = "game-files")]
+pub(crate) fn draw_over(bottom: &RgbaImage, top: &RgbaImage) -> Result<RgbaImage, String> {
+    if (bottom.width, bottom.height) != (top.width, top.height) {
+        return Err(format!(
+            "cannot draw {}x{} over {}x{}",
+            top.width, top.height, bottom.width, bottom.height
+        ));
+    }
+    let mut picture = bottom.clone();
+    let under = picture.pixels.as_chunks_mut::<4>().0.iter_mut();
+    for (under, over) in under.zip(top.pixels.as_chunks::<4>().0) {
+        let (alpha, rest) = (u32::from(over[3]), 255 - u32::from(over[3]));
+        // The part of the lower color that shows through, in units of 1/255.
+        let below = u32::from(under[3]) * rest / 255;
+        let total = alpha + below;
+        for channel in 0..3 {
+            let sum = u32::from(over[channel]) * alpha + u32::from(under[channel]) * below;
+            under[channel] = u8::try_from(sum.checked_div(total).unwrap_or(0)).unwrap_or(u8::MAX);
+        }
+        under[3] = u8::try_from(total).unwrap_or(u8::MAX);
+    }
+    Ok(picture)
+}
+
 /// Encodes an `RGBA8` image to a `PNG` file on disk, creating parent directories if needed.
 ///
 /// # Errors
@@ -431,4 +456,43 @@ pub fn write_png(path: &Path, img: &RgbaImage) -> Result<(), String> {
         .write_image_data(&img.pixels)
         .map_err(|err| format!("failed to write PNG pixels for {}: {err}", path.display()))?;
     Ok(())
+}
+
+#[cfg(all(test, feature = "game-files"))]
+mod tests {
+    use super::{RgbaImage, draw_over};
+
+    fn image(pixels: &[[u8; 4]]) -> RgbaImage {
+        RgbaImage {
+            width: u32::try_from(pixels.len()).unwrap_or(0),
+            height: 1,
+            pixels: pixels.concat(),
+        }
+    }
+
+    #[test]
+    fn a_picture_shows_through_the_clear_parts_of_the_one_over_it() -> Result<(), String> {
+        let bottom = image(&[
+            [10, 20, 30, 255],
+            [10, 20, 30, 255],
+            [10, 20, 30, 255],
+            [0; 4],
+        ]);
+        let top = image(&[
+            [200, 0, 0, 255],
+            [200, 0, 0, 0],
+            [110, 20, 30, 51],
+            [7, 8, 9, 51],
+        ]);
+        let drawn = draw_over(&bottom, &top)?;
+        let expected = [
+            [200, 0, 0, 255],
+            [10, 20, 30, 255],
+            [30, 20, 30, 255],
+            [7, 8, 9, 51],
+        ];
+        assert_eq!(drawn, image(&expected));
+        assert!(draw_over(&bottom, &image(&[[0; 4]])).is_err());
+        Ok(())
+    }
 }

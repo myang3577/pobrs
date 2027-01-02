@@ -134,6 +134,7 @@ impl<'a> IconReader<'a> {
                 };
                 item_art_asset(self.session, self.game, source).map(|art| RowIcon::Item(art.path))
             }
+            EntryArt::File(path) => Some(RowIcon::Item(asset_path(self.game, path).into())),
             EntryArt::TreeIcon(key) => self.sprite(TreeKind::Character, key),
             EntryArt::AtlasIcon(key) => self.sprite(TreeKind::Atlas, key),
             EntryArt::Kind(key) => self

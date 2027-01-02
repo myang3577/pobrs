@@ -6,6 +6,7 @@ use std::path::Path;
 use pob_game_files::GameFiles;
 
 use super::manifest::ITEM_ART_DIR;
+use super::map_art::MapBackground;
 use crate::assets::game_files::{Texture, read_texture};
 use crate::assets::parallel::par_try_map;
 use crate::assets::poe2::tree::write_lossy_webp;
@@ -53,6 +54,7 @@ enum ArtWrite {
 pub(super) fn write_art(
     files: &GameFiles,
     dds_paths: &[&str],
+    map: &MapBackground,
     items_dir: &Path,
 ) -> Result<WrittenArt, String> {
     let mut by_file: BTreeMap<String, &str> = BTreeMap::new();
@@ -70,7 +72,7 @@ pub(super) fn write_art(
         let rel = file
             .strip_prefix(&format!("{ITEM_ART_DIR}/"))
             .unwrap_or(&file);
-        write_lossy_webp(&items_dir.join(rel), &image)?;
+        write_lossy_webp(&items_dir.join(rel), &*map.complete(path, &image)?)?;
         Ok(ArtWrite::Written(file))
     })?;
     let mut written = WrittenArt {

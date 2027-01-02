@@ -57,6 +57,7 @@ pub(super) enum DetailsState {
 
 /// An entry with its details.
 pub(super) struct EntryView {
+    pub(super) category: DatabaseCategory,
     pub(super) row: Arc<Row>,
     pub(super) card: EntryCard,
     pub(super) sections: Vec<DetailSection>,
@@ -210,6 +211,7 @@ impl LoadedEntry {
         let searches = SectionSearches::new(&sections, window, cx);
         let closed_effects = closed_groups(&sections);
         let mut view = EntryView {
+            category,
             row,
             open_sections: open_at_first(&sections),
             card,

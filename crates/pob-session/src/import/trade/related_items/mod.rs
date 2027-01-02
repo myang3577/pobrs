@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 pub use self::prices::RelatedPriceSites;
 use crate::Sessions;
 use crate::assets::item_art::is_same_name;
-use crate::database::{EntryId, named_entry};
+use crate::database::EntryId;
 use crate::poe_ninja::prices::unique_kind;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 
@@ -111,7 +111,7 @@ pub struct RelatedItem {
     pub rarity: GameItemRarity,
     /// The path of the art (under `assets/<game>/`). `None` when the item has no art.
     pub art: Option<String>,
-    /// Its entry in the database. `None` when it has none, as most keys and fragments.
+    /// Its entry in the database. `None` when the database does not have it.
     pub entry: Option<EntryId>,
     /// Whether it is the item of the price check.
     pub is_checked: bool,
@@ -243,7 +243,7 @@ impl Sessions {
                 PriceSource::Ninja("Beast") => self.beast_art(game),
                 _ => self.named_item_art(game, rarity, name),
             },
-            entry: named_entry(data, rarity, name),
+            entry: self.named_entry(data, rarity, name),
             is_checked: is_same_name(name, checked),
             unidentified,
             source,
