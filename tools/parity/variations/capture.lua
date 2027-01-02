@@ -59,6 +59,12 @@ for _, name in ipairs(sorted_files(corpus .. "/" .. game .. "/builds", "^(.+)%.x
 end
 local matrix_dir = corpus .. "/matrix/" .. game
 local matrix_bases = base_build.load_all(matrix_dir .. "/builds")
+for _, text in pairs(real) do
+	evaluate.load_trees(text)
+end
+for _, name in ipairs(matrix_bases.names) do
+	evaluate.load_trees(matrix_bases[name].text)
+end
 local matrix_cases, matrix_ids = {}, {}
 for _, kind in ipairs(sorted_files(matrix_dir .. "/cases", "^(.+)%.jsonl$")) do
 	for _, case in ipairs(read_lines(matrix_dir .. "/cases/" .. kind .. ".jsonl")) do

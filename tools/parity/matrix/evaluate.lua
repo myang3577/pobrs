@@ -50,6 +50,17 @@ local function read(env)
 	return flatten(env.player.output), flags.disable == true
 end
 
+--- Loads the passive trees of a build XML. Call it before the forks, so that no build has to load
+--- them.
+function evaluate.load_trees(xml)
+	local main = launch.main
+	for version in xml:gmatch('treeVersion="([^"]+)"') do
+		main:LoadTree(version)
+	end
+	-- This call also sets the jewel radii, and a new process starts with those of the latest tree.
+	main:LoadTree(latestTreeVersion)
+end
+
 --- Loads a build and reads its output. Call it once per process.
 function evaluate.run(xml)
 	load(xml)

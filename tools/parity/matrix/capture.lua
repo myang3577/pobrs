@@ -12,6 +12,7 @@ require("inflate")()
 local base_build = require("matrix.base_build")
 local case_builder = require("matrix.cases")
 local catalog = require("matrix.catalog")
+local evaluate = require("matrix.evaluate")
 local output = require("matrix.output")
 local replay = require("matrix.replay")
 local search = require("matrix.search")
@@ -44,20 +45,10 @@ local function slot_ids(text)
 	return ids
 end
 
---- Loads the passive trees of the base builds, so that no build has to load one.
-local function load_trees(bases)
-	local main = launch.main
-	for _, name in ipairs(bases.names) do
-		for version in bases[name].text:gmatch('treeVersion="([^"]+)"') do
-			main:LoadTree(version)
-		end
-	end
-	-- This call also sets the jewel radii, and a new process starts with those of the latest tree.
-	main:LoadTree(latestTreeVersion)
-end
-
 local bases = base_build.load_all(dir .. "/builds")
-load_trees(bases)
+for _, name in ipairs(bases.names) do
+	evaluate.load_trees(bases[name].text)
+end
 local finder = search.new(bases, jobs)
 local replayer = replay.new(bases, jobs, finder)
 finder.load_bases()
