@@ -15,8 +15,7 @@ by a port of `Regisle/TimelessJewelData` under the MIT license below.
 
 The estimated spawn weights of the PoE 2 modifiers (`data-src/spawn_weights_poe2.json`, and
 `spawn_weights` in `data/game-data-poe2.json`) come from
-[Craft of Exile](https://www.craftofexile.com/weightings?game=poe2), with its permission. Krakenbul
-and the Prohibited Library Discord compiled them from tests of players.
+[Craft of Exile](https://www.craftofexile.com/weightings?game=poe2).
 
 ## Path of Building Community
 
