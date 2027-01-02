@@ -145,9 +145,11 @@ fn normalize(value: &mut Value) {
     match value {
         Value::Number(number) => *value = json!(number.as_f64()),
         Value::Object(fields) => {
-            for (key, field) in fields {
+            for (key, field) in fields.iter_mut() {
                 normalize_field(key, field);
             }
+            // The order of the keys decides the text that sorts the tags and modifiers.
+            fields.sort_keys();
         }
         Value::Array(items) => {
             items.iter_mut().for_each(normalize);
