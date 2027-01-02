@@ -6,7 +6,7 @@ use pob_data_gen::reference::ReferenceCategory;
 
 use super::host;
 use crate::database::entries::SMALL_PASSIVE;
-use crate::database::{DatabaseCategory, DatabaseEntry, EntryId};
+use crate::database::{CategoryGroup, DatabaseCategory, DatabaseEntry, EntryId};
 
 /// The characters that the address of a page does not encode, as the wikis write their links.
 const PAGE_CHARACTERS: &AsciiSet = &NON_ALPHANUMERIC
@@ -45,11 +45,22 @@ pub fn gem_page(game: Game, name: &str, is_support: bool) -> String {
 pub fn entry_pages(game: Game, category: DatabaseCategory, entry: &DatabaseEntry) -> Vec<String> {
     let name = entry.name.as_str();
     match category {
-        // The name is a modifier or what a recipe does.
+        // The name is a modifier or what a recipe does, or another page has the name of the effect,
+        // the mercenary, or the achievement.
         DatabaseCategory::Modifiers
         | DatabaseCategory::Reference(
-            ReferenceCategory::CraftingBench | ReferenceCategory::BeastRecipes,
+            ReferenceCategory::CraftingBench
+            | ReferenceCategory::BeastRecipes
+            | ReferenceCategory::Sanctum
+            | ReferenceCategory::TrialOfTheSekhemas
+            | ReferenceCategory::Mercenaries
+            | ReferenceCategory::Achievements,
         ) => Vec::new(),
+        DatabaseCategory::Reference(ReferenceCategory::Expedition)
+            if entry.kind().is_some_and(|kind| kind.starts_with("Remnant")) =>
+        {
+            Vec::new()
+        }
         DatabaseCategory::Gems => {
             let is_support = entry.kind() == Some("Support gem");
             let page = gem_page(game, name, is_support);
@@ -79,11 +90,12 @@ pub fn page_entry<'a>(
         DatabaseCategory::Passives | DatabaseCategory::Atlas => {
             (entry.kind() != Some(SMALL_PASSIVE)).then_some(1)
         }
-        // A quest or an area can have the name of its boss.
-        DatabaseCategory::Tattoos
-        | DatabaseCategory::Reference(ReferenceCategory::Areas | ReferenceCategory::Quests) => {
+        DatabaseCategory::Tattoos => Some(3),
+        // A quest or an area can have the name of its boss, and a recipe that of its item.
+        DatabaseCategory::Reference(ReferenceCategory::Areas | ReferenceCategory::Quests) => {
             Some(3)
         }
+        _ if category.group() == CategoryGroup::Leagues => Some(4),
         _ => Some(2),
     };
     let found = entries.filter_map(|(category, entry)| {

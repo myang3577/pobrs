@@ -18,8 +18,6 @@ use crate::widgets::tooltip_box;
 const TEXT_CARD_PX: f32 = 360.;
 /// The space between the border and the content of a card of text.
 const TEXT_CARD_PADDING_PX: f32 = 12.;
-/// The height of an illustration, which is as wide as the text.
-const ILLUSTRATION_PX: f32 = 242.;
 /// The size of the picture of a card of text.
 const ART_PX: f32 = 48.;
 
@@ -68,13 +66,15 @@ impl DatabasePage {
                 keyword_card(keyword, "database-keyword", cx).into_any_element()
             }
             EntryCard::Text(blocks) | EntryCard::Tattoo { blocks, .. } => {
-                let (illustration, art) = match &view.row.icon {
-                    RowIcon::Item(path) if view.category.has_illustrations() => {
+                let height = view.category.illustration_height();
+                let (illustration, art) = match (&view.row.icon, height) {
+                    (RowIcon::Item(path), Some(height)) => {
+                        // An illustration is as wide as the text.
                         let width = TEXT_CARD_PADDING_PX.mul_add(-2., TEXT_CARD_PX);
-                        let size = (width, ILLUSTRATION_PX);
+                        let size = (width, width * height);
                         (render_item_art_box(path, size, window, cx), None)
                     }
-                    icon => (None, render_icon(icon, ART_PX, window, cx)),
+                    (icon, _) => (None, render_icon(icon, ART_PX, window, cx)),
                 };
                 render_text(view, blocks, illustration, art, cx)
             }

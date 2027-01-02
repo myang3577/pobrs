@@ -1,7 +1,7 @@
 //! The categories of the database: their groups, names, and pictures.
 
 use pob_core::Game;
-use pob_data_gen::reference::ReferenceCategory;
+use pob_data_gen::reference::{REFERENCE_ART_DIR, ReferenceCategory};
 use serde::{Deserialize, Serialize};
 
 use super::EntryArt;
@@ -45,11 +45,21 @@ pub enum CategoryGroup {
     Character,
     /// Where the character goes, and what is there.
     World,
+    /// The mechanics of leagues.
+    Leagues,
+    /// What a player collects outside the play.
+    Collection,
 }
 
 impl CategoryGroup {
     /// The groups, in the order of the page.
-    pub const ALL: [Self; 3] = [Self::Items, Self::Character, Self::World];
+    pub const ALL: [Self; 5] = [
+        Self::Items,
+        Self::Character,
+        Self::World,
+        Self::Leagues,
+        Self::Collection,
+    ];
 
     /// The name of the group.
     #[must_use]
@@ -58,6 +68,8 @@ impl CategoryGroup {
             Self::Items => "Items",
             Self::Character => "Character",
             Self::World => "World",
+            Self::Leagues => "Leagues",
+            Self::Collection => "Collection",
         }
     }
 
@@ -87,10 +99,15 @@ fn section(name: &str) -> EntryArt {
     EntryArt::Kind(format!("sections/{name}"))
 }
 
+/// The picture `name` of an entry of the reference data.
+fn picture(name: &str) -> EntryArt {
+    EntryArt::File(format!("{REFERENCE_ART_DIR}/{name}.webp"))
+}
+
 impl DatabaseCategory {
     /// The categories of both games, in the order of the page. The categories of a group are next
     /// to each other.
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 28] = [
         Self::Gems,
         Self::Uniques,
         Self::Bases,
@@ -111,6 +128,14 @@ impl DatabaseCategory {
         Self::Reference(ReferenceCategory::Quests),
         Self::Monsters,
         Self::Reference(ReferenceCategory::Shrines),
+        Self::Reference(ReferenceCategory::Expedition),
+        Self::Reference(ReferenceCategory::Heist),
+        Self::Reference(ReferenceCategory::Sanctum),
+        Self::Reference(ReferenceCategory::TrialOfTheSekhemas),
+        Self::Reference(ReferenceCategory::TempleRooms),
+        Self::Reference(ReferenceCategory::Mercenaries),
+        Self::Reference(ReferenceCategory::Hideouts),
+        Self::Reference(ReferenceCategory::Achievements),
     ];
 
     /// The categories of `game`, in the order of the page.
@@ -127,9 +152,14 @@ impl DatabaseCategory {
             | Self::Reference(
                 ReferenceCategory::DivinationCards
                 | ReferenceCategory::CraftingBench
-                | ReferenceCategory::BeastRecipes,
+                | ReferenceCategory::BeastRecipes
+                | ReferenceCategory::Heist
+                | ReferenceCategory::Sanctum
+                | ReferenceCategory::Mercenaries,
             ) => Some(Game::Poe1),
-            Self::Runes => Some(Game::Poe2),
+            Self::Runes | Self::Reference(ReferenceCategory::TrialOfTheSekhemas) => {
+                Some(Game::Poe2)
+            }
             _ => None,
         }
     }
@@ -157,6 +187,14 @@ impl DatabaseCategory {
             Self::Reference(ReferenceCategory::Areas) => "Areas",
             Self::Reference(ReferenceCategory::Quests) => "Quests",
             Self::Reference(ReferenceCategory::Shrines) => "Shrines",
+            Self::Reference(ReferenceCategory::Expedition) => "Expedition",
+            Self::Reference(ReferenceCategory::Heist) => "Heist",
+            Self::Reference(ReferenceCategory::Sanctum) => "Sanctum",
+            Self::Reference(ReferenceCategory::TrialOfTheSekhemas) => "Sekhema trial",
+            Self::Reference(ReferenceCategory::TempleRooms) => "Temple rooms",
+            Self::Reference(ReferenceCategory::Mercenaries) => "Mercenaries",
+            Self::Reference(ReferenceCategory::Hideouts) => "Hideouts",
+            Self::Reference(ReferenceCategory::Achievements) => "Achievements",
             Self::Monsters | Self::Reference(ReferenceCategory::Monsters) => "Monsters",
         }
     }
@@ -188,13 +226,29 @@ impl DatabaseCategory {
                 | ReferenceCategory::Monsters
                 | ReferenceCategory::Shrines,
             ) => CategoryGroup::World,
+            Self::Reference(
+                ReferenceCategory::Expedition
+                | ReferenceCategory::Heist
+                | ReferenceCategory::Sanctum
+                | ReferenceCategory::TrialOfTheSekhemas
+                | ReferenceCategory::TempleRooms
+                | ReferenceCategory::Mercenaries,
+            ) => CategoryGroup::Leagues,
+            Self::Reference(ReferenceCategory::Hideouts | ReferenceCategory::Achievements) => {
+                CategoryGroup::Collection
+            }
         }
     }
 
-    /// Whether the picture of an entry is an illustration, which the card of the entry shows large.
+    /// The height of the picture of an entry for a width of 1, when the card of the entry shows
+    /// the picture large.
     #[must_use]
-    pub const fn has_illustrations(self) -> bool {
-        matches!(self, Self::Reference(ReferenceCategory::DivinationCards))
+    pub const fn illustration_height(self) -> Option<f32> {
+        match self {
+            Self::Reference(ReferenceCategory::DivinationCards) => Some(0.72),
+            Self::Reference(ReferenceCategory::Hideouts) => Some(0.544),
+            _ => None,
+        }
     }
 
     /// The picture of the category in `game`: a thing that players know it by.
@@ -234,6 +288,26 @@ impl DatabaseCategory {
             (Self::Reference(ReferenceCategory::Areas), _) => section("areas"),
             (Self::Reference(ReferenceCategory::Quests), _) => section("quests"),
             (Self::Reference(ReferenceCategory::Shrines), _) => section("shrines"),
+            (Self::Reference(ReferenceCategory::Expedition), Game::Poe1) => {
+                base("Expedition/ExpeditionLogbook")
+            }
+            (Self::Reference(ReferenceCategory::Expedition), Game::Poe2) => {
+                base("Expedition/Expedition2Logbook")
+            }
+            (Self::Reference(ReferenceCategory::Heist), _) => section("heist"),
+            (
+                Self::Reference(ReferenceCategory::Sanctum | ReferenceCategory::TrialOfTheSekhemas),
+                _,
+            ) => section("sanctum"),
+            (Self::Reference(ReferenceCategory::TempleRooms), Game::Poe1) => {
+                picture("Incursion/Rooms/BossRoom")
+            }
+            (Self::Reference(ReferenceCategory::TempleRooms), Game::Poe2) => section("temple"),
+            (Self::Reference(ReferenceCategory::Mercenaries), _) => {
+                picture("MercenariesofTrarthus/MercClassIconDuelist")
+            }
+            (Self::Reference(ReferenceCategory::Hideouts), _) => section("hideouts"),
+            (Self::Reference(ReferenceCategory::Achievements), _) => section("achievements"),
             (Self::Monsters | Self::Reference(ReferenceCategory::Monsters), _) => {
                 section("monsters")
             }

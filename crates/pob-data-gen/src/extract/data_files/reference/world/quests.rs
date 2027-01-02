@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use pob_core::Game;
 
-use super::super::{fact, lines};
-use super::{add_new, is_unused};
+use super::super::{add_new, fact, is_unused, lines};
 use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::{ReferenceArt, ReferenceEntry, ReferenceTable};
 

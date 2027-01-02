@@ -796,8 +796,9 @@ flowchart TD
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
   modifiers, currency, fragments, maps, passives, Atlas passives, keywords, areas, quests, monsters,
-  and shrines. PoE 1 also has tattoos, the Pantheon, divination cards, the crafting bench, and beast
-  recipes, and PoE 2 runes. The session makes the entries of all categories
+  shrines, Expedition, temple rooms, hideouts, and achievements. PoE 1 also has tattoos, the
+  Pantheon, divination cards, the crafting bench, beast recipes, Heist, Sanctum, and mercenaries, and
+  PoE 2 runes and the Trial of the Sekhemas. The session makes the entries of all categories
   (`database_entries`), which the page keeps for each game, and the details of an entry when it
   opens (`database_details`).
   - The categories are in a list at the left of the page, in groups (`render/sidebar.rs`,
@@ -817,6 +818,9 @@ flowchart TD
     raise as Spectres keep their values of `game-data-<game>.json` and have the filter "Spectre".
     The other monsters, such as bosses, come from the reference data, with one entry for each name.
     A captured beast opens its monster (`item_entry.rs`).
+  - The mechanics of leagues come from `reference/leagues/`, and hideouts and achievements from
+    `reference/collection/`. Entries of a kind with the same name are one entry
+    (`merge_same_names`).
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the

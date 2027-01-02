@@ -17,22 +17,39 @@ pub(crate) const SECTION_ICONS_DIR: &str = "ui/sections/";
 pub const fn section_icons(game: Game) -> &'static [(&'static str, &'static str)] {
     match game {
         Game::Poe1 => &[
+            ("achievements", "Art/2DItems/Hideout/MarchTrophy3.dds"),
             ("areas", "Art/2DItems/Hideout/Waypoint.dds"),
             ("atlas", "Art/2DItems/Hideout/MapDevice.dds"),
             ("crafting-bench", "Art/2DItems/Hideout/CraftingBench.dds"),
+            ("heist", "Art/2DArt/QuestIcons/Heist.dds"),
+            ("hideouts", "Art/2DArt/QuestIcons/Hideout.dds"),
             ("monsters", "Art/2DArt/QuestIcons/Brutus.dds"),
             ("quests", "Art/2DArt/QuestIcons/MedicineChest.dds"),
+            ("sanctum", "Art/2DArt/QuestIcons/SanctumTutorial.dds"),
             ("shrines", "Art/2DArt/BuffIcons/Shrine_Speed.dds"),
         ],
         Game::Poe2 => &[
+            (
+                "achievements",
+                "Art/Textures/Interface/2D/2DArt/UIImages/InGame/ConsoleNew/Achievements/PlatinumTrophy.dds",
+            ),
             ("areas", "Art/2DItems/Hideout/Waypoint.dds"),
             ("atlas", "Art/2DItems/Hideout/MapAffinityStash.dds"),
+            ("hideouts", "Art/2DItems/Hideout/WellObjects.dds"),
             (
                 "monsters",
                 "Art/Textures/Interface/2D/2DArt/UIImages/InGame/ConsoleNew/Achievements/Defeat100Bosses.dds",
             ),
             ("quests", "Art/2DArt/QuestIcons/Four/TreacherousGround.dds"),
+            (
+                "sanctum",
+                "Art/Textures/Interface/2D/2DArt/UIImages/InGame/Sanctum/ScorpionBossIcon.dds",
+            ),
             ("shrines", "Art/2DArt/BuffIcons/shrine_massive.dds"),
+            (
+                "temple",
+                "Art/Textures/Interface/2D/2DArt/UIImages/InGame/ConsoleNew/Achievements/LostTemple.dds",
+            ),
         ],
     }
 }

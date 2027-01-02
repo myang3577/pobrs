@@ -1,4 +1,10 @@
 {
+  "achievements": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Description", "type": "String", "append": true },
+    { "index": 2, "name": "SetId", "type": "Int", "ref_to": "AchievementSetsDisplay", "append": true },
+    { "index": 3, "name": "Objective", "type": "String", "append": true }
+  ],
   "bestiarycapturablemonsters": [
     { "index": 0, "name": "MonsterVarietiesKey", "type": "Key", "ref_to": "MonsterVarieties", "append": true },
     { "index": 1, "name": "BestiaryGroupsKey", "type": "Key", "ref_to": "BestiaryGroups", "append": true },
@@ -82,6 +88,109 @@
     { "index": 0, "name": "BaseItemTypesKey", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
     { "index": 1, "name": "VirtualFile", "type": "String", "append": true }
   ],
+  "expeditionfactions": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "FactionFlag", "type": "String", "append": true },
+    { "index": 3, "name": "Unknown3", "type": "Int", "append": true },
+    { "index": 4, "name": "FactionIcon", "type": "String", "append": true },
+    { "index": 5, "name": "MonsterVarieties", "type": "Key", "ref_to": "MonsterVarieties", "append": true },
+    { "index": 6, "name": "Progress1", "type": "Key", "ref_to": "NPCTextAudio", "append": true },
+    { "index": 7, "name": "Progress2Vaal", "type": "Key", "ref_to": "NPCTextAudio", "append": true },
+    { "index": 8, "name": "Progress3Final", "type": "Key", "ref_to": "NPCTextAudio", "append": true },
+    { "index": 9, "name": "Tags", "type": "Key", "ref_to": "Tags", "append": true }
+  ],
+  "expeditionnpcs": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "NPCs", "type": "Key", "list": true, "ref_to": "NPCs", "append": true },
+    { "index": 2, "name": "RerollItem", "type": "Key", "ref_to": "BaseItemTypes", "append": true }
+  ],
+  "expeditionrelicmods": [
+    { "index": 0, "name": "Mod", "type": "Key", "ref_to": "Mods", "append": true },
+    { "index": 1, "name": "Categories", "type": "Enum", "list": true, "ref_to": "ExpeditionRelicModCategories", "append": true },
+    { "index": 2, "name": "DestroyAchievements", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true }
+  ],
+  "heistareas": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "WorldAreasKeys", "type": "Key", "list": true, "ref_to": "WorldAreas", "append": true },
+    { "index": 2, "name": "Unknown2", "type": "Int", "append": true },
+    { "index": 3, "name": "EnvironmentsKey1", "type": "Key", "ref_to": "Environments", "append": true },
+    { "index": 4, "name": "EnvironmentsKey2", "type": "Key", "ref_to": "Environments", "append": true },
+    { "index": 5, "name": "HeistJobsKeys", "type": "Key", "list": true, "ref_to": "HeistJobs", "append": true },
+    { "index": 6, "name": "Contract_BaseItemTypesKey", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 7, "name": "Blueprint_BaseItemTypesKey", "type": "Key", "ref_to": "BaseItemTypes", "append": true }
+  ],
+  "heistcontracts": [
+    { "index": 0, "name": "BaseItemTypesKey", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "HeistAreasKey", "type": "Key", "ref_to": "HeistAreas", "append": true },
+    { "index": 2, "name": "Unknown2", "type": "Int", "append": true }
+  ],
+  "heistequipment": [
+    { "index": 0, "name": "BaseItemTypesKey", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "RequiredJob_HeistJobsKey", "type": "Key", "ref_to": "HeistJobs", "append": true },
+    { "index": 2, "name": "RequiredLevel", "type": "Int", "append": true }
+  ],
+  "heistjobs": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "RequiredSkillIcon", "type": "String", "append": true },
+    { "index": 3, "name": "SkillIcon", "type": "String", "append": true },
+    { "index": 4, "name": "Unknown4", "type": "Float", "append": true },
+    { "index": 5, "name": "Unknown5", "type": "Int", "append": true },
+    { "index": 6, "name": "MapIcon", "type": "String", "append": true },
+    { "index": 7, "name": "Level_StatsKey", "type": "Key", "ref_to": "Stats", "append": true },
+    { "index": 8, "name": "Alert_StatsKey", "type": "Key", "ref_to": "Stats", "append": true },
+    { "index": 9, "name": "Alarm_StatsKey", "type": "Key", "ref_to": "Stats", "append": true },
+    { "index": 10, "name": "Cost_StatsKey", "type": "Key", "ref_to": "Stats", "append": true },
+    { "index": 11, "name": "ExperienceGain_StatsKey", "type": "Key", "ref_to": "Stats", "append": true },
+    { "index": 12, "name": "ConsoleBlueprintLegend", "type": "String", "append": true },
+    { "index": 13, "name": "Description", "type": "String", "append": true }
+  ],
+  "heistnpcs": [
+    { "index": 0, "name": "NPCsKey", "type": "Key", "ref_to": "NPCs", "append": true },
+    { "index": 1, "name": "MonsterVarietiesKey", "type": "Key", "ref_to": "MonsterVarieties", "append": true },
+    { "index": 2, "name": "SkillLevel_HeistJobsKeys", "type": "Key", "list": true, "ref_to": "HeistJobs", "append": true },
+    { "index": 3, "name": "PortraitFile", "type": "String", "append": true },
+    { "index": 4, "name": "HeistNPCStatsKeys", "type": "Key", "list": true, "ref_to": "HeistNPCStats", "append": true },
+    { "index": 5, "name": "StatValues", "type": "Float", "list": true, "append": true },
+    { "index": 6, "name": "Unknown6", "type": "Float", "append": true },
+    { "index": 7, "name": "SkillLevel_Values", "type": "Int", "list": true, "append": true },
+    { "index": 8, "name": "Name", "type": "String", "append": true }
+  ],
+  "heistobjectives": [
+    { "index": 0, "name": "BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "Scaling", "type": "Float", "append": true },
+    { "index": 2, "name": "Name", "type": "String", "append": true }
+  ],
+  "hideouts": [
+    { "index": 0, "name": "HideoutArea", "type": "Key", "ref_to": "WorldAreas", "append": true },
+    { "index": 1, "name": "HASH16", "type": "UInt16", "append": true },
+    { "index": 2, "name": "HideoutFile", "type": "String", "append": true },
+    { "index": 3, "name": "ClaimSideArea", "type": "Key", "ref_to": "WorldAreas", "append": true },
+    { "index": 4, "name": "Unknown4", "type": "Key", "append": true },
+    { "index": 5, "name": "HideoutImage", "type": "String", "append": true },
+    { "index": 6, "name": "IsEnabled", "type": "Bool", "append": true }
+  ],
+  "incursionarchitect": [
+    { "index": 0, "name": "MonsterVarietiesKey", "type": "Key", "ref_to": "MonsterVarieties", "append": true },
+    { "index": 1, "name": "MinLevel", "type": "Int", "append": true }
+  ],
+  "incursionrooms": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "Tier", "type": "Int", "append": true },
+    { "index": 3, "name": "MinLevel", "type": "Int", "append": true },
+    { "index": 4, "name": "RoomUpgrade_IncursionRoomsKey", "type": "ShortKey", "ref_to": "IncursionRooms", "append": true },
+    { "index": 5, "name": "Mods", "type": "Key", "list": true, "ref_to": "Mods", "append": true },
+    { "index": 6, "name": "PresentARMFile", "type": "String", "append": true },
+    { "index": 7, "name": "HASH16", "type": "UInt", "append": true },
+    { "index": 8, "name": "IncursionArchitectKey", "type": "Key", "ref_to": "IncursionArchitect", "append": true },
+    { "index": 9, "name": "PastARMFile", "type": "String", "append": true },
+    { "index": 10, "name": "TSIFile", "type": "String", "append": true },
+    { "index": 11, "name": "UIIcon", "type": "String", "append": true },
+    { "index": 12, "name": "FlavourText", "type": "String", "append": true },
+    { "index": 13, "name": "Description", "type": "String", "append": true }
+  ],
   "mapseries": [
     { "index": 0, "name": "Id", "type": "String", "append": true },
     { "index": 1, "name": "Name", "type": "String", "append": true },
@@ -148,6 +257,41 @@
     { "index": 3, "name": "UnlockDescription", "type": "String", "append": true },
     { "index": 4, "name": "Rank", "type": "Int", "append": true },
     { "index": 5, "name": "UnlockArea", "type": "Key", "ref_to": "WorldAreas", "append": true }
+  ],
+  "sanctumfloors": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Area", "type": "Key", "ref_to": "WorldAreas", "append": true },
+    { "index": 2, "name": "Title", "type": "Key", "ref_to": "ClientStrings", "append": true },
+    { "index": 3, "name": "RoomIcon", "type": "String", "append": true },
+    { "index": 4, "name": "BossIcon", "type": "String", "append": true },
+    { "index": 5, "name": "Description", "type": "String", "append": true },
+    { "index": 6, "name": "Summary", "type": "Key", "ref_to": "ClientStrings", "append": true },
+    { "index": 7, "name": "Itemised", "type": "Key", "ref_to": "BaseItemTypes", "append": true }
+  ],
+  "sanctumpersistenteffectcategories": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Frame", "type": "String", "append": true },
+    { "index": 2, "name": "Popup", "type": "String", "append": true },
+    { "index": 3, "name": "Glow", "type": "String", "append": true },
+    { "index": 4, "name": "Curse", "type": "Bool", "append": true },
+    { "index": 5, "name": "Boon", "type": "Bool", "append": true },
+    { "index": 6, "name": "Icon", "type": "String", "append": true },
+    { "index": 7, "name": "Name", "type": "String", "append": true },
+    { "index": 8, "name": "Deferral", "type": "Bool", "append": true }
+  ],
+  "sanctumpersistenteffects": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Stats", "type": "Key", "list": true, "ref_to": "Stats", "append": true },
+    { "index": 2, "name": "StatValues", "type": "Int", "list": true, "append": true },
+    { "index": 3, "name": "Name", "type": "String", "append": true },
+    { "index": 4, "name": "Icon", "type": "String", "append": true },
+    { "index": 5, "name": "Unknown5", "type": "Int", "append": true },
+    { "index": 6, "name": "Unknown6", "type": "Bool", "append": true },
+    { "index": 7, "name": "EffectCategory", "type": "Key", "ref_to": "SanctumPersistentEffectCategories", "append": true },
+    { "index": 8, "name": "NextEffect", "type": "ShortKey", "ref_to": "SanctumPersistentEffects", "append": true },
+    { "index": 9, "name": "Unknown9", "type": "String", "append": true },
+    { "index": 10, "name": "BoonDesc", "type": "String", "append": true },
+    { "index": 11, "name": "CurseDesc", "type": "String", "append": true }
   ],
   "uniquemaps": [
     { "index": 0, "name": "ItemVisualIdentityKey", "type": "Key", "ref_to": "ItemVisualIdentity", "append": true },

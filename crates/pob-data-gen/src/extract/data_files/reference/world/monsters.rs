@@ -4,9 +4,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use pob_core::Game;
 
-use super::super::{fact, join_names};
+use super::super::{add_new, fact, is_unused, join_names};
 use super::areas::{MAPS, kind as area_kind, monster_table};
-use super::{add_new, is_unused};
 use crate::extract::monsters::SpawnIndex;
 use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::{ReferenceEntry, ReferenceFact, ReferenceTable};

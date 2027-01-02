@@ -298,3 +298,98 @@ fn a_reward_of_a_quest_has_one_rarity() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn each_category_about_a_league_or_a_collection_has_its_entries() -> TestResult {
+    for (game, category, kind, name) in [
+        (
+            Game::Poe1,
+            ReferenceCategory::Expedition,
+            "Merchants",
+            "Tujen, the Haggler",
+        ),
+        (Game::Poe1, ReferenceCategory::Heist, "Jobs", "Lockpicking"),
+        (
+            Game::Poe1,
+            ReferenceCategory::Sanctum,
+            "Pacts",
+            "Pyrrhic Pact",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::TempleRooms,
+            "Tier 3 Rooms",
+            "Toxic Grove",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Mercenaries,
+            "Duelist",
+            "Bastion",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Hideouts,
+            "Hideouts",
+            "All at Sea Hideout",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Achievements,
+            "Achievements",
+            "Challenger",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::Expedition,
+            "Rune Recipes",
+            "Exalted Orb",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::TrialOfTheSekhemas,
+            "Floors",
+            "Floor 4",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::TempleRooms,
+            "Medallions",
+            "Juatalotli's Medallion",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::Hideouts,
+            "Hideouts",
+            "Kraken's Cove Hideout",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::Achievements,
+            "Patch 0.6.0",
+            "The Riteseeker",
+        ),
+    ] {
+        let data = load(game)?;
+        let mut entries = data.entries[&category].iter();
+        let has_entry = entries.any(|entry| entry.kind == kind && entry.name == name);
+        assert!(has_entry, "{game}: {kind}, {name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_effect_that_counts_down_is_one_entry_with_its_highest_number() -> TestResult {
+    for (game, category) in [
+        (Game::Poe1, ReferenceCategory::Sanctum),
+        (Game::Poe2, ReferenceCategory::TrialOfTheSekhemas),
+    ] {
+        let data = load(game)?;
+        let mut effects = data.entries[&category].iter();
+        let blade = effects.find(|entry| entry.name == "Assassin's Blade");
+        let blade = blade.ok_or("no effect")?;
+        assert_eq!(blade.text.len(), 1, "{blade:?}");
+        assert!(blade.text[0][0].starts_with("The next 1"), "{blade:?}");
+    }
+    Ok(())
+}

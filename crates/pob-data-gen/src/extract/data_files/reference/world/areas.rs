@@ -5,9 +5,8 @@ use std::collections::HashMap;
 use pob_core::Game;
 
 use super::super::super::ModText;
-use super::super::{fact, join_names, lines};
+use super::super::{add_new, fact, is_unused, join_names, lines};
 use super::monsters::Monsters;
-use super::{add_new, is_unused};
 use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::{ReferenceEntry, ReferenceFact, ReferenceTable};
 
