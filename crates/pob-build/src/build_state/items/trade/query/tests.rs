@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::trade::{TradeMaxPrice, TradeStatus};
+use crate::trade::{TradePriceFilter, TradeStatus};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -99,8 +99,8 @@ fn counts_the_option_filters_against_the_complexity_limit() -> TestResult {
 fn writes_the_weighted_search_of_the_trade_site() -> TestResult {
     let options = TradeQueryOptions {
         status: TradeStatus::Online,
-        max_price: Some(TradeMaxPrice {
-            amount: 5.0,
+        price: Some(TradePriceFilter {
+            max: Some(5.0),
             currency: Some("divine".to_owned()),
         }),
         required_mods: vec![TradeStatFilter {
@@ -209,8 +209,8 @@ fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
         ward_only["filters"]["equipment_filters"],
         json!({ "disabled": false, "filters": { "ward": { "min": 150 } } })
     );
-    // One option filter reduces the 138 complexity budget by 3 (135 -> 32 stats vs 138 -> 33).
-    assert_eq!(weighted_count(&ward_only), weighted_count(&base) - 1);
+    // The filter and its group take the complexity of two stat filters.
+    assert_eq!(weighted_count(&ward_only), weighted_count(&base) - 2);
 
     let combined = run(Game::Poe2, Some(2), Some(200))?;
     assert_eq!(
@@ -225,11 +225,60 @@ fn poe2_filters_minimum_runic_ward_against_complexity_limit() -> TestResult {
         run(Game::Poe1, None, Some(150))?["filters"].get("equipment_filters"),
         None
     );
+    for category in [
+        "armour.targe",
+        "armour.towershield",
+        "armour.crestshield",
+        "armour.buckler",
+        "armour.focus",
+    ] {
+        let found = run_in(category, Game::Poe2, None, Some(150))?;
+        assert_eq!(
+            found["filters"]["equipment_filters"]["filters"]["ward"]["min"],
+            150
+        );
+    }
     // A ring has no Runic Ward, so the filter would find nothing.
     assert_eq!(
         run_in("accessory.ring", Game::Poe2, None, Some(150))?["filters"].get("equipment_filters"),
         None
     );
+    Ok(())
+}
+
+#[test]
+fn poe2_fills_the_complexity_limit_and_leaves_room_for_a_price() -> TestResult {
+    // 250 - 20 - 40 (weighted) - 2 * 5 (and, not) - 15 (category and rarity) - 5 (price) = 160.
+    let found = query(Game::Poe2, &forty_weights(), &TradeQueryOptions::default())?;
+    assert_eq!(weighted_count(&found), 32);
+    let account = TradeQueryOptions {
+        account: Some("ExampleAccount".to_owned()),
+        ..TradeQueryOptions::default()
+    };
+    let found = query(Game::Poe2, &forty_weights(), &account)?;
+    assert_eq!(weighted_count(&found), 1);
+    Ok(())
+}
+
+#[test]
+fn a_currency_without_a_maximum_filters_the_price() -> TestResult {
+    let price_of = |max, currency: Option<&str>| {
+        let options = TradeQueryOptions {
+            price: Some(TradePriceFilter {
+                max,
+                currency: currency.map(str::to_owned),
+            }),
+            ..TradeQueryOptions::default()
+        };
+        query(Game::Poe2, &forty_weights(), &options)
+            .map(|found| found["filters"]["trade_filters"]["filters"]["price"].clone())
+    };
+    assert_eq!(
+        price_of(None, Some("exalted_divine"))?,
+        json!({ "option": "exalted_divine" })
+    );
+    assert_eq!(price_of(Some(3.0), None)?, json!({ "max": 3.0 }));
+    assert_eq!(price_of(Some(0.0), None)?, Value::Null);
     Ok(())
 }
 

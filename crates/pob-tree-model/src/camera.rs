@@ -66,6 +66,15 @@ impl Camera {
         )
     }
 
+    /// The camera that draws each tree point where this one draws the point `offset` away.
+    #[must_use]
+    pub fn shifted(self, offset: Point) -> Self {
+        Self {
+            offset: self.project(offset),
+            ..self
+        }
+    }
+
     /// Zooms by `factor` and keeps the tree point under the view `point` fixed.
     #[must_use]
     pub fn zoom_at(self, factor: f64, point: Point) -> Self {

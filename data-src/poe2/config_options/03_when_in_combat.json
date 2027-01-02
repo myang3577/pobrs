@@ -331,7 +331,7 @@
       "has_apply": true,
       "hide_if_invalid": false,
       "implies": [],
-      "kind": "count",
+      "kind": "countAllowZero",
       "label": "# of Sacrificial Flames:",
       "name": "multiplierSacrificialFlame",
       "placeholder": 3,
@@ -343,7 +343,7 @@
           "values": ["SacrificialFlame"]
         }
       ],
-      "zero_applies": false
+      "zero_applies": true
     },
     {
       "choices": [],
@@ -1544,7 +1544,7 @@
       "label": "# of Soul Eater Stacks:",
       "name": "multiplierSoulEater",
       "show_all": "everywhere",
-      "tooltip": "Soul Eater grants the following, up to a base of 45 stacks:\n\t5% increased Attack Speed\n\t5% increased Cast Speed\n\t1% increased character size per stack.",
+      "tooltip": "Eat the Souls of enemies that die in your Presence.\n\nEach Soul grants 1% increased Skill Speed. You can have up to 50 eaten Souls, and lose a Soul every 0.5 seconds if you have not eaten one in the past 4 seconds.",
       "visibility": [
         {
           "kind": "ifFlag",
@@ -1677,7 +1677,7 @@
       "label": "Do you have Onslaught?",
       "name": "buffOnslaught",
       "show_all": "everywhere",
-      "tooltip": "In addition to allowing any 'while you have Onslaught' modifiers to apply,\nthis will enable the Onslaught buff itself. (Grants 20% increased Attack, Cast, and Movement Speed)",
+      "tooltip": "In addition to allowing any 'while you have Onslaught' modifiers to apply,\nthis will enable the Onslaught buff itself.\nOnslaught grants 20% increased Skill Speed and 10% increased movement speed.\nUnless specified, Onslaught lasts 4 seconds.",
       "visibility": [],
       "zero_applies": false
     },
@@ -1796,7 +1796,7 @@
       "label": "Do your minions have Onslaught?",
       "name": "minionBuffOnslaught",
       "show_all": "everywhere",
-      "tooltip": "In addition to allowing any 'while your minions have Onslaught' modifiers to apply,\nthis will enable the Onslaught buff itself. (Grants 20% increased Attack, Cast, and Movement Speed)",
+      "tooltip": "In addition to allowing any 'while your minions have Onslaught' modifiers to apply,\nthis will enable the Onslaught buff itself.\nOnslaught grants 20% increased Skill Speed and 10% increased movement speed.\nUnless specified, Onslaught lasts 4 seconds.",
       "visibility": [
         {
           "kind": "ifFlag",
@@ -2154,7 +2154,7 @@
       "label": "# of Tailwind Stacks:",
       "name": "multiplierTailwind",
       "show_all": "everywhere",
-      "tooltip": "Tailwind grants the following, up to a base of 10 stacks:\n\t1% increased movement speed\n\t3% increased Skill Speed\n\t15% increased Evasion Rating",
+      "tooltip": "Tailwind is a stacking Buff which grants 1% increased movement speed, 2% increased Skill Speed, 10% increased Evasion Rating and prevents 1% of Damage from Deflected Hits per stack. Maximum 10 stacks.\n\nLose all Tailwind stacks when Hit.",
       "visibility": [
         {
           "kind": "ifFlag",
@@ -2570,6 +2570,54 @@
         {
           "kind": "ifPlayerFlag",
           "values": ["Condition:CanGainRage"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierSatiated",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SatiatedStack",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              },
+              {
+                "type": "Condition",
+                "var": "CanGainSatiated"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Satiated Stacks:",
+      "name": "multiplierSatiated",
+      "show_all": "everywhere",
+      "tooltip": "Satiated is a Buff that stacks up to 10 times, lasts 8 seconds and grants:\nGain 2% of Damage as Extra Physical Damage\n1% increased maximum Life",
+      "visibility": [
+        {
+          "kind": "ifPlayerFlag",
+          "values": ["Condition:CanGainSatiated"]
         }
       ],
       "zero_applies": false
@@ -6886,6 +6934,49 @@
         {
           "kind": "ifCond",
           "values": ["FrozenEnemyRecently"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierEnemyFrozenPast8s",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:EnemyFrozenPast8s",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Enemies Frozen in past 8s:",
+      "name": "multiplierEnemyFrozenPast8s",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["EnemyFrozenPast8s"]
         }
       ],
       "zero_applies": false

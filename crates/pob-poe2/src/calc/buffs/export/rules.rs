@@ -12,11 +12,10 @@ use crate::calc::skill::SkillSetup;
 use crate::calc::skill::minions::list_entry_mod;
 
 /// The modifiers of the list `name` of the player, read for a skill (`modDB:List(skillCfg)`).
-fn listed(env: &Env<'_>, name: &str, cfg: &EvalConfig) -> Vec<pob_core::mod_db::Mod> {
-    let db = env.with_enemy();
+fn listed(db: &ModDB<'_>, name: &str, cfg: &EvalConfig) -> Vec<pob_core::mod_db::Mod> {
     db.tabulate(Some(ModType::List), &[name], cfg)
         .into_iter()
-        .filter_map(|entry| list_entry_mod(&db, entry.source_mod, cfg, ""))
+        .filter_map(|entry| list_entry_mod(db, entry.source_mod, cfg, ""))
         .collect()
 }
 
@@ -55,8 +54,13 @@ impl SkillContext<'_> {
     /// The modifiers of the list `name` of the player for the skill, with the same parameters
     /// added together.
     fn extra_mods(&self, name: &str) -> Vec<ExportMod> {
+        self.extra_mods_of(&self.env.with_enemy(), name)
+    }
+
+    /// The modifiers of the list `name` of `db`, as [`Self::extra_mods`].
+    fn extra_mods_of(&self, db: &ModDB<'_>, name: &str) -> Vec<ExportMod> {
         let mut extra: Vec<ExportMod> = Vec::new();
-        for m in listed(self.env, name, self.cfg) {
+        for m in listed(db, name, self.cfg) {
             let same = extra.iter_mut().find(|e| {
                 e.m.name == m.name
                     && e.m.mod_type == m.mod_type
@@ -156,7 +160,8 @@ impl SkillExports {
         ];
         if !ctx.player_flag(&blocked) {
             let mut mods = buff.mods.clone();
-            mods.extend(ctx.extra_mods("ExtraAuraEffect"));
+            // The skill can have its own conditions, such as a planted banner.
+            mods.extend(ctx.extra_mods_of(ctx.skill_db, "ExtraAuraEffect"));
             let mult = ctx.skill_mult(&["AuraEffect", "BuffEffect"]);
             if let Some(old) = self.auras.remove(buff.name) {
                 self.auras.insert(format!("{}_Debuff", buff.name), old);

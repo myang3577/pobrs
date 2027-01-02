@@ -6,8 +6,15 @@ mod beast;
 mod crafting_base;
 mod directions;
 mod gear;
+mod item_facts;
+mod jewels_and_weapons;
 mod known;
+mod maps;
+mod searched_stats;
+mod states_and_facts;
 mod unidentified;
+mod uniques;
+mod viscera;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -87,6 +94,12 @@ fn summary(check: &PriceCheck) -> Value {
     })
 }
 
+/// The texts of the filters that are on.
+fn on(check: &PriceCheck) -> Vec<&str> {
+    let on = check.filters.iter().filter(|filter| filter.on);
+    on.map(|filter| filter.text.as_str()).collect()
+}
+
 /// The names of the item texts of `game`.
 fn names(game: Game) -> Result<Vec<String>, std::io::Error> {
     let entries = fs::read_dir(fixtures().join(game.to_string()))?;
@@ -140,7 +153,7 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
             "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 10 | slider 10 to 15",
             "[ ] Base: Ruby Ring | fact",
             "[ ] Item level | min 80 | fact",
-            "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
+            "[x] Corrupted | fact | Currency(\"Vaal Orb\")",
         ])
     );
     assert_eq!(check.unknown, ["Has a Strange Glow"]);

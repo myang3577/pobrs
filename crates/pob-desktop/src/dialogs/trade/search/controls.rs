@@ -7,8 +7,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use pob_build::trade::{
-    EldritchMods, TradeJewelType, TradeMaxPrice, TradeModGroup, TradeModsMode, TradeQueryOptions,
-    TradeResultMods, TradeStatWeight, default_trade_stat_weights,
+    EldritchMods, TradeJewelType, TradeModGroup, TradeModsMode, TradePriceFilter,
+    TradeQueryOptions, TradeResultMods, TradeStatWeight, default_trade_stat_weights,
 };
 use pob_core::Game;
 use pob_trade::TradeSortMode;
@@ -56,7 +56,65 @@ const fn jewel_types(game: Game) -> [(&'static str, TradeJewelType); 2] {
     }
 }
 
-fn select(id: &'static str, label: &'static str, labels: &[&str], cx: &mut App) -> Entity<Select> {
+/// The `price` options of the `PoE` 2 trade site, with their labels. The first one finds prices in
+/// each currency.
+const POE2_CURRENCIES: [(&str, Option<&str>); 13] = [
+    ("Exalted Orb Equivalent", None),
+    ("Exalted, Chaos, or Divine", Some("exalted_chaos_divine")),
+    ("Exalted or Divine Orbs", Some("exalted_divine")),
+    ("Exalted Orb", Some("exalted")),
+    ("Chaos Orb", Some("chaos")),
+    ("Divine Orb", Some("divine")),
+    ("Orb of Augmentation", Some("aug")),
+    ("Orb of Transmutation", Some("transmute")),
+    ("Regal Orb", Some("regal")),
+    ("Vaal Orb", Some("vaal")),
+    ("Orb of Annulment", Some("annul")),
+    ("Orb of Alchemy", Some("alch")),
+    ("Mirror of Kalandra", Some("mirror")),
+];
+
+/// What the user chose in the controls. The next dialog for the same items starts with it. A
+/// drop-down has the index of its chosen entry.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct SearchSettings {
+    sort: usize,
+    weights: Vec<TradeStatWeight>,
+    weight_stat: usize,
+    max_price: Option<f64>,
+    currency: usize,
+    min_ward: Option<f64>,
+    mirrored: bool,
+    corrupted: bool,
+    added: usize,
+    anoints: usize,
+    jewel_type: usize,
+}
+
+impl Default for SearchSettings {
+    fn default() -> Self {
+        Self {
+            sort: 0,
+            weights: default_trade_stat_weights(),
+            weight_stat: 0,
+            max_price: None,
+            currency: 0,
+            min_ward: None,
+            mirrored: true,
+            corrupted: true,
+            added: 0,
+            anoints: 0,
+            jewel_type: 0,
+        }
+    }
+}
+
+fn select(
+    (id, label): (&'static str, &'static str),
+    labels: &[&str],
+    selected: usize,
+    cx: &mut App,
+) -> Entity<Select> {
     let entries = labels
         .iter()
         .map(|label| SelectEntry::option(*label))
@@ -65,7 +123,23 @@ fn select(id: &'static str, label: &'static str, labels: &[&str], cx: &mut App) 
         Select::new(id, entries, cx)
             .aria_label(label)
             .fit_widest_option(px(SELECT_MAX_WIDTH))
-            .selected(Some(0))
+            .selected(Some(selected))
+    })
+}
+
+/// A number field from 0 to `highest` that can be empty.
+fn limit_field(
+    label: &'static str,
+    value: Option<f64>,
+    highest: f64,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<NumberField> {
+    cx.new(|cx| {
+        NumberField::new(value, window, cx)
+            .clearable()
+            .range(0.0, highest)
+            .aria_label(label, cx)
     })
 }
 
@@ -81,6 +155,8 @@ pub(super) struct SearchControls {
     weight_stat: Entity<Select>,
     weight: Entity<NumberField>,
     max_price: Entity<NumberField>,
+    /// The currency of the price (`PoE` 2).
+    currency: Entity<Select>,
     min_ward: Entity<NumberField>,
     mirrored: bool,
     corrupted: bool,
@@ -93,43 +169,70 @@ pub(super) struct SearchControls {
 impl SearchControls {
     pub(super) fn new(
         game: Game,
+        settings: SearchSettings,
         window: &mut Window,
         cx: &mut Context<TradeSearchDialog>,
     ) -> Self {
         let sort_labels: Vec<&str> = TradeSortMode::ALL.iter().map(|mode| mode.label()).collect();
-        let sort = select("trade-sort", "Sort by", &sort_labels, cx);
+        let sort = select(("trade-sort", "Sort by"), &sort_labels, settings.sort, cx);
         let stats = item_sort_stats(game);
         let stat_labels: Vec<&str> = stats.iter().map(|(label, _)| *label).collect();
-        let weight_stat = select("trade-weight-stat", "Weighted stat", &stat_labels, cx);
-        let weights = default_trade_stat_weights();
-        let first_weight = weight_of(&weights, stats.first().map_or("", |(_, stat)| stat));
+        let weight_stat = select(
+            ("trade-weight-stat", "Weighted stat"),
+            &stat_labels,
+            settings.weight_stat,
+            cx,
+        );
+        let weights = settings.weights;
+        let shown_weight = weight_of(
+            &weights,
+            stats.get(settings.weight_stat).map_or("", |(_, stat)| stat),
+        );
         let weight = cx.new(|cx| {
-            NumberField::new(Some(first_weight), window, cx)
+            NumberField::new(Some(shown_weight), window, cx)
                 .range(0.0, 1.0)
                 .step(0.05)
                 .aria_label("Weight", cx)
         });
-        let max_price = cx.new(|cx| {
-            NumberField::new(None, window, cx)
-                .clearable()
-                .range(0.0, 1_000_000.0)
-                .aria_label("Max price in Divine Orbs", cx)
-        });
-        let min_ward = cx.new(|cx| {
-            NumberField::new(None, window, cx)
-                .clearable()
-                .range(0.0, 100_000.0)
-                .aria_label("Min Runic Ward", cx)
-        });
+        let max_price = limit_field(
+            max_price_label(game),
+            settings.max_price,
+            1_000_000.0,
+            window,
+            cx,
+        );
+        let currency_labels = POE2_CURRENCIES.map(|(label, _)| label);
+        let currency = select(
+            ("trade-currency", "Currency"),
+            &currency_labels,
+            settings.currency,
+            cx,
+        );
+        let min_ward = limit_field("Min Runic Ward", settings.min_ward, 100_000.0, window, cx);
         let added_labels: Vec<&str> = match game {
             Game::Poe1 => ELDRITCH.iter().map(|(label, _, _)| *label).collect(),
             Game::Poe2 => TradeModsMode::ALL.iter().map(|mode| mode.label()).collect(),
         };
-        let added = select("trade-added-mods", added_label(game), &added_labels, cx);
+        let added = select(
+            ("trade-added-mods", added_label(game)),
+            &added_labels,
+            settings.added,
+            cx,
+        );
         let mode_labels: Vec<&str> = TradeModsMode::ALL.iter().map(|mode| mode.label()).collect();
-        let anoints = select("trade-anoints", anoint_label(game), &mode_labels, cx);
+        let anoints = select(
+            ("trade-anoints", anoint_label(game)),
+            &mode_labels,
+            settings.anoints,
+            cx,
+        );
         let jewel_labels: Vec<&str> = jewel_types(game).iter().map(|(label, _)| *label).collect();
-        let jewel_type = select("trade-jewel-type", "Jewel type", &jewel_labels, cx);
+        let jewel_type = select(
+            ("trade-jewel-type", "Jewel type"),
+            &jewel_labels,
+            settings.jewel_type,
+            cx,
+        );
         let subscriptions = vec![
             cx.subscribe(&sort, |this, _, event: &SelectEvent, cx| {
                 if matches!(event, SelectEvent::Change(_)) {
@@ -154,14 +257,48 @@ impl SearchControls {
             weight_stat,
             weight,
             max_price,
+            currency,
             min_ward,
-            mirrored: true,
-            corrupted: true,
+            mirrored: settings.mirrored,
+            corrupted: settings.corrupted,
             added,
             anoints,
             jewel_type,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// The choices for the next dialog.
+    pub(super) fn settings(&self, cx: &App) -> SearchSettings {
+        SearchSettings {
+            sort: chosen(&self.sort, cx),
+            weights: self.weights(),
+            weight_stat: chosen(&self.weight_stat, cx),
+            max_price: self.max_price.read(cx).value(),
+            currency: chosen(&self.currency, cx),
+            min_ward: self.min_ward.read(cx).value(),
+            mirrored: self.mirrored,
+            corrupted: self.corrupted,
+            added: chosen(&self.added, cx),
+            anoints: chosen(&self.anoints, cx),
+            jewel_type: chosen(&self.jewel_type, cx),
+        }
+    }
+
+    /// The prices that the next searches find. `PoE` 1 searches take a highest price in Divine
+    /// Orbs.
+    fn price(&self, cx: &App) -> Option<TradePriceFilter> {
+        let max = self.max_price.read(cx).value().filter(|&max| max > 0.0);
+        let currency = match self.game {
+            Game::Poe1 => max.and(Some("divine")),
+            Game::Poe2 => POE2_CURRENCIES
+                .get(chosen(&self.currency, cx))
+                .and_then(|(_, id)| *id),
+        };
+        (max.is_some() || currency.is_some()).then(|| TradePriceFilter {
+            max,
+            currency: currency.map(str::to_owned),
+        })
     }
 
     /// The sort of the results.
@@ -234,10 +371,7 @@ impl SearchControls {
             },
             eldritch,
             include_mirrored: self.mirrored,
-            max_price: self.max_price.read(cx).value().map(|amount| TradeMaxPrice {
-                amount,
-                currency: Some("divine".to_owned()),
-            }),
+            price: self.price(cx),
             min_ward: self
                 .min_ward
                 .read(cx)
@@ -284,12 +418,22 @@ const fn added_label(game: Game) -> &'static str {
     }
 }
 
+const fn max_price_label(game: Game) -> &'static str {
+    match game {
+        Game::Poe1 => "Max price (divine)",
+        Game::Poe2 => "Max price",
+    }
+}
+
 const fn anoint_label(game: Game) -> &'static str {
     match game {
         Game::Poe1 => "Anoints and enchantments",
         Game::Poe2 => "Anoints",
     }
 }
+
+const CURRENCY_TIP: &str = "Finds only items priced in the chosen currency, even without a max \
+                            price. Exalted Orb Equivalent finds prices in any currency.";
 
 const ADDED_TIP: &str = "Copy current: copies these mods from your equipped item onto each \
                          listing without weighting them in the search.\nKeep: includes these mods \
@@ -350,10 +494,11 @@ impl TradeSearchDialog {
             .child(label_text(controls.weights_text(), cx))
             .child(
                 row()
-                    .child(label("Max price (divine):"))
+                    .child(label(max_price_label(controls.game)))
                     .child(field(&controls.max_price))
                     .when(controls.game == Game::Poe2, |row| {
-                        row.child(label("Min Runic Ward:"))
+                        row.child(tip("trade-currency-tip", &controls.currency, CURRENCY_TIP))
+                            .child(label("Min Runic Ward:"))
                             .child(field(&controls.min_ward))
                     })
                     .child(check(
@@ -372,14 +517,7 @@ impl TradeSearchDialog {
             .child(
                 row()
                     .child(label(added_label(controls.game)))
-                    .child(
-                        div()
-                            .id("trade-added-tip")
-                            .child(controls.added.clone())
-                            .tooltip(|_, cx| {
-                                cx.new(|_| rubigo::TextTooltip(ADDED_TIP.into())).into()
-                            }),
-                    )
+                    .child(tip("trade-added-tip", &controls.added, ADDED_TIP))
                     .child(label(anoint_label(controls.game)))
                     .child(controls.anoints.clone())
                     .child(label("Jewel type:"))
@@ -387,6 +525,14 @@ impl TradeSearchDialog {
             )
             .into_any_element()
     }
+}
+
+/// `select` with a tooltip.
+fn tip(id: &'static str, select: &Entity<Select>, text: &'static str) -> impl IntoElement {
+    div()
+        .id(id)
+        .child(select.clone())
+        .tooltip(move |_, cx| cx.new(|_| rubigo::TextTooltip(text.into())).into())
 }
 
 fn label_text(text: String, cx: &App) -> impl IntoElement {

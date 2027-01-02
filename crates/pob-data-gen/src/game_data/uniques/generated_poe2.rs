@@ -23,6 +23,22 @@ const LOREWEAVE_BASE_MODS: &[&str] = &[
     "UniqueMaximumResistancesOverride1BigRange",
 ];
 
+/// Modifiers with the prefix of Grip of Kulemak that the ring does not roll.
+const EXCLUDED_KULEMAK_MODS: &[&str] = &[
+    "PassageUniqueAmanamuReducedMovementPenalty",
+    "PassageUniqueKurgalAbyssalWastingVolatility",
+    "PassageUniqueAmanamuYouAndAllyCooldownPresence",
+    "PassageUniqueAmanamuFasterCursedActivation",
+    "PassageUniqueKurgalManaRegenWhileSurrounded",
+    "PassageUniqueKurgalMetaSkillsGenerateIncreasedEnergy",
+    "PassageUniqueKurgalTriggeredSkillsDealIncreasedDamage",
+    "PassageUniqueKurgalAbyssalWastingAccuracyRatingPlusPercent",
+    "PassageUniqueUlamanLifeRegenWhileSurrounded",
+    "PassageUniqueUlamanYouAndAllyAccuracyRatingPercent",
+    "PassageUniqueKurgalAbyssalWastingInstantManaLeechPercent",
+    "PassageUniqueUlamanAbyssalWastingInstantLifeLeechPercent",
+];
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct KeystonesConfig {
@@ -345,7 +361,12 @@ fn append_selected_variants(lines: &mut Vec<String>, selected: &[usize]) {
 }
 
 fn build_grip_of_kulemak(exclusive: &BTreeMap<String, ModEntry>) -> String {
-    let entries = collect_prefixed_mods(exclusive, "PassageUnique", split_camel_and_digits);
+    let rolled: BTreeMap<String, ModEntry> = exclusive
+        .iter()
+        .filter(|(mod_id, _)| !EXCLUDED_KULEMAK_MODS.contains(&mod_id.as_str()))
+        .map(|(mod_id, entry)| (mod_id.clone(), entry.clone()))
+        .collect();
+    let entries = collect_prefixed_mods(&rolled, "PassageUnique", split_camel_and_digits);
     let mut lines = vec![
         "Grip of Kulemak".to_owned(),
         "Abyssal Signet".to_owned(),
@@ -417,4 +438,33 @@ fn build_loreweave(exclusive: &BTreeMap<String, ModEntry>) -> String {
         }
     }
     lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grip_of_kulemak_does_not_list_the_modifiers_it_cannot_roll() {
+        let entry = |line: &str| ModEntry {
+            lines: vec![line.to_owned()],
+            stat_order: vec![1.0],
+            ..ModEntry::default()
+        };
+        let text = build_grip_of_kulemak(&BTreeMap::from([
+            (
+                "PassageUniqueKurgalMetaSkillsGenerateIncreasedEnergy".to_owned(),
+                entry("Meta Skills gain 20% increased Energy"),
+            ),
+            (
+                "PassageUniqueKurgalSpellDamage".to_owned(),
+                entry("20% increased Spell Damage"),
+            ),
+        ]));
+        assert!(
+            text.contains("{variant:1}20% increased Spell Damage"),
+            "{text}"
+        );
+        assert!(!text.contains("Meta Skills"), "{text}");
+    }
 }

@@ -1,5 +1,5 @@
-//! Chill and shock magnitude modifiers that need a critical hit count towards the non-damaging
-//! ailment effect modifier only when the skill hits and can bleed or poison.
+//! Chill and shock magnitude modifiers that need a critical hit change only the ailments that
+//! critical hits inflict. The effect modifier is the average of the ailments.
 
 use serde_json::{Value, json};
 
@@ -18,7 +18,7 @@ fn magnitude_skill(ailment: &str, element: &str, hits: bool) -> Value {
         }
     });
     let types: &[&str] = if hits {
-        &["Spell", "ChillingArea", "Damage"]
+        &["Spell", "Damage"]
     } else {
         &["Spell", "ChillingArea"]
     };
@@ -36,26 +36,50 @@ fn magnitude_skill(ailment: &str, element: &str, hits: bool) -> Value {
     )
 }
 
-fn effect_mod(ailment: &str, element: &str, hits: bool) -> Result<f64, String> {
+/// Effect modifier with `crit_chance` percent critical hits, for a skill with 20% increased
+/// magnitude of critical hits.
+fn effect_mod(
+    ailment: &str,
+    element: &str,
+    hits: bool,
+    (crit_chance, line): (u32, &str),
+) -> Result<f64, String> {
+    let config = format!(
+        r#"<Input name="customMods" string="+{crit_chance}% to Critical Hit Chance&#10;{line}"/>"#
+    );
     let skills = json!([magnitude_skill(ailment, element, hits)]);
-    let out = eval_simple(&skills, &gem_slot("AilmentNova", false), "")?;
+    let out = eval_simple(&skills, &gem_slot("AilmentNova", false), &config)?;
     num(&out, &format!("{ailment}EffectMod"))
 }
 
+const AILMENTS: [(&str, &str); 2] = [("Chill", "cold"), ("Shock", "lightning")];
+
 #[test]
-fn magnitude_from_critical_hits_counts_towards_the_chill_effect_modifier() -> Result<(), String> {
-    assert!((effect_mod("Chill", "fire", true)? - 1.2).abs() < 1e-9);
+fn magnitude_from_critical_hits_counts_for_the_share_of_their_ailments() -> Result<(), String> {
+    for (ailment, element) in AILMENTS {
+        let effect = |crit| effect_mod(ailment, element, true, (crit, ""));
+        assert!((effect(0)? - 1.0).abs() < 1e-9, "{ailment}");
+        assert!((effect(100)? - 1.2).abs() < 1e-9, "{ailment}");
+        let half = effect(50)?;
+        assert!(half > 1.0 && half < 1.2, "{ailment}: {half}");
+    }
     Ok(())
 }
 
 #[test]
-fn magnitude_from_critical_hits_counts_towards_the_shock_effect_modifier() -> Result<(), String> {
-    assert!((effect_mod("Shock", "lightning", true)? - 1.2).abs() < 1e-9);
+fn magnitude_from_critical_hits_is_ignored_when_ailments_never_come_from_them() -> Result<(), String>
+{
+    let never = "Ailments never count as being from Critical Hits";
+    for (ailment, element) in AILMENTS {
+        let effect = effect_mod(ailment, element, true, (100, never))?;
+        assert!((effect - 1.0).abs() < 1e-9, "{ailment}: {effect}");
+    }
     Ok(())
 }
 
 #[test]
 fn magnitude_from_critical_hits_is_ignored_when_the_skill_does_not_hit() -> Result<(), String> {
-    assert!((effect_mod("Chill", "fire", false)? - 1.0).abs() < 1e-9);
+    let effect = effect_mod("Chill", "cold", false, (100, ""))?;
+    assert!((effect - 1.0).abs() < 1e-9);
     Ok(())
 }

@@ -45,11 +45,10 @@ pub use offense::skill::{gem_states, group_active_skill_entries, group_display_l
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
-    TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
+    TimelessJewelKind, TimelessScanError, TimelessSeedScan, TreeGeometry, active_ascendancy,
     equipment_slot_available, jewel_radii, node_granted_skills, passive_tree_annotations,
     rolled_legion_lines, timeless_conqueror, timeless_jewel_kind, timeless_jewel_kinds,
-    timeless_radius_nodes, timeless_radius_nodes_with, unconnected_nodes, unsupported_stat_lines,
+    timeless_radius_nodes_with, unconnected_nodes, unsupported_stat_lines,
 };
 
 use std::cell::OnceCell;

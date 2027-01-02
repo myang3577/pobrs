@@ -1,9 +1,15 @@
-//! Auras that modifier lines give, such as `You and Allies in your Presence have ...`.
+//! Auras that modifier lines give, such as `You and Allies in your Presence have ...`, and the
+//! modifiers that they add to the auras of skills, such as `Banners also grant ...`.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use std::collections::BTreeSet;
 
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+
+use super::apply::meets_effect_condition;
+use super::minion_casts::extra_aura_mods;
 use super::modifier_scaling::scale_one;
 use crate::calc::setup::Env;
+use crate::calc::skill::GlobalMod;
 use crate::calc::skill::minions::{inner_mods, listed_mods};
 
 /// Modifiers of auras that upstream does not give to totems.
@@ -19,6 +25,37 @@ pub(in crate::calc) fn apply_extra_auras(env: &mut Env) {
         let scaled = scale_one(env, modifier, scale);
         env.db.add_mod(scaled);
     }
+}
+
+/// The modifiers that each aura of a skill gets from `ExtraAuraEffect`. The skill can have its own
+/// conditions, such as a planted banner.
+pub(super) fn of_skill(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    global_mods: &[GlobalMod],
+) -> Vec<GlobalMod> {
+    let extra = extra_aura_mods(skill_db, cfg);
+    if extra.is_empty() {
+        return Vec::new();
+    }
+    let mut names = BTreeSet::new();
+    global_mods
+        .iter()
+        .filter(|gm| {
+            gm.effect_type == "Aura"
+                && meets_effect_condition(env, skill_db, gm, cfg)
+                && names.insert(&gm.effect_name)
+        })
+        .flat_map(|gm| {
+            extra.iter().map(|modifier| GlobalMod {
+                modifier: modifier.clone(),
+                scalar: None,
+                raw_tags: Vec::new(),
+                ..gm.clone()
+            })
+        })
+        .collect()
 }
 
 /// Number of `ExtraAura` modifiers that the player gets.

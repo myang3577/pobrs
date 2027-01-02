@@ -223,7 +223,18 @@ impl CategoryIndex {
                 set.insert("Staff".to_owned());
                 set
             }
-            "armour" => str_set(&["Shield", "Chest", "Helmet", "Gloves", "Boots", "Focus"]),
+            "armour" => str_set(&[
+                "Shield",
+                "Targe",
+                "TowerShield",
+                "CrestShield",
+                "Buckler",
+                "Chest",
+                "Helmet",
+                "Gloves",
+                "Boots",
+                "Focus",
+            ]),
             "caster" => str_set(&["Wand", "Staff"]),
             other => self.match_slot_name(other),
         }

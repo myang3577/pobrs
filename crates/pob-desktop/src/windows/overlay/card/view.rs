@@ -14,7 +14,7 @@ use crate::windows::overlay::input::HeldModifier;
 use crate::windows::overlay::live::LiveNotice;
 use crate::windows::overlay::page::overlay_key;
 use crate::windows::overlay::price::{
-    OpenEntry, PriceClosed, PricePopup, PricedItem, RELATED_WIDTH,
+    ListingPreviewChanged, OpenEntry, PriceClosed, PricePopup, PricedItem, RELATED_WIDTH,
 };
 use crate::windows::overlay::{Overlay, on_system_close};
 
@@ -27,7 +27,7 @@ enum Body {
 }
 
 /// The view of a card. It has the size of the card in the window, and nothing around it.
-pub(super) struct CardView {
+pub(in crate::windows::overlay) struct CardView {
     number: u64,
     /// The window is not higher than its card, so the card cannot take its limit from the window.
     place: CardPlace,
@@ -36,6 +36,7 @@ pub(super) struct CardView {
     focus: FocusHandle,
     /// Whether the last press of a mouse button was a click with `Ctrl` on macOS.
     ctrl_click: bool,
+    _preview_subscription: Option<gpui::Subscription>,
 }
 
 impl CardView {
@@ -64,6 +65,7 @@ impl CardView {
             restore_lost_focus(|_| view.focus.clone(), window, cx);
         })
         .detach();
+        let mut preview_subscription = None;
         let body = match content {
             CardContent::Notice(text) => Body::Notice(text),
             CardContent::Live(notice) => Body::Live(notice),
@@ -79,6 +81,23 @@ impl CardView {
                     });
                 })
                 .detach();
+                // Paint-time hover changes run inside `window.defer`, which borrows `CardView`.
+                // `App::subscribe` delivers the event without borrowing `CardView`.
+                let preview_overlay = overlay.clone();
+                preview_subscription = Some(App::subscribe(
+                    cx,
+                    &popup,
+                    move |_, ListingPreviewChanged(preview), cx| {
+                        let preview = preview.clone();
+                        let overlay = preview_overlay.clone();
+                        cx.defer(move |cx| {
+                            let _ = overlay.update(cx, |overlay, cx| match preview {
+                                Some(preview) => overlay.show_preview(number, preview, cx),
+                                None => overlay.close_preview(number, cx),
+                            });
+                        });
+                    },
+                ));
                 Body::Price(popup)
             }
         };
@@ -89,6 +108,7 @@ impl CardView {
             overlay,
             focus,
             ctrl_click: false,
+            _preview_subscription: preview_subscription,
         }
     }
 
@@ -110,7 +130,7 @@ impl CardView {
     /// `Ctrl`. Here the user still holds `Ctrl` from the way into the card, so it is a left click
     /// again.
     fn press_mouse(&mut self, event: &MouseDownEvent, window: &Window, cx: &mut Context<Self>) {
-        self.tell(cx, |overlay, number, _| overlay.click_card(number));
+        self.tell(cx, |overlay, number, cx| overlay.click_card(number, cx));
         let holds_ctrl = self
             .overlay
             .read_with(cx, |overlay, _| overlay.input.is_held(HeldModifier::Ctrl));
@@ -169,6 +189,14 @@ impl CardView {
     pub(super) fn priced_item(&self, cx: &mut App) -> Option<PricedItem> {
         match &self.body {
             Body::Price(popup) => Some(popup.update(cx, PricePopup::edited_item)),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::windows::overlay) fn price_popup(&self) -> Option<Entity<PricePopup>> {
+        match &self.body {
+            Body::Price(popup) => Some(popup.clone()),
             _ => None,
         }
     }

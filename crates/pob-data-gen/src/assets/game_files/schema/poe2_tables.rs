@@ -19,7 +19,10 @@ pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
         &[
             "Id",
             "Class",
+            "FlavourRect",
+            "FlavourColour",
             "Name",
+            "Flavour",
             "PassiveTreeImage",
             "distanceTree",
             "isDisabled",

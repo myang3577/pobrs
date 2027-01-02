@@ -129,3 +129,22 @@ fn enemy_stun_duration_follows_the_client() -> Result<(), String> {
     assert!((duration(800.0)? - 1.2).abs() < 1e-9);
     Ok(())
 }
+
+#[test]
+fn buildup_of_critical_hits_counts_for_the_share_of_critical_hits() -> Result<(), String> {
+    let mut crit_buildup = base_mod("EnemyHeavyStunBuildup", "INC", 100.0);
+    crit_buildup["tags"] = json!([{ "type": "Condition", "var": "CriticalStrike" }]);
+    let average = |crit_chance: f64, mods: &[Value]| {
+        let mut mods = mods.to_vec();
+        mods.push(base_mod("CritChance", "OVERRIDE", crit_chance));
+        buildup("HeavyStun", &mods, "")
+    };
+    let boosted = [crit_buildup];
+    assert!((average(0.0, &boosted)? - average(0.0, &[])?).abs() < 1e-9);
+    assert!((average(100.0, &boosted)? / average(100.0, &[])? - 2.0).abs() < 1e-9);
+    // Half of the hits have the base buildup, the other half the one of critical hits.
+    let expected = f64::midpoint(average(0.0, &boosted)?, average(100.0, &boosted)?);
+    let half = average(50.0, &boosted)?;
+    assert!((half - expected).abs() < 1e-9, "{half} vs {expected}");
+    Ok(())
+}

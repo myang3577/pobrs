@@ -9,14 +9,15 @@ pub struct TimelessConquerorOption {
     pub keystone: Option<String>,
     /// Variant label: the name, then the keystone in parentheses when there is one.
     pub variant_text: String,
-    /// True when the lookup table of the jewel type is in the timeless data directory.
-    pub lut_available: bool,
+    /// True when the finder can read the seeds. In `PoE` 1, the lookup table of the jewel type must
+    /// be in the timeless data directory.
+    pub searchable: bool,
 }
 
 /// One timeless jewel type (`timelessJewelTypes`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessJewelTypeOption {
-    /// Jewel type, 1 to 11.
+    /// Jewel type: the row in `AlternateTreeVersions`, or an Abyss jewel of `PoE` 1.
     pub id: u8,
     /// Display name of the type, for example `Glorious Vanity` or `Abyss Tecrod`.
     pub name: String,
@@ -41,13 +42,13 @@ pub struct TimelessSocketOption {
     pub label: String,
     /// True when the active spec allocates the socket.
     pub allocated: bool,
-    /// Number of notables in the Large radius.
+    /// Number of notables in the radius of the jewel.
     pub notables_in_radius: usize,
-    /// Number of allocated notables in the Large radius.
+    /// Number of allocated notables in the radius of the jewel.
     pub allocated_notables_in_radius: usize,
     /// Name of the jewel in the socket, if any.
     pub current_jewel: Option<String>,
-    /// Allocated notables in the Large radius, by name. Militant Faith can protect them.
+    /// Allocated notables in the radius of the jewel, by name. Militant Faith can protect them.
     pub allocated_notables: Vec<TimelessNodeOption>,
 }
 
@@ -71,6 +72,9 @@ pub struct TimelessModOption {
     pub stat_lines: Vec<String>,
     /// True when the passive replaces a tree passive, false when it adds stats.
     pub is_replacement: bool,
+    /// True when the first weight of a filter scores the whole passive. Else, each of the first
+    /// two stats has a weight for its roll.
+    pub has_one_weight: bool,
 }
 
 /// Options of the timeless jewel seed finder for the active build.
@@ -107,7 +111,7 @@ pub struct TimelessModFilter {
 /// Search of the seeds of a timeless jewel in one socket.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TimelessSeedSearchRequest {
-    /// Jewel type, 1 to 11.
+    /// Jewel type: the row in `AlternateTreeVersions`, or an Abyss jewel of `PoE` 1.
     pub jewel_type: u8,
     /// Jewel socket of the active tree.
     pub socket_node_id: u32,
@@ -136,7 +140,7 @@ pub struct TimelessSeedSearchRequest {
 /// `Generate`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFallbackWeightsRequest {
-    /// Jewel type with fixed stat values: 2 to 6.
+    /// Jewel type.
     pub jewel_type: u8,
     /// Power stat of the weights (`data.powerStatList`), for example `Life`.
     pub stat: String,
@@ -195,7 +199,7 @@ pub struct TimelessSeedSearchResult {
 /// Puts a timeless jewel with a seed into a socket.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApplyTimelessSeedRequest {
-    /// Jewel type, 1 to 11.
+    /// Jewel type: the row in `AlternateTreeVersions`, or an Abyss jewel of `PoE` 1.
     pub jewel_type: u8,
     /// Jewel socket of the active tree.
     pub socket_node_id: u32,

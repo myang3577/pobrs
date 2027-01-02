@@ -41,6 +41,18 @@ pub fn timeless_seed(game: Game, line: &str) -> Option<(u32, &str)> {
         })
 }
 
+/// The name of a conqueror as the seed line shows it, for example `Doryani` for `doryani`.
+#[must_use]
+pub fn conqueror_display_name(name: &str) -> String {
+    let mut chars = name.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first
+            .to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

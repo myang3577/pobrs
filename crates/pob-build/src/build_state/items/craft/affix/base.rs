@@ -31,7 +31,8 @@ pub struct BaseAffixes {
 }
 
 /// The affixes that an item of `base` can have. A cluster jewel has the affixes of its `skill`, or
-/// of all of its skills without one.
+/// of all of its skills without one. A `PoE` 2 affix has its estimated weight, or the weight 1 when
+/// none is known.
 #[must_use]
 pub fn base_affixes(
     game_data: &GameData,
@@ -61,15 +62,24 @@ pub fn base_affixes(
         skills.iter().map(|skill| with_skill(&skill.tag)).collect()
     };
     let sources: Vec<AffixSource> = base_sources(game, base).collect();
+    let estimated = data
+        .spawn_weights
+        .as_ref()
+        .zip(base.base_id.as_deref())
+        .and_then(|(weights, base_id)| weights.of_base(base_id));
+    let weight_of = |affix: &ItemAffixDef, tags: &EffectiveItemTags| {
+        affix_spawn_weight(affix, Some(base), tags).map_or(0, |weight| {
+            let estimated = estimated.and_then(|weights| weights.get(&affix.id));
+            estimated.copied().unwrap_or(weight)
+        })
+    };
     let mut weight_ranges = BTreeMap::new();
     let mut plain: Vec<(&ItemAffixDef, u32)> = Vec::new();
     for affix in &data.item_affixes {
         if !sources.contains(&affix.source) {
             continue;
         }
-        let weights = variants
-            .iter()
-            .map(|tags| affix_spawn_weight(affix, Some(base), tags).unwrap_or(0));
+        let weights = variants.iter().map(|tags| weight_of(affix, tags));
         let (low, high) = weights.fold((u32::MAX, 0), |(low, high), weight| {
             (low.min(weight), high.max(weight))
         });

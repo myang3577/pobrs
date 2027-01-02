@@ -49,6 +49,7 @@ fn affix(id: &str, source: AffixSource, lines: &[&str]) -> ItemAffixDef {
         lines: lines.iter().map(|l| (*l).to_owned()).collect(),
         level: 1,
         group: id.to_owned(),
+        families: Vec::new(),
         mod_tags: Vec::new(),
         stat_order: Vec::new(),
         weight_keys: Vec::new(),

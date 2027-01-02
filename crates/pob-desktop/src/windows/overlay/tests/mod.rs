@@ -2,6 +2,7 @@
 
 mod card;
 pub(in crate::windows::overlay) mod held;
+mod listing_preview;
 mod live;
 pub(in crate::windows::overlay) mod price;
 mod price_cursor;

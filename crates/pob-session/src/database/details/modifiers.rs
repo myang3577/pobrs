@@ -137,6 +137,25 @@ fn affix_lists(groups: Vec<AffixGroupOption>) -> Vec<AffixList> {
         .collect()
 }
 
+/// Whether each tier of `group` has a known weight. A modifier without one has the weight 1.
+#[must_use]
+pub fn has_known_weights(group: &AffixGroupOption) -> bool {
+    group.tiers.iter().all(|tier| tier.weight != 1)
+}
+
+/// Where the estimated weights for `patch` come from, and why a pool with `unknown` weights has no
+/// odds.
+fn estimate_note(patch: &str, unknown: usize) -> String {
+    let source = format!("Weights are estimates from Craft of Exile for patch {patch}.");
+    match unknown {
+        0 => source,
+        1 => format!("{source} There are no odds, because the weight of 1 modifier is not known."),
+        _ => format!(
+            "{source} There are no odds, because the weights of {unknown} modifiers are not known."
+        ),
+    }
+}
+
 /// The section `title` with the modifiers of `groups`, the prefixes before the suffixes.
 pub(in crate::database) fn affix_section(
     game_data: &GameData,
@@ -145,11 +164,16 @@ pub(in crate::database) fn affix_section(
     mut groups: Vec<AffixGroupOption>,
     weight_ranges: &BTreeMap<String, (u32, u32)>,
 ) -> DetailSection {
-    // A modifier without weights has the weight 1.
     let has_weights = groups
         .iter()
         .flat_map(|group| &group.tiers)
         .any(|tier| tier.weight > 1);
+    let unknown = groups.iter().filter(|group| !has_known_weights(group));
+    let unknown = unknown.count();
+    let estimates = game_data.data.spawn_weights.as_ref();
+    let note = estimates
+        .filter(|_| has_weights)
+        .map(|weights| estimate_note(&weights.patch, unknown));
     if has_weights {
         groups
             .sort_by_key(|group| Reverse(group.tiers.iter().map(|tier| tier.weight).sum::<u32>()));
@@ -161,8 +185,10 @@ pub(in crate::database) fn affix_section(
             passives: added_passives(game_data, &groups),
             lists: affix_lists(groups),
             weight_ranges: weight_ranges.clone(),
-            // Without the skill of a cluster jewel, the sum of the weights is not known.
-            pool: part.filter(|_| has_weights && weight_ranges.is_empty()),
+            // Without each weight, the sum of the weights is not known. The weights of a cluster
+            // jewel depend on its skill.
+            pool: part.filter(|_| has_weights && unknown == 0 && weight_ranges.is_empty()),
+            note,
         },
     }
 }

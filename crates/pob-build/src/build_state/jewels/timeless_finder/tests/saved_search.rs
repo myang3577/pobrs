@@ -1,6 +1,6 @@
 //! How saved desired rows affect fallback and seed scoring.
 
-use super::tests::{TestResult, filter, finder_state, request};
+use super::{TestResult, filter, finder_state, request};
 
 #[test]
 fn an_unweighted_desired_id_still_blocks_its_fallback() -> TestResult {

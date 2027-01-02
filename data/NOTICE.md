@@ -11,6 +11,12 @@ historical data, and the hand-written source files in `data-src/`. The hand-writ
 Community under the MIT license below. The timeless lookup tables in `data/timeless/` are generated
 by a port of `Regisle/TimelessJewelData` under the MIT license below.
 
+## Craft of Exile
+
+The estimated spawn weights of the PoE 2 modifiers (`data-src/spawn_weights_poe2.json`, and
+`spawn_weights` in `data/game-data-poe2.json`) come from
+[Craft of Exile](https://www.craftofexile.com/weightings?game=poe2).
+
 ## Path of Building Community
 
 The hand-written rule tables in `data-src/` and frozen historical assets and data in `data/` derive

@@ -8,7 +8,7 @@ use pob_poe2::item::{LineFlag, parse_mod_line};
 
 use super::{SOURCE_CORRUPTED, SOURCE_GLIMPSE, SOURCE_SCOURGE};
 use crate::BuildError;
-use crate::build_state::items::craft::affix::matching::affix_group_key;
+use crate::build_state::items::craft::affix::matching::{affix_group_key, families_overlap};
 use crate::build_state::items::craft::affix::pool::{EffectiveItemTags, affix_spawn_weight};
 use crate::build_state::items::craft::invalid;
 use crate::build_state::items::craft::special::{
@@ -48,7 +48,7 @@ pub(super) fn resolve_selected_corrupt_mods<'a>(
             "at most {slot_count} modifiers can be selected for {source_name}"
         )));
     }
-    let mut selected = Vec::new();
+    let mut selected: Vec<&ItemAffixDef> = Vec::new();
     let mut seen_groups: HashSet<&str> = HashSet::new();
     let mut seen_downside_groups: HashSet<&str> = HashSet::new();
     for (slot_idx, raw_id) in affix_ids.iter().enumerate() {
@@ -78,6 +78,15 @@ pub(super) fn resolve_selected_corrupt_mods<'a>(
         if !group_set.insert(group) {
             return Err(invalid(format!(
                 "duplicate corruption modifier group '{group}'"
+            )));
+        }
+        if source_name == SOURCE_CORRUPTED
+            && selected
+                .iter()
+                .any(|other| families_overlap(&affix.families, &other.families))
+        {
+            return Err(invalid(format!(
+                "another corruption modifier is of the same family as '{id}'"
             )));
         }
         selected.push(affix);

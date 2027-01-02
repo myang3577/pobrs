@@ -6,6 +6,7 @@ mod cluster_jewels;
 mod crucible;
 mod enchantments;
 mod legion;
+mod notable_conquest;
 mod radii;
 mod tattoos;
 mod timeless_types;

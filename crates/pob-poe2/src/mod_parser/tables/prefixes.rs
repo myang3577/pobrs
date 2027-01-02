@@ -344,6 +344,8 @@ phrases! {
         "^take " => Scope::default().suffix("Taken"),
         "^skills supported by spellslinger have " =>
             Scope::default().tag(condition("SupportedBySpellslinger")),
+        "^skills that have consumed an? (%a+) charge " => Scope::default()
+            .tag(multiplier(&format!("Removable{}Charge", capitalize(c.text(1)))).limit(1.0)),
         "^skills that have dealt a critical hit in the past 8 seconds deal " =>
             Scope::default().tag(condition("CritInPast8Sec")),
         "^skills used while readied [hd][ae][va][el] " =>

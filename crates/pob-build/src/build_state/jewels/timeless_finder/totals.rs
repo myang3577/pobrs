@@ -1,7 +1,7 @@
 //! Hybrid filters of all additions to one stat: `Total Strength`, `Total Dexterity`, and
 //! `Total Devotion` (`totalMods` and `totalModIDs` of `FindTimelessJewel` in `TreeTab.lua`).
 
-use pob_poe1::calc::TimelessSmallPassives;
+use pob_data_gen::game_data::TimelessSmallPassives;
 
 use super::types::TimelessModOption;
 
@@ -87,6 +87,7 @@ impl TotalStat {
                 self.stat
             )],
             is_replacement: false,
+            has_one_weight: false,
         }
     }
 

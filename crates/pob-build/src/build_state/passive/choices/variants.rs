@@ -9,7 +9,8 @@ use pob_poe1::calc::ClusterSubgraphs;
 
 use super::super::{
     UnallocationGraph, apply_nodes_allocation, forget_node_choices, neighbors_with_clusters,
-    reachable_allocated_with, root_nodes, validate_node_target, validate_weapon_set,
+    reachable_allocated_with, root_nodes, unallocate_orphans, validate_node_target,
+    validate_weapon_set,
 };
 use super::clear_locked_attributes;
 use crate::build_state::edit::{active_spec_mut, not_found};
@@ -230,10 +231,8 @@ pub(in crate::build_state::passive) fn settle_choices(
         };
         let before = linked(spec);
         spec.nodes.retain(|id| !hidden.contains(id));
-        let after = linked(spec);
-        let orphans = before.into_iter().filter(|id| !after.contains(id));
-        let gone: Vec<u32> = hidden.iter().copied().chain(orphans).collect();
-        spec.nodes.retain(|id| !gone.contains(id));
+        let orphans = unallocate_orphans(spec, before, |spec| linked(spec).into_iter().collect());
+        let gone: Vec<u32> = hidden.into_iter().chain(orphans).collect();
         forget_node_choices(spec, &gone);
         removed.extend(gone);
     }

@@ -3,8 +3,10 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::item::conqueror_display_name;
 use pob_data_gen::game_data::{
-    GameDataBundle, LegionData, LegionNodeDef, LegionStat, TimelessConquerorDef, legion_seed_range,
+    GameDataBundle, LegionData, LegionNodeDef, LegionStat, TimelessConqueror, TimelessConquerorDef,
+    TimelessModRef, legion_seed_range,
 };
 
 use super::timeless::roll_line;
@@ -250,39 +252,6 @@ pub fn timeless_jewel_kind(jewel_type: u8) -> Option<&'static TimelessJewelKind>
     JEWEL_KINDS.iter().find(|kind| kind.id == jewel_type)
 }
 
-/// One conqueror of a timeless jewel kind.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TimelessConqueror {
-    /// Conqueror name as the item shows it, for example `Doryani`.
-    pub name: String,
-    /// Name of the keystone that the conqueror gives, if any.
-    pub keystone: Option<String>,
-}
-
-/// A Legion passive that a timeless jewel can give to a tree passive.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TimelessModRef<'a> {
-    /// The Legion passive.
-    pub def: &'a LegionNodeDef,
-    /// True when the passive replaces the tree passive, false when it adds stats.
-    pub replaces: bool,
-    /// Rolls of the first and second stat that the tree search weighs: Glorious Vanity weighs
-    /// its `sortedStats`, Abyss jewels the stats with index 1 and 2. `None` for the first stat
-    /// counts as a roll of 1, and `None` for the second as no second stat. Other jewels have
-    /// fixed values and no rolls.
-    pub rolls: [Option<f64>; 2],
-}
-
-fn capitalized(name: &str) -> String {
-    let mut chars = name.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first
-            .to_uppercase()
-            .chain(chars.flat_map(char::to_lowercase))
-            .collect()
-    })
-}
-
 impl TimelessJewelKind {
     /// True for the Legion jewels, which conquer the passives in a Large radius. The Abyss
     /// jewels conquer the passives of their lookup table instead.
@@ -307,7 +276,7 @@ impl TimelessJewelKind {
             .iter()
             .filter(|entry| entry.jewel_type == self.jewel_type && entry.is_current)
             .map(|entry| TimelessConqueror {
-                name: capitalized(entry.name),
+                name: conqueror_display_name(entry.name),
                 keystone: conqueror_keystone(data, entry).map(|def| def.name.clone()),
             })
             .collect()
@@ -327,7 +296,10 @@ impl TimelessJewelKind {
     #[must_use]
     pub fn seed_line(&self, seed: u32, conqueror: &str) -> String {
         let (before, between) = self.seed_text;
-        format!("{before}{seed}{between}{}", capitalized(conqueror.trim()))
+        format!(
+            "{before}{seed}{between}{}",
+            conqueror_display_name(conqueror.trim())
+        )
     }
 
     /// Unique item text of the jewel with a seed and a conqueror.
