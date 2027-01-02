@@ -75,6 +75,67 @@ function evaluate.screen(xml, lines, visit)
 	end
 end
 
+--- Sections of a build file that a region can replace, in the order in which upstream loads them.
+local SECTIONS = { "Config", "Items", "Skills", "Tree" }
+
+local function section_text(xml, name)
+	return assert(xml:match("<" .. name .. "[ >].*</" .. name .. ">"), "the build has no section " .. name)
+end
+
+--- Loads the sections of a build that differ from `loaded`. Returns the flat output.
+local function reload(xml, loaded)
+	for _, name in ipairs(SECTIONS) do
+		local text = section_text(xml, name)
+		if text ~= loaded[name] then
+			if name == "Config" then
+				-- The controls of the tab keep the state that a boss skill option gives them.
+				build.configTab = new("ConfigTab"):ConfigTab(build)
+				build.savers.Config = build.configTab
+				build.configTab:BuildModList()
+			elseif name == "Items" then
+				build.itemsTab.items = {}
+				build.itemsTab.itemOrderList = {}
+			end
+			assert(not build.savers[name]:Load(common.xml.ParseXML(text)[1], "matrix"), launch.promptMsg)
+			loaded[name] = text
+		end
+	end
+	for _, saver in pairs(build.savers) do
+		if saver.PostLoad then
+			saver:PostLoad()
+		end
+	end
+	if build.skillsTab.UpdateSocketGroups then
+		build.skillsTab:UpdateSocketGroups()
+	end
+	wipeGlobalCache()
+	return (read(build.calcsTab.calcs.buildOutput(build, "MAIN")))
+end
+
+--- Returns a function that calculates a build XML and returns its flat output. Only the first build
+--- is a full load, so the next ones are faster. A build can change the output of the builds after
+--- it. Use it only to find the changes that need a build of their own.
+function evaluate.reloader()
+	local loaded
+	return function(xml)
+		-- After an error, the next build is a full load.
+		local sections = loaded
+		loaded = nil
+		local flat
+		if sections then
+			flat = reload(xml, sections)
+		else
+			flat = evaluate.run(xml)
+			sections = {}
+			for _, name in ipairs(SECTIONS) do
+				sections[name] = section_text(xml, name)
+			end
+		end
+		loaded = sections
+		return flat
+	end
+end
+
 --- Returns the `key\tvalue` lines of the values that differ from a flat output. A value that is gone
 --- is `null`.
 function evaluate.delta(flat, base)

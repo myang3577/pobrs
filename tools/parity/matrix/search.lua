@@ -16,7 +16,8 @@ local CHUNK, SCREEN_LINES = 1000, 60
 --- Placements of a case that the search confirms after the screening of its lines.
 local MAX_CONFIRMED = 3
 
-local function placement_key(base, set)
+--- Returns a text that is equal for equal builds.
+function search.placement_key(base, set)
 	local parts = { base }
 	local regions = {}
 	for region in pairs(set or {}) do
@@ -31,7 +32,7 @@ end
 
 --- Counts the values that differ between two flat outputs or deltas: all, and those that are not in
 --- a nested table.
-local function count_effect(values, control)
+function search.count_effect(values, control)
 	local all, top = 0, 0
 	local function add(key)
 		all = all + 1
@@ -71,6 +72,11 @@ local function better(a, b, first)
 		return b.top > a.top
 	end
 	return b.all > a.all
+end
+
+--- Returns the matrix entry of a case at a measured placement.
+function search.entry(case, placement)
+	return { id = case.id, line = case.line, base = placement.base, set = placement.set, delta = placement.delta }
 end
 
 --- Creates a search over loaded bases.
@@ -120,7 +126,7 @@ function search.new(bases, jobs)
 	local function run_controls(placements)
 		local requests, keys = {}, {}
 		for _, placement in ipairs(placements) do
-			local key = placement_key(placement.base, placement.control)
+			local key = search.placement_key(placement.base, placement.control)
 			if next(placement.control or {}) and not controls[key] then
 				controls[key] = { delta = {} }
 				requests[#requests + 1] = { id = placement.id, base = placement.base, set = placement.control }
@@ -133,16 +139,16 @@ function search.new(bases, jobs)
 	end
 
 	--- Counts the effect of each placement. Sets `all`, `top`, `usable`, and `delta`.
-	local function measure(placements)
+	function self.measure(placements)
 		run_controls(placements)
 		local results = run(placements)
 		for index, placement in ipairs(placements) do
 			local result = results[index]
 			placement.all = 0
 			if result then
-				local control = next(placement.control or {}) and controls[placement_key(placement.base, placement.control)]
+				local control = next(placement.control or {}) and controls[search.placement_key(placement.base, placement.control)]
 				placement.delta = result.delta
-				placement.all, placement.top = count_effect(result.delta, control and control.delta or {})
+				placement.all, placement.top = search.count_effect(result.delta, control and control.delta or {})
 				placement.usable = placement.top > 0 and not result.disabled
 			end
 		end
@@ -160,7 +166,7 @@ function search.new(bases, jobs)
 				control = flat
 				return
 			end
-			local all, top = count_effect(flat, control)
+			local all, top = search.count_effect(flat, control)
 			counts[#counts + 1] = string.format("%d %d %d", all, top, (top > 0 and not disabled) and 1 or 0)
 		end)
 		return table.concat(counts, "\n")
@@ -170,11 +176,12 @@ function search.new(bases, jobs)
 		return { id = placement.id, base = placement.base, set = placement.control or {}, placements = {} }
 	end
 
-	--- Estimates the effect of placements that only add a modifier line.
-	local function screen(placements)
+	--- Estimates the effect of placements that only add a modifier line. Sets `all`, `top`, and
+	--- `usable`.
+	function self.screen(placements)
 		local open, groups = {}, {}
 		for _, placement in ipairs(placements) do
-			local key = placement_key(placement.base, placement.control)
+			local key = search.placement_key(placement.base, placement.control)
 			local group = open[key]
 			if not group or #group.placements == SCREEN_LINES then
 				group = new_group(placement)
@@ -226,7 +233,7 @@ function search.new(bases, jobs)
 				all[#all + 1] = placement
 			end
 		end
-		screen(all)
+		self.screen(all)
 		local rejected, open = {}, cases
 		for _ = 1, MAX_CONFIRMED do
 			local chosen, owners = {}, {}
@@ -237,7 +244,7 @@ function search.new(bases, jobs)
 					owners[#owners + 1] = case
 				end
 			end
-			measure(chosen)
+			self.measure(chosen)
 			open = {}
 			for index, placement in ipairs(chosen) do
 				if placement.all > 0 then
@@ -259,7 +266,7 @@ function search.new(bases, jobs)
 				all[#all + 1] = placement
 			end
 		end
-		measure(all)
+		self.measure(all)
 		for _, case in ipairs(cases) do
 			local best = select_best(case, case.stages[stage], {})
 			if best and (best.usable or not found[case.id]) then
@@ -296,8 +303,8 @@ function search.new(bases, jobs)
 		end
 	end
 
-	--- Returns the found cases in input order, `{ id, base, set, line, delta }`, and the IDs of the
-	--- cases without an effect.
+	--- Searches a placement for each case. Returns the entries of the found cases in input order, and
+	--- the IDs of the cases without an effect.
 	function self.run(cases)
 		local result, no_effect = {}, {}
 		for start = 1, #cases, CHUNK do
@@ -309,13 +316,7 @@ function search.new(bases, jobs)
 			for _, case in ipairs(chunk) do
 				local placement = found[case.id]
 				if placement then
-					result[#result + 1] = {
-						id = case.id,
-						line = case.line,
-						base = placement.base,
-						set = placement.set,
-						delta = placement.delta,
-					}
+					result[#result + 1] = search.entry(case, placement)
 				elseif not self.failures[case.id] then
 					no_effect[#no_effect + 1] = case.id
 				end

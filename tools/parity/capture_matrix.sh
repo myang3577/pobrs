@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Capture the effect matrix of a game from a pinned PathOfBuilding / PathOfBuilding-PoE2 repo via
 # Docker. Needs zstd. Reads the base builds in <matrix_dir>/<game>/builds and replaces the base goldens and
-# the files of the captured kinds there. Without kinds it captures every kind.
+# the files of the captured kinds there. Without kinds it captures every kind. It keeps the placement
+# of a saved case when its change still has an effect there. With --full-search it searches the
+# placement of every case again.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,8 +11,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/upstream.sh"
 IMAGE="pobrs-lua-parity:latest"
 
+MODE="replay"
+if [[ "${1:-}" == "--full-search" ]]; then
+  MODE="search"
+  shift
+fi
+
 if [[ $# -lt 4 ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <matrix_dir> <jobs> [kind...]" >&2
+  echo "Usage: $0 [--full-search] <poe1|poe2> <pob_repo_path> <matrix_dir> <jobs> [kind...]" >&2
   exit 2
 fi
 
@@ -43,6 +51,7 @@ docker run --rm \
   -e "MATRIX_DIR=/matrix" \
   -e "MATRIX_JOBS=$JOBS" \
   -e "MATRIX_KINDS=$KINDS" \
+  -e "MATRIX_MODE=$MODE" \
   "$IMAGE" \
   luajit /tools/matrix/capture.lua >/dev/null
 

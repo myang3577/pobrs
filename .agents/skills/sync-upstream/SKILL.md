@@ -198,6 +198,9 @@ local game installs. Leave the `pobrs` PR open for review.
    - Capture the effect matrix with `tools/parity/capture_matrix.sh` and variations with
      `tools/parity/capture_variations.sh`, then write the ledger with `pob-parity write-ledger`.
      See `docs/parity.md`.
+   - The matrix capture keeps the placements of the saved cases, and searches only for the other
+     cases. Use `capture_matrix.sh --full-search` only for a major game patch, such as a new league
+     with new base items and skills, or when the base builds or the generator of the cases change.
 2. Run full parity verification against the refreshed data and goldens:
 
    ```sh

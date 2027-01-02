@@ -214,27 +214,49 @@ differs. The scorecard counts a case that changes only missing nested values as 
 ### Capture
 
 ```sh
-tools/parity/capture_matrix.sh <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs> [kind...]
+tools/parity/capture_matrix.sh [--full-search] <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs> [kind...]
 ```
 
 Without kinds, the capture writes the files of all kinds. With kinds, such as `tree`, it writes only
 the files of those kinds and keeps the files of the other kinds. It always writes the base goldens.
 
-`tools/parity/matrix/` generates the cases from the upstream data. For each change it tries every
-base, and takes the one on which the most values change. If no base changes, it adds an option that
-the line depends on, then the skill that the line names, then the skills of other mechanics, and
-then puts the line on an item.
+`tools/parity/matrix/` generates the cases from the upstream data. The placement of a case is its
+base and the regions that it replaces. A search finds the placement: it tries every base, and takes
+the one on which the most values change. If no base changes, it adds an option that the line depends
+on, then the skill that the line names, then the skills of other mechanics, and then puts the line on
+an item.
+
+The capture starts from the files that are in `<pobrs-parity>/matrix`, and treats each generated case
+by its state there:
+
+- **Saved case**: The capture calculates only the saved placement, and its control when it has one.
+  The golden is always new. The case gets a search when the generator no longer gives this placement,
+  such as after a change to the text of an item, or when the change has no usable effect there any
+  more or stops upstream.
+- **`no-effect` case**: A screening calculates all placements of the case, many in one process. The
+  case gets a search when the screening finds an effect on one of them. The screening writes no
+  values, because an earlier build in the process can change the output of a later one.
+- **New case**: It gets a search.
+
+A saved case that is no longer generated is dropped.
+
+`--full-search` searches the placement of every case again. Use it after a major game patch, or after
+a change to the base builds or to the generator of the cases: a saved placement stays valid, but
+another one can now change more values. For PoE 2 it calculates about 70,000 builds in their own
+processes, and the default capture about 9,000.
 
 `matrix/upstream_errors.lua` lists the changes that stop upstream with an error in Lua. They are not
 cases. The capture fails for any other change that stops upstream, and for a listed change of a
-captured kind that does not stop upstream.
+captured kind that does not stop upstream. Only a full search tries a saved case on its other
+placements, so only it finds a saved case that stops upstream there.
 
 `matrix/excluded.lua` lists cases whose upstream output depends on LuaJIT `pairs` iteration order of
 string keys (random per process). Capture skips them so they do not enter the corpus, and fails if a
 listed entry of a captured kind is no longer generated.
 
 Upstream keeps state between builds in one Lua process. Each case runs in a new process, which is a
-copy of a process that has loaded the data but no build. Thus no case can change another case.
+copy of a process that has loaded the data and the passive trees of the bases but no build. Thus no
+case can change another case. Only a screening calculates more than one build in a process.
 
 ### Ledger
 
