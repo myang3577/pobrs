@@ -223,14 +223,10 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
 /// The filters for the tier and the properties of a map.
 pub(super) fn map_filters(game: Game, item: &GameItem, index: &StatIndex) -> Vec<PriceFilter> {
     let group = "map_filters";
-    let tier = item.facts.map_tier.map(|tier| {
-        let text = match game {
-            Game::Poe1 => "Map tier",
-            Game::Poe2 => "Waystone tier",
-        };
-        let target = FilterTarget::Property(FilterKey(group, "map_tier"));
-        PriceFilter::exactly(text, true, f64::from(tier), target).fact()
-    });
+    let tier = item
+        .facts
+        .map_tier
+        .map(|tier| super::facts::map_tier(game, tier));
     let properties = match game {
         Game::Poe1 => &POE1_MAP[..],
         Game::Poe2 => &POE2_MAP[..],

@@ -43,7 +43,7 @@ impl ItemSearch {
         let category = category(game, item);
         if item.rarity == GameItemRarity::Unique {
             match &item.title {
-                Some(title) => search.set_unique(game, kind, item, title),
+                Some(title) => search.set_unique(game, item, title),
                 // The data does not have a unique item with this base.
                 None => search.fix("type_filters", "rarity", "unique"),
             }
@@ -98,7 +98,7 @@ impl ItemSearch {
         }
     }
 
-    fn set_unique(&mut self, game: Game, kind: PriceItemKind, item: &GameItem, title: &str) {
+    fn set_unique(&mut self, game: Game, item: &GameItem, title: &str) {
         let name = title.strip_prefix("Foulborn ");
         if game == Game::Poe1 {
             self.fix("misc_filters", "foulborn_item", yes_or_no(name.is_some()));
@@ -106,7 +106,9 @@ impl ItemSearch {
             self.fix("misc_filters", "vestigial", yes_or_no(is_vestigial));
         }
         let name = name.unwrap_or(title);
-        self.name = Some(if game == Game::Poe1 && kind == PriceItemKind::Map {
+        let is_tiered_map =
+            game == Game::Poe1 && item.class == "Maps" && is_map_with_tier(&item.base_type);
+        self.name = Some(if is_tiered_map {
             variant(name, "map")
         } else {
             json!(name)
@@ -160,8 +162,8 @@ fn base_type(
     data: Option<&GameDataBundle>,
 ) -> Value {
     match (game, kind) {
-        (Game::Poe1, PriceItemKind::Map | PriceItemKind::MapBase)
-            if is_map_with_tier(&item.base_type) =>
+        (Game::Poe1, PriceItemKind::Map | PriceItemKind::MapBase | PriceItemKind::Unique)
+            if item.class == "Maps" && is_map_with_tier(&item.base_type) =>
         {
             variant("Map", "map")
         }

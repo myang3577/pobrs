@@ -151,6 +151,16 @@ fn item_level(game: Game, item: &GameItem, on: bool) -> Option<PriceFilter> {
     Some(at_least_level(game, on, level))
 }
 
+/// The tier of a map or a waystone.
+pub(super) fn map_tier(game: Game, tier: u32) -> PriceFilter {
+    let text = match game {
+        Game::Poe1 => "Map tier",
+        Game::Poe2 => "Waystone tier",
+    };
+    let target = FilterTarget::Property(FilterKey("map_filters", "map_tier"));
+    PriceFilter::exactly(text, true, f64::from(tier), target).fact()
+}
+
 fn at_least_level(game: Game, on: bool, level: u32) -> PriceFilter {
     let key = FilterKey(type_group(game), "ilvl");
     PriceFilter::at_least("Item level", on, f64::from(level), key)
@@ -267,8 +277,13 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
             filters.extend(influences(item, true));
             filters
         }
-        PriceItemKind::Unique
-        | PriceItemKind::Gear
+        PriceItemKind::Unique => item
+            .facts
+            .map_tier
+            .map(|tier| map_tier(game, tier))
+            .into_iter()
+            .collect(),
+        PriceItemKind::Gear
         | PriceItemKind::Map
         | PriceItemKind::MapBase
         | PriceItemKind::Area

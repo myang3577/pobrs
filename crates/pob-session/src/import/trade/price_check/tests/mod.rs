@@ -11,6 +11,7 @@ mod known;
 mod maps;
 mod searched_stats;
 mod unidentified;
+mod uniques;
 mod viscera;
 
 use std::fmt::Write as _;

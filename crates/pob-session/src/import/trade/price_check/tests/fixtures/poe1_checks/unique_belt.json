@@ -1,6 +1,6 @@
 {
   "filters": [
-    "[ ] +35 to maximum Life | min 35 | slider 18 to 35",
+    "[x] +35 to maximum Life | min 35 | slider 18 to 35",
     "[x] +49 to Strength | min 49 | slider 25 to 49",
     "[x] +52 to Dexterity | min 52 | slider 26 to 52",
     "[x] +58 to maximum Life | min 58 | slider 29 to 58",
@@ -33,6 +33,12 @@
     "stats": [
       {
         "filters": [
+          {
+            "id": "implicit.stat_3299347043",
+            "value": {
+              "min": 35
+            }
+          },
           {
             "id": "explicit.stat_4080418644",
             "value": {

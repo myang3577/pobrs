@@ -121,9 +121,14 @@ impl GameItem {
             Some(base) => (Some(first.to_owned()), base),
             None => (None, first),
         };
-        let base = BASE_WORDS
-            .iter()
-            .fold(base, |base, word| base.strip_prefix(word).unwrap_or(base));
+        let base = BASE_WORDS.iter().fold(base, |base, word| {
+            // `Synthesised Map` is a base type of its own, not a synthesised `Map`.
+            if base == "Synthesised Map" {
+                base
+            } else {
+                base.strip_prefix(word).unwrap_or(base)
+            }
+        });
         let base = if class == "Viscera" {
             VISCERA_WORDS
                 .iter()

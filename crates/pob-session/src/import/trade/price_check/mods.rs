@@ -1,7 +1,5 @@
 //! The trade stats of the mods of an item.
 
-use std::collections::HashSet;
-
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -9,6 +7,7 @@ use super::super::matching::{StatIndex, StatMatch, pattern, stat_types};
 use super::PriceItemKind;
 use super::filter::{FilterTarget, PriceFilter};
 use super::lower_is_better::lower_is_better;
+use super::unique;
 use crate::views::items::clipboard::game_item::{
     GameItem, GameItemModKind, GameItemModLine, GameItemRarity, GameItemState,
 };
@@ -161,16 +160,7 @@ impl ItemMods {
         index: &StatIndex,
         data: Option<&GameDataBundle>,
     ) -> Self {
-        let has_ranges = item
-            .mods
-            .iter()
-            .flat_map(|found| &found.lines)
-            .any(|line| line.rolls);
-        let rolls = if has_ranges {
-            HashSet::new()
-        } else {
-            rolls_of_unique(item, data)
-        };
+        let unique_fixed = unique::fixed_mods(item, data);
         let mut mods = Self::default();
         for found in &item.mods {
             let types = types_of(game, search, item, found.kind);
@@ -188,11 +178,15 @@ impl ItemMods {
                     lines = &lines[1..];
                     continue;
                 };
-                let can_roll = lines[..count]
-                    .iter()
-                    .any(|line| line.rolls || rolls.contains(&pattern(&line.text).0));
+                let slice = &lines[..count];
+                let can_roll = match &unique_fixed {
+                    Some(fixed) => {
+                        slice.iter().any(|line| line.rolls) || !fixed.is_fixed(found.kind, slice)
+                    }
+                    None => found.kind.is_explicit() && slice.iter().any(|line| line.rolls),
+                };
                 let range = (item.rarity == GameItemRarity::Unique)
-                    .then(|| range_of(&lines[..count], &stat, |text| index.find(types, text)))
+                    .then(|| range_of(slice, &stat, |text| index.find(types, text)))
                     .flatten();
                 mods.add(FoundMod {
                     kind: found.kind,
@@ -329,41 +323,4 @@ fn range_of(
     };
     let (first, last) = (value_at(0)?, value_at(1)?);
     Some((first.min(last), first.max(last)))
-}
-
-/// The patterns of the lines of a unique item that have a range in the game data. The simple
-/// format of the game has no ranges.
-fn rolls_of_unique(item: &GameItem, data: Option<&GameDataBundle>) -> HashSet<String> {
-    let title = item.title.as_deref().unwrap_or_default();
-    let name = title.strip_prefix("Foulborn ").unwrap_or(title);
-    let uniques = data.map_or(&[][..], |data| data.uniques.as_slice());
-    uniques
-        .iter()
-        .filter(|unique| unique.name == name)
-        .flat_map(|unique| unique.raw.lines())
-        .filter_map(range_pattern)
-        .collect()
-}
-
-/// The pattern of a line of the game data such as `{tags:life}+(50-60) to maximum Life`. `None`
-/// without a range.
-fn range_pattern(line: &str) -> Option<String> {
-    let (_, mut rest) = line.rsplit_once('}').unwrap_or(("", line));
-    let mut text = String::new();
-    let mut has_range = false;
-    while let Some((before, after)) = rest.split_once('(') {
-        let range = after
-            .split_once(')')
-            .filter(|(range, _)| range.contains('-') && !range.contains(char::is_alphabetic));
-        text.push_str(before);
-        if let Some((_, after)) = range {
-            has_range = true;
-            text.push('1');
-            rest = after;
-        } else {
-            text.push('(');
-            rest = after;
-        }
-    }
-    has_range.then(|| pattern(&(text + rest)).0)
 }

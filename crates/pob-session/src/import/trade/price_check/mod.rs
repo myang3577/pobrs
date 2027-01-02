@@ -17,6 +17,7 @@ mod query;
 mod tests;
 mod totals;
 mod unidentified;
+mod unique;
 
 use pob_build::BuildError;
 use pob_core::Game;
@@ -69,8 +70,8 @@ impl PriceItemKind {
             (_, GameItemRarity::Gem) => Self::Gem,
             _ if item.is_beast() => Self::Beast,
             ("Viscera", _) if game == Game::Poe1 => Self::Viscera,
-            ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             (_, GameItemRarity::Unique) => Self::Unique,
+            ("Maps" | "Waystones" | "Tablet", _) => Self::Map,
             _ if area::opens_area(game, item) => Self::Area,
             (_, GameItemRarity::Magic | GameItemRarity::Rare)
                 if item.facts.has(GameItemState::Unidentified) =>
@@ -255,12 +256,11 @@ fn first_filters(
     filters.extend(mods.known.into_iter().map(|found| {
         let on = match (kind, found.kind) {
             (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
+            (PriceItemKind::Unique, GameItemModKind::Implicit) => is_tablet || found.rolls,
             (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
             (PriceItemKind::Gear, GameItemModKind::Enchant) => is_cluster,
             (PriceItemKind::Base, _) => is_worth_keeping(game, item, &found),
-            (PriceItemKind::Map, kind) if is_tablet && kind.is_explicit() => {
-                item.rarity != GameItemRarity::Unique || found.rolls
-            }
+            (PriceItemKind::Map, kind) if is_tablet && kind.is_explicit() => true,
             // The number of uses is in the implicit mod.
             (PriceItemKind::Map | PriceItemKind::MapBase, GameItemModKind::Implicit) => is_tablet,
             // The enchantment tells the targets of a blueprint; the implicits set a viscera.

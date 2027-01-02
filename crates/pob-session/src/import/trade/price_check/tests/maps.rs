@@ -110,6 +110,27 @@ fn a_tablet_is_searched_by_its_mods_and_its_uses() -> TestResult {
 }
 
 #[test]
+fn a_simple_format_tablet_keeps_its_two_line_implicit_and_mods() -> TestResult {
+    let normal = "Item Class: Tablet\nRarity: Normal\nDelirium Tablet\n--------\n\
+                  Item Level: 80\n--------\nAdds a Mirror of Delirium to a Map\n\
+                  10 uses remaining (implicit)\n--------\n\
+                  Can be used in a personal Map Device to add modifiers to a Map.";
+    let check = check_text(Game::Poe2, normal)?;
+    assert_eq!(on(&check), [USES]);
+    assert!(check.unknown.is_empty(), "{:?}", check.unknown);
+
+    let magic = "Item Class: Tablet\nRarity: Magic\nBreeding Delirium Tablet of Phobia\n--------\n\
+                 Item Level: 80\n--------\nAdds a Mirror of Delirium to a Map\n\
+                 10 uses remaining (implicit)\n--------\n7% increased Pack Size in Map\n--------\n\
+                 Can be used in a personal Map Device to add modifiers to a Map.";
+    let check = check_text(Game::Poe2, magic)?;
+    assert_eq!(check.base_type, "Delirium Tablet");
+    assert_eq!(on(&check), [USES, "7% increased Pack Size in Map"]);
+    assert!(check.unknown.is_empty(), "{:?}", check.unknown);
+    Ok(())
+}
+
+#[test]
 fn a_tablet_as_a_base_is_searched_by_its_type_and_its_uses() -> TestResult {
     for rarity in ["Magic", "Rare\nPlanar Challenge"] {
         let text = tablet(rarity, PACK_SIZE);
