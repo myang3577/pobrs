@@ -130,7 +130,7 @@ impl CardView {
     /// `Ctrl`. Here the user still holds `Ctrl` from the way into the card, so it is a left click
     /// again.
     fn press_mouse(&mut self, event: &MouseDownEvent, window: &Window, cx: &mut Context<Self>) {
-        self.tell(cx, |overlay, number, _| overlay.click_card(number));
+        self.tell(cx, |overlay, number, cx| overlay.click_card(number, cx));
         let holds_ctrl = self
             .overlay
             .read_with(cx, |overlay, _| overlay.input.is_held(HeldModifier::Ctrl));

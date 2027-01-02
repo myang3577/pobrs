@@ -425,6 +425,7 @@ impl Overlay {
                     overlay.update(cx, |overlay, _| overlay.open_card_mut(number).is_some());
                 if is_open.unwrap_or(false) {
                     input.focus_window(&title, window.into(), cx);
+                    let _ = overlay.update(cx, |overlay, cx| overlay.raise_preview(number, cx));
                 }
             })
             .detach();

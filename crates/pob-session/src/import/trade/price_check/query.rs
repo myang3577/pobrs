@@ -72,7 +72,7 @@ impl ItemSearch {
     fn leave_out_worse_bases(&mut self, kind: PriceItemKind, item: &GameItem) {
         let has_known_mods =
             item.rarity != GameItemRarity::Normal && !item.facts.has(GameItemState::Unidentified);
-        if kind != PriceItemKind::Base || !has_known_mods {
+        if !matches!(kind, PriceItemKind::Base | PriceItemKind::MapBase) || !has_known_mods {
             return;
         }
         self.fix("misc_filters", "mirrored", "false");

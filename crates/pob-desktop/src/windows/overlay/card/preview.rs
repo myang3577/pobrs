@@ -144,6 +144,26 @@ impl Overlay {
         }
     }
 
+    /// Shows the preview window of the card `card_number` above the card again. The system puts the
+    /// card first when it gets a click or the keyboard, and the preview can cover a part of it.
+    pub(super) fn raise_preview(&mut self, card_number: u64, cx: &Context<Self>) {
+        let input = self.input.clone();
+        let preview = self
+            .open_card_mut(card_number)
+            .and_then(|card| card.preview.as_ref())
+            .filter(|preview| preview.bounds.is_some());
+        let Some((number, title)) = preview.map(|preview| (preview.number, preview.title())) else {
+            return;
+        };
+        cx.spawn(async move |overlay, cx| {
+            let is_open = overlay.update(cx, |overlay, _| overlay.has_preview(card_number, number));
+            if is_open.unwrap_or(false) {
+                input.show_window(&title);
+            }
+        })
+        .detach();
+    }
+
     /// Whether the card `card_number` still owns the preview window `preview_number`.
     fn has_preview(&self, card_number: u64, preview_number: u64) -> bool {
         self.card

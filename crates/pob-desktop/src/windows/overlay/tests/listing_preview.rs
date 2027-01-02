@@ -6,7 +6,7 @@ use pob_trade::{
     TradeListing, TradePrice,
 };
 
-use super::price::{RING, check_price, press};
+use super::price::{RING, check_price, click, press};
 use super::{GAME_LEFT, TestOverlay, wait};
 use crate::windows::overlay::ActiveOverlay;
 use crate::windows::overlay::card::{CURSOR_INTERVAL, ListingPreview, PreviewView, TestCardView};
@@ -369,6 +369,16 @@ fn preview_closes_with_the_card_in_every_case(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_click_in_the_card_keeps_the_preview_above_it(cx: &mut TestAppContext) {
+    let (overlay, mut popup) = open_hovered("preview_raise", cx);
+    let shown = overlay.input.shown_at.borrow().len();
+    click("price-listing-0", &mut popup);
+    popup.run_until_parked();
+    assert!(overlay.input.shown_at.borrow().len() > shown);
+    assert!(preview_window(cx).is_some());
+}
+
+#[gpui::test]
 fn preview_closes_on_tab_switch_and_new_search(cx: &mut TestAppContext) {
     let (_overlay, mut popup) = open_hovered("preview_close_tabs", cx);
     let entity = popup
@@ -380,17 +390,22 @@ fn preview_closes_on_tab_switch_and_new_search(cx: &mut TestAppContext) {
         })
         .unwrap_or_else(|| unreachable!("the price popup"));
 
-    // Switching tabs closes the preview even while the mouse stays on the row.
+    // The row of the next answer can be under the mouse. Then a new window shows its item.
+    let old = preview_window(cx);
     popup.update(|window, cx| {
         entity.update(cx, |popup, cx| popup.show_base(true, window, cx));
     });
     popup.run_until_parked();
-    assert!(preview_window(cx).is_none());
+    assert_ne!(
+        preview_window(cx),
+        old,
+        "the other search closes the preview"
+    );
 
     set_single_ring_and_hover(&mut popup, cx);
+    let old = preview_window(cx);
 
-    // Starting a new search closes the preview even while the mouse stays on the row.
     entity.update(&mut popup, PricePopup::search_again);
     popup.run_until_parked();
-    assert!(preview_window(cx).is_none());
+    assert_ne!(preview_window(cx), old, "a new search closes the preview");
 }

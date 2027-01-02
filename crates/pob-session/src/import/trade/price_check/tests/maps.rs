@@ -3,7 +3,7 @@
 use pob_build::trade::TradeData;
 use pob_core::Game;
 use pob_fixtures::workspace_data_dir;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::super::matching::StatIndex;
 use super::super::PriceCheck;
@@ -89,6 +89,11 @@ fn tablet(rarity: &str, mods: &str) -> String {
     )
 }
 
+/// The option of the search for mirrored items.
+fn mirrored(check: &PriceCheck) -> Value {
+    check.query()["filters"]["misc_filters"]["filters"]["mirrored"]["option"].clone()
+}
+
 const PACK_SIZE: &str = "{ Prefix Modifier \"Breeding\" }\n7(4-10)% increased Pack Size in Map";
 const USES: &str = "Adds a Mirror of Delirium to a Map 10 uses remaining";
 
@@ -115,6 +120,7 @@ fn a_tablet_as_a_base_is_searched_by_its_type_and_its_uses() -> TestResult {
         let text = tablet(rarity, PACK_SIZE);
         let check = check_with(Game::Poe2, &text, PriceCheck::of_base)?.ok_or("no base")?;
         assert_eq!(on(&check), [USES, "Not corrupted"], "{rarity}");
+        assert_eq!(mirrored(&check), "false");
         assert_eq!(check.query()["type"], "Delirium Tablet");
     }
     for (rarity, mods) in [
@@ -139,6 +145,7 @@ fn a_map_as_a_base_is_searched_by_its_type_and_its_tier() -> TestResult {
         let stats = check_text(game, &text)?;
         let base = check_with(game, &text, PriceCheck::of_base)?.ok_or("no base")?;
         assert_eq!(on(&base), [tier, "Not corrupted"], "{name}");
+        assert_eq!(mirrored(&base), "false", "{name}");
         assert_eq!(base.query()["type"], stats.query()["type"], "{name}");
     }
     Ok(())
