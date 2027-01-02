@@ -339,7 +339,7 @@ pub(super) fn parse_listing(game: Game, entry: &Value) -> Option<TradeListing> {
     Some(TradeListing {
         id: text(entry, "id")?.to_owned(),
         item_text,
-        item: ListedItem::default(),
+        item: item::parse_listed_item(game, item),
         numbers: numbers(item),
         price,
         listed_at: listing
@@ -357,5 +357,9 @@ pub(super) fn parse_listing(game: Game, entry: &Value) -> Option<TradeListing> {
     })
 }
 
+#[cfg(test)]
+mod item_formats_tests;
+#[cfg(test)]
+mod item_tests;
 #[cfg(test)]
 mod tests;

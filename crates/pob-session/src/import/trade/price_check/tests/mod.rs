@@ -9,6 +9,7 @@ mod gear;
 mod item_facts;
 mod known;
 mod maps;
+mod searched_stats;
 mod unidentified;
 mod viscera;
 
