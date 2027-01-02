@@ -56,6 +56,7 @@ fn a_chronicle_has_its_open_rooms() -> TestResult {
             "[x] Locus of Corruption (Tier 3)",
             "[ ] Factory (Tier 3)",
             "[x] Apex of Atzoatl",
+            "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
         ]
     );
     let query = check_text(Game::Poe1, text)?.query();
@@ -74,6 +75,7 @@ fn explosives_open_the_obstructed_rooms_of_a_chronicle() -> TestResult {
         [
             "[x] Area level | min 80 | fact",
             "[x] Locus of Corruption (Tier 3)",
+            "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
         ]
     );
     let query = check_text(Game::Poe1, text)?.query();
@@ -92,7 +94,10 @@ fn a_tome_below_the_highest_level_is_compared_with_its_own_level() -> TestResult
             "Item Class: Misc Map Items\nRarity: Currency\nForbidden Tome\n--------\n\
              Area Level: {level}\n--------\nItem Level: {level}"
         );
-        assert_eq!(filters(Game::Poe1, &text, 9)?, [expected]);
+        assert_eq!(
+            filters(Game::Poe1, &text, 9)?,
+            [expected, "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"]
+        );
     }
     Ok(())
 }

@@ -6,7 +6,7 @@
     "[ ] Hits against you have 44% reduced Critical Damage Bonus | min 44 | slider 22 to 44",
     "[ ] Base: Soldier Cuirass | fact",
     "[ ] Item level | min 80 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[ ] Sockets | min 3 | fact | Currency(\"Artificer's Orb\")"
   ],
   "item": "Hate Pelt (Soldier Cuirass), Gear, Rare",
@@ -21,6 +21,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

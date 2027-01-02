@@ -3,13 +3,16 @@
     "[ ] Used when you are affected by a Slow",
     "[x] Recover 106 Life when Used | min 106 | slider 53 to 106",
     "[ ] Item level | min 80 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Silver Charm (Silver Charm), Gear, Magic",
   "query": {
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

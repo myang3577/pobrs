@@ -1,5 +1,9 @@
 {
-  "filters": ["[x] Area level | min 80 | fact", "[ ] Hall of Champions (Tier 3)"],
+  "filters": [
+    "[x] Area level | min 80 | fact",
+    "[ ] Hall of Champions (Tier 3)",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
+  ],
   "item": "Chronicle of Atzoatl (Chronicle of Atzoatl), Area, Other",
   "query": {
     "filters": {
@@ -7,6 +11,13 @@
         "filters": {
           "area_level": {
             "min": 80
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
           }
         }
       }

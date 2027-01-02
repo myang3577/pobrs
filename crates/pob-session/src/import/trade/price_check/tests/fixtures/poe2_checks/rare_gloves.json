@@ -9,7 +9,7 @@
     "[ ] +2 to Level of all Projectile Skills | min 2 | slider 1 to 2",
     "[ ] Base: Opulent Gloves | fact",
     "[ ] Item level | min 80 | fact",
-    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")",
     "[ ] Sockets | min 2 | fact | Currency(\"Artificer's Orb\")"
   ],
   "item": "Corruption Grasp (Opulent Gloves), Gear, Rare",
@@ -24,6 +24,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "true"
+          },
           "mirrored": {
             "option": "false"
           }
