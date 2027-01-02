@@ -1,6 +1,6 @@
 //! The Tree tab: the passive tree in the in-game art, with pan, zoom, the hover tooltip,
 //! allocation with path and Shift-trace previews, floating tools, node choice pickers, the panel
-//! with the search and the best passives, and the `PoE` 1 Timeless Jewel Finder.
+//! with the search and the best passives, and the Timeless Jewel Finder.
 
 pub mod canvas;
 pub(crate) mod choices;

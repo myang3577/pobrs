@@ -87,6 +87,7 @@ impl TotalStat {
                 self.stat
             )],
             is_replacement: false,
+            has_one_weight: false,
         }
     }
 

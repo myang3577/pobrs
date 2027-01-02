@@ -1,4 +1,4 @@
-//! Timeless Jewel Seed Finder modal (`PoE` 1 only).
+//! Timeless Jewel Seed Finder modal.
 
 mod actions;
 mod columns;
@@ -83,7 +83,7 @@ impl TimelessFinderHost {
         let catalog_pending = state.catalog_pending;
         let missing_lut = state
             .current_conqueror()
-            .filter(|c| !c.lut_available)
+            .filter(|c| !c.searchable)
             .and_then(|_| state.current_jewel().map(|j| j.name.clone()));
         let can_search = state.search_request().is_some() && state.op_pending.is_none();
         let search_entity = entity.clone();

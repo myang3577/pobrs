@@ -26,8 +26,8 @@ pub(crate) struct TimelessTrade {
 type ResultKey = (u8, u32, usize, Option<u32>);
 
 impl TimelessTrade {
-    pub(crate) fn new(cx: &mut Context<TimelessFinderEntity>) -> Self {
-        let site = cx.new(|cx| SiteControls::new(Game::Poe1, cx));
+    pub(crate) fn new(game: Game, cx: &mut Context<TimelessFinderEntity>) -> Self {
+        let site = cx.new(|cx| SiteControls::new(game, cx));
         let subscription = cx.subscribe(&site, |_, _, _: &SiteChanged, cx| cx.notify());
         Self {
             site,
@@ -66,7 +66,8 @@ impl TimelessFinderEntity {
             let picked = self.current_conqueror()?;
             jewel.conquerors.iter().position(|c| c.name == picked.name)
         });
-        let count = timeless_seeds_per_search(result.jewel_type, conqueror, self.trade.most);
+        let count =
+            timeless_seeds_per_search((self.game, result.jewel_type), conqueror, self.trade.most);
         let mut start = self.next_trade_row();
         if start >= result.results.len() {
             start = 0;
@@ -85,6 +86,7 @@ impl TimelessFinderEntity {
         let status = SiteControls::status(cx);
         let league = SiteControls::league_of(&self.trade.site, cx);
         let search = TimelessTradeSearch {
+            game: self.game,
             jewel_type: result.jewel_type,
             conqueror,
             seeds: &seeds,
@@ -111,23 +113,33 @@ impl TimelessFinderEntity {
         } else {
             "Open Trade URL"
         };
-        let entity = cx.weak_entity();
-        let most = Checkbox::new("tf-trade-most", "Search maximum amount", self.trade.most)
-            .on_change(move |checked, _, cx| {
-                let checked = *checked;
-                let _ = entity.update(cx, |this, cx| {
-                    this.trade.most = checked;
-                    cx.notify();
-                });
-            });
+        // Only the `PoE` 1 site is known to take more stat filters than it sorts.
+        let most = (self.game == Game::Poe1).then(|| {
+            let entity = cx.weak_entity();
+            Checkbox::new("tf-trade-most", "Search maximum amount", self.trade.most).on_change(
+                move |checked, _, cx| {
+                    let checked = *checked;
+                    let _ = entity.update(cx, |this, cx| {
+                        this.trade.most = checked;
+                        cx.notify();
+                    });
+                },
+            )
+        });
         let entity = cx.weak_entity();
         let open = Button::new("tf-trade-open", label)
             .disabled(!has_results)
-            .tooltip(
-                "Open a trade search for the matching jewel seeds and copy its URL. Searches 10 \
-                 seeds at a time in ranked order, or up to 180 with \"Search maximum amount\" \
-                 enabled. Click again for the next batch.",
-            )
+            .tooltip(match self.game {
+                Game::Poe1 => {
+                    "Open a trade search for the matching jewel seeds and copy its URL. Searches \
+                     10 seeds at a time in ranked order, or up to 180 with \"Search maximum \
+                     amount\" enabled. Click again for the next batch."
+                }
+                Game::Poe2 => {
+                    "Open a trade search for the matching jewel seeds and copy its URL. Searches \
+                     10 seeds at a time in ranked order. Click again for the next batch."
+                }
+            })
             .on_click(move |_, _, cx| {
                 let _ = entity.update(cx, Self::open_trade_url);
             });
@@ -138,7 +150,7 @@ impl TimelessFinderEntity {
             .gap(px(10.))
             .text_size(theme.text.compact)
             .child(self.trade.site.clone())
-            .child(most)
+            .children(most)
             .child(tagged("tf-trade-open".to_owned(), open))
     }
 }

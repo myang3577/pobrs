@@ -29,7 +29,6 @@ pub use timeless_catalog::{
     timeless_jewel_kinds,
 };
 pub use timeless_scan::{
-    TimelessScanError, TimelessSeedScan, active_ascendancy, timeless_radius_nodes,
-    timeless_radius_nodes_with,
+    TimelessScanError, TimelessSeedScan, active_ascendancy, timeless_radius_nodes_with,
 };
 pub use unconnected::unconnected_nodes;

@@ -162,6 +162,7 @@ mod tests {
             name: "Double Damage".to_owned(),
             stat_lines: vec!["5% chance to deal Double Damage".to_owned()],
             is_replacement: false,
+            has_one_weight: true,
         }];
         let tip = result_tooltip(
             "Lethal Pride",

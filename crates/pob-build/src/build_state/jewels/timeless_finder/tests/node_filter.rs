@@ -2,9 +2,9 @@
 
 use pob_data_gen::game_data::{LegionNodeDef, TimelessModRef, TimelessSeedNode};
 
-use super::score::Protection;
-use super::tests::{TestResult, filter, finder_state, request};
-use super::*;
+use super::super::score::Protection;
+use super::super::*;
+use super::{TestResult, filter, finder_state, request};
 
 fn matched(result: &TimelessSeedSearchResult, seed: u32) -> Option<usize> {
     result

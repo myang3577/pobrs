@@ -109,7 +109,7 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     let catalog = desktop.timeless_finder_catalog(2)?;
     assert_eq!(catalog.jewel_types.len(), 11);
     assert_eq!(catalog.jewel_types[1].name, "Lethal Pride");
-    assert!(catalog.jewel_types[1].conquerors[0].lut_available);
+    assert!(catalog.jewel_types[1].conquerors[0].searchable);
     assert!(catalog.sockets[0].allocated);
     let ids: Vec<_> = catalog
         .searchable_mods
@@ -174,12 +174,12 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
 }
 
 #[test]
-fn desktop_timeless_rejects_invalid_requests_and_poe2_builds() -> TestResult {
+fn desktop_timeless_rejects_invalid_requests_and_builds_without_game_data() -> TestResult {
     let desktop = loaded_state()?;
     assert!(
         desktop
             .timeless_finder_catalog(12)
-            .is_err_and(|err| err.to_string().contains("1 to 11"))
+            .is_err_and(|err| err.to_string().contains("no timeless jewel type 12"))
     );
     let mut request = timeless_request();
     request.socket_node_id = 2;
@@ -213,9 +213,7 @@ fn desktop_timeless_rejects_invalid_requests_and_poe2_builds() -> TestResult {
             .map(|_| ()),
         desktop.apply_timeless_seed(&timeless_apply()).map(|_| ()),
     ] {
-        assert!(
-            rejected.is_err_and(|err| err.to_string().contains("needs a Path of Exile 1 build"))
-        );
+        assert!(rejected.is_err());
     }
     Ok(())
 }

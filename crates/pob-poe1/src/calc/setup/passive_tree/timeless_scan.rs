@@ -340,12 +340,7 @@ pub fn timeless_radius_nodes_with(
 /// Ids of the passives in the Large radius of `socket` that a Legion jewel conquers, in id
 /// order. Ascendancy passives, sockets, and class starts are never conquered
 /// (`PassiveSpec.lua:1194`).
-#[must_use]
-pub fn timeless_radius_nodes(
-    data: &GameDataBundle,
-    tree: &PassiveTreeData,
-    socket: u32,
-) -> Vec<u32> {
+fn timeless_radius_nodes(data: &GameDataBundle, tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
     timeless_radius_nodes_with(&TreeGeometry::new(tree), (data, tree), socket)
 }
 

@@ -38,9 +38,10 @@ pub struct CalcsSkillView {
 /// The state of the timeless jewel seed finder (`<TimelessData>`), with upstream's numbers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFinderView {
-    /// Jewel type, 1 to 11. `None` until the finder opens.
+    /// Jewel type of the game. `None` until the finder opens.
     pub jewel_type: Option<u32>,
-    /// Conqueror in the list of the jewel type, from 1. For jewel types 1 to 6, 1 is `Any`.
+    /// Conqueror in the list of the jewel type, from 1. For a jewel type with more than one
+    /// conqueror, 1 is `Any`.
     pub conqueror: Option<u32>,
     /// The first Devotion modifier of Militant Faith, from 1.
     pub devotion_variant1: u32,
