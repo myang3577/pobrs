@@ -7,7 +7,7 @@
     "[ ] Adds 3 to 5 Physical Damage to Attacks | min 4 | slider 2 to 4",
     "[ ] Base: Amethyst Ring | fact",
     "[ ] Item level | min 85 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[x] No quality | max 0 | fact"
   ],
   "item": "Victory Whorl (Amethyst Ring), Gear, Rare",
@@ -15,6 +15,9 @@
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           },

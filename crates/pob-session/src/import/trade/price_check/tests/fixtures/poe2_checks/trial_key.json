@@ -1,5 +1,5 @@
 {
-  "filters": ["[x] Area level | min 80 | fact"],
+  "filters": ["[x] Area level | min 80 | fact", "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"],
   "item": "Djinn Barya (Djinn Barya), Area, Other",
   "query": {
     "filters": {
@@ -7,6 +7,9 @@
         "filters": {
           "area_level": {
             "min": 80
+          },
+          "corrupted": {
+            "option": "false"
           }
         }
       }
