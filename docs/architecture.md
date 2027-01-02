@@ -907,8 +907,11 @@ flowchart TD
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
     It also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers, blocks
-    others, and sets the item level, the open slot and up to two influences. The chance is
-    the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
+    others, and sets the item level, the open slot and up to two influences. In PoE 2 the player can
+    also select a Greater or Perfect orb (`modifiers/currency.rs`). Its minimum modifier level
+    (`tiered_currency` of the bundle, from the client table `TieredCurrency`) excludes lower tiers,
+    but never the best tier that the item level allows. The chance is the wanted weight of the
+    total weight of the pool. An elevated modifier has no weight, because
     only a craft gives it. In PoE 2 the page shows odds only when each modifier of the pool has an
     estimated weight. A cluster jewel has odds only for one enchantment, and another enchantment
     starts them again with the same item level and open slot.

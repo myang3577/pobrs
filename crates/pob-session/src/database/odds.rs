@@ -44,6 +44,8 @@ impl OpenSlot {
 pub struct OddsChoices {
     /// The item level. A tier with a higher level cannot roll.
     pub item_level: u32,
+    /// The lowest level of the modifiers that the currency adds. 0 for a currency without one.
+    pub min_modifier_level: u32,
     /// The room on the item.
     pub slot: OpenSlot,
     /// The sections of the influences of the item.
@@ -57,6 +59,7 @@ impl Default for OddsChoices {
     fn default() -> Self {
         Self {
             item_level: DEFAULT_ITEM_LEVEL,
+            min_modifier_level: 0,
             slot: OpenSlot::default(),
             influences: Vec::new(),
             wanted: BTreeMap::new(),
@@ -137,6 +140,7 @@ impl OddsChoices {
     pub fn clear(&mut self) {
         *self = Self {
             item_level: self.item_level,
+            min_modifier_level: self.min_modifier_level,
             slot: self.slot,
             ..Self::default()
         };
@@ -202,10 +206,26 @@ impl OddsChoices {
         }
     }
 
-    /// Whether `tier` can roll at the item level. An elevated tier has no weight and never rolls.
+    /// Whether the item level is high enough for the currency.
     #[must_use]
-    pub fn allows(&self, tier: &AffixTierOption) -> bool {
-        tier.weight > 0 && u32::from(tier.level) <= self.item_level
+    pub const fn can_use_currency(&self) -> bool {
+        self.item_level >= self.min_modifier_level
+    }
+
+    /// Whether `tier` of `group` can roll at the item level and with the currency. An elevated tier
+    /// has no weight and never rolls. The currency never excludes the best tier that the item level
+    /// allows.
+    #[must_use]
+    pub fn allows(&self, group: &AffixGroupOption, tier: &AffixTierOption) -> bool {
+        let fits_item =
+            |tier: &AffixTierOption| tier.weight > 0 && u32::from(tier.level) <= self.item_level;
+        let has_better = || {
+            let mut tiers = group.tiers.iter();
+            tiers.any(|other| other.level > tier.level && fits_item(other))
+        };
+        self.can_use_currency()
+            && fits_item(tier)
+            && (u32::from(tier.level) >= self.min_modifier_level || !has_better())
     }
 
     /// The weight of `group`: the sum of the tiers that can roll, or 0 when it is blocked.
@@ -214,7 +234,7 @@ impl OddsChoices {
         if self.is_blocked(id) {
             return 0;
         }
-        let tiers = group.tiers.iter().filter(|tier| self.allows(tier));
+        let tiers = group.tiers.iter().filter(|tier| self.allows(group, tier));
         tiers.map(|tier| tier.weight).sum()
     }
 
@@ -257,7 +277,7 @@ impl OddsChoices {
                 return None;
             }
             let tiers = group.tiers.iter().take(worst + 1);
-            let tiers = tiers.filter(|tier| self.allows(tier));
+            let tiers = tiers.filter(|tier| self.allows(group, tier));
             Some(tiers.map(|tier| tier.weight).sum::<u32>())
         });
         Odds {
