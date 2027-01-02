@@ -49,6 +49,7 @@ impl Files {
             ("data", format!("game-data-{game}.json")),
             ("constants", format!("constants-{game}.json")),
             ("keywords", format!("keywords-{game}.json")),
+            ("reference", format!("reference-{game}.json")),
             (
                 "tree",
                 format!("tree-{game}-{}.json", default_tree_version(game)),
@@ -110,12 +111,12 @@ pub(super) fn changed_tables(old: &Files, new: &Files) -> BTreeMap<String, Chang
     out
 }
 
-/// The top-level tables of a file. The Atlas file nests its nodes in `tree`, and the game data
-/// nests three tables in `stat_descriptions`.
+/// The top-level tables of a file. The Atlas file nests its nodes in `tree`, the game data nests
+/// three tables in `stat_descriptions`, and the reference data nests its categories in `entries`.
 fn tables(file: &Value) -> BTreeMap<&str, &Value> {
     let mut out = BTreeMap::new();
     for (key, value) in file.as_object().into_iter().flatten() {
-        if key == "tree" || key == "stat_descriptions" {
+        if matches!(key.as_str(), "tree" | "stat_descriptions" | "entries") {
             out.extend(tables(value));
         } else {
             out.insert(key.as_str(), value);

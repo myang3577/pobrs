@@ -820,14 +820,21 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  modifiers, passives, Atlas passives, and keywords, and the monsters that a build can raise as
-  Spectres. PoE 1 also has tattoos and the Pantheon, and PoE 2 runes. The session makes the entries
-  of all categories (`database_entries`), which the page keeps for each game, and the details of an
-  entry when it opens (`database_details`), so the page needs no data files of its own.
+  modifiers, currency, fragments, passives, Atlas passives, keywords, and the monsters that a build
+  can raise as Spectres. PoE 1 also has tattoos and the Pantheon, and PoE 2 runes. The session makes
+  the entries of all categories (`database_entries`), which the page keeps for each game, and the
+  details of an entry when it opens (`database_details`).
   - The categories are in a list at the left of the page, in groups (`render/sidebar.rs`,
     `CategoryGroup`), and stay in view. A narrow page shows only their pictures. The picture of a
     category is an item of the game (`DatabaseCategory::art`), or an icon that the asset export
     writes to `ui/sections/` (`assets/export/section_icons.rs` of `pob-data-gen`).
+  - What no calculation needs, such as currency (`DatabaseCategory::Reference`), comes from
+    `reference-<game>.json` (`ReferenceData` in `pob-data-gen`, export
+    `extract/data_files/reference/`). It loads when the page or the quick switcher first needs it.
+    Its entries have a text, values, and tables in one format, so the page shows all of them in the
+    same way (`entries/reference.rs`, `details/reference.rs`). The currency exchange of the game
+    gives the kinds and their order. The PoE 2 client still has many items of PoE 1, so an item
+    that the exchange does not have needs a rule in `kinds.rs`.
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the

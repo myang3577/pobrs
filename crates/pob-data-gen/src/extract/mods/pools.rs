@@ -326,7 +326,11 @@ fn normalize_weight_keys(game: Game, info: &ModRow) -> Vec<String> {
     weight_key
 }
 
-fn read_poe2_node_type(game: Game, row: DatRow<'_>) -> Result<Option<i32>, String> {
+/// The kind of passive skills in the radius that get a `PoE` 2 mod of a time-lost jewel.
+pub(in crate::extract) fn read_poe2_node_type(
+    game: Game,
+    row: DatRow<'_>,
+) -> Result<Option<i32>, String> {
     if game != Game::Poe2 {
         return Ok(None);
     }

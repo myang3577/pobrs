@@ -1,0 +1,15 @@
+{
+  "currencyexchangecategories": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true }
+  ],
+  "currencyitems": [
+    { "index": 0, "name": "BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "StackSize", "type": "Int", "append": true },
+    { "index": 2, "name": "CurrencyUseType", "type": "Int", "append": true },
+    { "index": 3, "name": "Action", "type": "String", "append": true },
+    { "index": 4, "name": "Directions", "type": "String", "append": true },
+    { "index": 5, "name": "FullStack_BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 6, "name": "Description", "type": "String", "append": true }
+  ]
+}

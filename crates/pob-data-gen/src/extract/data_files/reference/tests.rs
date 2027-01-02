@@ -1,0 +1,87 @@
+//! Unit tests for the kinds and the order of the reference entries.
+
+use pob_core::Game;
+
+use super::items::{Form, Placed, in_order};
+use super::kinds::{SCARABS, untraded_kind};
+use super::lines;
+use crate::reference::{ReferenceCategory, ReferenceEntry};
+
+fn placed(name: &str, kind: &str, order: Option<usize>) -> Placed {
+    Placed {
+        entry: ReferenceEntry {
+            id: format!("{name}-{order:?}"),
+            name: name.to_owned(),
+            kind: kind.to_owned(),
+            text: Vec::new(),
+            facts: Vec::new(),
+            tables: Vec::new(),
+        },
+        category: ReferenceCategory::Fragments,
+        order,
+        form: Form {
+            is_on_exchange: order.is_some(),
+            ..Form::default()
+        },
+    }
+}
+
+#[test]
+fn the_exchange_gives_the_order_and_scarabs_come_last() {
+    let entries = in_order(vec![
+        placed("Breach Scarab", SCARABS, None),
+        placed("Maven's Writ", "Maven", Some(7)),
+        placed("Farric Lure", "Lures", None),
+        placed("Maven's Writ", "Lures", None),
+        placed("Karui Emblem", "Legion", Some(2)),
+        placed("Crescent Splinter", "Maven", Some(9)),
+    ]);
+    let names: Vec<_> = entries[&ReferenceCategory::Fragments]
+        .iter()
+        .map(|entry| entry.id.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "Karui Emblem-Some(2)",
+            "Maven's Writ-Some(7)",
+            "Crescent Splinter-Some(9)",
+            "Farric Lure-None",
+            "Breach Scarab-None",
+        ]
+    );
+}
+
+#[test]
+fn the_form_that_stacks_replaces_an_old_form_with_the_same_name() {
+    let form = |id: &str, stack_size| {
+        let mut item = placed("Fine Incubator", "Incubators", None);
+        id.clone_into(&mut item.entry.id);
+        item.form.stack_size = stack_size;
+        item
+    };
+    let entries = in_order(vec![form("old", 0), form("current", 10), form("copy", 10)]);
+    let ids = entries.values().flatten().map(|entry| entry.id.as_str());
+    assert_eq!(ids.collect::<Vec<_>>(), ["current"]);
+}
+
+#[test]
+fn an_item_without_trade_has_a_kind_only_when_players_can_get_it() {
+    let kind = |game, id, class| untraded_kind(game, id, class).map(|(_, kind)| kind);
+    let scarab = "Metadata/Items/Scarabs/ScarabBeasts4";
+    assert_eq!(kind(Game::Poe1, scarab, "MapFragment"), Some(SCARABS));
+    assert_eq!(kind(Game::Poe2, scarab, "MapFragment"), None);
+    let lure = "Metadata/Items/Scarabs/ScarabBeasts4a";
+    assert_eq!(kind(Game::Poe1, lure, "MapFragment"), Some("Lures"));
+}
+
+#[test]
+fn a_description_loses_its_marks_and_the_number_that_the_game_fills_in() {
+    assert_eq!(
+        lines("Adds an [Incubator|incubated] item\r\nItem drops after killing {0} monsters\r\n"),
+        [
+            "Adds an incubated item",
+            "Item drops after killing monsters"
+        ]
+    );
+}

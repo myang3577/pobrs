@@ -7,6 +7,7 @@ pub mod engine_tables;
 pub mod extract;
 pub mod game_data;
 pub mod item_art;
+pub mod reference;
 #[cfg(feature = "game-files")]
 pub use extract::{KeywordEntry, KeywordsExport};
 // The rule table export writes with the helpers of the game file export.

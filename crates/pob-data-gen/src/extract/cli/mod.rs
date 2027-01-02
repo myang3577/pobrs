@@ -15,6 +15,7 @@ pub(in crate::extract) use self::parity::parity_summary;
 pub use self::parity::run_data_parity;
 use super::data_files::cli::{dispatch_data_file_cli, merge_poe2_data_file_tables};
 use super::data_files::keywords::cli::dispatch_keywords_cli;
+use super::data_files::reference::cli::dispatch_reference_cli;
 use super::data_files::trade::cli::dispatch_trade_cli;
 use super::data_parity::mods::check_mods_parity;
 use super::data_parity::sources::check_sources;
@@ -391,6 +392,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         _ => dispatch_merge_cli(args)
             .or_else(|| dispatch_data_file_cli(args))
             .or_else(|| dispatch_keywords_cli(args))
+            .or_else(|| dispatch_reference_cli(args))
             .or_else(|| dispatch_skills_cli(args))
             .or_else(|| dispatch_monsters_cli(args))
             .or_else(|| dispatch_timeless_types_cli(args))

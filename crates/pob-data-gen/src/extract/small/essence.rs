@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use pob_core::Game;
-use pob_game_files::{DatTable, GameFiles, SpecSchema};
+use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 use serde::{Deserialize, Serialize};
 
 use crate::assets::game_files::GameInstall;
@@ -87,15 +87,24 @@ fn extract_poe1(files: &GameFiles, schema: &SpecSchema) -> Result<EssenceTable, 
         let Some((id, name)) = base_id_and_name(row, &base_items)? else {
             continue;
         };
-        let mut mods = BTreeMap::new();
-        for &(item_type, col_name) in POE1_COL_MAP {
-            if let Some(mod_row) = col_key(row, col_name)?.and_then(|k| mods_table.row(k)) {
-                mods.insert(item_type.to_owned(), col_str(mod_row, "Id")?);
-            }
-        }
+        let mods = poe1_essence_mods(row, &mods_table)?;
         out.insert(id, EssenceEntry { name, mods });
     }
     Ok(out)
+}
+
+/// The modifier ID that the essence of the `Essences` row `row` guarantees on each item type.
+pub(in crate::extract) fn poe1_essence_mods(
+    row: DatRow<'_>,
+    mods_table: &DatTable,
+) -> Result<BTreeMap<String, String>, String> {
+    let mut mods = BTreeMap::new();
+    for &(item_type, col_name) in POE1_COL_MAP {
+        if let Some(mod_row) = col_key(row, col_name)?.and_then(|k| mods_table.row(k)) {
+            mods.insert(item_type.to_owned(), col_str(mod_row, "Id")?);
+        }
+    }
+    Ok(mods)
 }
 
 struct Poe2EssenceTables {

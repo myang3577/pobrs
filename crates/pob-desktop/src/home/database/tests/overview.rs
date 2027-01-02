@@ -1,5 +1,7 @@
 //! The overview of the page.
 
+use pob_data_gen::reference::ReferenceCategory;
+
 use super::*;
 use crate::home::database::overview::viewed::VIEW_TIME;
 
@@ -166,4 +168,25 @@ fn the_league_of_a_unique_is_a_filter_of_the_list(cx: &mut TestAppContext) {
     test.page.read_with(test.cx, |page, _| {
         assert!(page.filter_choices.contains(&league));
     });
+}
+
+#[gpui::test]
+fn the_kinds_of_the_fragments_keep_the_order_of_the_data(cx: &mut TestAppContext) {
+    let Some(test) = open_overview("database_fragments", cx) else {
+        return;
+    };
+    let fragments = DatabaseCategory::Reference(ReferenceCategory::Fragments);
+    let kinds = test.page.read_with(test.cx, |page, _| {
+        let rows = page.shown.rows_of(fragments)?;
+        let filters = rows.filters.iter();
+        Some(
+            filters
+                .map(|choice| choice.filter.label().into_owned())
+                .collect::<Vec<_>>(),
+        )
+    });
+    let expected = ["Uber Fragments", "Scarabs (legacy)"]
+        .map(str::to_owned)
+        .to_vec();
+    assert_eq!(kinds, Some(expected));
 }

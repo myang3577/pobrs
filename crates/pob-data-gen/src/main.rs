@@ -394,6 +394,7 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
     <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
     <Content.ggpk or Steam folder> <data-src> <out.json> | export-keywords \
+    <poe1|poe2> <pins.toml> <Content.ggpk or Steam folder> <out.json> | export-reference \
     <poe1|poe2> <pins.toml> <Content.ggpk or Steam folder> <out.json> | merge-rule-tables \
     <poe1|poe2> <data-src> <mods.json> <extracted-dir> <game-data.json> | merge-jewel-radii \
     <poe1|poe2> <pins.toml> <install> <data-src> <game-data.json> | \

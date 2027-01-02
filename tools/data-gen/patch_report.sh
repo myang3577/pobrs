@@ -35,7 +35,7 @@ PINS_FILE="$OLD_DIR/pins.toml"
 OLD_TREE="$(newest target_tree)"
 OLD_ATLAS="$(newest atlas_trees)"
 
-for name in game-data constants keywords; do
+for name in game-data constants keywords reference; do
   git show "$BASE:data/$name-$GAME.json" >"$OLD_DIR/$name-$GAME.json"
 done
 # The report compares the current trees of both sides, also when a league adds a new version.

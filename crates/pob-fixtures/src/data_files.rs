@@ -8,6 +8,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use pob_core::Game;
 use pob_data_gen::game_data::TimelessLuts;
+use serde_json::{Value, json};
 
 use crate::{constants_value, display_json, keywords};
 
@@ -28,6 +29,12 @@ pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     fs::write(
         data_dir.join(format!("keywords-{game}.json")),
         keywords::keywords_json(game)?.to_string(),
+    )?;
+    let mut reference: Value = serde_json::from_str(include_str!("reference.json"))?;
+    reference["game"] = json!(game);
+    fs::write(
+        data_dir.join(format!("reference-{game}.json")),
+        reference.to_string(),
     )?;
     if game == Game::Poe1 {
         write_timeless_tables(data_dir)?;

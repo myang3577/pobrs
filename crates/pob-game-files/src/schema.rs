@@ -255,15 +255,12 @@ impl SpecSchema {
     ///
     /// # Errors
     ///
-    /// Returns an error if a referenced table is missing, an index is out of bounds, a column's
-    /// wire type or `list` flag differs, or upstream already assigned a conflicting name or
-    /// `ref_to` target.
+    /// Returns an error if an index is out of bounds, a column's wire type or `list` flag differs,
+    /// or upstream already assigned a conflicting name or `ref_to` target.
     pub fn apply_overrides(&mut self, overrides: &SchemaOverrides) -> Result<(), Error> {
         for (table_name, col_overrides) in &overrides.tables {
-            let cols = self
-                .tables
-                .get_mut(table_name)
-                .ok_or_else(|| Error::NotFound(format!("schema table {table_name}")))?;
+            // Upstream does not list every table, so an override can append all columns of one.
+            let cols = self.tables.entry(table_name.clone()).or_default();
             for ov in col_overrides {
                 apply_column_override(table_name, cols, ov)?;
             }
@@ -453,6 +450,17 @@ mod tests {
             r#"{"sample":[{"index": 4, "name": "Extra", "type": "Int"}]}"#,
         )?;
         assert!(schema.apply_overrides(&bad_index).is_err());
+
+        // A name that upstream does not list makes a new table only from its first column.
+        let new_table = super::SchemaOverrides::from_json(
+            r#"{"added":[{"index": 0, "name": "Id", "type": "String", "append": true}]}"#,
+        )?;
+        schema.apply_overrides(&new_table)?;
+        assert_eq!(schema.table("added").map(<[_]>::len), Some(1));
+        let unknown = super::SchemaOverrides::from_json(
+            r#"{"unknown":[{"index": 3, "name": "Extra", "type": "Int", "append": true}]}"#,
+        )?;
+        assert!(schema.apply_overrides(&unknown).is_err());
         Ok(())
     }
 }

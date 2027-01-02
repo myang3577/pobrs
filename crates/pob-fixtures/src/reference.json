@@ -1,0 +1,40 @@
+{
+  "game": "poe2",
+  "client_build": 0,
+  "entries": {
+    "currency": [
+      {
+        "id": "Metadata/Items/Currency/CurrencyRerollRare",
+        "name": "Chaos Orb",
+        "kind": "Currency",
+        "text": [["Reforges a rare item with new random modifiers"]],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "20"
+          }
+        ]
+      }
+    ],
+    "fragments": [
+      {
+        "id": "Metadata/Items/MapFragments/CurrencyUberBossKeyShaper",
+        "name": "Cosmic Fragment",
+        "kind": "Uber Fragments",
+        "text": [["Can be used in a personal Map Device."]],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Scarabs/ScarabBreach1",
+        "name": "Rusted Breach Scarab",
+        "kind": "Scarabs (legacy)",
+        "text": [["Area contains an additional Breach"]]
+      }
+    ]
+  }
+}

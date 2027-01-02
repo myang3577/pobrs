@@ -3,7 +3,9 @@
 pub(super) mod links;
 pub(super) mod quality;
 
-use gpui::{AnyElement, App, Context, Div, FontWeight, Role, Stateful, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Div, FontWeight, Role, Stateful, TextAlign, div, prelude::*, px,
+};
 use pob_format::localize_number;
 use pob_session::database::{DetailSection, SectionBody, Table};
 use rubigo::{FocusableRow, Icon, IconName, Theme};
@@ -172,21 +174,28 @@ fn render_lines(lines: &[String], theme: &Theme) -> AnyElement {
 }
 
 fn render_table(table: &Table, theme: &Theme) -> AnyElement {
-    let row = |cells: Vec<String>| {
-        div()
-            .flex()
-            .gap(px(8.))
-            .px(px(8.))
-            .py(px(3.))
-            .children(cells.into_iter().map(|cell| {
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_align(gpui::TextAlign::Right)
-                    .child(cell)
-            }))
+    // Numbers align at the right, and text at the left.
+    let is_text = |column: usize| {
+        let mut cells = table.rows.iter().filter_map(|row| row.get(column));
+        cells.any(|cell| cell.contains(char::is_alphabetic))
     };
-    let names = table.columns.iter().map(|name| (*name).to_owned());
+    let align = |column| {
+        if is_text(column) {
+            TextAlign::Left
+        } else {
+            TextAlign::Right
+        }
+    };
+    let alignments: Vec<_> = (0..table.columns.len()).map(align).collect();
+    let row = |cells: Vec<String>| {
+        div().flex().gap(px(8.)).px(px(8.)).py(px(3.)).children(
+            cells
+                .into_iter()
+                .zip(&alignments)
+                .map(|(cell, align)| div().flex_1().min_w_0().text_align(*align).child(cell)),
+        )
+    };
+    let names = table.columns.iter().cloned();
     let header = row(names.collect())
         .text_color(theme.colors.text_muted)
         .border_b_1()

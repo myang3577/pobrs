@@ -10,6 +10,7 @@ mod items;
 mod minions;
 pub(super) mod modifiers;
 mod quality;
+mod reference;
 mod skills;
 mod variants;
 
@@ -228,7 +229,7 @@ pub struct AffixList {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Table {
     /// The name of each column.
-    pub columns: Vec<&'static str>,
+    pub columns: Vec<String>,
     /// The cells of each row, in the order of the columns.
     pub rows: Vec<Vec<String>>,
 }
@@ -281,6 +282,9 @@ pub(super) fn details(
 ) -> Result<Option<EntryDetails>, SessionError> {
     let key = id.key.as_str();
     Ok(match id.category {
+        DatabaseCategory::Reference(category) => {
+            reference::reference(&*session.reference_data(game_data.game)?, category, key)
+        }
         DatabaseCategory::Gems => gems::gem(game_data, key)?,
         DatabaseCategory::Uniques => items::unique(session, game_data, key, choice)?,
         DatabaseCategory::Bases => items::base(session, game_data, key, choice)?,

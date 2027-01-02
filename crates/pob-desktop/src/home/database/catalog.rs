@@ -91,7 +91,11 @@ pub(super) fn load(
     };
     let icons = IconReader::new(session, game, art_cache, cut);
     let categories = categories.into_iter().map(|category| {
-        let filters = filters(&category.entries);
+        let mut filters: Vec<_> = filters(&category.entries).into_iter().collect();
+        if matches!(category.category, DatabaseCategory::Reference(_)) {
+            // The kinds of the reference data have an order.
+            filters.sort_by_key(|(_, passing)| passing.first().copied());
+        }
         let rows: Vec<Arc<Row>> = category
             .entries
             .into_iter()

@@ -16,9 +16,12 @@ mod special;
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use pob_build::{BuildError, GemPick};
 use pob_core::Game;
 use pob_data_gen::game_data::TieredCurrencyDef;
+use pob_data_gen::reference::ReferenceData;
 use serde::{Deserialize, Serialize};
 
 pub use self::category::{CategoryGroup, DatabaseCategory};
@@ -121,6 +124,12 @@ pub struct CategoryEntries {
 }
 
 impl BuildSession {
+    /// The reference data of `game`. It loads from the game data directory on first use.
+    fn reference_data(&self, game: Game) -> Result<Arc<ReferenceData>, SessionError> {
+        let dir = self.assets.data_dir(game);
+        self.game_data.reference(game, dir.as_deref())
+    }
+
     /// The entries of each category of `game`. `None` while the game data is not loaded.
     ///
     /// # Errors
