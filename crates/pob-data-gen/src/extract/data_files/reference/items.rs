@@ -1,15 +1,15 @@
 //! Currency and fragments: the base items that change an item or an area.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable};
 
 use super::super::ModText;
-use super::kinds::{SCARABS, untraded_kind};
+use super::kinds::{RELIQUARY_KEYS, SCARABS, VAULT_KEY, untraded_kind};
 use super::lines;
 use crate::assets::game_files::{OpenInstall, read_table};
-use crate::extract::tables::{col_int, col_key, col_key_list, col_str, index_by_key};
+use crate::extract::tables::{col_bool, col_int, col_key, col_key_list, col_str, index_by_key};
 use crate::reference::{ReferenceCategory, ReferenceEntry, ReferenceFact};
 
 /// The item classes that the two categories have.
@@ -25,6 +25,7 @@ const CLASSES: &[&str] = &[
     "ExpeditionLogbook",
     "Incubator",
     "IncubatorStackable",
+    "ItemisedSanctum",
     "Leaguestone",
     "MapFragment",
     "MemoryLine",
@@ -42,7 +43,7 @@ const CLASSES: &[&str] = &[
 ];
 
 /// The start of the IDs of stand-ins for an action of the game, which are not items, and of items
-/// that another category of the page has.
+/// that another category of the page has. The items of the exchange are always real.
 const SKIPPED: &[&str] = &[
     "Metadata/Items/Currency/AncestralTattoo",
     "Metadata/Items/Currency/CurrencyIncursionCorrupt",
@@ -72,8 +73,8 @@ struct Exchange {
     order: usize,
     category: Name,
     sub_category: Name,
-    /// The fee in gold.
-    fee: i32,
+    /// The fee in gold. `None` when the exchange does not trade the item in the current league.
+    fee: Option<i32>,
 }
 
 /// A row of `CurrencyExchangeCategories`.
@@ -85,8 +86,11 @@ struct Name {
 impl Exchange {
     /// The category and the kind of the item on the page.
     fn kind(&self, name: &str, class: &str) -> (ReferenceCategory, &str) {
+        if class == VAULT_KEY {
+            return (ReferenceCategory::Fragments, RELIQUARY_KEYS);
+        }
         let (category, sub) = (&self.category, &self.sub_category);
-        let is_fragment = matches!(category.id.as_str(), "Fragments" | "Legion")
+        let is_fragment = category.id == "Fragments"
             || sub.id.starts_with("Fragments")
             || name.contains("Splinter")
             || FRAGMENT_CLASSES.contains(&class);
@@ -122,6 +126,17 @@ pub(super) struct Placed {
     pub(super) category: ReferenceCategory,
     /// The position on the exchange. `None` for an item that the exchange does not have.
     pub(super) order: Option<usize>,
+    pub(super) form: Form,
+}
+
+/// Tells the current form of an item, the greatest one, from old forms with the same name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Form {
+    /// The exchange trades it in the current league.
+    pub(super) is_traded: bool,
+    pub(super) is_on_exchange: bool,
+    /// Old forms do not stack, or have no currency data.
+    pub(super) stack_size: i32,
 }
 
 /// The currency and the fragments of the game of `install`.
@@ -151,10 +166,17 @@ pub(super) fn extract(
 pub(super) fn in_order(
     mut placed: Vec<Placed>,
 ) -> BTreeMap<ReferenceCategory, Vec<ReferenceEntry>> {
-    // An old form of an item can have the name of the current one.
     placed.sort_by_key(|item| item.order.unwrap_or(usize::MAX));
-    let mut names = HashSet::new();
-    placed.retain(|item| names.insert(item.entry.name.clone()) || item.order.is_some());
+    let mut current: HashMap<String, Form> = HashMap::new();
+    for item in &placed {
+        let best = current.entry(item.entry.name.clone()).or_default();
+        *best = item.form.max(*best);
+    }
+    // Two forms can be equal, so the first one removes the name.
+    placed.retain(|item| {
+        let is_current = current.get(&item.entry.name) == Some(&item.form);
+        is_current && current.remove(&item.entry.name).is_some()
+    });
     let mut first = HashMap::new();
     for (index, item) in placed.iter().enumerate() {
         let is_legacy = item.entry.kind == SCARABS;
@@ -186,7 +208,6 @@ impl Tables<'_> {
             || name.contains("DNT")
             || name.contains('[')
             || !CLASSES.contains(&class.as_str())
-            || SKIPPED.iter().any(|start| id.starts_with(start))
         {
             return Ok(None);
         }
@@ -196,6 +217,7 @@ impl Tables<'_> {
                 return Ok(None);
             }
             Some(exchange) => exchange.kind(&name, &class),
+            None if SKIPPED.iter().any(|start| id.starts_with(start)) => return Ok(None),
             None => match untraded_kind(self.game, &id, &class) {
                 Some(known) => known,
                 None => return Ok(None),
@@ -212,6 +234,11 @@ impl Tables<'_> {
             },
             category,
             order: exchange.map(|exchange| exchange.order),
+            form: Form {
+                is_traded: exchange.is_some_and(|exchange| exchange.fee.is_some()),
+                is_on_exchange: exchange.is_some(),
+                stack_size: self.stack_size(base)?,
+            },
         }))
     }
 
@@ -239,11 +266,8 @@ impl Tables<'_> {
         base: DatRow<'_>,
         exchange: Option<&Exchange>,
     ) -> Result<Vec<ReferenceFact>, String> {
-        let stack = match self.currency_of(base) {
-            Some(currency) => col_int(currency, "StackSize")?,
-            None => 0,
-        };
-        let fee = exchange.map_or(0, |exchange| exchange.fee);
+        let stack = self.stack_size(base)?;
+        let fee = exchange.and_then(|exchange| exchange.fee).unwrap_or(0);
         let facts = [("Stack size", stack, 1), ("Exchange fee in gold", fee, 0)];
         let known = facts.into_iter().filter(|(_, value, usual)| value > usual);
         Ok(known
@@ -254,6 +278,12 @@ impl Tables<'_> {
             .collect())
     }
 
+    /// The stack size, or 0 for an item without currency data.
+    fn stack_size(&self, base: DatRow<'_>) -> Result<i32, String> {
+        self.currency_of(base)
+            .map_or(Ok(0), |currency| col_int(currency, "StackSize"))
+    }
+
     fn currency_of(&self, base: DatRow<'_>) -> Option<DatRow<'_>> {
         let row = self.currency_rows.get(&base.index())?;
         self.currency.row(*row)
@@ -262,9 +292,9 @@ impl Tables<'_> {
 
 /// The items of the currency exchange, by base item row.
 fn exchange(install: &OpenInstall) -> Result<HashMap<usize, Exchange>, String> {
-    let (item, fee) = match install.game {
-        Game::Poe1 => ("BaseItemType", "GoldFee"),
-        Game::Poe2 => ("Item", "GoldPurchaseFee"),
+    let (item, fee, enabled) = match install.game {
+        Game::Poe1 => ("BaseItemType", "GoldFee", "EnabledInLeague"),
+        Game::Poe2 => ("Item", "GoldPurchaseFee", "EnabledInChallengeLeague"),
     };
     let categories = read_table(install, "CurrencyExchangeCategories")?;
     let name = |row: DatRow<'_>, column| -> Result<Name, String> {
@@ -283,7 +313,11 @@ fn exchange(install: &OpenInstall) -> Result<HashMap<usize, Exchange>, String> {
                 order: row.index(),
                 category: name(row, "Category")?,
                 sub_category: name(row, "SubCategory")?,
-                fee: col_int(row, fee)?,
+                fee: if col_bool(row, enabled)? {
+                    Some(col_int(row, fee)?)
+                } else {
+                    None
+                },
             };
             let _ = items.insert(base, place);
         }

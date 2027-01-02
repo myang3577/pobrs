@@ -10,6 +10,10 @@ use crate::reference::ReferenceCategory::{Currency, Fragments};
 /// counts.
 type Kinds = &'static [(&'static str, ReferenceCategory, &'static str)];
 
+/// The class of the keys of the Reliquary.
+pub(super) const VAULT_KEY: &str = "VaultKey";
+pub(super) const RELIQUARY_KEYS: &str = "Reliquary Keys";
+
 /// The title of the scarabs, which no longer drop.
 pub(super) const SCARABS: &str = "Scarabs (legacy)";
 
@@ -24,8 +28,6 @@ const POE1: Kinds = &[
     ("Scarabs/", Fragments, SCARABS),
     ("MapFragments/Maven/", Fragments, "Invitations"),
     ("MapFragments/Primordial/", Fragments, "Invitations"),
-    ("MapFragments/VaultKey", Fragments, "Reliquary Keys"),
-    ("MapFragments/CurrencyVaultKey", Fragments, "Reliquary Keys"),
     ("MapFragments/Breach", Fragments, "Breachstones"),
     ("MapFragments/CurrencyBreach", Fragments, "Breachstones"),
     ("UniqueFragments/", Fragments, "Unique Item Pieces"),
@@ -45,15 +47,16 @@ const POE1: Kinds = &[
     ("Currency/CurrencyAfflictionOrb", Currency, "Delirium Orbs"),
     ("Currency/CurrencyBreachUpgrade", Currency, "Breach"),
     ("Currency/CurrencyBreach", Fragments, "Breachstones"),
+    ("Currency/CurrencyStackedScarab", Currency, "Threads"),
     (
         "Currency/SentinelCurrency",
         Currency,
         "Recombinators and Power Cores",
     ),
-    ("Delve/", Currency, "Resonators"),
     ("Chayula/", Currency, "Wombgifts"),
     ("Deepwater/", Currency, "Deepwater"),
     ("MapFragments/", Fragments, "Other Fragments"),
+    ("Sanctum/SanctumKey", Fragments, "Other Fragments"),
     ("Incursion/", Fragments, "Other Fragments"),
     ("Ultimatum/", Fragments, "Other Fragments"),
     ("Lake/", Fragments, "Other Fragments"),
@@ -69,17 +72,16 @@ const POE2: Kinds = &[
     ("Currency/CurrencyRefreshExpedition", Currency, "Expedition"),
     ("Currency/CurrencyExpeditionShard", Fragments, "Expedition"),
     ("Currency/CurrencyRitualShard", Fragments, "Ritual"),
-    (
-        "Currency/CurrencyIncursionExtractAll",
-        Currency,
-        "Atziri's Temple",
-    ),
     ("Currency/CurrencySetKalguuranSkillGem", Currency, "Fluxes"),
     ("Currency/CurrencyVerisiumMetal", Currency, "Verisium"),
     ("Currency/ConquerorsReforge", Currency, "Conquerors"),
     ("Currency/OmenRecombination", Currency, "Omens"),
     ("Currency/Atlas/VaalAtlasKey", Fragments, "Other Fragments"),
-    ("Sanctum/Sanctum", Fragments, "Trial Keys"),
+    ("Brequel/Fruit", Currency, "Wombgifts"),
+    ("Sanctum/SanctumKey", Fragments, "Trial Keys"),
+    ("Sanctum/SanctumBronzeKey", Fragments, "Trial Keys"),
+    ("Sanctum/SanctumSilverKey", Fragments, "Trial Keys"),
+    ("Sanctum/SanctumGoldKey", Fragments, "Trial Keys"),
     ("Pinnacle/", Fragments, "Pinnacle Fragments"),
     ("TowerAugment/", Fragments, "Tablets"),
     (
@@ -90,7 +92,7 @@ const POE2: Kinds = &[
 ];
 
 /// The category and the kind of the item `id` of `game`, which the currency exchange does not have.
-/// `None` for an item that players cannot get.
+/// `None` for an item that the page does not show.
 pub(super) fn untraded_kind(
     game: Game,
     id: &str,
@@ -101,6 +103,9 @@ pub(super) fn untraded_kind(
         Game::Poe1 => POE1,
         Game::Poe2 => POE2,
     };
+    if game == Game::Poe1 && class == VAULT_KEY {
+        return Some((Fragments, RELIQUARY_KEYS));
+    }
     let known = kinds.iter().find(|(start, ..)| id.starts_with(start));
     if let Some((_, category, kind)) = known {
         return Some((*category, *kind));

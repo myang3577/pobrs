@@ -450,6 +450,17 @@ mod tests {
             r#"{"sample":[{"index": 4, "name": "Extra", "type": "Int"}]}"#,
         )?;
         assert!(schema.apply_overrides(&bad_index).is_err());
+
+        // A name that upstream does not list makes a new table only from its first column.
+        let new_table = super::SchemaOverrides::from_json(
+            r#"{"added":[{"index": 0, "name": "Id", "type": "String", "append": true}]}"#,
+        )?;
+        schema.apply_overrides(&new_table)?;
+        assert_eq!(schema.table("added").map(<[_]>::len), Some(1));
+        let unknown = super::SchemaOverrides::from_json(
+            r#"{"unknown":[{"index": 3, "name": "Extra", "type": "Int", "append": true}]}"#,
+        )?;
+        assert!(schema.apply_overrides(&unknown).is_err());
         Ok(())
     }
 }

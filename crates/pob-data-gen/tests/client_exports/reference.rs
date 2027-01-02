@@ -64,12 +64,59 @@ fn the_scarabs_are_the_last_fragments_and_essences_have_their_modifiers() -> Tes
     for game in [Game::Poe1, Game::Poe2] {
         let data = load(game)?;
         let currency = data.entries[&ReferenceCategory::Currency].iter();
-        let mut essences = currency.filter(|entry| entry.kind == "Essences").peekable();
-        assert!(essences.peek().is_some(), "{game} has essences");
-        let plain: Vec<_> = essences.filter(|entry| entry.tables.is_empty()).collect();
+        let essences: Vec<_> = currency.filter(|entry| entry.kind == "Essences").collect();
+        assert!(!essences.is_empty(), "{game} has essences");
+        for essence in essences {
+            assert!(!essence.tables.is_empty(), "{essence:?} has no modifiers");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn each_entry_is_the_current_form_of_its_item() -> TestResult {
+    for (game, category, name, label) in [
+        (
+            Game::Poe1,
+            ReferenceCategory::Currency,
+            "Fine Incubator",
+            "Stack size",
+        ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Fragments,
+            "Eber's Key",
+            "Stack size",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::Currency,
+            "Ancient Infuser",
+            "Exchange fee in gold",
+        ),
+    ] {
+        let data = load(game)?;
+        let mut entries = data.entries[&category].iter();
+        let entry = entries.find(|entry| entry.name == name);
+        let entry = entry.ok_or_else(|| format!("{game} has no {name}"))?;
         assert!(
-            plain.len() < 3,
-            "{game} essences without modifiers: {plain:?}"
+            entry.facts.iter().any(|fact| fact.label == label),
+            "{entry:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_modifier_of_a_time_lost_jewel_names_the_passive_skills_that_get_it() -> TestResult {
+    let data = load(Game::Poe2)?;
+    let mut entries = data.entries[&ReferenceCategory::Currency].iter();
+    let entry = entries.find(|entry| entry.name == "Ancient Diluted Liquid Ire");
+    let rows = &entry.ok_or("no Ancient Diluted Liquid Ire")?.tables[0].rows;
+    for modifier in rows.iter().filter_map(|row| row.last()) {
+        assert!(
+            modifier.contains("Passive Skills in Radius also grant"),
+            "{modifier}"
         );
     }
     Ok(())

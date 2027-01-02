@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use super::items::{Placed, in_order};
+use super::items::{Form, Placed, in_order};
 use super::kinds::{SCARABS, untraded_kind};
 use super::lines;
 use crate::reference::{ReferenceCategory, ReferenceEntry};
@@ -19,6 +19,10 @@ fn placed(name: &str, kind: &str, order: Option<usize>) -> Placed {
         },
         category: ReferenceCategory::Fragments,
         order,
+        form: Form {
+            is_on_exchange: order.is_some(),
+            ..Form::default()
+        },
     }
 }
 
@@ -46,6 +50,19 @@ fn the_exchange_gives_the_order_and_scarabs_come_last() {
             "Breach Scarab-None",
         ]
     );
+}
+
+#[test]
+fn the_form_that_stacks_replaces_an_old_form_with_the_same_name() {
+    let form = |id: &str, stack_size| {
+        let mut item = placed("Fine Incubator", "Incubators", None);
+        id.clone_into(&mut item.entry.id);
+        item.form.stack_size = stack_size;
+        item
+    };
+    let entries = in_order(vec![form("old", 0), form("current", 10), form("copy", 10)]);
+    let ids = entries.values().flatten().map(|entry| entry.id.as_str());
+    assert_eq!(ids.collect::<Vec<_>>(), ["current"]);
 }
 
 #[test]

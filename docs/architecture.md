@@ -805,11 +805,11 @@ flowchart TD
     writes to `ui/sections/` (`assets/export/section_icons.rs` of `pob-data-gen`).
   - What no calculation needs, such as currency (`DatabaseCategory::Reference`), comes from
     `reference-<game>.json` (`ReferenceData` in `pob-data-gen`, export
-    `extract/data_files/reference/`). It loads when the page first opens. Its entries have a text,
-    values, and tables in one format, so the page shows all of them in the same way
-    (`entries/reference.rs`, `details/reference.rs`). The currency exchange of the game gives the
-    kinds and their order. The PoE 2 client still has many items of PoE 1, so an item that the
-    exchange does not have needs a rule in `kinds.rs`.
+    `extract/data_files/reference/`). It loads when the page or the quick switcher first needs it.
+    Its entries have a text, values, and tables in one format, so the page shows all of them in the
+    same way (`entries/reference.rs`, `details/reference.rs`). The currency exchange of the game
+    gives the kinds and their order. The PoE 2 client still has many items of PoE 1, so an item
+    that the exchange does not have needs a rule in `kinds.rs`.
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the

@@ -365,10 +365,6 @@
           {
             "label": "Stack size",
             "value": "20"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "20"
           }
         ]
       },
@@ -664,24 +660,6 @@
         ]
       },
       {
-        "id": "Metadata/Items/MapFragments/VoidbornVaultKey",
-        "name": "Voidborn Reliquary Key",
-        "kind": "Currency",
-        "text": [
-          [
-            "An heirloom of the champions of Wraeclast",
-            "Lies forgotten in an abandoned reliquary",
-            "Born of a starry void from which time cannot escape"
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Exchange fee in gold",
-            "value": "975"
-          }
-        ]
-      },
-      {
         "id": "Metadata/Items/Currency/ReflectiveMist",
         "name": "Reflecting Mist",
         "kind": "Currency",
@@ -839,10 +817,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "6250"
           }
         ]
       },
@@ -2416,10 +2390,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
           }
         ]
       },
@@ -2775,10 +2745,6 @@
           {
             "label": "Stack size",
             "value": "30"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "50"
           }
         ]
       },
@@ -8819,6 +8785,61 @@
             "label": "Exchange fee in gold",
             "value": "75"
           }
+        ],
+        "tables": [
+          {
+            "title": "Guaranteed modifiers",
+            "columns": [
+              "Item",
+              "Modifier"
+            ],
+            "rows": [
+              [
+                "Amulet",
+                "(40-60)% increased Duration of Ailments of types you haven't inflicted Recently"
+              ],
+              [
+                "Belt",
+                "Equipped Magic Flasks have 30% increased effect on you if no Flasks are Adjacent to them"
+              ],
+              [
+                "Body Armour",
+                "(70-90)% increased Global Defences if there are no Defence Modifiers on other Equipped Items"
+              ],
+              [
+                "Boots",
+                "5% increased Movement Speed for each Enemy within 6 metres, up to a maximum of 50%"
+              ],
+              [
+                "Bow, Staff, Two Handed Axe, Two Handed Mace, Two Handed Sword",
+                "2% chance to deal Double Damage against Enemies for each type of Ailment you have inflicted on them"
+              ],
+              [
+                "Claw, Dagger, One Handed Axe, One Handed Mace, One Handed Sword, Sceptre, Thrusting One Handed Sword, Wand",
+                "1% chance to deal Double Damage against Enemies for each type of Ailment you have inflicted on them"
+              ],
+              [
+                "Gloves",
+                "5% increased Attack and Cast Speed for each Enemy within 6 metres, up to a maximum of 30%"
+              ],
+              [
+                "Helmet",
+                "+6 to Level of Socketed Gems while there is a single Gem Socketed in this Item"
+              ],
+              [
+                "Quiver",
+                "Projectiles can Chain from any number of additional targets in Close Range"
+              ],
+              [
+                "Ring",
+                "Left ring slot: Skills supported by Unleash have +1 to maximum number of Seals\nRight ring slot: Shockwave has +1 to Cooldown Uses"
+              ],
+              [
+                "Shield",
+                "(2-4)% of Armour applies to Fire, Cold and Lightning Damage taken from Hits if you have Blocked Recently"
+              ]
+            ]
+          }
         ]
       },
       {
@@ -8967,10 +8988,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "5"
           }
         ]
       },
@@ -8989,10 +9006,6 @@
         "facts": [
           {
             "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
             "value": "10"
           }
         ]
@@ -9013,10 +9026,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "15"
           }
         ]
       },
@@ -9036,10 +9045,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "25"
           }
         ]
       },
@@ -9760,29 +9765,6 @@
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyAfflictionOrbHardMode",
-        "name": "Delirium Orb",
-        "kind": "Delirium Orbs",
-        "text": [
-          [
-            "Reforges a rare Map item with a modifier making players in area Delirious"
-          ],
-          [
-            "Right click this item then left click a Map item to apply it. Applying multiple Delirium Orbs will add to the current Delirious percentage, up to 100%."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "250"
-          }
-        ]
-      },
-      {
         "id": "Metadata/Items/Currency/CurrencyAfflictionOrbDivinationCards",
         "name": "Diviner's Delirium Orb",
         "kind": "Delirium Orbs",
@@ -9919,10 +9901,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "225"
           }
         ]
       },
@@ -9943,10 +9921,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "225"
           }
         ]
       },
@@ -9967,10 +9941,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "225"
           }
         ]
       },
@@ -9991,10 +9961,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "225"
           }
         ]
       },
@@ -10039,10 +10005,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "75"
           }
         ]
       },
@@ -10087,10 +10049,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "75"
           }
         ]
       },
@@ -10111,10 +10069,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "75"
           }
         ]
       },
@@ -10135,10 +10089,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "75"
           }
         ]
       },
@@ -10182,6 +10132,144 @@
           {
             "label": "Exchange fee in gold",
             "value": "500"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Currency/LegionCocoonGloves",
+        "name": "Karui Enshrouding Crystal",
+        "kind": "Legion",
+        "text": [
+          [
+            "Enshrouds Unique Gloves"
+          ],
+          [
+            "Right click this item and then left click a Unique item."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Currency/LegionCocoonBoots",
+        "name": "Imperial Enshrouding Crystal",
+        "kind": "Legion",
+        "text": [
+          [
+            "Enshrouds Unique Boots"
+          ],
+          [
+            "Right click this item and then left click a Unique item."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Currency/LegionCocoonHelmet",
+        "name": "Vaal Enshrouding Crystal",
+        "kind": "Legion",
+        "text": [
+          [
+            "Enshrouds Unique Helmets"
+          ],
+          [
+            "Right click this item and then left click a Unique item."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Currency/LegionCocoonShield",
+        "name": "Templar Enshrouding Crystal",
+        "kind": "Legion",
+        "text": [
+          [
+            "Enshrouds Unique Shields"
+          ],
+          [
+            "Right click this item and then left click a Unique item."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Currency/LegionCocoonBodyArmour",
+        "name": "Maraketh Enshrouding Crystal",
+        "kind": "Legion",
+        "text": [
+          [
+            "Enshrouds Unique Body Armours"
+          ],
+          [
+            "Right click this item and then left click a Unique item."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Currency/LegionCocoonQuiver",
+        "name": "Afarud Enshrouding Crystal",
+        "kind": "Legion",
+        "text": [
+          [
+            "Enshrouds Unique Quivers"
+          ],
+          [
+            "Right click this item and then left click a Unique item."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "1000"
           }
         ]
       },
@@ -12080,25 +12168,6 @@
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyStackedScarab",
-        "name": "Veiled Scarab",
-        "kind": "Other Currency",
-        "text": [
-          [
-            "A collection of unknown Threads"
-          ],
-          [
-            "Right click to reveal a random Thread."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "20"
-          }
-        ]
-      },
-      {
         "id": "Metadata/Items/Currency/CurrencyStackedThread",
         "name": "Frayed Thread",
         "kind": "Other Currency",
@@ -12699,6 +12768,25 @@
         ]
       },
       {
+        "id": "Metadata/Items/Currency/CurrencyStackedScarab",
+        "name": "Veiled Scarab",
+        "kind": "Threads",
+        "text": [
+          [
+            "A collection of unknown Threads"
+          ],
+          [
+            "Right click to reveal a random Thread."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "20"
+          }
+        ]
+      },
+      {
         "id": "Metadata/Items/Currency/Bestiary/BestiaryNet1",
         "name": "Simple Rope Net",
         "kind": "Nets",
@@ -13064,7 +13152,7 @@
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationEssence",
+        "id": "Metadata/Items/Currency/CurrencyIncubationEssenceStackable",
         "name": "Whispering Incubator",
         "kind": "Incubators",
         "text": [
@@ -13075,10 +13163,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationCurrency",
+        "id": "Metadata/Items/Currency/CurrencyIncubationCurrencyStackable",
         "name": "Fine Incubator",
         "kind": "Incubators",
         "text": [
@@ -13089,10 +13183,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationUniques",
+        "id": "Metadata/Items/Currency/CurrencyIncubationUniquesStackable",
         "name": "Singular Incubator",
         "kind": "Incubators",
         "text": [
@@ -13103,10 +13203,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationMaps",
+        "id": "Metadata/Items/Currency/CurrencyIncubationMapsStackable",
         "name": "Cartographer's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13117,10 +13223,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationUniqueMaps",
+        "id": "Metadata/Items/Currency/CurrencyIncubationUniqueMapsStackable",
         "name": "Otherworldly Incubator",
         "kind": "Incubators",
         "text": [
@@ -13131,10 +13243,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationAbyss",
+        "id": "Metadata/Items/Currency/CurrencyIncubationAbyssStackable",
         "name": "Abyssal Incubator",
         "kind": "Incubators",
         "text": [
@@ -13145,10 +13263,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationFragments",
+        "id": "Metadata/Items/Currency/CurrencyIncubationFragmentsStackable",
         "name": "Fragmented Incubator",
         "kind": "Incubators",
         "text": [
@@ -13159,10 +13283,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationScarabs",
+        "id": "Metadata/Items/Currency/CurrencyIncubationScarabsStackable",
         "name": "Skittering Incubator",
         "kind": "Incubators",
         "text": [
@@ -13173,10 +13303,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationEssenceHigh",
+        "id": "Metadata/Items/Currency/CurrencyIncubationEssenceHighStackable",
         "name": "Infused Incubator",
         "kind": "Incubators",
         "text": [
@@ -13187,10 +13323,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationFossils",
+        "id": "Metadata/Items/Currency/CurrencyIncubationFossilsStackable",
         "name": "Fossilised Incubator",
         "kind": "Incubators",
         "text": [
@@ -13201,10 +13343,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationPerandus",
+        "id": "Metadata/Items/Currency/CurrencyIncubationPerandusStackable",
         "name": "Kalguuran Incubator",
         "kind": "Incubators",
         "text": [
@@ -13215,10 +13363,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationDivination",
+        "id": "Metadata/Items/Currency/CurrencyIncubationDivinationStackable",
         "name": "Diviner's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13229,10 +13383,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationTalismans",
+        "id": "Metadata/Items/Currency/CurrencyIncubationTalismansStackable",
         "name": "Primal Incubator",
         "kind": "Incubators",
         "text": [
@@ -13243,10 +13403,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationLabyrinthHelm",
+        "id": "Metadata/Items/Currency/CurrencyIncubationLabyrinthHelmStackable",
         "name": "Enchanted Incubator",
         "kind": "Incubators",
         "text": [
@@ -13257,10 +13423,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationArmour6Linked",
+        "id": "Metadata/Items/Currency/CurrencyIncubationArmour6LinkedStackable",
         "name": "Geomancer's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13271,10 +13443,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationCurrencyMid",
+        "id": "Metadata/Items/Currency/CurrencyIncubationCurrencyMidStackable",
         "name": "Ornate Incubator",
         "kind": "Incubators",
         "text": [
@@ -13285,10 +13463,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationUniqueLeague",
+        "id": "Metadata/Items/Currency/CurrencyIncubationUniqueLeagueStackable",
         "name": "Time-Lost Incubator",
         "kind": "Incubators",
         "text": [
@@ -13299,10 +13483,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationArmourShaperElder",
+        "id": "Metadata/Items/Currency/CurrencyIncubationArmourShaperElderStackable",
         "name": "Celestial Armoursmith's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13313,10 +13503,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationWeaponShaperElder",
+        "id": "Metadata/Items/Currency/CurrencyIncubationWeaponShaperElderStackable",
         "name": "Celestial Blacksmith's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13327,10 +13523,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationTrinketShaperElder",
+        "id": "Metadata/Items/Currency/CurrencyIncubationTrinketShaperElderStackable",
         "name": "Celestial Jeweller's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13341,10 +13543,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationMapElder",
+        "id": "Metadata/Items/Currency/CurrencyIncubationMapElderStackable",
         "name": "Eldritch Incubator",
         "kind": "Incubators",
         "text": [
@@ -13355,10 +13563,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationBreach",
+        "id": "Metadata/Items/Currency/CurrencyIncubationBreachStackable",
         "name": "Obscured Incubator",
         "kind": "Incubators",
         "text": [
@@ -13369,10 +13583,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationHarbingerShard",
+        "id": "Metadata/Items/Currency/CurrencyIncubationHarbingerShardStackable",
         "name": "Foreboding Incubator",
         "kind": "Incubators",
         "text": [
@@ -13383,10 +13603,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationGem",
+        "id": "Metadata/Items/Currency/CurrencyIncubationGemStackable",
         "name": "Thaumaturge's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13397,10 +13623,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationGeneric",
+        "id": "Metadata/Items/Currency/CurrencyIncubationGenericStackable",
         "name": "Mysterious Incubator",
         "kind": "Incubators",
         "text": [
@@ -13411,10 +13643,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationGemLow",
+        "id": "Metadata/Items/Currency/CurrencyIncubationGemLowStackable",
         "name": "Gemcutter's Incubator",
         "kind": "Incubators",
         "text": [
@@ -13425,10 +13663,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationBestiary",
+        "id": "Metadata/Items/Currency/CurrencyIncubationBestiaryStackable",
         "name": "Feral Incubator",
         "kind": "Incubators",
         "text": [
@@ -13439,10 +13683,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationBlight",
+        "id": "Metadata/Items/Currency/CurrencyIncubationBlightStackable",
         "name": "Blighted Incubator",
         "kind": "Incubators",
         "text": [
@@ -13453,10 +13703,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationMetamorph",
+        "id": "Metadata/Items/Currency/CurrencyIncubationMetamorphStackable",
         "name": "Challenging Incubator",
         "kind": "Incubators",
         "text": [
@@ -13467,10 +13723,16 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
-        "id": "Metadata/Items/Currency/CurrencyIncubationDelirium",
+        "id": "Metadata/Items/Currency/CurrencyIncubationDeliriumStackable",
         "name": "Maddening Incubator",
         "kind": "Incubators",
         "text": [
@@ -13481,6 +13743,12 @@
           [
             "Right click this item then left click an item to apply it. The Incubated item drops after killing a specific number of monsters."
           ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
         ]
       },
       {
@@ -15373,6 +15641,171 @@
     ],
     "fragments": [
       {
+        "id": "Metadata/Items/MapFragments/VoidbornVaultKey",
+        "name": "Voidborn Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "An heirloom of the champions of Wraeclast",
+            "Lies forgotten in an abandoned reliquary",
+            "Born of a starry void from which time cannot escape"
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Exchange fee in gold",
+            "value": "975"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/ClassicVaultKey",
+        "name": "Ancient Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Whispered memory,",
+            "A shimmer in the darkness.",
+            "Forgotten no more."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/340VaultKey",
+        "name": "Timeworn Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Though flesh may decay, and bones turn to dust, the spirit fades not.",
+            "Floundering eternal in pools of tranquil dark."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/VaalVaultKey",
+        "name": "Vaal Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Ambition followed progress,",
+            "Vanity followed passion,",
+            "Hubris followed intellect...",
+            "And silence followed all."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberVenariusVaultKey",
+        "name": "Forgotten Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "I have already lost more",
+            "than you shall ever possess."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberEaterOfWorldsVaultKey",
+        "name": "Visceral Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "That which could not be digested",
+            "remains lost within, the buried remnants",
+            "of whole cultures, of entire worlds."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberMavenVaultKey",
+        "name": "Shiny Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Champions of her collection may take what",
+            "they wish, so long as they use it to entertain her..."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberSearingExarchVaultKey",
+        "name": "Archive Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Minds are not the only thing",
+            "the Cleansing Fire keeps eternal..."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberSirusVaultKey",
+        "name": "Oubliette Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "There is a place, a state of being,",
+            "where all that you love forgets you."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberShaperVaultKey",
+        "name": "Cosmic Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Step into the inner sanctum of the minds of old",
+            "Enter a realm untouched even by starlight",
+            "Through transcendence, bend reality to your will."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberUberElderVaultKey",
+        "name": "Decaying Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "A great Silence falls..."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberNeglectVaultKey",
+        "name": "Lonely Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Time sweeps us further and further away",
+            "from the moments in which they lived."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberBenevolenceVaultKey",
+        "name": "Reverent Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "The cold light of today can never compete",
+            "with the shining golden aura of yesteryear."
+          ]
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/UberIgnoranceVaultKey",
+        "name": "Traumatic Reliquary Key",
+        "kind": "Reliquary Keys",
+        "text": [
+          [
+            "Surrounded by comfort and kindness",
+            "all we see are the enemies of the past."
+          ]
+        ]
+      },
+      {
         "id": "Metadata/Items/Threads/ThreadExpedition",
         "name": "Expedition Thread",
         "kind": "Threads",
@@ -15872,144 +16305,6 @@
           {
             "label": "Exchange fee in gold",
             "value": "5"
-          }
-        ]
-      },
-      {
-        "id": "Metadata/Items/Currency/LegionCocoonGloves",
-        "name": "Karui Enshrouding Crystal",
-        "kind": "Legion",
-        "text": [
-          [
-            "Enshrouds Unique Gloves"
-          ],
-          [
-            "Right click this item and then left click a Unique item."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
-          }
-        ]
-      },
-      {
-        "id": "Metadata/Items/Currency/LegionCocoonBoots",
-        "name": "Imperial Enshrouding Crystal",
-        "kind": "Legion",
-        "text": [
-          [
-            "Enshrouds Unique Boots"
-          ],
-          [
-            "Right click this item and then left click a Unique item."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
-          }
-        ]
-      },
-      {
-        "id": "Metadata/Items/Currency/LegionCocoonHelmet",
-        "name": "Vaal Enshrouding Crystal",
-        "kind": "Legion",
-        "text": [
-          [
-            "Enshrouds Unique Helmets"
-          ],
-          [
-            "Right click this item and then left click a Unique item."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
-          }
-        ]
-      },
-      {
-        "id": "Metadata/Items/Currency/LegionCocoonShield",
-        "name": "Templar Enshrouding Crystal",
-        "kind": "Legion",
-        "text": [
-          [
-            "Enshrouds Unique Shields"
-          ],
-          [
-            "Right click this item and then left click a Unique item."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
-          }
-        ]
-      },
-      {
-        "id": "Metadata/Items/Currency/LegionCocoonBodyArmour",
-        "name": "Maraketh Enshrouding Crystal",
-        "kind": "Legion",
-        "text": [
-          [
-            "Enshrouds Unique Body Armours"
-          ],
-          [
-            "Right click this item and then left click a Unique item."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
-          }
-        ]
-      },
-      {
-        "id": "Metadata/Items/Currency/LegionCocoonQuiver",
-        "name": "Afarud Enshrouding Crystal",
-        "kind": "Legion",
-        "text": [
-          [
-            "Enshrouds Unique Quivers"
-          ],
-          [
-            "Right click this item and then left click a Unique item."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "1000"
           }
         ]
       },
@@ -16802,10 +17097,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "15"
           }
         ]
       },
@@ -16825,10 +17116,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "30"
           }
         ]
       },
@@ -16848,10 +17135,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "75"
           }
         ]
       },
@@ -16871,10 +17154,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "20"
           }
         ]
       },
@@ -16897,10 +17176,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "40"
           }
         ]
       },
@@ -16923,10 +17198,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "75"
           }
         ]
       },
@@ -16949,10 +17220,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "190"
           }
         ]
       },
@@ -16975,10 +17242,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "50"
           }
         ]
       },
@@ -17348,29 +17611,54 @@
         ]
       },
       {
-        "id": "Metadata/Items/MapFragments/BreachFragmentFire",
+        "id": "Metadata/Items/MapFragments/CurrencyBreachFragmentFire",
         "name": "Xoph's Breachstone",
-        "kind": "Breachstones"
+        "kind": "Breachstones",
+        "text": [
+          [
+            "Can be traded to a vendor for a Hivebrain Gland."
+          ]
+        ]
       },
       {
-        "id": "Metadata/Items/MapFragments/BreachFragmentCold",
+        "id": "Metadata/Items/MapFragments/CurrencyBreachFragmentCold",
         "name": "Tul's Breachstone",
-        "kind": "Breachstones"
+        "kind": "Breachstones",
+        "text": [
+          [
+            "Can be traded to a vendor for a Hivebrain Gland."
+          ]
+        ]
       },
       {
-        "id": "Metadata/Items/MapFragments/BreachFragmentLightning",
+        "id": "Metadata/Items/MapFragments/CurrencyBreachFragmentLightning",
         "name": "Esh's Breachstone",
-        "kind": "Breachstones"
+        "kind": "Breachstones",
+        "text": [
+          [
+            "Can be traded to a vendor for a Hivebrain Gland."
+          ]
+        ]
       },
       {
-        "id": "Metadata/Items/MapFragments/BreachFragmentPhysical",
+        "id": "Metadata/Items/MapFragments/CurrencyBreachFragmentPhysical",
         "name": "Uul-Netol's Breachstone",
-        "kind": "Breachstones"
+        "kind": "Breachstones",
+        "text": [
+          [
+            "Can be traded to a vendor for a Hivebrain Gland."
+          ]
+        ]
       },
       {
-        "id": "Metadata/Items/MapFragments/BreachFragmentChaos",
+        "id": "Metadata/Items/MapFragments/CurrencyBreachFragmentChaos",
         "name": "Chayula's Breachstone",
-        "kind": "Breachstones"
+        "kind": "Breachstones",
+        "text": [
+          [
+            "Can be traded to a vendor for a Hivebrain Gland."
+          ]
+        ]
       },
       {
         "id": "Metadata/Items/MapFragments/CurrencyBreachFragmentFire2",
@@ -17598,51 +17886,6 @@
         ]
       },
       {
-        "id": "Metadata/Items/MapFragments/ProphecyFragment1",
-        "name": "Eber's Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Mouth of the Masses, whose greatness spreads by our breath and touch,",
-            "who feeds the starving with the starved, the strong with the weak."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/ProphecyFragment2",
-        "name": "Yriel's Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Lord of the Wild, of the feral and frenzied,",
-            "of the uncivilized, the untamed, the untouched."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/ProphecyFragment3",
-        "name": "Inya's Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "The Infinite Mind, unbound by the tethers of sanity,",
-            "whose thirst for knowledge is all-consuming,",
-            "whose every word stands our hair on end."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/ProphecyFragment4",
-        "name": "Volkuur's Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "She of Many Bodies, whose very flesh unites all,",
-            "whose dark whispers draw forth our souls, unfettered."
-          ]
-        ]
-      },
-      {
         "id": "Metadata/Items/MapFragments/CurrencyVaalFragments1Complete",
         "name": "Sacrifice Set",
         "kind": "Other Fragments"
@@ -17651,6 +17894,87 @@
         "id": "Metadata/Items/MapFragments/CurrencyVaalFragments2Complete",
         "name": "Mortal Set",
         "kind": "Other Fragments"
+      },
+      {
+        "id": "Metadata/Items/MapFragments/CurrencyProphecyFragment1",
+        "name": "Eber's Key",
+        "kind": "Other Fragments",
+        "text": [
+          [
+            "Can be used in a personal Map Device."
+          ],
+          [
+            "Mouth of the Masses, whose greatness spreads by our breath and touch,",
+            "who feeds the starving with the starved, the strong with the weak."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/CurrencyProphecyFragment2",
+        "name": "Yriel's Key",
+        "kind": "Other Fragments",
+        "text": [
+          [
+            "Can be used in a personal Map Device."
+          ],
+          [
+            "Lord of the Wild, of the feral and frenzied,",
+            "of the uncivilized, the untamed, the untouched."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/CurrencyProphecyFragment3",
+        "name": "Inya's Key",
+        "kind": "Other Fragments",
+        "text": [
+          [
+            "Can be used in a personal Map Device."
+          ],
+          [
+            "The Infinite Mind, unbound by the tethers of sanity,",
+            "whose thirst for knowledge is all-consuming,",
+            "whose every word stands our hair on end."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "id": "Metadata/Items/MapFragments/CurrencyProphecyFragment4",
+        "name": "Volkuur's Key",
+        "kind": "Other Fragments",
+        "text": [
+          [
+            "Can be used in a personal Map Device."
+          ],
+          [
+            "She of Many Bodies, whose very flesh unites all,",
+            "whose dark whispers draw forth our souls, unfettered."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          }
+        ]
       },
       {
         "id": "Metadata/Items/MapFragments/CurrencyProphecyFragmentsComplete",
@@ -17762,153 +18086,6 @@
         ]
       },
       {
-        "id": "Metadata/Items/MapFragments/ClassicVaultKey",
-        "name": "Ancient Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Whispered memory,",
-            "A shimmer in the darkness.",
-            "Forgotten no more."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/340VaultKey",
-        "name": "Timeworn Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Though flesh may decay, and bones turn to dust, the spirit fades not.",
-            "Floundering eternal in pools of tranquil dark."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/VaalVaultKey",
-        "name": "Vaal Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Ambition followed progress,",
-            "Vanity followed passion,",
-            "Hubris followed intellect...",
-            "And silence followed all."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberVenariusVaultKey",
-        "name": "Forgotten Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "I have already lost more",
-            "than you shall ever possess."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberEaterOfWorldsVaultKey",
-        "name": "Visceral Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "That which could not be digested",
-            "remains lost within, the buried remnants",
-            "of whole cultures, of entire worlds."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberMavenVaultKey",
-        "name": "Shiny Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Champions of her collection may take what",
-            "they wish, so long as they use it to entertain her..."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberSearingExarchVaultKey",
-        "name": "Archive Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Minds are not the only thing",
-            "the Cleansing Fire keeps eternal..."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberSirusVaultKey",
-        "name": "Oubliette Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "There is a place, a state of being,",
-            "where all that you love forgets you."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberShaperVaultKey",
-        "name": "Cosmic Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Step into the inner sanctum of the minds of old",
-            "Enter a realm untouched even by starlight",
-            "Through transcendence, bend reality to your will."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberUberElderVaultKey",
-        "name": "Decaying Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "A great Silence falls..."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberNeglectVaultKey",
-        "name": "Lonely Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Time sweeps us further and further away",
-            "from the moments in which they lived."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberBenevolenceVaultKey",
-        "name": "Reverent Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "The cold light of today can never compete",
-            "with the shining golden aura of yesteryear."
-          ]
-        ]
-      },
-      {
-        "id": "Metadata/Items/MapFragments/UberIgnoranceVaultKey",
-        "name": "Traumatic Reliquary Key",
-        "kind": "Other Fragments",
-        "text": [
-          [
-            "Surrounded by comfort and kindness",
-            "all we see are the enemies of the past."
-          ]
-        ]
-      },
-      {
         "id": "Metadata/Items/MapFragments/RitualFragment",
         "name": "Blood-filled Vessel",
         "kind": "Other Fragments",
@@ -17937,6 +18114,17 @@
         "id": "Metadata/Items/Lake/Tablet",
         "name": "Mirrored Tablet",
         "kind": "Other Fragments"
+      },
+      {
+        "id": "Metadata/Items/Sanctum/SanctumKey",
+        "name": "Forbidden Tome",
+        "kind": "Other Fragments",
+        "text": [
+          [
+            "Mundus noster cecidit. Daemones ubique sunt. Librum",
+            "hunc in sacrarium conicio, ut forte alius viam inveniat..."
+          ]
+        ]
       },
       {
         "id": "Metadata/Items/MapFragments/MercenaryWarrant",

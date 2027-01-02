@@ -4822,17 +4822,17 @@
               [
                 "Time-Lost Emerald",
                 "Prefix",
-                "(2-3)% increased Evasion Rating"
+                "Small Passive Skills in Radius also grant (2-3)% increased Evasion Rating"
               ],
               [
                 "Time-Lost Ruby",
                 "Prefix",
-                "(2-3)% increased Armour"
+                "Small Passive Skills in Radius also grant (2-3)% increased Armour"
               ],
               [
                 "Time-Lost Sapphire",
                 "Prefix",
-                "(2-3)% increased maximum Energy Shield"
+                "Small Passive Skills in Radius also grant (2-3)% increased maximum Energy Shield"
               ]
             ]
           }
@@ -4873,17 +4873,17 @@
               [
                 "Time-Lost Emerald",
                 "Prefix",
-                "(1-2)% increased Lightning Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Lightning Damage"
               ],
               [
                 "Time-Lost Ruby",
                 "Prefix",
-                "(1-2)% increased Fire Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Fire Damage"
               ],
               [
                 "Time-Lost Sapphire",
                 "Prefix",
-                "(1-2)% increased Cold Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Cold Damage"
               ]
             ]
           }
@@ -4924,17 +4924,17 @@
               [
                 "Time-Lost Emerald",
                 "Prefix",
-                "(1-2)% increased Elemental Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Elemental Damage"
               ],
               [
                 "Time-Lost Ruby",
                 "Prefix",
-                "(1-2)% increased Global Physical Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Global Physical Damage"
               ],
               [
                 "Time-Lost Sapphire",
                 "Prefix",
-                "(1-2)% increased Chaos Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Chaos Damage"
               ]
             ]
           }
@@ -4975,17 +4975,17 @@
               [
                 "Time-Lost Emerald",
                 "Suffix",
-                "(1-2)% increased Attack Speed"
+                "Notable Passive Skills in Radius also grant (1-2)% increased Attack Speed"
               ],
               [
                 "Time-Lost Ruby",
                 "Prefix",
-                "(1-2)% increased Attack Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Attack Damage"
               ],
               [
                 "Time-Lost Sapphire",
                 "Suffix",
-                "(1-2)% increased Cast Speed"
+                "Notable Passive Skills in Radius also grant (1-2)% increased Cast Speed"
               ]
             ]
           }
@@ -5026,17 +5026,17 @@
               [
                 "Time-Lost Emerald",
                 "Suffix",
-                "(1-3)% increased Cooldown Recovery Rate"
+                "Notable Passive Skills in Radius also grant (1-3)% increased Cooldown Recovery Rate"
               ],
               [
                 "Time-Lost Ruby",
                 "Suffix",
-                "(2-3)% of Skill Mana Costs Converted to Life Costs"
+                "Notable Passive Skills in Radius also grant (2-3)% of Skill Mana Costs Converted to Life Costs"
               ],
               [
                 "Time-Lost Sapphire",
                 "Prefix",
-                "(1-2)% increased Spell Damage"
+                "Small Passive Skills in Radius also grant (1-2)% increased Spell Damage"
               ]
             ]
           }
@@ -5077,17 +5077,17 @@
               [
                 "Time-Lost Emerald",
                 "Suffix",
-                "Recover 1% of maximum Life on Kill"
+                "Notable Passive Skills in Radius also grant Recover 1% of maximum Life on Kill"
               ],
               [
                 "Time-Lost Ruby",
                 "Suffix",
-                "(3-5)% increased Life Regeneration rate"
+                "Notable Passive Skills in Radius also grant (3-5)% increased Life Regeneration rate"
               ],
               [
                 "Time-Lost Sapphire",
                 "Suffix",
-                "Recover 1% of maximum Mana on Kill"
+                "Notable Passive Skills in Radius also grant Recover 1% of maximum Mana on Kill"
               ]
             ]
           }
@@ -5128,17 +5128,17 @@
               [
                 "Time-Lost Emerald",
                 "Prefix",
-                "(4-6)% increased Magnitude of Ailments you inflict"
+                "Notable Passive Skills in Radius also grant (4-6)% increased Magnitude of Ailments you inflict"
               ],
               [
                 "Time-Lost Ruby",
                 "Suffix",
-                "Gain 1 Rage on Melee Hit"
+                "Notable Passive Skills in Radius also grant Gain 1 Rage on Melee Hit"
               ],
               [
                 "Time-Lost Sapphire",
                 "Suffix",
-                "(3-5)% increased Skill Effect Duration"
+                "Notable Passive Skills in Radius also grant (3-5)% increased Skill Effect Duration"
               ]
             ]
           }
@@ -5179,17 +5179,17 @@
               [
                 "Time-Lost Emerald",
                 "Suffix",
-                "(6-9)% increased Critical Damage Bonus"
+                "Notable Passive Skills in Radius also grant (6-9)% increased Critical Damage Bonus"
               ],
               [
                 "Time-Lost Ruby",
                 "Suffix",
-                "(6-9)% increased Critical Damage Bonus"
+                "Notable Passive Skills in Radius also grant (6-9)% increased Critical Damage Bonus"
               ],
               [
                 "Time-Lost Sapphire",
                 "Suffix",
-                "(6-9)% increased Critical Damage Bonus"
+                "Notable Passive Skills in Radius also grant (6-9)% increased Critical Damage Bonus"
               ]
             ]
           }
@@ -5230,17 +5230,17 @@
               [
                 "Time-Lost Emerald",
                 "Suffix",
-                "1% increased Movement Speed"
+                "Notable Passive Skills in Radius also grant 1% increased Movement Speed"
               ],
               [
                 "Time-Lost Ruby",
                 "Prefix",
-                "+1 to Maximum Rage"
+                "Notable Passive Skills in Radius also grant +1 to Maximum Rage"
               ],
               [
                 "Time-Lost Sapphire",
                 "Prefix",
-                "(2-3)% increased Area of Effect"
+                "Notable Passive Skills in Radius also grant (2-3)% increased Area of Effect"
               ]
             ]
           }
@@ -5594,22 +5594,22 @@
               [
                 "Time-Lost Diamond",
                 "Suffix",
-                "+(4-5)% to Chaos Resistance"
+                "Notable Passive Skills in Radius also grant +(4-5)% to Chaos Resistance"
               ],
               [
                 "Time-Lost Emerald",
                 "Suffix",
-                "+(5-7)% to Lightning Resistance"
+                "Notable Passive Skills in Radius also grant +(5-7)% to Lightning Resistance"
               ],
               [
                 "Time-Lost Ruby",
                 "Suffix",
-                "+(5-7)% to Fire Resistance"
+                "Notable Passive Skills in Radius also grant +(5-7)% to Fire Resistance"
               ],
               [
                 "Time-Lost Sapphire",
                 "Suffix",
-                "+(5-7)% to Cold Resistance"
+                "Notable Passive Skills in Radius also grant +(5-7)% to Cold Resistance"
               ]
             ]
           }
@@ -6662,6 +6662,29 @@
         ]
       },
       {
+        "id": "Metadata/Items/Currency/CurrencyIncursionCorruptTablet",
+        "name": "Ancient Infuser",
+        "kind": "Atziri's Temple",
+        "text": [
+          [
+            "Modifies a Tablet unpredictably and Corrupts it"
+          ],
+          [
+            "Right click this item then left click on a Tablet to apply it."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "10"
+          },
+          {
+            "label": "Exchange fee in gold",
+            "value": "250"
+          }
+        ]
+      },
+      {
         "id": "Metadata/Items/Currency/CurrencyIncursionMutateUnique",
         "name": "Vaal Cultivation Orb",
         "kind": "Atziri's Temple",
@@ -6941,10 +6964,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "120"
           }
         ]
       },
@@ -6965,10 +6984,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "120"
           }
         ]
       },
@@ -6989,10 +7004,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "120"
           }
         ]
       },
@@ -7013,10 +7024,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "120"
           }
         ]
       },
@@ -7038,10 +7045,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "120"
           }
         ]
       },
@@ -7110,10 +7113,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "450"
           }
         ]
       },
@@ -7207,10 +7206,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "600"
           }
         ]
       },
@@ -7256,10 +7251,6 @@
           {
             "label": "Stack size",
             "value": "10"
-          },
-          {
-            "label": "Exchange fee in gold",
-            "value": "920"
           }
         ]
       },
@@ -10995,6 +10986,31 @@
             "value": "20"
           }
         ]
+      },
+      {
+        "id": "Metadata/Items/Brequel/FruitCurrency",
+        "name": "Lavish Wombgift",
+        "kind": "Wombgifts"
+      },
+      {
+        "id": "Metadata/Items/Brequel/FruitAmulet",
+        "name": "Ornate Wombgift",
+        "kind": "Wombgifts"
+      },
+      {
+        "id": "Metadata/Items/Brequel/FruitBelt",
+        "name": "Banded Wombgift",
+        "kind": "Wombgifts"
+      },
+      {
+        "id": "Metadata/Items/Brequel/FruitRing",
+        "name": "Signet Wombgift",
+        "kind": "Wombgifts"
+      },
+      {
+        "id": "Metadata/Items/Brequel/FruitBreachstone",
+        "name": "Revelatory Wombgift",
+        "kind": "Wombgifts"
       }
     ],
     "fragments": [
@@ -11770,6 +11786,17 @@
             "label": "Stack size",
             "value": "300"
           }
+        ]
+      },
+      {
+        "id": "Metadata/Items/Sanctum/SanctumKey",
+        "name": "Djinn Barya",
+        "kind": "Trial Keys",
+        "text": [
+          [
+            "\"Take me to the Trial of the Sekhemas.",
+            "I will serve.\""
+          ]
         ]
       },
       {
