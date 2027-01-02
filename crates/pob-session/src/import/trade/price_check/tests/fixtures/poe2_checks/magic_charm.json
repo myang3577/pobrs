@@ -8,6 +8,13 @@
   "item": "Silver Charm (Silver Charm), Gear, Magic",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {

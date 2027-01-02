@@ -7,9 +7,13 @@ mod crafting_base;
 mod directions;
 mod gear;
 mod item_facts;
+mod jewels_and_weapons;
 mod known;
 mod maps;
+mod searched_stats;
+mod states_and_facts;
 mod unidentified;
+mod uniques;
 mod viscera;
 
 use std::fmt::Write as _;
@@ -88,6 +92,12 @@ fn summary(check: &PriceCheck) -> Value {
         "unknown": check.unknown,
         "query": check.query(),
     })
+}
+
+/// The texts of the filters that are on.
+fn on(check: &PriceCheck) -> Vec<&str> {
+    let on = check.filters.iter().filter(|filter| filter.on);
+    on.map(|filter| filter.text.as_str()).collect()
 }
 
 /// The names of the item texts of `game`.

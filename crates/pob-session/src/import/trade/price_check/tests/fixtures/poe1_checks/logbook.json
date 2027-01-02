@@ -18,6 +18,13 @@
           }
         }
       },
+      "misc_filters": {
+        "filters": {
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "rarity": {

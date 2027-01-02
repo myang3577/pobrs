@@ -2,7 +2,7 @@
   "filters": [
     "[x] 170% increased Armour and Evasion | min 170 | slider 150 to 200",
     "[x] 35% increased maximum Life | min 35 | slider 30 to 40",
-    "[ ] +15% to all Elemental Resistances | min 15 | slider 8 to 15",
+    "[x] +15% to all Elemental Resistances | min 15 | slider 8 to 15",
     "[ ] 50% increased Flask Life Recovery rate | min 50 | slider 25 to 50",
     "[ ] Extra Gore",
     "[ ] Armour | min 1400 | slider 700 to 1400",
@@ -48,6 +48,12 @@
             "id": "explicit.stat_983749596",
             "value": {
               "min": 35
+            }
+          },
+          {
+            "id": "explicit.stat_2901986750",
+            "value": {
+              "min": 15
             }
           }
         ],

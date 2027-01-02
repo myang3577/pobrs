@@ -4,6 +4,8 @@
 mod cursor;
 mod messages;
 mod place;
+mod preview;
+mod preview_view;
 mod view;
 
 use std::time::Duration;
@@ -21,7 +23,13 @@ use super::price::{PricedItem, RELATED_WIDTH};
 #[cfg(test)]
 pub(super) use cursor::CURSOR_INTERVAL;
 use place::{CardPlace, CardSpot};
+pub(super) use preview::ListingPreview;
+use preview::PreviewWindow;
+#[cfg(test)]
+pub(super) use preview_view::PreviewView;
 use view::CardView;
+#[cfg(test)]
+pub(super) use view::CardView as TestCardView;
 
 /// The largest width of a card without related items.
 const CARD_WIDTH: Pixels = px(400.);
@@ -121,6 +129,8 @@ pub(super) struct Card {
     size: Option<Size<Pixels>>,
     /// The window, after it opened.
     window: Option<WindowHandle<CardView>>,
+    /// The listing preview window beside the price check, while a row is hovered.
+    preview: Option<PreviewWindow>,
     /// Whether the card has the keyboard, or takes it now.
     pub(super) has_keyboard: bool,
     used: CardUse,
@@ -148,6 +158,23 @@ impl Card {
     /// Whether `Esc` closes the card while the game has the keyboard.
     pub(super) const fn takes_escape(&self) -> bool {
         !matches!(self.kind, CardKind::Notice)
+    }
+}
+
+/// Window options shared by the overlay card and its listing preview window.
+fn popup_window_options(place: &CardPlace, bounds: Bounds<f64>) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(bounds))),
+        titlebar: None,
+        focus: false,
+        show: false,
+        kind: WindowKind::PopUp,
+        is_movable: false,
+        is_resizable: false,
+        is_minimizable: false,
+        display_id: Some(place.screen.display),
+        window_background: WindowBackgroundAppearance::Transparent,
+        ..WindowOptions::default()
     }
 }
 
@@ -180,25 +207,14 @@ impl Overlay {
             top: None,
             size: None,
             window: None,
+            preview: None,
             has_keyboard: false,
             used: CardUse::Unused,
             left: false,
         };
         // The window has the largest size until the card has its size, and it is hidden until then.
         let largest = place.bounds(size(content.width(), place.max_height()), None);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(place.screen.window_bounds(largest))),
-            titlebar: None,
-            focus: false,
-            show: false,
-            kind: WindowKind::PopUp,
-            is_movable: false,
-            is_resizable: false,
-            is_minimizable: false,
-            display_id: Some(place.screen.display),
-            window_background: WindowBackgroundAppearance::Transparent,
-            ..WindowOptions::default()
-        };
+        let options = popup_window_options(&place, largest);
         let title = card.title();
         let overlay = cx.weak_entity();
         self.card = Some(card);
@@ -317,9 +333,12 @@ impl Overlay {
     }
 
     pub(super) fn remove_card(&mut self, cx: &mut Context<Self>) -> Option<Card> {
-        let card = self.card.take()?;
+        let mut card = self.card.take()?;
         self.input.watch_clicks(false);
         self.follow_keys();
+        if let Some(preview) = card.preview.take() {
+            preview.close(cx);
+        }
         if let Some(window) = card.window {
             let _ = window.update(cx, |_, window, _| window.remove_window());
         }
@@ -406,6 +425,7 @@ impl Overlay {
                     overlay.update(cx, |overlay, _| overlay.open_card_mut(number).is_some());
                 if is_open.unwrap_or(false) {
                     input.focus_window(&title, window.into(), cx);
+                    let _ = overlay.update(cx, |overlay, cx| overlay.raise_preview(number, cx));
                 }
             })
             .detach();

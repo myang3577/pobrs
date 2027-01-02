@@ -137,9 +137,9 @@ pub trait GameInput {
     /// update of the app.
     fn move_window(&self, title: &str, to: Bounds<f64>);
 
-    /// Shows the hidden window of the overlay with the title `title`, with no animation. The game
-    /// keeps the keyboard. The window can draw at once, so do not call this during an update of the
-    /// app.
+    /// Shows the window of the overlay with the title `title` above its other windows, with no
+    /// animation. The game keeps the keyboard. The window can draw at once, so do not call this
+    /// during an update of the app.
     fn show_window(&self, title: &str);
 
     /// Hides the window of the overlay with the title `title`, with no animation. The window can

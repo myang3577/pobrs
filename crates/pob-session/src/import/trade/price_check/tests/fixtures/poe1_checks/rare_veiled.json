@@ -20,6 +20,9 @@
           "ilvl": {
             "min": 74
           },
+          "mirrored": {
+            "option": "false"
+          },
           "veiled": {
             "option": "true"
           }
