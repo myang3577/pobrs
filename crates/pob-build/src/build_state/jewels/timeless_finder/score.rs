@@ -3,7 +3,8 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-use pob_poe1::calc::{TimelessModRef, TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives};
+use pob_data_gen::game_data::{TimelessModRef, TimelessSeedNode, TimelessSmallPassives};
+use pob_poe1::calc::TimelessSeedScan;
 
 use super::totals::{MILITANT_FAITH, PROTECTED_DEVOTION_WEIGHT, TotalStat, total_stat};
 use super::types::TimelessModFilter;

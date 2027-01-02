@@ -4,11 +4,12 @@
 use std::collections::HashSet;
 
 use pob_core::build_xml::TreeSpec;
-use pob_data_gen::game_data::{GameDataBundle, LegionData};
+use pob_data_gen::game_data::{
+    GameDataBundle, LegionData, TimelessNodeChange, TimelessSmallPassives,
+};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAscendancy};
 use pob_poe1::calc::{
-    TimelessNodeChange, TimelessScanError, TimelessSeedScan, TimelessSmallPassives,
-    timeless_jewel_kind, timeless_jewel_kinds,
+    TimelessScanError, TimelessSeedScan, timeless_jewel_kind, timeless_jewel_kinds,
 };
 
 use super::radius_jewels::{Scenario, tree};

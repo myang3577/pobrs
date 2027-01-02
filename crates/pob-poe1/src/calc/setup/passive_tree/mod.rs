@@ -25,11 +25,11 @@ pub(super) use radius::RadiusJewels;
 pub(in crate::calc) use radius::is_jewel_line;
 pub(super) use timeless::Conquests;
 pub use timeless_catalog::{
-    TimelessConqueror, TimelessJewelKind, TimelessModRef, rolled_legion_lines, timeless_conqueror,
-    timeless_jewel_kind, timeless_jewel_kinds,
+    TimelessJewelKind, rolled_legion_lines, timeless_conqueror, timeless_jewel_kind,
+    timeless_jewel_kinds,
 };
 pub use timeless_scan::{
-    TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,
-    TimelessSmallPassives, active_ascendancy, timeless_radius_nodes, timeless_radius_nodes_with,
+    TimelessScanError, TimelessSeedScan, active_ascendancy, timeless_radius_nodes,
+    timeless_radius_nodes_with,
 };
 pub use unconnected::unconnected_nodes;

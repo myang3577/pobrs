@@ -1,7 +1,6 @@
 //! `Filter Nodes`, `Node Distance`, and the protected passives of the timeless jewel finder.
 
-use pob_data_gen::game_data::LegionNodeDef;
-use pob_poe1::calc::{TimelessModRef, TimelessSeedNode};
+use pob_data_gen::game_data::{LegionNodeDef, TimelessModRef, TimelessSeedNode};
 
 use super::score::Protection;
 use super::tests::{TestResult, filter, finder_state, request};
