@@ -273,9 +273,6 @@ fn first_filters(
     let is_caster = category::is_caster_or_minion_gear(game, category)
         && !properties::has_attack_damage_mod(&mods.known);
     let mut filters = leading_filters(game, kind, item, &mut mods, index, !is_caster);
-    if kind == PriceItemKind::Named {
-        return (filters, Vec::new());
-    }
     let is_cluster = category == Some("jewel.cluster");
     let keeps_all_explicits = is_caster
         || matches!(category, Some("jewel" | "jewel.abyss"))

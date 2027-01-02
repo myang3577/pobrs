@@ -22,7 +22,7 @@ use crate::widgets::colors;
 use crate::widgets::keywords::KeywordText;
 
 /// Text size of the effective stats, smaller than the card text as upstream.
-pub(super) const EFFECTIVE_TEXT: f32 = 12.;
+pub(crate) const EFFECTIVE_TEXT: f32 = 12.;
 
 /// Color of a reminder text, as in passive tooltips.
 const REMINDER: u32 = 0xa0_a0_80;
@@ -64,30 +64,52 @@ pub(super) fn database_block(display: &ItemDisplay, theme: &Theme) -> Option<Car
     column(display.database.iter().map(text_line).collect())
 }
 
-/// `Requires Level 60, 120 Str`, with the values that the build does not meet in red.
-pub(super) fn requirements_line(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
-    if display.requirements.is_empty() {
-        return None;
-    }
+/// Formats a `Requires ...` line from `(label, value, color, label_first)` entries.
+pub(crate) fn requirements_line_from<'a>(
+    entries: impl IntoIterator<Item = (&'a str, &'a str, Hsla, bool)>,
+    theme: &Theme,
+) -> Option<AnyElement> {
     let muted = theme.colors.text_muted;
-    let mut parts: Vec<(String, Hsla)> = vec![("Requires ".to_owned(), muted)];
-    for (index, part) in display.requirements.iter().enumerate() {
-        if index > 0 {
-            parts.push((", ".to_owned(), muted));
-        }
-        let value = (part.value.clone(), state_color(part.state, theme));
-        if part.label.is_empty() {
-            parts.push(value);
-        } else if part.label_first {
-            parts.push((format!("{} ", part.label), muted));
-            parts.push(value);
+    let mut parts: Vec<(String, Hsla)> = Vec::new();
+    for (index, (label, value, color, label_first)) in entries.into_iter().enumerate() {
+        parts.push((
+            if index == 0 {
+                "Requires ".to_owned()
+            } else {
+                ", ".to_owned()
+            },
+            muted,
+        ));
+        if label.is_empty() {
+            parts.push((value.to_owned(), color));
+        } else if value.is_empty() {
+            parts.push((label.to_owned(), color));
+        } else if label_first {
+            parts.push((format!("{label} "), muted));
+            parts.push((value.to_owned(), color));
         } else {
-            parts.push(value);
-            parts.push((format!(" {}", part.label), muted));
+            parts.push((value.to_owned(), color));
+            parts.push((format!(" {label}"), muted));
         }
+    }
+    if parts.is_empty() {
+        return None;
     }
     let parts: Vec<(&str, Hsla)> = parts.iter().map(|(text, c)| (text.as_str(), *c)).collect();
     Some(line(&parts, theme.colors.text))
+}
+
+/// `Requires Level 60, 120 Str`, with the values that the build does not meet in red.
+pub(super) fn requirements_line(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
+    let entries = display.requirements.iter().map(|part| {
+        (
+            part.label.as_str(),
+            part.value.as_str(),
+            state_color(part.state, theme),
+            part.label_first,
+        )
+    });
+    requirements_line_from(entries, theme)
 }
 
 /// `Requires Class Witch`, green when the build has the class and red when it does not.

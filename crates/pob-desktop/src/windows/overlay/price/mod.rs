@@ -5,6 +5,7 @@ mod build;
 mod fields;
 mod filters;
 mod listings;
+mod preview;
 mod related;
 mod search;
 mod text;
@@ -30,11 +31,12 @@ use pob_session::views::items::clipboard::game_item::GameItem;
 use pob_trade::{Realm, TradeClient};
 
 use self::fields::FilterFields;
+use self::preview::ListingHover;
 pub(super) use self::related::{RELATED_WIDTH, RelatedPanel};
 use self::search::{Found, Search, SearchFailure};
 use self::uniques::UniqueChoice;
 use super::Overlay;
-use super::card::CardContent;
+use super::card::{CardContent, ListingPreview};
 use super::item::{PointedItem, STILL_LOADING};
 use crate::assets::asset_path;
 use crate::dialogs::trade::ninja::{Ninja, NinjaFound, PriceLeague, price_league};
@@ -95,6 +97,10 @@ pub(super) struct PriceClosed;
 #[derive(Clone)]
 pub(super) struct OpenEntry(pub(super) Game, pub(super) EntryId);
 
+/// The listing whose item should show beside the price check, or `None` to close it.
+#[derive(Clone)]
+pub(super) struct ListingPreviewChanged(pub(super) Option<ListingPreview>);
+
 /// The price of the exchange in the game.
 enum Exchange {
     Loading,
@@ -136,6 +142,7 @@ pub(super) struct PricePopup {
     related: Option<Entity<RelatedPanel>>,
     /// Whether the user opened **In your build**.
     shows_build: bool,
+    listing_hover: ListingHover,
     scroll: ScrollHandle,
     task: Option<CancelableTask>,
     ninja_task: Option<Task<()>>,
@@ -147,6 +154,7 @@ pub(super) struct PricePopup {
 
 impl EventEmitter<PriceClosed> for PricePopup {}
 impl EventEmitter<OpenEntry> for PricePopup {}
+impl EventEmitter<ListingPreviewChanged> for PricePopup {}
 
 impl PricedItem {
     /// Whether the item belongs to a group of related items.
@@ -274,6 +282,7 @@ impl PricePopup {
             waits_for_league: false,
             build_effect: None,
             shows_build: false,
+            listing_hover: ListingHover::default(),
             scroll: ScrollHandle::new(),
             task: None,
             ninja_task: None,
@@ -303,10 +312,16 @@ impl PricePopup {
 
     /// Shows the search for the base of the item, or the one for its stats, and starts it. Each
     /// search keeps the changes of the user.
-    fn show_base(&mut self, shows_base: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::windows::overlay) fn show_base(
+        &mut self,
+        shows_base: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.item.shows_base() == shows_base {
             return;
         }
+        self.clear_preview(cx);
         self.read_fields(cx);
         self.item.swap_search();
         self.fields = Self::filter_fields(&self.item, window, cx);
@@ -369,7 +384,7 @@ impl PricePopup {
     }
 
     /// Searches again, because the user asks for it.
-    fn search_again(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::windows::overlay) fn search_again(&mut self, cx: &mut Context<Self>) {
         TradeSite::retry_leagues(self.realm(), cx);
         if let Some(related) = &self.related {
             related.update(cx, |related, _| related.allow_reload());
@@ -379,6 +394,7 @@ impl PricePopup {
 
     /// Gets the price of the exchange, or else searches the trade site with the filters.
     fn search(&mut self, cx: &mut Context<Self>) {
+        self.clear_preview(cx);
         self.waits_for_league = false;
         cx.notify();
         let league = match self.find_league(cx) {
@@ -536,6 +552,7 @@ impl PricePopup {
             }
             let result = result.await;
             let _ = popup.update(cx, |popup, cx| {
+                popup.clear_preview(cx);
                 popup.listings = Some(match result {
                     Ok(found) => {
                         search.keep(&found, cx);

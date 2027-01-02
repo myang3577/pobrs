@@ -51,12 +51,18 @@ fn move_content(window: &HWND, to: Bounds<f64>) -> SysResult<()> {
     )
 }
 
-/// Shows the hidden window of the app with the title `title`. It takes no keyboard, and Windows
-/// does not animate it.
+/// Shows the window of the app with the title `title` above the other windows of the overlay. It
+/// takes no keyboard, and Windows does not animate it.
 pub(in crate::windows::overlay::input) fn show_window(title: &str) {
     if let Ok(Some(window)) = HWND::FindWindow(None, Some(title)) {
         let _ = window.DwmSetWindowAttribute(DwmAttr::TransitionsForceDisabled(true));
         window.ShowWindow(co::SW::SHOWNOACTIVATE);
+        let _ = window.SetWindowPos(
+            HwndPlace::None,
+            POINT::default(),
+            SIZE::default(),
+            co::SWP::NOACTIVATE | co::SWP::NOMOVE | co::SWP::NOSIZE,
+        );
     }
 }
 

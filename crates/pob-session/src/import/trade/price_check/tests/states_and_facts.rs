@@ -26,7 +26,7 @@ fn invitations_search_by_type_only_and_unidentified_idols_drop_item_level() -> T
     ] {
         let check = check_text(Game::Poe1, text)?;
         assert_eq!(check.kind, PriceItemKind::Named);
-        assert!(check.filters.is_empty(), "{:?}", check.filters);
+        assert!(on(&check).is_empty(), "{:?}", check.filters);
         assert_eq!(
             check.query(),
             json!({
