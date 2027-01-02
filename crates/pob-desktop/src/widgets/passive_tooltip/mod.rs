@@ -491,6 +491,7 @@ pub(super) fn tooltip_frame(theme: &Theme) -> Div {
         .bg(rgb(0x0014_1416))
         .border_1()
         .border_color(theme.colors.accent)
+        .font_family(theme.text.game_family.clone())
         .text_size(theme.text.size)
         .line_height(gpui::relative(1.25))
         .text_color(theme.colors.text)

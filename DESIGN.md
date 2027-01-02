@@ -135,8 +135,11 @@ and the passive tree keep the look of the game. The app interface never copies t
 The app shows all lengths, text and controls alike, 1.1 times as large as they are here. The user
 can zoom from there. A page must work at a width of 1,000 design pixels.
 
-**Headings:** Barlow Semi Condensed. **Text:** Barlow. **Codes:** Geist Mono. The app bundles the
-three families.
+**Headings:** Barlow Semi Condensed. **Text:** Barlow. **Codes:** Geist Mono. **Game cards:**
+Fontin SmallCaps, the font of the game. The app bundles the four families.
+
+Use the font of the game only for what is a tooltip in the game: the cards of items, gems,
+passives, keywords, and orbs. Lists, tables, and controls keep Barlow, because its digits line up.
 
 ### Hierarchy
 

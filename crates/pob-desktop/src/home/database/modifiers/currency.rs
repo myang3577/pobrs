@@ -188,6 +188,7 @@ impl Render for OrbTooltip {
         let orb = &self.0;
         let level = orb.min_modifier_level;
         Tooltip::new()
+            .font_family(Theme::get(cx).text.game_family.clone())
             .max_w(px(320.))
             .child(
                 div()

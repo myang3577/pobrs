@@ -14,7 +14,7 @@ use super::preview::ListingPreview;
 use crate::widgets::{colors, item_card};
 
 /// The largest width of a listing preview card.
-pub(super) const PREVIEW_MAX_WIDTH: Pixels = px(340.);
+pub(super) const PREVIEW_MAX_WIDTH: Pixels = px(400.);
 
 /// Color of a desecrated modifier (`PoE` 2).
 const DESECRATED_COLOR: u32 = 0x78_d6_6b;
@@ -362,7 +362,7 @@ impl Render for PreviewView {
                     });
                 }
             })
-            .font_family(theme.text.family.clone())
+            .font_family(theme.text.game_family.clone())
             .font_features(theme.text.features.clone())
             .child(card)
     }
