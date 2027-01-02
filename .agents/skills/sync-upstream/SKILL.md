@@ -113,10 +113,10 @@ local game installs. Leave the `pobrs` PR open for review.
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   `task update:schema` applies `crates/pob-data-gen/schemas/poe2-overrides.json` after converting
-   upstream `spec.lua`, keeping pobrs-owned PoE 2 Atlas column names and trailing columns. If an
-   upstream patch shifts one of those columns, `convert-schema` fails loudly so you can update
-   `poe2-overrides.json`.
+   `task update:schema` applies `crates/pob-data-gen/schemas/<game>-overrides.json` after converting
+   upstream `spec.lua`, keeping the pobrs-owned column names, trailing columns, and tables. If an
+   upstream patch shifts one of those columns, `convert-schema` fails loudly so you can update the
+   overrides.
 
    If the sync is on top of a data PR whose patch upstream does not have, do not run this task: it
    replaces the table layouts that the data PR changed by hand. Edit only the tables that

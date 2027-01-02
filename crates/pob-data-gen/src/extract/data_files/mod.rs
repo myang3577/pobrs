@@ -13,6 +13,7 @@ pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;
 mod pantheons;
+pub(in crate::extract) mod reference;
 pub(in crate::extract) mod runes;
 pub(in crate::extract) mod trade;
 mod viscera;

@@ -7,6 +7,7 @@ use pob_build::trade::TradeData;
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
 use pob_core::keywords::KeywordGlossary;
+use pob_data_gen::reference::ReferenceData;
 
 use crate::import::trade::matching::StatIndex;
 use crate::{BuildSession, SessionError, Sessions};
@@ -35,6 +36,8 @@ struct GameDataLoad {
     loaded: OnceLock<Loaded>,
     /// The trade search data of each game, which loads on first use.
     trade: [OnceLock<Result<Arc<TradeData>, String>>; 2],
+    /// The reference data of each game, which loads on first use.
+    reference: [OnceLock<Result<Arc<ReferenceData>, String>>; 2],
     /// The trade stats of each game by their text, which the first search of an item makes.
     trade_stats: [OnceLock<Arc<StatIndex>>; 2],
 }
@@ -68,6 +71,19 @@ impl LoadedGameData {
                 .map_err(|error| error.to_string())
         });
         loaded
+            .clone()
+            .map_err(|message| BuildError::GameData(message).into())
+    }
+
+    /// The reference data of `game` in `dir`, the data directory of the game. It loads once.
+    pub(crate) fn reference(
+        &self,
+        game: Game,
+        dir: Option<&Path>,
+    ) -> Result<Arc<ReferenceData>, SessionError> {
+        let dir = dir.ok_or(BuildError::GameDataNotLoaded(game))?;
+        let slot = &self.inner.reference[usize::from(game == Game::Poe2)];
+        slot.get_or_init(|| ReferenceData::load_from_dir(game, dir).map(Arc::new))
             .clone()
             .map_err(|message| BuildError::GameData(message).into())
     }

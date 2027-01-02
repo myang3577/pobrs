@@ -1,0 +1,52 @@
+//! Tests of the entries from the reference data.
+
+use pob_data_gen::reference::ReferenceCategory;
+
+use super::*;
+
+const CURRENCY: DatabaseCategory = DatabaseCategory::Reference(ReferenceCategory::Currency);
+const FRAGMENTS: DatabaseCategory = DatabaseCategory::Reference(ReferenceCategory::Fragments);
+
+#[test]
+fn an_essence_shows_what_it_does_and_its_modifiers() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let name = "Screaming Essence of Woe";
+    let details = database.details_at(CURRENCY, name, &newest())?;
+    let EntryCard::Text(blocks) = &details.card else {
+        return Err("an essence has a text card".into());
+    };
+    let lines: Vec<&str> = blocks
+        .iter()
+        .flat_map(|block| &block.lines)
+        .map(String::as_str)
+        .collect();
+    assert!(lines.contains(&"Stack size: 10"), "{lines:?}");
+    let Some(SectionBody::Table(table)) = section(&details, "Guaranteed modifiers") else {
+        return Err("an essence has a table".into());
+    };
+    let helmet = table.rows.iter().find(|row| row[0] == "Helmet");
+    let helmet = helmet.and_then(|row| row.last()).map(String::as_str);
+    assert_eq!(helmet, Some("+(39-45) to maximum Energy Shield"));
+    // The search finds the essence by its modifiers.
+    let found = found(&database, CURRENCY, "bow skills essence");
+    assert!(found.contains(&name), "{found:?}");
+    Ok(())
+}
+
+#[test]
+fn the_scarabs_come_after_the_current_fragments() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let fragments = database.entries(FRAGMENTS);
+    let scarabs = Some("Scarabs (legacy)");
+    let first = fragments
+        .iter()
+        .position(|entry| entry.group.as_deref() == scarabs);
+    let first = first.ok_or("no scarabs")?;
+    assert!(first > 0);
+    assert!(
+        fragments[first..]
+            .iter()
+            .all(|entry| entry.group.as_deref() == scarabs)
+    );
+    Ok(())
+}

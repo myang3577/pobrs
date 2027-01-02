@@ -3,6 +3,7 @@
 mod bases;
 mod gems;
 mod passives;
+mod reference;
 mod uniques;
 
 use std::collections::{BTreeSet, HashSet};
@@ -17,6 +18,7 @@ pub(super) use self::bases::{base_defs, base_key, best_first, group_name};
 pub(super) use self::gems::gem_options;
 use self::gems::gems;
 pub(super) use self::passives::{PassiveText, lines_with_options, option_nodes};
+use self::reference::reference;
 use self::uniques::uniques;
 pub(super) use self::uniques::{has_line, item_lines, unique_key, uniques_with_line};
 use super::details::enchantments;
@@ -54,6 +56,9 @@ pub(super) fn entries(
         DatabaseCategory::Tattoos => sorted(game_data.data.tattoos.iter().map(tattoo).collect()),
         DatabaseCategory::Pantheon => pantheon(game_data),
         DatabaseCategory::Monsters => monsters(session, game_data)?,
+        DatabaseCategory::Reference(category) => {
+            reference(&*session.reference_data(game_data.game)?, category)
+        }
     })
 }
 

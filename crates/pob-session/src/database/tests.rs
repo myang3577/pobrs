@@ -2,18 +2,17 @@
 
 mod atlas;
 mod cards;
-mod enchantments;
 mod filters;
 mod gem_levels;
 mod item_entry;
 mod items;
 mod minions;
+mod modifiers;
 mod named_effects;
-mod odds;
 mod passives;
 mod quality;
+mod reference;
 mod runes;
-mod special_modifiers;
 mod timeless;
 
 use std::collections::HashSet;
@@ -42,6 +41,7 @@ impl Database {
         let session = test_state();
         let data = GameData::load_from_dir(game, &development_data_dir())?;
         session.lock()?.load_game_data(data);
+        session.assets.set_data_dir(game, &development_data_dir());
         session.lock()?.new_build(game)?;
         let categories = session.database_entries(game)?.ok_or("no game data")?;
         Ok(Self {

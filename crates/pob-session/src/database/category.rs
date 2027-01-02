@@ -1,6 +1,7 @@
 //! The categories of the database: their groups, names, and pictures.
 
 use pob_core::Game;
+use pob_data_gen::reference::ReferenceCategory;
 use serde::{Deserialize, Serialize};
 
 use super::EntryArt;
@@ -23,6 +24,8 @@ pub enum DatabaseCategory {
     Atlas,
     /// The keywords that the game explains.
     Keywords,
+    /// Things of the game that no calculation needs, such as currency.
+    Reference(ReferenceCategory),
     /// Runes, soul cores, and the other things that go into a rune socket (`PoE` 2).
     Runes,
     /// Tattoos and runegrafts (`PoE` 1).
@@ -96,6 +99,8 @@ impl DatabaseCategory {
                 Self::Bases,
                 Self::Modifiers,
                 Self::Tattoos,
+                Self::Reference(ReferenceCategory::Currency),
+                Self::Reference(ReferenceCategory::Fragments),
                 Self::Passives,
                 Self::Pantheon,
                 Self::Keywords,
@@ -108,6 +113,8 @@ impl DatabaseCategory {
                 Self::Bases,
                 Self::Modifiers,
                 Self::Runes,
+                Self::Reference(ReferenceCategory::Currency),
+                Self::Reference(ReferenceCategory::Fragments),
                 Self::Passives,
                 Self::Keywords,
                 Self::Atlas,
@@ -127,6 +134,8 @@ impl DatabaseCategory {
             Self::Passives => "Passives",
             Self::Atlas => "Atlas",
             Self::Keywords => "Keywords",
+            Self::Reference(ReferenceCategory::Currency) => "Currency",
+            Self::Reference(ReferenceCategory::Fragments) => "Fragments",
             Self::Runes => "Runes",
             Self::Tattoos => "Tattoos",
             Self::Pantheon => "Pantheon",
@@ -143,7 +152,10 @@ impl DatabaseCategory {
             | Self::Bases
             | Self::Modifiers
             | Self::Runes
-            | Self::Tattoos => CategoryGroup::Items,
+            | Self::Tattoos
+            | Self::Reference(ReferenceCategory::Currency | ReferenceCategory::Fragments) => {
+                CategoryGroup::Items
+            }
             Self::Passives | Self::Pantheon | Self::Keywords => CategoryGroup::Character,
             Self::Atlas | Self::Monsters => CategoryGroup::World,
         }
@@ -162,6 +174,15 @@ impl DatabaseCategory {
             (Self::Modifiers, _) => base("Currency/CurrencyAddModToRare"),
             (Self::Passives, _) => base("QuestItems/SkillBooks/Book-a1q6"),
             (Self::Keywords, _) => base("Currency/CurrencyIdentification"),
+            (Self::Reference(ReferenceCategory::Currency), _) => {
+                base("Currency/CurrencyRerollRare")
+            }
+            (Self::Reference(ReferenceCategory::Fragments), Game::Poe1) => {
+                base("MapFragments/CurrencyUberBossKeyShaper")
+            }
+            (Self::Reference(ReferenceCategory::Fragments), Game::Poe2) => {
+                base("Pinnacle/PinnacleKey1")
+            }
             (Self::Runes, _) => base("SoulCores/RuneEnhanceGreater"),
             (Self::Tattoos, _) => base("Currency/AncestralTattooNgamahu1"),
             (Self::Pantheon, _) => base("MapFragments/CurrencyFragmentPantheonFlask"),

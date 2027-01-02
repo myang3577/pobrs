@@ -261,7 +261,9 @@ pub(super) fn monster(
         Some(DetailSection {
             title: "As a Spectre".to_owned(),
             body: SectionBody::Table(Table {
-                columns: vec!["Gem level", "Life", "Energy Shield", "Armour", "Evasion"],
+                columns: ["Gem level", "Life", "Energy Shield", "Armour", "Evasion"]
+                    .map(str::to_owned)
+                    .to_vec(),
                 rows,
             }),
         }),

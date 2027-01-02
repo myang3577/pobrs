@@ -15,7 +15,7 @@ use pob_core::Game;
 use pob_game_files::{DatRow, GameFiles, SpecSchema};
 use serde::{Deserialize, Serialize};
 
-use self::cleanup::clean_description;
+pub(in crate::extract) use self::cleanup::clean_description;
 use self::lines::LineCollector;
 use crate::assets::export::replace_file_atomic;
 use crate::extract::descriptions::csd::{csd_folder, csd_lines, read_csd};

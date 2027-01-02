@@ -255,15 +255,12 @@ impl SpecSchema {
     ///
     /// # Errors
     ///
-    /// Returns an error if a referenced table is missing, an index is out of bounds, a column's
-    /// wire type or `list` flag differs, or upstream already assigned a conflicting name or
-    /// `ref_to` target.
+    /// Returns an error if an index is out of bounds, a column's wire type or `list` flag differs,
+    /// or upstream already assigned a conflicting name or `ref_to` target.
     pub fn apply_overrides(&mut self, overrides: &SchemaOverrides) -> Result<(), Error> {
         for (table_name, col_overrides) in &overrides.tables {
-            let cols = self
-                .tables
-                .get_mut(table_name)
-                .ok_or_else(|| Error::NotFound(format!("schema table {table_name}")))?;
+            // Upstream does not list every table, so an override can append all columns of one.
+            let cols = self.tables.entry(table_name.clone()).or_default();
             for ov in col_overrides {
                 apply_column_override(table_name, cols, ov)?;
             }

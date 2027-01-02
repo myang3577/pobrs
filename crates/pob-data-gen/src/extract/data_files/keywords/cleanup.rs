@@ -14,7 +14,7 @@ struct BracketLink<'a> {
 /// Cleans a `KeywordPopups.Description` string for `data/keywords-<game>.json`: normalizes line
 /// endings, removes `<<...>>` icon tags, unwraps nested `<tag>{text}` wrappers, and keeps `[Id]`
 /// or `[Id|Label]` only when `Id` is in `exported_ids`.
-pub(super) fn clean_description(raw: &str, exported_ids: &BTreeSet<String>) -> String {
+pub(in crate::extract) fn clean_description(raw: &str, exported_ids: &BTreeSet<String>) -> String {
     let normalized = raw.replace("\r\n", "\n").replace('\r', "\n");
     let without_icons = strip_double_angle_tags(&normalized);
     let unwrapped = unwrap_tag_braces(&without_icons);

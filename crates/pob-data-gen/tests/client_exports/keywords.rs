@@ -1,4 +1,4 @@
-//! Integration tests verifying the committed `data/keywords-<game>.json` bundles.
+//! Tests of the committed `data/keywords-<game>.json` bundles.
 
 use std::path::Path;
 
@@ -6,9 +6,7 @@ use pob_core::Game;
 use pob_data_gen::KeywordsExport;
 use pob_data_gen::extract::pins::{game_pin, parse_pins};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-const PINS_TOML: &str = include_str!("../../../docs/upstream-pins.toml");
+use super::{PINS_TOML, TestResult};
 
 #[test]
 fn committed_keyword_bundles_match_pins_and_invariants() -> TestResult {
