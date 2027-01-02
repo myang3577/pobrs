@@ -16,9 +16,15 @@ use super::price::{
 /// Clicks the checkbox of the first filter within one frame, so that a field loses the focus only
 /// after the click.
 fn switch_filter(popup: &mut VisualTestContext) {
-    let filter = popup.debug_bounds("price-filter-0");
-    let filter = filter.unwrap_or_else(|| unreachable!("the filter"));
-    let at = filter.origin + point(px(8.), filter.size.height / 2.);
+    click_in_one_frame("price-filter-0", popup);
+    popup.run_until_parked();
+}
+
+/// Clicks the left part of `id`, and does not wait for the work that the click starts.
+fn click_in_one_frame(id: &'static str, popup: &mut VisualTestContext) {
+    let bounds = popup.debug_bounds(id);
+    let bounds = bounds.unwrap_or_else(|| unreachable!("{id}"));
+    let at = bounds.origin + point(px(8.), bounds.size.height / 2.);
     let button = MouseButton::Left;
     popup.update(|window, cx| {
         let down = MouseDownEvent {
@@ -37,7 +43,6 @@ fn switch_filter(popup: &mut VisualTestContext) {
         window.dispatch_event(PlatformInput::MouseUp(up), cx);
         window.draw(cx).clear(cx);
     });
-    popup.run_until_parked();
 }
 
 #[gpui::test]
@@ -266,14 +271,28 @@ fn the_base_of_an_item_has_its_own_search(cx: &mut TestAppContext) {
     click("price-search-stats", &mut popup);
     assert_eq!(site.searches().len(), 3);
     assert!(popup.debug_bounds("price-listing-0").is_some());
-    switch_filter(&mut popup);
-    switch_filter(&mut popup);
+    click("price-filter-3", &mut popup);
     click("price-search", &mut popup);
-    assert_eq!(site.searches().len(), 3, "the same search as with the edit");
+    let searches = site.searches();
+    assert_eq!(searches.len(), 4);
+    let edited = stats(&searches[3]);
+    assert!(edited.contains("\"min\":50"), "{edited}");
 }
 
 #[gpui::test]
 fn a_unique_item_has_one_search(cx: &mut TestAppContext) {
     let (_overlay, _site, mut popup) = check_price_of(BELT, "price_no_base", Vec::new(), cx);
     assert!(popup.debug_bounds("price-search-base").is_none());
+}
+
+#[gpui::test]
+fn the_answer_of_the_search_before_does_not_replace_the_listings(cx: &mut TestAppContext) {
+    let found = json!({ "id": "stats", "total": 48, "result": ["a", "b"] });
+    let nothing = json!({ "id": "base", "total": 0, "result": [] });
+    let answers = vec![answer(200, &found), answer(200, &nothing)];
+    let (_overlay, _site, mut popup) = check_price("price_base_late", answers, cx);
+    click_in_one_frame("price-search-base", &mut popup);
+    click_in_one_frame("price-search-stats", &mut popup);
+    popup.run_until_parked();
+    assert!(popup.debug_bounds("price-listing-0").is_some());
 }

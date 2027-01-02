@@ -163,12 +163,13 @@ fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
         GameItemModKind::Enchant => is_cluster,
         GameItemModKind::Implicit => item.facts.has(GameItemState::Synthesised),
         GameItemModKind::Explicit => {
-            // A craft of a rare `PoE` 1 item, or of an item with a fractured mod, starts with new
-            // mods.
+            // A craft of a rare `PoE` 1 item, or of an item with a fractured mod or synthesis
+            // implicits, starts with new mods.
             let can_keep = item.rarity == GameItemRarity::Magic || game == Game::Poe2;
             can_keep
                 && !is_cluster
                 && !item.facts.has(GameItemState::Fractured)
+                && !item.facts.has(GameItemState::Synthesised)
                 && found.tier.is_some_and(|tier| tier <= LAST_GOOD_TIER)
         }
         GameItemModKind::Crafted

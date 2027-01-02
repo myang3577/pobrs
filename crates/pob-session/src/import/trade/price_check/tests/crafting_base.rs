@@ -4,7 +4,7 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::super::PriceCheck;
-use super::{TestResult, check_with, summary};
+use super::{TestResult, check_text, check_with, summary};
 
 const MAGIC_ARMOUR: &str = "Item Class: Body Armours\nRarity: Magic\n\
     Impenetrable Full Plate of the Fox\n--------\nArmour: 800 (augmented)\n--------\n\
@@ -49,10 +49,10 @@ fn a_magic_base_is_searched_by_its_good_mod_and_not_by_its_armour() -> TestResul
     assert_eq!(query["type"], "Full Plate");
     let filters = &query["filters"];
     assert_eq!(filters["armour_filters"], Value::Null);
-    assert_eq!(
-        filters["misc_filters"]["filters"]["fractured_item"]["option"],
-        "false"
-    );
+    for left_out in ["fractured_item", "mirrored"] {
+        let filter = &filters["misc_filters"]["filters"][left_out];
+        assert_eq!(filter["option"], "false", "{left_out}");
+    }
     let stats = query["stats"].to_string();
     assert!(stats.contains("\"min\":105"), "{stats}");
     Ok(())
@@ -114,16 +114,44 @@ fn a_fractured_base_is_searched_by_its_fractured_mod() -> TestResult {
 fn a_synthesised_base_is_searched_by_its_implicits() -> TestResult {
     let mods = "{ Prefix Modifier \"Virile\" (Tier: 1) — Life }\n+110(100-119) to maximum Life\n\
         --------\nSynthesised Item";
-    let text = ring("Rare\nGale Loop", mods);
-    let check = base(Game::Poe1, &text)?.ok_or("no base")?;
-    assert_eq!(
-        on(&check),
-        [
-            "Item level",
-            "+25% to Fire Resistance",
-            "Not corrupted",
-            "Synthesised"
-        ]
+    let expected = [
+        "Item level",
+        "+25% to Fire Resistance",
+        "Not corrupted",
+        "Synthesised",
+    ];
+    for rarity in ["Rare\nGale Loop", "Magic"] {
+        let check = base(Game::Poe1, &ring(rarity, mods))?.ok_or("no base")?;
+        assert_eq!(on(&check), expected, "{rarity}");
+    }
+    let normal = check_text(Game::Poe1, &ring("Normal", "Synthesised Item"))?;
+    assert_eq!(on(&normal), expected);
+    Ok(())
+}
+
+#[test]
+fn a_rare_base_keeps_its_good_mods_only_in_poe2() -> TestResult {
+    let mods = "{ Prefix Modifier \"Virile\" (Tier: 1) — Life }\n+110(100-119) to maximum Life";
+    for (game, keeps) in [(Game::Poe1, false), (Game::Poe2, true)] {
+        let check = base(game, &ring("Rare\nGale Loop", mods))?.ok_or("no base")?;
+        let has_life = on(&check).contains(&"+110 to maximum Life");
+        assert_eq!(has_life, keeps, "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_cluster_jewel_is_searched_by_its_enchantments() -> TestResult {
+    let text = "Item Class: Jewels\nRarity: Magic\nLarge Cluster Jewel\n--------\n\
+        Item Level: 84\n--------\nAdds 8 Passive Skills (enchant)\n--------\n\
+        { Prefix Modifier \"Notable\" (Tier: 1) }\n\
+        1 Added Passive Skill is Feed the Fury";
+    let check = base(Game::Poe1, text)?.ok_or("no base")?;
+    let on = on(&check);
+    assert!(on.contains(&"Adds 8 Passive Skills"), "{on:?}");
+    assert!(
+        !on.iter().any(|text| text.contains("Feed the Fury")),
+        "{on:?}"
     );
     Ok(())
 }

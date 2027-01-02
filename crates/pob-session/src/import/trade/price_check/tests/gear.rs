@@ -107,6 +107,8 @@ fn a_rare_item_with_five_mods_has_room_for_one_more() -> TestResult {
             ],
         })
     );
+    let sanctified = mods(2, 3, "--------\nSanctified");
+    assert_eq!(filter(Game::Poe2, &sanctified, "Room for")?, None);
     // The crafted mods of `PoE` 2 do not come from a bench.
     let full = filter(Game::Poe2, &mods(2, 3, crafted), "Room for")?;
     assert_eq!(full, None);
