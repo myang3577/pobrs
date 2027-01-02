@@ -5,13 +5,13 @@ use std::time::Duration;
 use gpui::{Context, Point};
 use pob_core::Game;
 use pob_session::database::EntryId;
+use pob_session::database::wiki::wiki_url;
 use pob_session::views::items::clipboard::game_item::{GameItem, is_game_item_text};
 
 use super::Overlay;
 use super::card::CardContent;
 use super::clipboard::restore_clipboard;
 use super::input::Stroke;
-use crate::widgets::context_menu::wiki::wiki_url;
 
 /// The time between two looks at the clipboard.
 pub(super) const COPY_INTERVAL: Duration = Duration::from_millis(25);

@@ -82,7 +82,10 @@ impl GemRowControls {
             vec![enabled.checked(gem.enabled).disabled(granted)],
             [Some(choose), count, note].into_iter().flatten().collect(),
             vec![copy],
-            vec![wiki_entry(game, &gem_page(&gem.name_spec, gem.is_support))],
+            vec![wiki_entry(
+                game,
+                &gem_page(game, &gem.name_spec, gem.is_support),
+            )],
             vec![remove.disabled(granted)],
         ])
     }

@@ -22,6 +22,7 @@ use pob_desktop::windows::welcome::{self, StartApp};
 use pob_desktop::windows::{Sites, crash};
 use pob_desktop::{GameAssets, StartupBuild, actions, windows};
 use pob_session::assets::AssetStore;
+use pob_session::database::wiki::{Wiki, WikiHttps};
 use pob_session::import::{OpenedLinks, TradeHttps};
 use pob_session::poe_ninja::PoeNinjaHttps;
 use pob_session::poe_ninja::prices::PoeNinjaPrices;
@@ -148,6 +149,7 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
                     trade: Arc::new(TradeHttps),
                     build_leagues: Arc::new(PoeNinjaHttps),
                     prices: Arc::clone(&prices),
+                    wiki: Arc::new(Wiki::new(Arc::new(WikiHttps))),
                 },
                 cx,
             );

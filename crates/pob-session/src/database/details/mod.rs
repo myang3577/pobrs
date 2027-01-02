@@ -75,6 +75,8 @@ pub struct GemCard {
     pub gem_id: String,
     /// The ID of the skill that the gem grants.
     pub skill_id: String,
+    /// Whether the gem is a support gem.
+    pub is_support: bool,
     /// The level that the card shows first: the highest level without bonuses.
     pub level: u32,
     /// The highest level that the gem has values for.

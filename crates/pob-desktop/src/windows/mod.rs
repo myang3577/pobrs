@@ -36,6 +36,7 @@ use gpui::{
     WindowOptions,
 };
 use pob_core::Game;
+use pob_session::database::wiki::Wiki;
 use pob_session::poe_ninja::BuildLeagueSource;
 use pob_session::poe_ninja::prices::PoeNinjaPrices;
 use pob_session::settings::{LocationFile, WindowPlace};
@@ -50,6 +51,7 @@ use crate::dialogs::similar_builds::leagues::PoeNinjaLeagues;
 use crate::dialogs::trade::ninja::NinjaPrices;
 use crate::dialogs::trade::site::TradeSite;
 use crate::home::builds::import::opened_link::OpenedLinkQueue;
+use crate::home::database::sections::wiki::WikiArticles;
 use crate::rail::ToolId;
 use crate::session::{GameDataLoad, ImportRequest, SessionController, StartupBuild};
 
@@ -87,13 +89,15 @@ pub struct Sites {
     pub build_leagues: Arc<dyn BuildLeagueSource>,
     /// The item prices of poe.ninja.
     pub prices: Arc<PoeNinjaPrices>,
+    /// The articles of the wikis.
+    pub wiki: Arc<Wiki>,
 }
 
 /// Sets up the windows of `sessions`, whose game data loads from `data_dir` when the first window
 /// opens. `location` records a change of the user folder, and `sites` gets the data of the trade
-/// site and poe.ninja. It registers the [`NewWindow`] and [`crate::actions::Quit`] actions, quits
-/// the app when the last window of a session closes, except while the app has its icon in the tray,
-/// and shows the changes of agents in the windows.
+/// site, poe.ninja, and the wikis. It registers the [`NewWindow`] and [`crate::actions::Quit`]
+/// actions, quits the app when the last window of a session closes, except while the app has its
+/// icon in the tray, and shows the changes of agents in the windows.
 pub fn init(
     sessions: Sessions,
     data_dir: Result<PathBuf, SessionError>,
@@ -111,6 +115,7 @@ pub fn init(
     TradeSite::install(sites.trade, cx);
     PoeNinjaLeagues::install(sites.build_leagues, cx);
     NinjaPrices::install(sites.prices, cx);
+    WikiArticles::install(sites.wiki, cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,

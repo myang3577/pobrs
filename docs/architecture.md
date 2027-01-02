@@ -856,6 +856,16 @@ flowchart TD
     moment, and one file has the prices of all uniques of a type. The panel also shows while the
     price loads. It goes away when there is no price: after an error, and for a unique with
     several prices. An older version of an item has no panel.
+  - The article of the PoE Wiki or the PoE 2 Wiki about the entry is below its details
+    (`sections/wiki.rs`, `pob_session::database::wiki`). The page asks the MediaWiki API of the wiki
+    for it by the name of the entry when the entry is open for a moment. `WikiArticle` has the text
+    as sections of paragraphs, lists, and tables, without the boxes, the images, and the navigation
+    of the wiki. A link opens the entry with that name, else the page in the browser. The text is
+    the work of the authors of the wiki (CC BY-NC-SA 3.0), so the panel names the wiki and the
+    license, and links to the page. Only the memory keeps an article: no file of the app, the
+    repository, or a release has text of a wiki. A request holds the name of the page and the
+    User-Agent of the app, and nothing about the user. One request runs at a time. After a failed
+    request, there is no request for a minute. A group of modifiers has no article.
   - A cluster jewel (PoE 1), in the base items and in the modifiers, has the drop-down "Enchantment"
     (`details/enchantments.rs`). The enchantments are the variants of its item text, so the card,
     the drop-down, and the search are those of the uniques. "Any" shows the modifiers of all

@@ -11,6 +11,7 @@ use pob_desktop::windows::Sites;
 use pob_desktop::{DesktopApp, SessionController, StartupBuild, actions, windows};
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
+use pob_session::database::wiki::{Wiki, WikiSource};
 use pob_session::import::TransferError;
 use pob_session::poe_ninja::prices::{NinjaAnswer, PoeNinjaPrices, PoeNinjaSource};
 use pob_session::poe_ninja::{BuildLeague, BuildLeagueSource, BuildLeaguesError};
@@ -120,7 +121,16 @@ pub(crate) fn open_shell<'a>(
     open_shell_with(fixture, data_dir, offline(), cx)
 }
 
-/// The trade site and poe.ninja without the network.
+/// The wikis without the network.
+struct OfflineWiki;
+
+impl WikiSource for OfflineWiki {
+    fn get(&self, _: &str) -> Result<String, TransferError> {
+        Err(TransferError::Timeout)
+    }
+}
+
+/// The sites without the network.
 pub(crate) fn offline() -> Sites {
     Sites {
         trade: Arc::new(OfflineTrade),
@@ -130,6 +140,7 @@ pub(crate) fn offline() -> Sites {
             Arc::new(SystemClock),
             &std::env::temp_dir().join("pobrs-offline"),
         )),
+        wiki: Arc::new(Wiki::new(Arc::new(OfflineWiki))),
     }
 }
 

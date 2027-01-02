@@ -16,6 +16,7 @@ mod runes;
 mod sidebar;
 mod special_modifiers;
 mod timeless;
+mod wiki;
 
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use pob_core::Game;
