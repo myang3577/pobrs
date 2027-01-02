@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
+use super::notable_conquest::extract_notable_conquest;
 use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::{
     FormatterLookups, StatRange, describe_stats, describe_stats_with_formatted,
@@ -13,7 +14,7 @@ use crate::extract::descriptions::csd_format::{
 use crate::extract::descriptions::mod_stats::load_item_class_names;
 use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
 use crate::extract::tables::{col_interval, col_key_list, col_str, read_table};
-use crate::game_data::{LegionNodeDef, LegionSource, LegionStat};
+use crate::game_data::{LegionNodeDef, LegionSource, LegionStat, NotableConquest};
 
 struct ParsedLegionStats {
     stat_lines: Vec<String>,
@@ -29,8 +30,20 @@ const IMMORTAL_AMBITION_LINES: [&str; 5] = [
     "Life Leech effects Recover Energy Shield instead while on Full Life",
 ];
 
+impl ParsedLegionStats {
+    fn into_node(self, id: String, name: String) -> LegionNodeDef {
+        LegionNodeDef {
+            id,
+            name,
+            stat_lines: self.stat_lines,
+            sorted_stats: self.sorted_stats,
+            stats: self.stats,
+        }
+    }
+}
+
 /// Extracts `AlternatePassiveSkills` (`nodes`) and `AlternatePassiveAdditions` (`additions`) for
-/// `game` in `.datc64` row order.
+/// `game` in `.datc64` row order, and the conquest input of `PoE` 2.
 ///
 /// # Errors
 ///
@@ -74,13 +87,7 @@ pub(crate) fn extract_legion(
                 .map(str::to_owned)
                 .collect();
         }
-        nodes.push(LegionNodeDef {
-            id,
-            name,
-            stat_lines: parsed.stat_lines,
-            sorted_stats: parsed.sorted_stats,
-            stats: parsed.stats,
-        });
+        nodes.push(parsed.into_node(id, name));
     }
 
     let mut additions = Vec::with_capacity(additions_table.row_count());
@@ -88,16 +95,25 @@ pub(crate) fn extract_legion(
         let id = fix_dat_errors(&col_str(row, "Id")?, None);
         let name = addition_display_name(&id);
         let parsed = parse_stats(game, row, &stats_table, &descriptors, &formatters)?;
-        additions.push(LegionNodeDef {
-            id,
-            name,
-            stat_lines: parsed.stat_lines,
-            sorted_stats: parsed.sorted_stats,
-            stats: parsed.stats,
-        });
+        additions.push(parsed.into_node(id, name));
     }
 
-    Ok(LegionSource { nodes, additions })
+    let conquest = match game {
+        Game::Poe1 => NotableConquest::default(),
+        Game::Poe2 => extract_notable_conquest(
+            files,
+            schema,
+            [&skills_table, &stats_table],
+            |id, name, stats| {
+                parse_stats_poe2(stats, &descriptors, &formatters).into_node(id, name)
+            },
+        )?,
+    };
+    Ok(LegionSource {
+        nodes,
+        additions,
+        conquest,
+    })
 }
 
 /// Returns the id that upstream gives a Legion passive (`name` is `Some`) or addition (`None`).

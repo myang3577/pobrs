@@ -98,6 +98,27 @@ special_lines! {
             base("LuckyHitsChance", 100.0).with_tag(enemy_condition("LowLife")),
         ],
         "your damage with hits is lucky" => [base("LuckyHitsChance", 100.0)],
+        "damage of ambushing hits with this weapon is lucky" => [
+            base("LuckyHitsChance", 100.0)
+                .with_tag(condition("{Hand}Attack"))
+                .with_tag(condition("InStealth"))
+                .with_tag(skill_type("Attack")),
+        ],
+        "ambushing hits with this weapon inflict bleeding" => [
+            base("BleedChance", 100.0)
+                .with_flags(ModFlags::HIT)
+                .with_tag(condition("{Hand}Attack"))
+                .with_tag(condition("InStealth"))
+                .with_tag(skill_type("Attack")),
+        ],
+        "ambushing strikes are lunaris boosted" => [
+            base("PhysicalDamageConvertToCold", 100.0)
+                .with_tag(condition("InStealth"))
+                .with_tag(skill_type("Strike")),
+            inc("EnemyFreezeBuildup", 100.0)
+                .with_tag(condition("InStealth"))
+                .with_tag(skill_type("Strike")),
+        ],
         "(%w+) damage with hits is lucky" => { lucky_hits(c.text(1)) },
         "(%d+)%% chance for (%w*) ?damage with hits to be lucky" => [
             base(&format!("{}LuckyHitsChance", capitalize(c.text(2))), c.num(1)),
@@ -240,7 +261,12 @@ special_lines! {
         "%+(%d+)%% chance to block attack damage if you have not blocked recently" => [
             base("BlockChance", c.num(1)).with_tag(condition("BlockedRecently").negated()),
         ],
-        "chance to block damage is lucky" => [flag("BlockChanceIsLucky")],
+        "chance to block damage is lucky" => [
+            flag("BlockChanceIsLucky"),
+            flag("ProjectileBlockChanceIsLucky"),
+            flag("SpellBlockChanceIsLucky"),
+            flag("SpellProjectileBlockChanceIsLucky"),
+        ],
         "y?o?u?r? ?chance to block is lucky" => [
             flag("BlockChanceIsLucky"),
             flag("ProjectileBlockChanceIsLucky"),

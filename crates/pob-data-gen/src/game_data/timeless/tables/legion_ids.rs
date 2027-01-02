@@ -84,7 +84,7 @@ mod tests {
     use crate::game_data::timeless_tables::{
         AlternateAddition, AlternatePassive, AlternateTables, StatRange,
     };
-    use crate::game_data::{LegionNodeDef, LegionSource, TIMELESS_ADDITIONS};
+    use crate::game_data::{LegionNodeDef, LegionSource, NotableConquest, TIMELESS_ADDITIONS};
 
     fn def(id: &str) -> LegionNodeDef {
         LegionNodeDef {
@@ -126,6 +126,7 @@ mod tests {
         let legion = LegionSource {
             nodes: passives.iter().map(|passive| def(&passive.id)).collect(),
             additions: additions.iter().map(|addition| def(&addition.id)).collect(),
+            conquest: NotableConquest::default(),
         };
         (
             AlternateTables {

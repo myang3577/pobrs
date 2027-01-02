@@ -8,12 +8,22 @@
     "[ ] 46% increased Projectile Speed | min 46 | slider 23 to 46",
     "[ ] Base: Thicket Bow | fact",
     "[ ] Item level | min 85 | fact",
-    "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
+    "[x] Corrupted | fact | Currency(\"Vaal Orb\")",
     "[x] Linked sockets | min 6 | fact | Currency(\"Orb of Fusing\")"
   ],
   "item": "Gale Thirst (Thicket Bow), Gear, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "true"
+          },
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "socket_filters": {
         "filters": {
           "links": {

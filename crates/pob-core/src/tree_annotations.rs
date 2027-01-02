@@ -63,12 +63,14 @@ pub struct ClassStartPath {
 }
 
 /// The nodes that a jewel in an allocated socket lets the spec allocate without a path to them:
-/// Intuitive Leap, Thread of Hope, and Impossible Escape (`PoE` 2 From Nothing)
+/// Intuitive Leap, Thread of Hope, and Impossible Escape (`PoE` 2 From Nothing), or that the
+/// `PoE` 2 ascendancy node Entwined Realities lets it allocate near an allocated keystone
 /// (`node.intuitiveLeapLikesAffecting`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnconnectedNodes {
-    /// Node id of the jewel socket.
-    pub socket_id: u32,
+    /// Ids of the allocated nodes that hold the nodes while they all stay: the jewel socket, or the
+    /// keystone and the ascendancy node.
+    pub holders: Vec<u32>,
     /// Ids of the nodes, in ascending order.
     pub node_ids: Vec<u32>,
 }

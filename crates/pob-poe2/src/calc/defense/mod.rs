@@ -6,6 +6,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use self::attributes::attributes;
+pub(super) use self::attributes::set_devotion_and_tribute;
 use self::resistances::resistances;
 use super::breakdown::calcs::defense as calcs;
 use super::breakdown::defense as breakdown;

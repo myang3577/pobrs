@@ -386,3 +386,25 @@ fn a_new_search_that_finds_nothing_clears_the_results(cx: &mut TestAppContext) {
         assert_eq!(listed(&mut shell), 0, "{found:?}");
     }
 }
+
+#[gpui::test]
+fn a_search_of_the_same_item_starts_with_the_settings_of_the_last_one(cx: &mut TestAppContext) {
+    let site = Arc::new(FakeSite::default());
+    let Some(mut shell) = open_trade("items_trade_settings", &site, cx) else {
+        return;
+    };
+    // The weight of life, without which the test build has nothing to search for.
+    find_helmet(&mut shell);
+    shell.keys("escape");
+    let searches_again = |shell: &mut ItemsShell<'_>| {
+        let before = site.requests().len();
+        shell.click("slot-Helmet");
+        shell.click("selected-trade");
+        shell.click("trade-find-helmet");
+        site.requests().len() > before
+    };
+    assert!(searches_again(&mut shell), "the weight is kept");
+    shell.click("trade-equip-helmet");
+    shell.keys("escape");
+    assert!(!searches_again(&mut shell), "another helmet resets it");
+}

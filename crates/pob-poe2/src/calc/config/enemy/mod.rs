@@ -116,7 +116,7 @@ fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str) {
                 neg: false,
             }),
     );
-    super::condition_effects::add_effects(&mut env.enemy_db);
+    super::condition_effects::add_effects(&mut env.enemy_db, &constants.game_constants);
     let implied = super::condition_effects::implied_conditions();
     env.enemy_db.add_list(&implied);
     seed_boss_presets(env, boss);

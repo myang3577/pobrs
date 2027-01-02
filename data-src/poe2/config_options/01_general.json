@@ -432,7 +432,7 @@
       "label": "Are you always on Low Mana?",
       "name": "conditionLowMana",
       "show_all": "everywhere",
-      "tooltip": "You will automatically be considered to be on Low Mana if you have at least 50% mana reserved,\nbut you can use this option to force it if necessary.",
+      "tooltip": "You will automatically be considered to be on Low Mana if you have at least 65% mana reserved,\nbut you can use this option to force it if necessary.",
       "visibility": [
         {
           "kind": "ifCond",
@@ -501,7 +501,7 @@
       "label": "Are you always on Low Energy Shield?",
       "name": "conditionLowEnergyShield",
       "show_all": "everywhere",
-      "tooltip": "You will automatically be considered to be on Low Energy Shield if you have at least 50% ES reserved,\nbut you can use this option to force it if necessary.",
+      "tooltip": "You are on Low Energy Shield if you have 35% of your Maximum Energy Shield or less.",
       "visibility": [
         {
           "kind": "ifCond",

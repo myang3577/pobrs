@@ -6,9 +6,9 @@ use pob_data_gen::constants::Poe2GameConstants;
 use super::super::HandResult;
 use super::{ExtraOffenseInput, pass_tables};
 use crate::calc::breakdown::calcs;
-use crate::calc::damage::TYPES;
+use crate::calc::damage::{TYPES, crit_cfg};
 use crate::calc::offense::ailments::{
-    buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
+    ailment_crit_chance, buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
 };
 use crate::calc::offense::hit::hands::output_prefixes;
 use crate::calc::offense::skill_cfg::{allows_ailment, is_fake_hit};
@@ -35,8 +35,24 @@ pub(in crate::calc) struct PoiseDamage {
     pub hit: (f64, f64, f64),
     /// Minimum, maximum, and average damage of a critical hit.
     pub crit: (f64, f64, f64),
-    /// Average damage of a hit.
-    pub average: f64,
+    /// Share of the hits that build up as critical hits.
+    pub crit_share: f64,
+}
+
+/// The buildup in percent for each point of damage of a hit that is not critical, and of a
+/// critical hit.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct BuildupScale {
+    pub hit: f64,
+    pub crit: f64,
+}
+
+impl PoiseDamage {
+    /// Average buildup of a hit.
+    pub(in crate::calc) fn average_buildup(&self, scale: BuildupScale) -> f64 {
+        self.hit.2 * scale.hit * (1.0 - self.crit_share)
+            + self.crit.2 * scale.crit * self.crit_share
+    }
 }
 
 fn poise_source_damage(
@@ -48,20 +64,39 @@ fn poise_source_damage(
     out: &mut CalcOutput,
 ) -> PoiseDamage {
     let cfg = &pass.cfg;
+    let crit_cfg = crit_cfg(cfg, true);
+    let crit_share = ailment_crit_chance(inp.db, cfg, pass.crit_chance) / 100.0;
     let no_crit = inp.db.flag(&["AilmentsAreNeverFromCrit"], cfg);
-    let mut damage = PoiseDamage::default();
+    let mut damage = PoiseDamage {
+        crit_share,
+        ..PoiseDamage::default()
+    };
     if !allows_ailment(inp.setup, cfg, ailment) {
         return damage;
     }
     for (idx, kind) in TYPES.iter().enumerate() {
-        if !can_do_ailment(inp.db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
+        let can_do =
+            |cfg| can_do_ailment(inp.db, cfg, pass.hits.can_deal, ailment, idx, scales_from);
+        let eff_mult = pass.hits.effective_mult(idx);
+        if !no_crit && can_do(&crit_cfg) {
+            let more = inp
+                .db
+                .more(&[&format!("{kind}{ailment}Buildup")], &crit_cfg);
+            let ov_crit = number_override(inp.db, &format!("{ailment}{kind}CritDamage"), &crit_cfg);
+            let average =
+                ov_crit.unwrap_or(pass.hits.stored_crit_avg[idx] * pass.hits.crit_mult[idx]);
+            let crit = |stored: f64| ov_crit.unwrap_or(stored) * more * eff_mult;
+            damage.crit.0 += crit(pass.hits.stored_crit_min[idx]);
+            damage.crit.1 += crit(pass.hits.stored_crit_max[idx]);
+            damage.crit.2 += average * more;
+        }
+        if !can_do(cfg) {
             continue;
         }
         let (more, ov_hit) = buildup_more_and_hit_override(inp.db, cfg, ailment, kind);
         let ailment_hit_min = ov_hit.unwrap_or(pass.hits.stored_hit_min[idx]);
         let ailment_avg =
             ov_hit.unwrap_or(pass.hits.stored_hit_avg[idx] * pass.hits.normal_mult[idx]);
-        let eff_mult = pass.hits.effective_mult(idx);
         damage.hit.0 += ailment_hit_min * more * eff_mult;
         damage.hit.1 += ov_hit.unwrap_or(pass.hits.stored_hit_max[idx]) * more * eff_mult;
         damage.hit.2 += ailment_avg * more;
@@ -73,22 +108,7 @@ fn poise_source_damage(
             // Matches upstream `CalcOffence.lua:5432` where `Max` is assigned the average.
             out.set(&format!("{prefix}{ailment}{kind}Max"), ailment_avg * more);
         }
-        if !no_crit {
-            let ov_crit = number_override(inp.db, &format!("{ailment}{kind}CritDamage"), cfg);
-            let ailment_crit_avg =
-                ov_crit.unwrap_or(pass.hits.stored_crit_avg[idx] * pass.hits.crit_mult[idx]);
-            let crit = |stored: f64| ov_crit.unwrap_or(stored) * more * eff_mult;
-            damage.crit.0 += crit(pass.hits.stored_crit_min[idx]);
-            damage.crit.1 += crit(pass.hits.stored_crit_max[idx]);
-            damage.crit.2 += ailment_crit_avg * more;
-        }
     }
-    damage.average = if no_crit {
-        damage.hit.2
-    } else {
-        let crit = pass.crit_chance / 100.0;
-        damage.hit.2 * (1.0 - crit) + damage.crit.2 * crit
-    };
     damage
 }
 
@@ -174,21 +194,6 @@ fn buildup_modifiers(inp: &ExtraOffenseInput<'_>, cfg: &EvalConfig, ailment: &st
     (inc, more)
 }
 
-/// Skill configuration of the buildup and Freeze modifiers. Upstream leaks `CriticalStrike = true`
-/// through a shallow config copy in the flat ailment loop (`CalcOffence.lua:5538-5539`). The loop
-/// is skipped when both Bleed and Poison are impossible.
-fn ailment_cfg(inp: &ExtraOffenseInput<'_>, pass: &HandResult) -> EvalConfig {
-    let mut cfg = pass.cfg.clone();
-    let can = |ailment| {
-        allows_ailment(inp.setup, &cfg, ailment)
-            && !inp.db.flag(&[&format!("Cannot{ailment}")], &cfg)
-    };
-    if cfg.flags.contains(ModFlags::HIT) && (can("Bleed") || can("Poison")) {
-        cfg.conditions.insert("CriticalStrike".to_owned(), true);
-    }
-    cfg
-}
-
 /// Writes the duration multiplier of Freeze of each pass, and averaged over the passes
 /// (`CalcOffence.lua:6061`).
 pub(super) fn record_freeze_duration(inp: &ExtraOffenseInput<'_>, out: &mut CalcOutput) {
@@ -209,7 +214,7 @@ pub(super) fn record_freeze_duration(inp: &ExtraOffenseInput<'_>, out: &mut Calc
     ];
     let mut total = 0.0;
     for (prefix, pass) in pass_tables(inp) {
-        let inc = inp.db.sum(ModType::Inc, &names, &ailment_cfg(inp, pass));
+        let inc = inp.db.sum(ModType::Inc, &names, &pass.cfg);
         out.set(
             &format!("{prefix}FreezeDurationMod"),
             1.0 + (inc + enemy) / 100.0,
@@ -233,18 +238,24 @@ pub(super) fn record_buildups(inp: &ExtraOffenseInput<'_>, out: &mut CalcOutput)
         let cfg = &pass.cfg;
         let is_hit = cfg.flags.contains(ModFlags::HIT);
         let table = (inp.is_attack || pass_idx == 0).then(|| prefixes[pass_idx]);
-        let buildup_cfg = ailment_cfg(inp, pass);
+        let crit_cfg = crit_cfg(cfg, true);
 
         for (ailment, scales_from, scale) in POISE_SCALES {
-            let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, table, out);
+            let damage = poise_source_damage(inp, pass, ailment, scales_from, table, out);
             let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
-            let (inc, more) = buildup_modifiers(inp, &buildup_cfg, ailment);
             let scale = scale(&inp.env.game_constants);
-            let buildup = scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0;
+            let buildup = |cfg| {
+                let (inc, more) = buildup_modifiers(inp, cfg, ailment);
+                scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0
+            };
+            let buildup = BuildupScale {
+                hit: buildup(cfg),
+                crit: buildup(&crit_cfg),
+            };
             let avg_buildup =
                 if is_hit && !is_fake_hit(cfg) && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg)
                 {
-                    poise_avg.average * buildup
+                    damage.average_buildup(buildup)
                 } else {
                     0.0
                 };
@@ -255,7 +266,7 @@ pub(super) fn record_buildups(inp: &ExtraOffenseInput<'_>, out: &mut CalcOutput)
                     inp.env,
                     ailment,
                     enemy_poise,
-                    &poise_avg,
+                    &damage,
                     buildup,
                 );
             }

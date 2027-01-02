@@ -3,24 +3,26 @@ name: sync-upstream
 description: >-
   Check for new PathOfBuilding (PoE 1) and PathOfBuilding-PoE2 (PoE 2) commits and for new game
   client builds, and bring pobrs up to date with both. Also list the fixes and features of the
-  overlay tools Awakened PoE Trade and Exiled Exchange 2 that pobrs lacks. Use when syncing with
-  upstream, checking for a game update, porting upstream logic or data-src rule changes,
-  refreshing pobrs-parity golden snapshots, or checking the overlay tools for changes.
+  overlay tools Awakened PoE Trade and Exiled Exchange 2 that pobrs lacks, and check Craft of Exile
+  for new PoE 2 spawn weights. Use when syncing with upstream, checking for a game update, porting
+  upstream logic or data-src rule changes, refreshing pobrs-parity golden snapshots, checking the
+  overlay tools for changes, or updating modifier weights.
 ---
 
 # Sync Upstream Repos
 
 ## Scope
 
-| Argument  | Work                                                                               |
-| --------- | ---------------------------------------------------------------------------------- |
-| none      | Both rows below                                                                    |
-| `pob`     | Path of Building and the game clients: the steps in this file                      |
-| `overlay` | The overlay tools only: [references/overlay-tools.md](references/overlay-tools.md) |
+| Argument  | Work                                                                                |
+| --------- | ----------------------------------------------------------------------------------- |
+| none      | All rows below                                                                      |
+| `pob`     | Path of Building and the game clients: the steps in this file                       |
+| `overlay` | The overlay tools only: [references/overlay-tools.md](references/overlay-tools.md)  |
+| `weights` | The PoE 2 spawn weights: [references/spawn-weights.md](references/spawn-weights.md) |
 
-With no argument, do step 1 below and the overlay review first, and report both together. Then
-continue with the sync and do not wait for the choices about the overlay. The overlay review only
-makes a list, and its changes get their own PRs.
+With no argument, do step 1 below, the overlay review, and the weight review first, and report them
+together. Then continue with the sync and do not wait for the choices about the overlay. The overlay
+review only makes a list, and its changes get their own PRs. New weights get a PR of their own too.
 
 ## Path of Building
 

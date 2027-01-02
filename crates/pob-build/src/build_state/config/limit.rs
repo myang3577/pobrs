@@ -81,7 +81,7 @@ mod tests {
         ("steelWards", 6.),
     ];
 
-    const POE2: [(&str, f64); 27] = [
+    const POE2: [(&str, f64); 30] = [
         ("configMistRavenCount", 30.),
         ("configResonanceCount", 300.),
         ("configSpectralWolfCount", 10.),
@@ -97,6 +97,9 @@ mod tests {
         ("multiplierLeviathanScale", 10.),
         ("multiplierRampage", 1000.),
         ("multiplierRuptureStacks", 3.),
+        ("multiplierSatiated", 10.),
+        ("multiplierSoulEater", 50.),
+        ("multiplierTailwind", 10.),
         ("multiplierWitheredStackCount", 10.),
         ("multiplierWitheredStackCountSelf", 10.),
         ("multiplierWoCExpiredDuration", 100.),

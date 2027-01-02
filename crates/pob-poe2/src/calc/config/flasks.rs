@@ -379,9 +379,11 @@ pub(super) fn apply_active_charms(env: &mut Env) {
         actor: Some("player".to_owned()),
         ..EvalConfig::default()
     };
+    // The charm effect can grow with each empty charm slot.
+    let (charm_limit, empty_charms) = charm_limits(env);
+    env.db.state.set_stat("EmptyCharms", empty_charms);
     let effect_inc = env.db.sum(ModType::Inc, &["CharmEffect"], &player_cfg);
     let effect_inc_magic = env.db.sum(ModType::Inc, &["MagicCharmEffect"], &player_cfg);
-    let (charm_limit, _) = charm_limits(env);
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

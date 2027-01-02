@@ -1,7 +1,6 @@
 //! The `<Calcs>`, `<TreeView>`, and `<TimelessData>` elements (`CalcsTab:Save`,
 //! `PassiveTreeView:Save`, and `buildMode:Save`).
 
-use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, CalcsTabState, ConfigInput, TimelessFinderState, TreeViewState, buff_mode_name,
     calcs_subsection_id, lua_tostring,
@@ -102,10 +101,10 @@ pub(super) fn tree_view_element(view: &TreeViewState) -> Element {
         .unmodeled(&view.unmodeled)
 }
 
-/// `<TimelessData>`. Upstream writes it for every build, and `socketAllocate` only in `PoE` 1.
-pub(super) fn timeless_element(game: Game, state: &TimelessFinderState) -> Element {
+/// `<TimelessData>`. Upstream writes it for every build. It has `socketAllocate` only in `PoE` 1,
+/// but pobrs can also socket a found `PoE` 2 jewel.
+pub(super) fn timeless_element(state: &TimelessFinderState) -> Element {
     let [first, second] = state.devotion_variants;
-    let allocate = (game == Game::Poe1 && state.socket_allocate).then_some(&true);
     let mut element = Element::new("TimelessData")
         .attr_opt("jewelTypeId", state.jewel_type.as_ref())
         .attr_opt("conquerorTypeId", state.conqueror.as_ref())
@@ -114,7 +113,7 @@ pub(super) fn timeless_element(game: Game, state: &TimelessFinderState) -> Eleme
         .attr_opt("jewelSocketId", state.socket.as_ref())
         .attr_opt("fallbackWeightModeIdx", state.fallback_weight_mode.as_ref())
         .attr_opt("socketFilter", state.socket_filter.then_some(&true))
-        .attr_opt("socketAllocate", allocate)
+        .attr_opt("socketAllocate", state.socket_allocate.then_some(&true))
         .attr("socketFilterDistance", state.socket_filter_distance);
     // Upstream writes the line breaks of the search lists raw.
     for (name, list) in [

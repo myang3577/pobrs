@@ -1,6 +1,7 @@
 //! The modifiers of a base item and of a type of item: the prefixes beside the suffixes, with their
 //! tiers and their odds.
 
+mod currency;
 mod odds;
 mod passives;
 mod special;
@@ -18,9 +19,11 @@ use pob_data_gen::assets::GameAssetManifest;
 use pob_format::localize_number;
 use pob_session::database::{
     AffixId, AffixList, DetailSection, EntryEffect, OddsChoices, PoolPart, SectionBody, chance,
+    has_known_weights,
 };
 use rubigo::{Button, FocusableRow, IconName, Theme};
 
+pub(super) use self::currency::CurrencyChoice;
 pub(super) use self::odds::OddsView;
 use self::odds::chance_text;
 use self::passives::{passive_link, passive_stats};
@@ -42,6 +45,8 @@ const CHANCE_PX: f32 = 66.;
 /// The least width of the prefixes and of the suffixes. On a narrow page, the suffixes go below.
 const AFFIXES_MIN_PX: f32 = 320.;
 const SYMBOL_PX: f32 = 22.;
+/// The text in place of a weight that is not known.
+const UNKNOWN_WEIGHT: &str = "?";
 
 /// The weights that depend on the skill of a cluster jewel ([`SectionBody::Affixes`]).
 type WeightRanges = BTreeMap<String, (u32, u32)>;
@@ -138,6 +143,7 @@ pub(super) fn render_affixes(
         weight_ranges,
         pool,
         passives,
+        note,
     } = &section.body
     else {
         return div().into_any_element();
@@ -156,6 +162,12 @@ pub(super) fn render_affixes(
         }),
         passives,
     };
+    let note = note.clone().map(|note| {
+        muted(note, cx)
+            .debug_selector(move || format!("database-weights-note-{index}"))
+            .px(px(8.))
+            .pb(px(4.))
+    });
     let mut first = 0;
     let lists = lists.iter().map(|list| {
         let start = first;
@@ -169,15 +181,15 @@ pub(super) fn render_affixes(
             .children(rows.list_title(list, start, cx))
             .children(groups.map(|(offset, group)| rows.affix(start + offset, group, cx)))
     });
-    div()
+    let lists = div()
         .flex()
         .flex_wrap()
         .items_start()
         .gap_x(px(16.))
         .px(px(8.))
         .pb(px(8.))
-        .children(lists)
-        .into_any_element()
+        .children(lists);
+    div().children(note).child(lists).into_any_element()
 }
 
 /// The row of the modifier `id` with the name `label`. A click shows or hides its tiers.
@@ -241,7 +253,10 @@ impl<'a> Rows<'a> {
         let section = self.section;
         let count = localize_number(&list.groups.len().to_string());
         // The sum of ranges says nothing, because an item has one skill.
-        let total = self.weights.filter(|ranges| ranges.is_empty()).map(|_| {
+        // Neither does a sum without the weights that are not known.
+        let is_known = list.groups.iter().all(has_known_weights);
+        let weights = self.weights.filter(|ranges| ranges.is_empty() && is_known);
+        let total = weights.map(|_| {
             let groups = (start..).zip(&list.groups);
             let total: u32 = groups.map(|(index, group)| self.weight(index, group)).sum();
             let total = localize_number(&total.to_string());
@@ -347,7 +362,7 @@ impl<'a> Rows<'a> {
         // The best tier that can roll says more than the best one of all.
         let best = self.odds.and_then(|odds| {
             let mut tiers = group.tiers.iter();
-            tiers.find(|tier| odds.choices.allows(tier))
+            tiers.find(|tier| odds.choices.allows(group, tier))
         });
         let label = best.map_or_else(
             || group.display_label.clone(),
@@ -359,7 +374,14 @@ impl<'a> Rows<'a> {
             .is_some_and(|odds| odds.choices.wanted_tier(id).is_some());
         let weight = self.weight(id.1, group);
         let weights = self.weights.filter(|ranges| ranges.is_empty());
-        let number = weights.map(|_| muted(localize_number(&weight.to_string()), cx));
+        let number = weights.map(|_| {
+            let number = if has_known_weights(group) {
+                localize_number(&weight.to_string())
+            } else {
+                UNKNOWN_WEIGHT.to_owned()
+            };
+            muted(number, cx)
+        });
         let chance = self.odds.map(|odds| {
             if !can_roll(group) {
                 "Elevated".to_owned()
@@ -424,7 +446,7 @@ impl<'a> Rows<'a> {
             let text = div().children(tier.lines.clone()).children(name);
             let can_roll = self
                 .odds
-                .filter(|odds| odds.choices.allows(tier) && !odds.choices.is_blocked(id));
+                .filter(|odds| odds.choices.allows(group, tier) && !odds.choices.is_blocked(id));
             let chance = self.odds.map(|odds| match can_roll {
                 Some(_) => odds.chance(group, tier.weight),
                 None => "–".to_owned(),
@@ -470,6 +492,7 @@ impl<'a> Rows<'a> {
         let number = |weight: u32| localize_number(&weight.to_string());
         match self.weights.and_then(|ranges| ranges.get(&tier.id)) {
             Some(&(low, high)) => format!("{}-{}", number(low), number(high)),
+            None if tier.weight == 1 => UNKNOWN_WEIGHT.to_owned(),
             None => number(tier.weight),
         }
     }

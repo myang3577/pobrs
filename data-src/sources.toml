@@ -333,12 +333,12 @@ sources = [{ path = "src/Data/BossSkills.lua", sha = "9050fe2b1991c5adf037a319c3
 [[poe2]]
 file = "config_options/"
 sources = [
-  { path = "src/Modules/ConfigOptions.lua", sha = "cce1d7359431eff1eff4e5680bc53b3811670300" },
+  { path = "src/Modules/ConfigOptions.lua", sha = "dd644b691524934ae3768d2fc96c2eaa5f8750f2" },
 ]
 
 [[poe2]]
 file = "constants.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "88646023d9c6e8da119d1ae37b30e4deb70b8a4b" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "706b673df5715e00ee1d403006e0653e6d9c99e8" }]
 
 [[poe2]]
 file = "display.json"
@@ -353,7 +353,7 @@ sources = [{ path = "src/Data/Global.lua", sha = "45f6b82c36a43184aca8832dde79b1
 
 [[poe2]]
 file = "jewel_radii.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "88646023d9c6e8da119d1ae37b30e4deb70b8a4b" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "706b673df5715e00ee1d403006e0653e6d9c99e8" }]
 
 [[poe2]]
 file = "minions/minions.json"
@@ -408,13 +408,13 @@ sources = [
 [[poe2]]
 file = "skills/other.txt"
 sources = [
-  { path = "src/Export/Skills/other.txt", sha = "dd83d58687b6cfcaa37763c8308906d689121726" },
+  { path = "src/Export/Skills/other.txt", sha = "2c32ec7355810a94595f0923dad1ab30c7a29ed7" },
 ]
 
 [[poe2]]
 file = "skills/spectre.txt"
 sources = [
-  { path = "src/Export/Skills/spectre.txt", sha = "964ca5ea8f1baf26c288f94581ea39c93ccf0e6f" },
+  { path = "src/Export/Skills/spectre.txt", sha = "cdd9b22f7cf164a0bc6ff5424c4b504a9f997578" },
 ]
 
 [[poe2]]
@@ -444,7 +444,7 @@ sources = [
 [[poe2]]
 file = "timeless/legion.json"
 sources = [
-  { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "39aa948f8846296435e3cc02b3439a1730a079ea" },
+  { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "8c24e2fd7ad39474491f84bf4dfedf8414615c89" },
 ]
 
 [[poe2]]
@@ -702,7 +702,7 @@ sources = [
 
 [[poe2]]
 file = "uniques/special/keystones.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "88646023d9c6e8da119d1ae37b30e4deb70b8a4b" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "706b673df5715e00ee1d403006e0653e6d9c99e8" }]
 
 [[poe2]]
 file = "uniques/staff.txt"
@@ -746,4 +746,4 @@ sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b08d2d4dfc89b2ef13e56bf4
 
 [[poe2]]
 file = "weapon_types.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "88646023d9c6e8da119d1ae37b30e4deb70b8a4b" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "706b673df5715e00ee1d403006e0653e6d9c99e8" }]

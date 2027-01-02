@@ -53,7 +53,7 @@ impl TradeSearchDialog {
             cx.notify();
             return;
         }
-        let query = listing_page_query(&results.body, listing);
+        let query = listing_page_query(self.game, &results.body, listing);
         open_trade_page(query_page_url(results.realm, &results.league, &query), cx);
     }
 

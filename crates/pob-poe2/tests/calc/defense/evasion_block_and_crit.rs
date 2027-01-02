@@ -3,7 +3,8 @@
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Map, Value, json};
 
-use crate::common::map_entry;
+use crate::common::builders::num;
+use crate::common::{eval_simple, fire_spell, map_entry};
 
 fn build_constants(cap: f64) -> Result<pob_data_gen::constants::Poe2Constants, String> {
     let mut sm = Map::new();
@@ -488,5 +489,27 @@ fn evasion_flags_blind_speed_guard_ci_full_life_and_recharge() -> Result<(), Str
         r#"<Input name="customMods" string="100% less Cast Speed"/>"#,
     )?;
     assert_eq!(zero_spd.number("Speed"), Some(0.0));
+    Ok(())
+}
+
+#[test]
+fn enemy_accuracy_falls_with_the_distance_of_the_enemy() -> Result<(), String> {
+    let evade = |line: &str, distance: u32| -> Result<f64, String> {
+        let config = format!(
+            r#"<Input name="enemyDistance" number="{distance}"/><Input name="customMods" string="+1000 to Evasion Rating&#10;{line}"/>"#
+        );
+        num(
+            &eval_simple(&json!([fire_spell("Bolt", 1.0, 1.0)]), "", &config)?,
+            "EvadeChance",
+        )
+    };
+    let penalty = "Enemies have an Accuracy Penalty against you based on Distance";
+    let without = evade("", 90)?;
+    assert_eq!(evade(penalty, 20)?, without);
+    let middle = evade(penalty, 55)?;
+    let far = evade(penalty, 90)?;
+    assert!(without < middle && middle < far, "{without} {middle} {far}");
+    // The penalty is largest at 9 metres.
+    assert_eq!(evade(penalty, 120)?, far);
     Ok(())
 }

@@ -59,6 +59,8 @@ pub struct AffixTierOption {
 pub struct AffixGroupOption {
     /// Mutual-exclusion group key.
     pub group: String,
+    /// Modifier families of the tiers (`PoE` 2).
+    pub families: Vec<String>,
     /// Prefix, suffix, or special affix type.
     pub affix_type: AffixType,
     /// Upstream source pool table.
@@ -362,12 +364,16 @@ pub(in crate::build_state::items::craft) fn group_affixes<'a>(
             let mod_tags = items
                 .first()
                 .map_or_default(|(affix, _)| affix.mod_tags.clone());
+            let families = items
+                .first()
+                .map_or_default(|(affix, _)| affix.families.clone());
             let tiers = items
                 .into_iter()
                 .flat_map(|(affix, weight)| affix_tiers(game, affix, weight, data))
                 .collect();
             AffixGroupOption {
                 group,
+                families,
                 affix_type,
                 source,
                 display_label,

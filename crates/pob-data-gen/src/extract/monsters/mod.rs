@@ -7,6 +7,7 @@ mod minions;
 mod object_template;
 mod source;
 mod spawn;
+mod spirit;
 #[cfg(test)]
 mod tests;
 

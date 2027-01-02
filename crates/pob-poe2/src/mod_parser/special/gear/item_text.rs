@@ -1,13 +1,16 @@
 //! Item text without a modifier, and modifiers that upstream only shows.
 
-use pob_core::mod_db::ModTag;
+use pob_core::mod_db::{ModTag, ModValue};
 
-use crate::mod_parser::modifiers::{allies_aura, base, flag, pascal_case};
+use crate::mod_parser::modifiers::{allies_aura, base, flag, list, pascal_case};
 use crate::mod_parser::tags::{TagFields, condition, enemy_condition, per_stat, stat_at_least};
 
 special_lines! {
     pub(in crate::mod_parser) static ITEM_TEXT |c| {
         "passives in radius are conquered by the (%D+)" => [],
+        "one conquered notable passive skill becomes (.+)" => [
+            list("ConqueredNotableOverride", ModValue::Text(c.text(1).to_owned())),
+        ],
         "historic" => [],
         "extra gore" => [],
         "prefixes:" => [],

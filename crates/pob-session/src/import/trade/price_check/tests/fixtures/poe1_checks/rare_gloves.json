@@ -9,7 +9,7 @@
     "[ ] 16% increased Attack Speed | min 16 | slider 8 to 16",
     "[ ] Base: Slink Gloves | fact",
     "[ ] Item level | min 85 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Dread Clutches (Slink Gloves), Gear, Rare",
   "query": {
@@ -18,6 +18,16 @@
         "filters": {
           "ev": {
             "min": 480
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "mirrored": {
+            "option": "false"
           }
         }
       },

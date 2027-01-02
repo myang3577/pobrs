@@ -17,6 +17,12 @@
           },
           "memory_level": {
             "min": 61
+          },
+          "mirrored": {
+            "option": "false"
+          },
+          "split": {
+            "option": "false"
           }
         }
       },

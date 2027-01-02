@@ -189,6 +189,7 @@ fn popup_card(keyword: &Keyword, level: usize, selector: SharedString, cx: &App)
     let text_id = SharedString::from(format!("{selector}-text"));
     tooltip_box(cx)
         .debug_selector(move || selector.to_string())
+        .font_family(Theme::get(cx).text.game_family.clone())
         .max_w(px(POPUP_WIDTH))
         .flex()
         .flex_col()

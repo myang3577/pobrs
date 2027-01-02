@@ -4,8 +4,8 @@
 use super::alternates::{
     AlternateAddition, AlternatePassive, Alternates, Candidates, Jewel, StatRange,
 };
-use super::rng::PassiveRng;
 use super::tree::{Passive, PassiveKind};
+use crate::game_data::TinyMt32;
 
 /// An addition and its stat rolls.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub(super) struct Conquest<'a, 'p> {
     candidates: &'p Candidates<'a>,
 }
 
-fn roll_stat(rng: &mut PassiveRng, range: StatRange) -> i32 {
+fn roll_stat(rng: &mut TinyMt32, range: StatRange) -> i32 {
     if range.max <= range.min {
         return range.min;
     }
@@ -61,8 +61,8 @@ impl<'a, 'p> Conquest<'a, 'p> {
         !self.candidates.passives.is_empty() || !self.candidates.additions.is_empty()
     }
 
-    fn rng(&self) -> PassiveRng {
-        PassiveRng::new(self.passive.id, self.jewel.seed)
+    fn rng(&self) -> TinyMt32 {
+        TinyMt32::from_keys(&[self.passive.id, self.jewel.seed])
     }
 
     /// Whether the jewel replaces the passive (`IsPassiveSkillReplaced`).
@@ -136,7 +136,7 @@ impl<'a, 'p> Conquest<'a, 'p> {
 
     fn roll_additions(
         &self,
-        rng: &mut PassiveRng,
+        rng: &mut TinyMt32,
         min: u32,
         max: u32,
     ) -> Result<Vec<RolledAddition<'a>>, String> {
@@ -159,7 +159,7 @@ impl<'a, 'p> Conquest<'a, 'p> {
 
     /// One addition by weight (`RollAlternatePassiveAddition`). The weights add up to the roll
     /// bound, so a roll always finds an addition.
-    fn roll_addition(&self, rng: &mut PassiveRng) -> Result<&'a AlternateAddition, String> {
+    fn roll_addition(&self, rng: &mut TinyMt32) -> Result<&'a AlternateAddition, String> {
         let candidates = self.candidates;
         if candidates.addition_weight == 0 {
             return Err(self.error("no addition"));
@@ -176,7 +176,7 @@ impl<'a, 'p> Conquest<'a, 'p> {
 
     /// One alternate passive: each candidate in turn takes the place of the earlier pick with a
     /// chance of its weight in the weight so far (`RollAlternatePassiveSkill`).
-    fn roll_passive(&self, rng: &mut PassiveRng) -> Result<&'a AlternatePassive, String> {
+    fn roll_passive(&self, rng: &mut TinyMt32) -> Result<&'a AlternatePassive, String> {
         let mut picked = None;
         let mut weight = 0_u32;
         for passive in &self.candidates.passives {

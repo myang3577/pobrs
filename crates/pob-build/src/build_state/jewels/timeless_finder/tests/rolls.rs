@@ -1,12 +1,11 @@
 //! Glorious Vanity and the Abyss jewels roll the stats of their Legion passives: the search
 //! weighs each roll, and a fallback weight measures one point of a roll (`setupFallbackWeights`).
 
-use pob_data_gen::game_data::LegionNodeDef;
-use pob_poe1::calc::TimelessModRef;
+use pob_data_gen::game_data::{LegionNodeDef, TimelessModRef};
 
-use super::score::hit_score;
-use super::tests::{TestResult, finder_state};
-use super::*;
+use super::super::score::hit_score;
+use super::super::*;
+use super::{TestResult, finder_state};
 
 fn fallback(stat: &str) -> TimelessFallbackWeightsRequest {
     TimelessFallbackWeightsRequest {

@@ -1,7 +1,8 @@
 {
   "filters": [
     "[x] Map tier | min 14 | max 14 | fact",
-    "[ ] Natural inhabitants of this area have been removed"
+    "[ ] Natural inhabitants of this area have been removed",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Blighted Map (Tier 14) (Blighted Map (Tier 14)), Map, Normal",
   "query": {
@@ -16,6 +17,16 @@
             "min": 14
           },
           "map_uberblighted": {
+            "option": "false"
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "mirrored": {
             "option": "false"
           }
         }

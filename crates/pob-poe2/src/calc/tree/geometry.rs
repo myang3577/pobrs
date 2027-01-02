@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
 use pob_data_gen::game_data::{GameDataBundle, JewelRadiusDef};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 /// All jewel radii in upstream `data.jewelRadii["0_1"]` order, in tree units, from the exported
 /// game data.
@@ -35,6 +35,14 @@ pub(super) fn resolve_time_lost_radius_index(
 pub(super) fn ring(data: &GameDataBundle, radius: usize) -> Option<(f64, f64)> {
     let entry = data.jewel_radii.get(radius)?;
     Some((entry.inner, entry.outer))
+}
+
+/// The name, or the stat, of the sockets whose jewels have no radius (`noRadius`).
+const SINISTER_SOCKET: &str = "Sinister Jewel Socket";
+
+/// Whether the jewels in the socket `node` have no radius.
+pub(super) fn is_sinister_socket(node: &TreeNode) -> bool {
+    node.name == SINISTER_SOCKET || node.stats.iter().any(|stat| stat == SINISTER_SOCKET)
 }
 
 /// Position of every node that belongs to a group of one tree.
@@ -91,6 +99,49 @@ impl TreeGeometry {
             .filter(|node| self.within(data, socket, radius, node.id))
             .map(|node| node.id)
             .collect()
+    }
+
+    /// `nodes` in the order in which the client reads the nodes in the radius of the socket
+    /// `center`: by distance in single precision, then in the order of the groups and of the nodes
+    /// of a group.
+    pub(super) fn client_order(
+        &self,
+        tree: &PassiveTreeData,
+        center: u32,
+        nodes: HashSet<u32>,
+    ) -> Vec<u32> {
+        let graph: HashMap<u32, (u32, usize)> = tree
+            .groups
+            .iter()
+            .flat_map(|group| {
+                let nodes = group.nodes.iter().enumerate();
+                nodes.map(|(index, node)| (*node, (group.id, index)))
+            })
+            .collect();
+        let mut ordered: Vec<_> = nodes
+            .into_iter()
+            .filter_map(|node| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "the client compares distances in single precision"
+                )]
+                let distance = self.distance(center, node)? as f32;
+                Some((distance, graph.get(&node).copied(), node))
+            })
+            .collect();
+        ordered.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| (a.1, a.2).cmp(&(b.1, b.2)))
+        });
+        ordered.into_iter().map(|(_, _, node)| node).collect()
+    }
+
+    /// The distance between two nodes in tree units.
+    pub(super) fn distance(&self, from: u32, to: u32) -> Option<f64> {
+        let (x0, y0) = self.at.get(&from)?;
+        let (x1, y1) = self.at.get(&to)?;
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        Some((dx * dx + dy * dy).sqrt())
     }
 
     /// Whether `node` is inside the jewel radius at `radius` around the node `center`. A node

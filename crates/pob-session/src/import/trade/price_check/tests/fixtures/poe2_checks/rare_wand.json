@@ -8,11 +8,21 @@
     "[x] 20% reduced Attribute Requirements | min 20 | slider 10 to 20",
     "[ ] Base: Withered Wand | fact",
     "[ ] Item level | min 82 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Doom Bite (Withered Wand), Gear, Rare",
   "query": {
     "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "mirrored": {
+            "option": "false"
+          }
+        }
+      },
       "type_filters": {
         "filters": {
           "category": {

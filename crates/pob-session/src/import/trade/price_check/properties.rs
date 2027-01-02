@@ -3,7 +3,9 @@
 
 use pob_core::Game;
 
+use super::super::matching::StatIndex;
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
+use super::mods::FoundMod;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemState};
 
 /// The trade site compares weapons and armour as if they have at least this quality.
@@ -12,15 +14,19 @@ const SITE_QUALITY: u32 = 20;
 /// The property that only a weapon has.
 const ATTACK_SPEED: &str = "Attacks per Second";
 
-/// The mods that the DPS, the attack speed, and the critical hit chance of a weapon already have
-/// in them.
-const WEAPON_MODS: [&str; 10] = [
+/// The mods that raise the attack damage of a weapon itself.
+const WEAPON_DAMAGE_MODS: [&str; 6] = [
     "adds # to # physical damage",
     "adds # to # fire damage",
     "adds # to # cold damage",
     "adds # to # lightning damage",
     "adds # to # chaos damage",
     "#% increased physical damage",
+];
+
+/// The other mods that the DPS, the attack speed, and the critical hit chance of a weapon already
+/// have in them.
+const WEAPON_OTHER_MODS: [&str; 4] = [
     "#% increased attack speed",
     "#% increased critical strike chance",
     "#% increased critical hit chance",
@@ -66,27 +72,56 @@ const DEFENCES: [(&str, &str, &str); 5] = [
 ];
 
 /// The properties of a map: the label of the game, the name for the user, and the key.
-const POE1_MAP: [(&str, &str, &str); 3] = [
+const POE1_MAP: [(&str, &str, &str); 4] = [
     ("Item Quantity", "Item quantity", "map_iiq"),
     ("Item Rarity", "Item rarity", "map_iir"),
     ("Monster Pack Size", "Pack size", "map_packsize"),
+    ("Atlas Drops", "Atlas drops", "map_bonus"),
 ];
 const POE2_MAP: [(&str, &str, &str); 6] = [
     ("Item Rarity", "Item rarity", "map_iir"),
     ("Pack Size", "Pack size", "map_packsize"),
-    ("Magic Monsters", "Magic monsters", "map_magic_monsters"),
-    ("Rare Monsters", "Rare monsters", "map_rare_monsters"),
+    (
+        "Monster Effectiveness",
+        "Monster effectiveness",
+        "map_magic_monsters",
+    ),
+    ("Monster Rarity", "Monster rarity", "map_rare_monsters"),
     ("Waystone Drop Chance", "Waystone drop chance", "map_bonus"),
     ("Revives Available", "Revives", "map_revives"),
 ];
 
+/// The pseudo stats of a `PoE` 1 map: the label of the game, the name for the user, and whether
+/// the filter starts on.
+const POE1_MAP_STATS: [(&str, &str, bool); 4] = [
+    ("More Maps", "More maps", false),
+    ("More Threads", "More threads", true),
+    ("More Currency", "More currency", true),
+    ("More Divination Cards", "More divination cards", true),
+];
+
+/// The pseudo stat texts of `POE1_MAP_STATS`.
+#[cfg(test)]
+pub(super) fn map_stat_texts() -> impl Iterator<Item = String> {
+    POE1_MAP_STATS
+        .into_iter()
+        .map(|(label, ..)| format!("{label}: #%"))
+}
+
 /// The mods of all tables.
 #[cfg(test)]
 pub(super) fn local_mods() -> impl Iterator<Item = &'static str> {
-    WEAPON_MODS
+    WEAPON_DAMAGE_MODS
         .into_iter()
+        .chain(WEAPON_OTHER_MODS)
         .chain(ARMOUR_MODS)
         .chain(SPIRIT_MODS)
+}
+
+/// Whether `mods` has a mod that raises the attack damage of a weapon itself.
+pub(super) fn has_attack_damage_mod(mods: &[FoundMod]) -> bool {
+    mods.iter()
+        .any(|found| WEAPON_DAMAGE_MODS.contains(&found.stat.pattern.as_str()))
 }
 
 /// The patterns of the mods that the properties of `item` already have in them.
@@ -94,7 +129,8 @@ pub(super) fn mods_in_properties(item: &GameItem) -> Vec<&'static str> {
     let has = |label: &str| item.property(label).is_some();
     let mut mods = Vec::new();
     if has(ATTACK_SPEED) {
-        mods.extend(WEAPON_MODS);
+        mods.extend(WEAPON_DAMAGE_MODS);
+        mods.extend(WEAPON_OTHER_MODS);
     }
     if DEFENCES.iter().any(|(label, ..)| has(label)) {
         mods.extend(ARMOUR_MODS);
@@ -106,9 +142,14 @@ pub(super) fn mods_in_properties(item: &GameItem) -> Vec<&'static str> {
 }
 
 /// The filters for the DPS or the defences of `item`. `selected` tells whether pobrs selects the
-/// main ones.
-pub(super) fn property_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilter> {
-    let mut filters = weapon_filters(game, item, selected);
+/// main defences and spirit, and `select_dps` tells whether it selects `Total DPS`.
+pub(super) fn property_filters(
+    game: Game,
+    item: &GameItem,
+    selected: bool,
+    select_dps: bool,
+) -> Vec<PriceFilter> {
+    let mut filters = weapon_filters(game, item, selected, select_dps);
     let group = match game {
         Game::Poe1 => "armour_filters",
         Game::Poe2 => "equipment_filters",
@@ -132,7 +173,12 @@ pub(super) fn property_filters(game: Game, item: &GameItem, selected: bool) -> V
     filters
 }
 
-fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilter> {
+fn weapon_filters(
+    game: Game,
+    item: &GameItem,
+    selected: bool,
+    select_dps: bool,
+) -> Vec<PriceFilter> {
     let group = match game {
         Game::Poe1 => "weapon_filters",
         Game::Poe2 => "equipment_filters",
@@ -156,7 +202,7 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
     let mut push = |text: &str, on: bool, value: f64, key: &'static str| {
         filters.push(as_good_as(text, on, value, FilterKey(group, key)));
     };
-    push("Total DPS", selected, total, "dps");
+    push("Total DPS", select_dps, total, "dps");
     for (text, value, key) in [
         ("Physical DPS", physical, "pdps"),
         ("Elemental DPS", elemental, "edps"),
@@ -171,30 +217,39 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
         Game::Poe2 => ("Critical Hit Chance", "Critical hit chance"),
     };
     if let Some(chance) = property(item, critical.0) {
-        let key = FilterKey(group, "crit");
-        filters.push(as_good_as(critical.1, false, chance, key).with_decimals());
+        let target = FilterTarget::Property(FilterKey(group, "crit"));
+        filters.push(PriceFilter::with_decimals(
+            critical.1, false, chance, false, target,
+        ));
     }
-    let key = FilterKey(group, "aps");
-    filters.push(as_good_as("Attacks per second", false, speed, key).with_decimals());
+    let target = FilterTarget::Property(FilterKey(group, "aps"));
+    filters.push(PriceFilter::with_decimals(
+        "Attacks per second",
+        false,
+        speed,
+        false,
+        target,
+    ));
     if let Some(time) = property(item, "Reload Time") {
         let target = FilterTarget::Property(FilterKey(group, "reload_time"));
-        let filter = PriceFilter::as_good_as("Reload time", false, time, true, target);
-        filters.push(filter.with_decimals());
+        filters.push(PriceFilter::with_decimals(
+            "Reload time",
+            false,
+            time,
+            true,
+            target,
+        ));
     }
     filters
 }
 
 /// The filters for the tier and the properties of a map.
-pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
+pub(super) fn map_filters(game: Game, item: &GameItem, index: &StatIndex) -> Vec<PriceFilter> {
     let group = "map_filters";
-    let tier = item.facts.map_tier.map(|tier| {
-        let text = match game {
-            Game::Poe1 => "Map tier",
-            Game::Poe2 => "Waystone tier",
-        };
-        let target = FilterTarget::Property(FilterKey(group, "map_tier"));
-        PriceFilter::exactly(text, true, f64::from(tier), target).fact()
-    });
+    let tier = item
+        .facts
+        .map_tier
+        .map(|tier| super::facts::map_tier(game, tier));
     let properties = match game {
         Game::Poe1 => &POE1_MAP[..],
         Game::Poe2 => &POE2_MAP[..],
@@ -207,6 +262,19 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
             FilterKey(group, key),
         ))
     });
+    let stats = (game == Game::Poe1)
+        .then_some(&POE1_MAP_STATS[..])
+        .into_iter()
+        .flatten()
+        .filter_map(|(label, text, on)| {
+            let value = property(item, label)?;
+            let id = index.pseudo(&format!("{label}: #%"))?.to_owned();
+            let target = FilterTarget::Stats {
+                ids: vec![id],
+                invert: false,
+            };
+            Some(PriceFilter::as_good_as(*text, *on, value, false, target))
+        });
     // The reward of a Valdo map is a unique item with a foil look.
     let reward = item.property("Reward");
     let reward = reward.and_then(|reward| reward.strip_prefix("Foil "));
@@ -215,7 +283,11 @@ pub(super) fn map_filters(game: Game, item: &GameItem) -> Vec<PriceFilter> {
         let target = FilterTarget::Choice(key, reward.to_owned().into());
         PriceFilter::fixed(format!("Reward: {reward}"), true, target).fact()
     });
-    tier.into_iter().chain(reward).chain(properties).collect()
+    tier.into_iter()
+        .chain(reward)
+        .chain(properties)
+        .chain(stats)
+        .collect()
 }
 
 fn as_good_as(text: &str, on: bool, value: f64, key: FilterKey) -> PriceFilter {

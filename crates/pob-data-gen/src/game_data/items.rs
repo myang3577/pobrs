@@ -170,6 +170,23 @@ pub struct ItemTypeDef {
     pub can_have_influence: bool,
 }
 
+/// A currency whose new modifiers have a minimum level (`TieredCurrency`), for example a Perfect
+/// Exalted Orb.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TieredCurrencyDef {
+    /// Metadata path of the currency item.
+    pub base_id: String,
+    /// Display name.
+    pub name: String,
+    /// What the currency does to an item.
+    pub description: String,
+    /// 2 for a Greater orb and 3 for a Perfect orb.
+    pub tier: u32,
+    /// The lowest level of a modifier that the currency adds.
+    pub min_modifier_level: u32,
+}
+
 /// A catalyst of jewellery (`AlternateQualityTypes`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalystDef {

@@ -2,6 +2,7 @@
 //! tree canvas share it: the camera, the tiles of a frame, the raster jobs that paint more, the
 //! paint of the tiles, and the pointer events of the canvas.
 
+pub(crate) mod text;
 pub(crate) mod view;
 
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use pob_tree_model::camera::Camera;
 use pob_tree_model::geometry::{Point, Size};
 use rubigo::Theme;
 
+use self::text::CanvasText;
 use crate::tabs::tree::tiles::area::tile_sets;
 use crate::tabs::tree::tiles::batch::RasterBatch;
 use crate::tabs::tree::tiles::grid::TileGrid;
@@ -86,6 +88,8 @@ pub(crate) trait TreeCanvas: Sized + 'static {
 /// What the paint of one frame reads.
 pub(crate) struct Frame {
     base: Vec<TileDraw>,
+    /// The texts between the base layer and the overlay.
+    pub(crate) texts: Vec<CanvasText>,
     overlay: Vec<TileDraw>,
     retired: Vec<Arc<RenderImage>>,
     hitbox: Hitbox,
@@ -96,6 +100,7 @@ impl Frame {
     pub(crate) fn new(hitbox: Hitbox) -> Self {
         Self {
             base: Vec::new(),
+            texts: Vec::new(),
             overlay: Vec::new(),
             retired: Vec::new(),
             hitbox,
@@ -289,6 +294,9 @@ pub(crate) fn paint<T: TreeCanvas>(
     }
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
         paint_tiles(&frame.base, bounds.origin, window);
+        for text in &frame.texts {
+            text.paint(bounds.origin, window, cx);
+        }
         paint_tiles(&frame.overlay, bounds.origin, window);
     });
     let hitbox = frame.hitbox;
