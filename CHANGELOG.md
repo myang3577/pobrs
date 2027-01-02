@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/myang3577/pobrs/compare/v0.31.0...v0.32.0) (2027-01-02)
+
+
+### Features
+
+* **overlay:** search the base of an item in the price check ([#875](https://github.com/myang3577/pobrs/issues/875)) ([a835dab](https://github.com/myang3577/pobrs/commit/a835dab15c1364a97ddabd5d95cf5ce8a5da77b9))
+
 ## [0.31.0](https://github.com/myang3577/pobrs/compare/v0.30.0...v0.31.0) (2027-01-01)
 
 
