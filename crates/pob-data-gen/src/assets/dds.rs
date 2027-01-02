@@ -408,6 +408,7 @@ pub fn crop_rgba(img: &RgbaImage, x: u32, y: u32, w: u32, h: u32) -> Result<Rgba
 }
 
 /// Draws `top` over `bottom`, which has the same size.
+#[cfg(feature = "game-files")]
 pub(crate) fn draw_over(bottom: &RgbaImage, top: &RgbaImage) -> Result<RgbaImage, String> {
     if (bottom.width, bottom.height) != (top.width, top.height) {
         return Err(format!(
@@ -457,7 +458,7 @@ pub fn write_png(path: &Path, img: &RgbaImage) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "game-files"))]
 mod tests {
     use super::{RgbaImage, draw_over};
 
