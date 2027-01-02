@@ -65,9 +65,12 @@ struct Bundle {
 }
 
 impl PoolBase {
-    /// The bases with the same kind have the same modifiers.
-    fn kind(&self) -> (&str, Option<&str>, &BTreeSet<String>) {
-        (&self.item_type, self.sub_type.as_deref(), &self.tags)
+    /// The bases with the same kind have the same modifiers. Only the tags in `asked`, the tags
+    /// that modifiers ask for, count.
+    fn kind(&self, asked: &BTreeSet<&str>) -> (&str, Option<&str>, BTreeSet<&str>) {
+        let tags = self.tags.iter().map(String::as_str);
+        let tags = tags.filter(|tag| asked.contains(tag)).collect();
+        (&self.item_type, self.sub_type.as_deref(), tags)
     }
 
     /// The source of the modifiers that the base can drop with.
@@ -112,19 +115,21 @@ pub(super) struct ClassReport {
 
 /// The bases of each item class of `source`. A base that `source` does not have is in the class of
 /// the bases of its kind.
-fn classes<'a>(source: &SourceData, bases: &'a [PoolBase]) -> BTreeMap<u32, Vec<&'a PoolBase>> {
+fn classes<'a>(source: &SourceData, bundle: &'a Bundle) -> BTreeMap<u32, Vec<&'a PoolBase>> {
+    let keys = bundle.item_affixes.iter().flat_map(|it| &it.weight_keys);
+    let asked: BTreeSet<&str> = keys.map(String::as_str).collect();
     let items = source.items.entries.iter();
     let by_id: BTreeMap<&str, u32> = items
         .filter_map(|item| Some((item.key.as_str(), item.class?)))
         .collect();
     let class_of = |base: &PoolBase| by_id.get(base.base_id.as_deref()?).copied();
+    let bases = bundle.bases.iter();
     let by_kind: BTreeMap<_, u32> = bases
-        .iter()
-        .filter_map(|base| Some((base.kind(), class_of(base)?)))
+        .filter_map(|base| Some((base.kind(&asked), class_of(base)?)))
         .collect();
     let mut classes: BTreeMap<u32, Vec<&PoolBase>> = BTreeMap::new();
-    for base in bases {
-        let class = class_of(base).or_else(|| by_kind.get(&base.kind()).copied());
+    for base in &bundle.bases {
+        let class = class_of(base).or_else(|| by_kind.get(&base.kind(&asked)).copied());
         if let Some(class) = class {
             classes.entry(class).or_default().push(base);
         }
@@ -184,7 +189,7 @@ fn convert(
     let ids: BTreeMap<&str, u32> = modifiers.map(|it| (it.key.as_str(), it.id)).collect();
     let mut converted = Vec::new();
     let mut reports = BTreeMap::new();
-    for (class, bases) in classes(source, &bundle.bases) {
+    for (class, bases) in classes(source, bundle) {
         let source_weights = source.classmods.get(&class);
         let known = |affix: &PoolAffix| {
             let weight = source_weights?.get(ids.get(affix.client_id())?)?;
@@ -272,9 +277,9 @@ mod tests {
             "bases": [
                 {"base_id": "Rings/1", "name": "Iron Ring", "item_type": "Ring",
                     "sub_type": null, "tags": ["ring", "default"]},
-                // Craft of Exile does not have this one.
+                // Craft of Exile does not have this one. No modifier asks for its first tag.
                 {"base_id": "Rings/2", "name": "New Ring", "item_type": "Ring",
-                    "sub_type": null, "tags": ["ring", "default"]},
+                    "sub_type": null, "tags": ["not_for_sale", "ring", "default"]},
                 {"base_id": "Jewels/1", "name": "Ruby", "item_type": "Jewel",
                     "sub_type": null, "tags": ["jewel", "default"]},
             ],
