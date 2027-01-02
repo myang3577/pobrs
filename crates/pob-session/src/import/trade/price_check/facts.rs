@@ -53,6 +53,14 @@ const MANY_STRANDS: u32 = 60;
 /// The number of linked sockets that changes the price of an item, and the highest number.
 const FIVE_LINKS: usize = 5;
 const SIX_LINKS: usize = 6;
+/// The scale of stored experience in the popup, so that the number fits in its field.
+const EXPERIENCE_MILLIONS: f64 = 1_000_000.0;
+/// The item classes that a catalyst can improve in each game. `PoE` 2 has them in
+/// `catalysts[].item_classes` of the game data; the `PoE` 1 client data has no such column.
+const POE1_CATALYST_CLASSES: [&str; 3] = ["Amulets", "Belts", "Rings"];
+pub(super) const POE2_CATALYST_CLASSES: [&str; 3] = ["Amulets", "Jewels", "Rings"];
+/// The pseudo stat for the unrevealed mods of a `PoE` 2 item.
+pub(super) const UNREVEALED_MODS: &str = "pseudo.pseudo_number_of_unrevealed_mods";
 
 /// The influences and their pseudo stats.
 pub(super) const INFLUENCES: [(GameItemState, &str, &str); 6] = [
@@ -251,6 +259,7 @@ pub(super) fn first_filters(game: Game, kind: PriceItemKind, item: &GameItem) ->
                     .filter(|_| game == Game::Poe1 && item.rarity == GameItemRarity::Other)
                     .map(|level| at_least_level(game, true, level)),
             )
+            .chain(stored_experience(game, item))
             .collect(),
         PriceItemKind::Base => {
             let category = category(game, item);
@@ -298,6 +307,8 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
         .is_some_and(|quality| quality > NORMAL_QUALITY)
     {
         filters.push(quality(game, item, false));
+    } else {
+        filters.extend(no_quality(game, kind, item));
     }
     filters.extend(sockets(game, item));
     if item.facts.has(GameItemState::Foil) {
@@ -353,13 +364,72 @@ fn agnerod(game: Game, item: &GameItem) -> Option<PriceFilter> {
         .then(|| at_least_level(game, true, *step))
 }
 
+/// The filter for an item without catalyst quality: catalysts raise the values of mods, so the
+/// trade site otherwise compares the item with worse items that have quality.
+fn no_quality(game: Game, kind: PriceItemKind, item: &GameItem) -> Option<PriceFilter> {
+    if !matches!(kind, PriceItemKind::Gear | PriceItemKind::Unique)
+        || item.facts.has(GameItemState::Unidentified)
+        || !mods::can_craft(item)
+    {
+        return None;
+    }
+    let classes = match game {
+        Game::Poe1 => &POE1_CATALYST_CLASSES[..],
+        Game::Poe2 => &POE2_CATALYST_CLASSES[..],
+    };
+    if !classes.contains(&item.class.as_str()) || has_quality_line(item) {
+        return None;
+    }
+    let target = FilterTarget::Property(FilterKey(type_group(game), "quality"));
+    Some(PriceFilter {
+        max: Some(0.0),
+        ..PriceFilter::fixed("No quality", !mods::has_veiled(item), target)
+    })
+}
+
+/// Whether the text of `item` has a normal quality line or a catalyst quality line.
+fn has_quality_line(item: &GameItem) -> bool {
+    item.text.lines().any(|line| {
+        let line = line.trim();
+        line.starts_with("Quality:") || line.starts_with("Quality (")
+    })
+}
+
+/// The experience in a Facetor's Lens (`PoE` 1).
+fn stored_experience(game: Game, item: &GameItem) -> Option<PriceFilter> {
+    if game != Game::Poe1 {
+        return None;
+    }
+    let digits: String = item
+        .property("Stored Experience")?
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | ' '))
+        .filter(char::is_ascii_digit)
+        .collect();
+    let experience = digits.parse::<f64>().ok().filter(|value| *value > 0.0)?;
+    let key = FilterKey(MISC, "stored_experience");
+    Some(PriceFilter::scaled_at_least(
+        "Stored experience (millions)",
+        true,
+        experience,
+        EXPERIENCE_MILLIONS,
+        key,
+    ))
+}
+
 /// The filter for an item with a mod that its owner can still choose.
 fn veiled(game: Game, item: &GameItem) -> Option<PriceFilter> {
-    let text = match game {
-        Game::Poe1 => "Veiled",
-        Game::Poe2 => "Unrevealed mod",
-    };
-    mods::has_veiled(item).then(|| state(text, true, "veiled", "true"))
+    match game {
+        Game::Poe1 => mods::has_veiled(item).then(|| state("Veiled", true, "veiled", "true")),
+        Game::Poe2 => {
+            let count = mods::unrevealed_mods(item);
+            let target = FilterTarget::Stats {
+                ids: vec![UNREVEALED_MODS.to_owned()],
+                invert: false,
+            };
+            (count > 0).then(|| PriceFilter::count("Unrevealed mods", true, count, target))
+        }
+    }
 }
 
 /// The memory strands of an item. Only a player who crafts the item can use them.
@@ -400,8 +470,8 @@ fn sockets(game: Game, item: &GameItem) -> Option<PriceFilter> {
                 .with_icon(FactIcon::Currency("Orb of Fusing"))
         }),
         Game::Poe2 => (sockets > 0).then(|| {
-            let key = FilterKey("equipment_filters", "rune_sockets");
-            PriceFilter::at_least("Rune sockets", false, count(sockets), key)
+            let key = FilterKey("equipment_filters", "total_augment_sockets");
+            PriceFilter::at_least("Sockets", false, count(sockets), key)
                 .with_icon(FactIcon::Currency("Artificer's Orb"))
         }),
     }

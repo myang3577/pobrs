@@ -6,6 +6,7 @@ mod beast;
 mod crafting_base;
 mod directions;
 mod gear;
+mod item_facts;
 mod known;
 mod unidentified;
 

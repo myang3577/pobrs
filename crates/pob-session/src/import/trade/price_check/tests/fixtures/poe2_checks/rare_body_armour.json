@@ -7,7 +7,7 @@
     "[ ] Base: Soldier Cuirass | fact",
     "[ ] Item level | min 80 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
-    "[ ] Rune sockets | min 3 | fact | Currency(\"Artificer's Orb\")"
+    "[ ] Sockets | min 3 | fact | Currency(\"Artificer's Orb\")"
   ],
   "item": "Hate Pelt (Soldier Cuirass), Gear, Rare",
   "query": {
