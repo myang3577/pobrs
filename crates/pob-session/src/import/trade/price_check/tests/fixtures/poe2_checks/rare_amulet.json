@@ -11,6 +11,7 @@
     "[ ] Base: Gold Amulet | fact",
     "[ ] Item level | min 81 | fact",
     "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] No quality | max 0 | fact",
     "[ ] Fractured | fact | Symbol(\"fractureditemsymbol\")"
   ],
   "item": "Brood Locket (Gold Amulet), Gear, Rare",
@@ -20,6 +21,9 @@
         "filters": {
           "category": {
             "option": "accessory.amulet"
+          },
+          "quality": {
+            "max": 0
           },
           "rarity": {
             "option": "nonunique"

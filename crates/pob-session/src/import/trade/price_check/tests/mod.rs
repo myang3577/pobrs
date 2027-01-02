@@ -6,8 +6,11 @@ mod beast;
 mod crafting_base;
 mod directions;
 mod gear;
+mod item_facts;
 mod known;
+mod maps;
 mod unidentified;
+mod viscera;
 
 use std::fmt::Write as _;
 use std::fs;

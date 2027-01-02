@@ -12,11 +12,35 @@ pub(super) fn category(game: Game, item: &GameItem) -> Option<&'static str> {
     if item.class == "Jewels" && item.base_type.ends_with("Cluster Jewel") {
         return Some("jewel.cluster");
     }
+    if game == Game::Poe1 && item.class == "Viscera" {
+        return Some(viscera_category(item));
+    }
     let class = item.class.as_str();
     shared_category(class).or_else(|| match game {
         Game::Poe1 => poe1_category(class),
         Game::Poe2 => poe2_category(class),
     })
+}
+
+/// The trade category of a `PoE` 1 Viscera, from the body part below its name.
+fn viscera_category(item: &GameItem) -> &'static str {
+    let lines = item
+        .text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "--------")
+        .skip(1)
+        .take_while(|line| *line != "--------");
+    for line in lines {
+        match line {
+            "Head" => return "viscera.head",
+            "Torso" => return "viscera.body",
+            "Upper Limb" => return "viscera.arm",
+            "Lower Limb" => return "viscera.leg",
+            _ => {}
+        }
+    }
+    "viscera"
 }
 
 /// Whether the base of an item of `category` says more than its category.

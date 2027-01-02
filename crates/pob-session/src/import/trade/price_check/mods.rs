@@ -22,14 +22,10 @@ const CLUSTER_SIZE: &str = "adds # passive skills";
 /// is.
 const LEGACY: &str = "legacy of ";
 
-/// The lines of a mod that the owner of the item can still choose: `PoE` 1 has the first two, and
-/// `PoE` 2 has the others.
-const VEILED: [&str; 4] = [
-    "Veiled Prefix",
-    "Veiled Suffix",
-    "Desecrated Prefix",
-    "Desecrated Suffix",
-];
+/// The lines of a mod that the owner of a `PoE` 1 item can still choose.
+const VEILED: [&str; 2] = ["Veiled Prefix", "Veiled Suffix"];
+/// The lines of a mod that the owner of a `PoE` 2 item can still reveal.
+const DESECRATED: [&str; 2] = ["Desecrated Prefix", "Desecrated Suffix"];
 
 /// The number of explicit mods of a rare item with room for one more.
 const ROOM_FOR_ONE: usize = 5;
@@ -41,10 +37,24 @@ const EMPTY_SUFFIX: &str = "pseudo.pseudo_number_of_empty_suffix_mods";
 const CRAFTED_PREFIX: &str = "pseudo.pseudo_number_of_crafted_prefix_mods";
 const CRAFTED_SUFFIX: &str = "pseudo.pseudo_number_of_crafted_suffix_mods";
 
+/// Whether `line` is a mod that the owner of the item can still choose.
+fn is_veiled_line(line: &str) -> bool {
+    VEILED.contains(&line) || DESECRATED.contains(&line)
+}
+
 /// Whether the owner of `item` can still choose one of its mods.
 pub(super) fn has_veiled(item: &GameItem) -> bool {
     let mut lines = item.mods.iter().flat_map(|found| &found.lines);
-    lines.any(|line| VEILED.contains(&line.text.as_str()))
+    lines.any(|line| is_veiled_line(&line.text))
+}
+
+/// The number of unrevealed mods of a `PoE` 2 item.
+pub(super) fn unrevealed_mods(item: &GameItem) -> u32 {
+    let lines = item.mods.iter().flat_map(|found| &found.lines);
+    let count = lines
+        .filter(|line| DESECRATED.contains(&line.text.as_str()))
+        .count();
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 /// Whether a player can still craft `item`.
@@ -172,7 +182,7 @@ impl ItemMods {
                     Some((count, text, stat))
                 });
                 let Some((count, text, stat)) = run else {
-                    if !VEILED.contains(&first.text.as_str()) {
+                    if !is_veiled_line(&first.text) {
                         mods.unknown.push(first.text.clone());
                     }
                     lines = &lines[1..];
