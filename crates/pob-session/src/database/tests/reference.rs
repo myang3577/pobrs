@@ -50,3 +50,32 @@ fn the_scarabs_come_after_the_current_fragments() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn a_crafting_option_has_no_wiki_page_and_a_card_has_one() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    for (category, has_page) in [
+        (ReferenceCategory::CraftingBench, false),
+        (ReferenceCategory::BeastRecipes, false),
+        (ReferenceCategory::DivinationCards, true),
+        (ReferenceCategory::Maps, true),
+    ] {
+        let category = DatabaseCategory::Reference(category);
+        for entry in database.entries(category) {
+            let pages = wiki::entry_pages(Game::Poe1, category, entry);
+            assert_eq!(!pages.is_empty(), has_page, "{entry:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_recipe_says_what_it_does_and_which_beasts_it_needs() -> TestResult {
+    let database = Database::open(Game::Poe1)?;
+    let recipes = DatabaseCategory::Reference(ReferenceCategory::BeastRecipes);
+    let mut recipes = database.entries(recipes).iter();
+    let gloves = recipes.find(|entry| entry.name == "Gloves");
+    let detail = gloves.map(|entry| entry.detail.as_str());
+    assert_eq!(detail, Some("Fenumal Widow · Create a Unique"));
+    Ok(())
+}

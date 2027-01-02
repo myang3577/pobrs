@@ -1,4 +1,70 @@
 {
+  "bestiarycapturablemonsters": [
+    { "index": 0, "name": "MonsterVarietiesKey", "type": "Key", "ref_to": "MonsterVarieties", "append": true },
+    { "index": 1, "name": "BestiaryGroupsKey", "type": "Key", "ref_to": "BestiaryGroups", "append": true },
+    { "index": 2, "name": "BestiaryEncountersKey", "type": "Key", "ref_to": "BestiaryEncounters", "append": true },
+    { "index": 3, "name": "Unknown3", "type": "Bool", "append": true },
+    { "index": 4, "name": "IconSmall", "type": "String", "append": true },
+    { "index": 5, "name": "Icon", "type": "String", "append": true }
+  ],
+  "bestiaryfamilies": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "Icon", "type": "String", "append": true },
+    { "index": 3, "name": "IconSmall", "type": "String", "append": true },
+    { "index": 4, "name": "Illustration", "type": "String", "append": true },
+    { "index": 5, "name": "PageArt", "type": "String", "append": true },
+    { "index": 6, "name": "FlavourText", "type": "String", "append": true },
+    { "index": 7, "name": "Unknown7", "type": "Bool", "append": true },
+    { "index": 8, "name": "TagsKey", "type": "Key", "ref_to": "Tags", "append": true },
+    { "index": 9, "name": "Unknown9", "type": "Int", "append": true },
+    { "index": 10, "name": "ModsKeys", "type": "Key", "list": true, "ref_to": "Mods", "append": true },
+    { "index": 11, "name": "CurrencyItemsKey", "type": "Key", "ref_to": "CurrencyItems", "append": true }
+  ],
+  "bestiarygenus": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "BestiaryGroupsKey", "type": "Key", "ref_to": "BestiaryGroups", "append": true },
+    { "index": 3, "name": "Name2", "type": "String", "append": true },
+    { "index": 4, "name": "Icon", "type": "String", "append": true }
+  ],
+  "bestiarygroups": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Description", "type": "String", "append": true },
+    { "index": 2, "name": "Illustration", "type": "String", "append": true },
+    { "index": 3, "name": "Name", "type": "String", "append": true },
+    { "index": 4, "name": "Icon", "type": "String", "append": true },
+    { "index": 5, "name": "IconSmall", "type": "String", "append": true },
+    { "index": 6, "name": "BestiaryFamiliesKey", "type": "Key", "ref_to": "BestiaryFamilies", "append": true },
+    { "index": 7, "name": "AchievementItemsKeys", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true }
+  ],
+  "bestiaryrecipecategories": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Text", "type": "String", "append": true }
+  ],
+  "bestiaryrecipecomponent": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "MinLevel", "type": "Int", "append": true },
+    { "index": 2, "name": "BestiaryFamiliesKey", "type": "Key", "ref_to": "BestiaryFamilies", "append": true },
+    { "index": 3, "name": "BestiaryGroupsKey", "type": "Key", "ref_to": "BestiaryGroups", "append": true },
+    { "index": 4, "name": "ModsKey", "type": "Key", "ref_to": "Mods", "append": true },
+    { "index": 5, "name": "BestiaryCapturableMonstersKey", "type": "Key", "ref_to": "BestiaryCapturableMonsters", "append": true },
+    { "index": 6, "name": "BeastRarity", "type": "Key", "ref_to": "Rarity", "append": true },
+    { "index": 7, "name": "BestiaryGenusKey", "type": "Key", "ref_to": "BestiaryGenus", "append": true }
+  ],
+  "bestiaryrecipes": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Description", "type": "String", "append": true },
+    { "index": 2, "name": "BestiaryRecipeComponentKeys", "type": "Key", "list": true, "ref_to": "BestiaryRecipeComponent", "append": true },
+    { "index": 3, "name": "Notes", "type": "String", "append": true },
+    { "index": 4, "name": "Category", "type": "Key", "ref_to": "BestiaryRecipeCategories", "append": true },
+    { "index": 5, "name": "Unknown5", "type": "Bool", "append": true },
+    { "index": 6, "name": "Achievements", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true },
+    { "index": 7, "name": "Unknown7", "type": "Bool", "append": true },
+    { "index": 8, "name": "Unknown8", "type": "Int", "append": true },
+    { "index": 9, "name": "GameMode", "type": "Int", "append": true },
+    { "index": 10, "name": "FlaskMod", "type": "Key", "ref_to": "Mods", "append": true }
+  ],
   "currencyexchangecategories": [
     { "index": 0, "name": "Id", "type": "String", "append": true },
     { "index": 1, "name": "Name", "type": "String", "append": true }
@@ -11,5 +77,41 @@
     { "index": 4, "name": "Directions", "type": "String", "append": true },
     { "index": 5, "name": "FullStack_BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
     { "index": 6, "name": "Description", "type": "String", "append": true }
+  ],
+  "divinationcardart": [
+    { "index": 0, "name": "BaseItemTypesKey", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "VirtualFile", "type": "String", "append": true }
+  ],
+  "mapseries": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "BaseIcon_DDSFile", "type": "String", "append": true },
+    { "index": 3, "name": "Infected_DDSFile", "type": "String", "append": true },
+    { "index": 4, "name": "Shaper_DDSFile", "type": "String", "append": true },
+    { "index": 5, "name": "Elder_DDSFile", "type": "String", "append": true },
+    { "index": 6, "name": "Drawn_DDSFile", "type": "String", "append": true },
+    { "index": 7, "name": "Delirious_DDSFile", "type": "String", "append": true },
+    { "index": 8, "name": "UberBlight_DDSFile", "type": "String", "append": true },
+    { "index": 9, "name": "Unknown9", "type": "String", "append": true },
+    { "index": 10, "name": "Unknown10", "type": "String", "append": true },
+    { "index": 11, "name": "Unknown11", "type": "String", "append": true },
+    { "index": 12, "name": "Unknown12", "type": "String", "append": true }
+  ],
+  "recipeunlockdisplay": [
+    { "index": 0, "name": "RecipeId", "type": "Int", "append": true },
+    { "index": 1, "name": "Description", "type": "String", "append": true },
+    { "index": 2, "name": "CraftingItemClassCategoriesKeys", "type": "Key", "list": true, "ref_to": "CraftingItemClassCategories", "append": true },
+    { "index": 3, "name": "UnlockDescription", "type": "String", "append": true },
+    { "index": 4, "name": "Rank", "type": "Int", "append": true },
+    { "index": 5, "name": "UnlockArea", "type": "Key", "ref_to": "WorldAreas", "append": true }
+  ],
+  "uniquemaps": [
+    { "index": 0, "name": "ItemVisualIdentityKey", "type": "Key", "ref_to": "ItemVisualIdentity", "append": true },
+    { "index": 1, "name": "WorldAreasKey", "type": "Key", "ref_to": "WorldAreas", "append": true },
+    { "index": 2, "name": "WordsKey", "type": "Key", "ref_to": "Words", "append": true },
+    { "index": 3, "name": "FlavourTextKey", "type": "Key", "ref_to": "FlavourText", "append": true },
+    { "index": 4, "name": "Unknown4", "type": "Bool", "append": true },
+    { "index": 5, "name": "Name", "type": "String", "append": true },
+    { "index": 6, "name": "IsDropDisabled", "type": "Bool", "append": true }
   ]
 }

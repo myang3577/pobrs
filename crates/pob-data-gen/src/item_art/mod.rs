@@ -7,6 +7,8 @@ mod export;
 mod files;
 mod manifest;
 #[cfg(feature = "game-files")]
+mod map_art;
+#[cfg(feature = "game-files")]
 mod tables;
 
 #[cfg(feature = "game-files")]

@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 pub use self::prices::RelatedPriceSites;
 use crate::Sessions;
 use crate::assets::item_art::is_same_name;
-use crate::database::{EntryId, named_entry};
+use crate::database::EntryId;
 use crate::poe_ninja::prices::unique_kind;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity};
 
@@ -243,7 +243,7 @@ impl Sessions {
                 PriceSource::Ninja("Beast") => self.beast_art(game),
                 _ => self.named_item_art(game, rarity, name),
             },
-            entry: named_entry(data, rarity, name),
+            entry: self.named_entry(data, rarity, name),
             is_checked: is_same_name(name, checked),
             unidentified,
             source,

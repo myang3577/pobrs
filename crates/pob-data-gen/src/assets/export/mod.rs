@@ -19,6 +19,7 @@ use super::poe2::export_poe2_assets;
 use super::shared_files::share_identical_tree_files;
 use crate::assets::game_files::{GameInstall, OpenInstall};
 use crate::item_art::ITEM_ART_DIR;
+use crate::reference::REFERENCE_ART_DIR;
 
 /// Makes staging and backup directory names unique across concurrent exports in one process.
 static SIBLING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -101,7 +102,7 @@ pub fn export_assets(config: &ExportAssetsConfig) -> Result<ExportSummary, Strin
     let install = config.install.open(config.game)?;
     export_staged(&config.out_dir, config.game, |staging| {
         let summary = export_into(config, &frozen, &install, staging)?;
-        keep_item_art(&config.out_dir, staging)?;
+        keep_other_art(&config.out_dir, staging)?;
         Ok(summary)
     })
 }
@@ -129,15 +130,16 @@ pub(crate) fn export_staged<T>(
     outcome
 }
 
-/// Copies the item art folder of the previous export into `staging`. `export-item-art` writes it
-/// from the game files, and the swap of the other assets would remove it.
-fn keep_item_art(out_dir: &Path, staging: &Path) -> Result<(), String> {
-    let items = out_dir.join(ITEM_ART_DIR);
-    if !items.is_dir() {
-        return Ok(());
-    }
-    for (rel_name, path) in sorted_tree_files(&items)? {
-        copy_file(&path, &staging.join(ITEM_ART_DIR).join(rel_name))?;
+/// Copies the folders of the other art exports into `staging`. `export-item-art` and
+/// `export-reference` write them from the game files, and the swap would remove them.
+fn keep_other_art(out_dir: &Path, staging: &Path) -> Result<(), String> {
+    for folder in [ITEM_ART_DIR, REFERENCE_ART_DIR] {
+        let source = out_dir.join(folder);
+        if source.is_dir() {
+            for (rel_name, path) in sorted_tree_files(&source)? {
+                copy_file(&path, &staging.join(folder).join(rel_name))?;
+            }
+        }
     }
     Ok(())
 }

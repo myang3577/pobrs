@@ -1,4 +1,4 @@
-//! Currency and fragments: the base items that change an item or an area.
+//! The base items that are reference entries: currency, fragments, divination cards, and maps.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -6,13 +6,14 @@ use pob_core::Game;
 use pob_game_files::{DatRow, DatTable};
 
 use super::super::ModText;
-use super::kinds::{RELIQUARY_KEYS, SCARABS, VAULT_KEY, untraded_kind};
-use super::lines;
+use super::kinds::{LEGACY, OTHER_CARDS, RELIQUARY_KEYS, VAULT_KEY, untraded_kind};
+use super::maps::{self, NAMED_MAPS, NamedMaps};
+use super::{Entries, fact, lines};
 use crate::assets::game_files::{OpenInstall, read_table};
 use crate::extract::tables::{col_bool, col_int, col_key, col_key_list, col_str, index_by_key};
-use crate::reference::{ReferenceCategory, ReferenceEntry, ReferenceFact};
+use crate::reference::{ReferenceArt, ReferenceCategory, ReferenceEntry, ReferenceFact};
 
-/// The item classes that the two categories have.
+/// The item classes of currency and fragments.
 const CLASSES: &[&str] = &[
     "AtlasCurrency",
     "AtlasUpgradeItem",
@@ -65,7 +66,11 @@ const FRAGMENT_CLASSES: &[&str] = &[
 ];
 
 /// The categories of the exchange that other categories of the page have.
-const ELSEWHERE: &[&str] = &["DivinationCards", "Runegrafts", "Tattoos"];
+const ELSEWHERE: &[&str] = &["Runegrafts", "Tattoos"];
+
+const DIVINATION_CARD: &str = "DivinationCard";
+/// The name of a category of divination cards on the exchange starts with this.
+const CARDS: &str = "Divination Cards ";
 
 /// The place of an item on the currency exchange.
 struct Exchange {
@@ -118,6 +123,9 @@ struct Tables<'a> {
     /// The `CurrencyItems` row of each base item.
     currency_rows: HashMap<usize, usize>,
     exchange: HashMap<usize, Exchange>,
+    /// The picture of each divination card.
+    cards: HashMap<usize, String>,
+    named_maps: Option<NamedMaps>,
 }
 
 /// An entry with its place in the list.
@@ -137,13 +145,12 @@ pub(super) struct Form {
     pub(super) is_on_exchange: bool,
     /// Old forms do not stack, or have no currency data.
     pub(super) stack_size: i32,
+    /// The version of a map.
+    pub(super) version: i32,
 }
 
-/// The currency and the fragments of the game of `install`.
-pub(super) fn extract(
-    install: &OpenInstall,
-    mods: &ModText,
-) -> Result<BTreeMap<ReferenceCategory, Vec<ReferenceEntry>>, String> {
+/// The base items of `install` that are reference entries, and the unique maps.
+pub(super) fn extract(install: &OpenInstall, mods: &ModText) -> Result<Entries, String> {
     let currency = read_table(install, "CurrencyItems")?;
     let tables = Tables {
         game: install.game,
@@ -154,18 +161,25 @@ pub(super) fn extract(
         currency_rows: index_by_key(&currency, "BaseItemType")?,
         currency,
         exchange: exchange(install)?,
+        cards: card_art(install)?,
+        named_maps: NamedMaps::load(install)?,
     };
     let mut placed = Vec::new();
     for base in tables.bases.rows() {
         placed.extend(tables.place(base)?);
     }
+    let unique_maps = maps::unique_maps(install)?.into_iter();
+    placed.extend(unique_maps.map(|entry| Placed {
+        entry,
+        category: ReferenceCategory::Maps,
+        order: None,
+        form: Form::default(),
+    }));
     Ok(in_order(placed))
 }
 
 /// The entries of each category. The kinds of the exchange come first, in its order.
-pub(super) fn in_order(
-    mut placed: Vec<Placed>,
-) -> BTreeMap<ReferenceCategory, Vec<ReferenceEntry>> {
+pub(super) fn in_order(mut placed: Vec<Placed>) -> Entries {
     placed.sort_by_key(|item| item.order.unwrap_or(usize::MAX));
     let mut current: HashMap<String, Form> = HashMap::new();
     for item in &placed {
@@ -179,15 +193,16 @@ pub(super) fn in_order(
     });
     let mut first = HashMap::new();
     for (index, item) in placed.iter().enumerate() {
-        let is_legacy = item.entry.kind == SCARABS;
+        let is_legacy = item.entry.kind.ends_with(LEGACY);
         let _ = first
             .entry((item.category, item.entry.kind.clone()))
             .or_insert((is_legacy, index));
     }
     placed.sort_by_key(|item| {
-        first
-            .get(&(item.category, item.entry.kind.clone()))
-            .copied()
+        let kind = first.get(&(item.category, item.entry.kind.clone()));
+        // The tables have the maps with a name in the order of the versions of the Atlas.
+        let name = (item.entry.kind == NAMED_MAPS).then(|| item.entry.name.clone());
+        (kind.copied(), name)
     });
     let mut entries: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for item in placed {
@@ -204,15 +219,17 @@ impl Tables<'_> {
             Some(class) => col_str(class, "Id")?,
             None => return Ok(None),
         };
-        if name.trim().is_empty()
-            || name.contains("DNT")
-            || name.contains('[')
-            || !CLASSES.contains(&class.as_str())
-        {
+        if name.trim().is_empty() || name.contains("DNT") || name.contains('[') {
             return Ok(None);
         }
         let exchange = self.exchange.get(&base.index());
+        let map = maps::kind(self.game, &id, &class);
         let (category, kind) = match exchange {
+            _ if class == DIVINATION_CARD && self.game == Game::Poe1 => {
+                (ReferenceCategory::DivinationCards, card_kind(exchange))
+            }
+            _ if let Some(kind) = map => (ReferenceCategory::Maps, kind),
+            _ if !CLASSES.contains(&class.as_str()) => return Ok(None),
             Some(exchange) if ELSEWHERE.contains(&exchange.category.id.as_str()) => {
                 return Ok(None);
             }
@@ -228,6 +245,11 @@ impl Tables<'_> {
                 text: self.text(base)?,
                 facts: self.facts(base, exchange)?,
                 tables: Vec::new(),
+                art: self
+                    .cards
+                    .get(&base.index())
+                    .cloned()
+                    .map(ReferenceArt::File),
                 name: name.trim().to_owned(),
                 kind: kind.to_owned(),
                 id,
@@ -238,6 +260,11 @@ impl Tables<'_> {
                 is_traded: exchange.is_some_and(|exchange| exchange.fee.is_some()),
                 is_on_exchange: exchange.is_some(),
                 stack_size: self.stack_size(base)?,
+                version: match &self.named_maps {
+                    Some(maps) if kind == NAMED_MAPS => maps.version(base.index())?,
+                    // A map with a tier replaces a map with a name.
+                    _ => i32::MAX,
+                },
             },
         }))
     }
@@ -270,12 +297,10 @@ impl Tables<'_> {
         let fee = exchange.and_then(|exchange| exchange.fee).unwrap_or(0);
         let facts = [("Stack size", stack, 1), ("Exchange fee in gold", fee, 0)];
         let known = facts.into_iter().filter(|(_, value, usual)| value > usual);
-        Ok(known
-            .map(|(label, value, _)| ReferenceFact {
-                label: label.to_owned(),
-                value: value.to_string(),
-            })
-            .collect())
+        let known = known.map(|(label, value, _)| fact(label, &value.to_string()));
+        let map = self.named_maps.as_ref();
+        let map = map.map_or_else(|| Ok(Vec::new()), |maps| maps.facts(base.index()))?;
+        Ok(known.chain(map).collect())
     }
 
     /// The stack size, or 0 for an item without currency data.
@@ -288,6 +313,27 @@ impl Tables<'_> {
         let row = self.currency_rows.get(&base.index())?;
         self.currency.row(*row)
     }
+}
+
+/// What the card gives, in the words of the exchange.
+fn card_kind(exchange: Option<&Exchange>) -> &str {
+    exchange.map_or(OTHER_CARDS, |exchange| {
+        let name = exchange.sub_category.name.as_str();
+        name.strip_prefix(CARDS).unwrap_or(name)
+    })
+}
+
+/// The texture of each divination card, by base item row.
+fn card_art(install: &OpenInstall) -> Result<HashMap<usize, String>, String> {
+    let mut art = HashMap::new();
+    if install.game == Game::Poe1 {
+        for row in read_table(install, "DivinationCardArt")?.rows() {
+            if let Some(base) = col_key(row, "BaseItemTypesKey")? {
+                let _ = art.insert(base, col_str(row, "VirtualFile")?);
+            }
+        }
+    }
+    Ok(art)
 }
 
 /// The items of the currency exchange, by base item row.

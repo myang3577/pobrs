@@ -795,10 +795,11 @@ flowchart TD
     view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
 - **Database page** (`pob-session/src/database/`, `pob-desktop/src/home/database/`): the game data
   of the active game as a reference, without a build. The categories are gems, uniques, base items,
-  modifiers, currency, fragments, passives, Atlas passives, keywords, and the monsters that a build
-  can raise as Spectres. PoE 1 also has tattoos and the Pantheon, and PoE 2 runes. The session makes
-  the entries of all categories (`database_entries`), which the page keeps for each game, and the
-  details of an entry when it opens (`database_details`).
+  modifiers, currency, fragments, maps, passives, Atlas passives, keywords, and the monsters that a
+  build can raise as Spectres. PoE 1 also has tattoos, the Pantheon, divination cards, the crafting
+  bench, and beast recipes, and PoE 2 runes. The session makes the entries of all categories
+  (`database_entries`), which the page keeps for each game, and the details of an entry when it
+  opens (`database_details`).
   - The categories are in a list at the left of the page, in groups (`render/sidebar.rs`,
     `CategoryGroup`), and stay in view. A narrow page shows only their pictures. The picture of a
     category is an item of the game (`DatabaseCategory::art`), or an icon that the asset export
@@ -808,8 +809,10 @@ flowchart TD
     `extract/data_files/reference/`). It loads when the page or the quick switcher first needs it.
     Its entries have a text, values, and tables in one format, so the page shows all of them in the
     same way (`entries/reference.rs`, `details/reference.rs`). The currency exchange of the game
-    gives the kinds and their order. The PoE 2 client still has many items of PoE 1, so an item
-    that the exchange does not have needs a rule in `kinds.rs`.
+    gives the kinds and their order. The PoE 2 client still has many items of PoE 1, so an item that
+    the exchange does not have needs a rule in `kinds.rs`. An entry that is not an item, or that has
+    better art than its item, names a picture of the game (`ReferenceArt`), which the export writes
+    to `assets/<game>/reference/` (`reference/art.rs`).
   - The page starts with an overview (`overview/`): each type of entry with its count, such as the
     gems by attribute and tag, the passives by class, and the uniques and base items of each item
     type. A click opens the list with that filter (`EntryFilter`, `filters`). The search of the
@@ -1137,15 +1140,16 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   missing ledger has zero waivers. Adding or changing a waived field requires a change to that
   game's upstream commit or client build, or a reason that starts with `Client data:` (see the
   Ledger section of `docs/parity.md`).
-- **Item art from the game files**: `task export:game-files` reads the art of base items and
-  uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
-  `manifest.json` keyed by base metadata path and unique name. `client_build` in
-  `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
-  app); the export fails when the installed client differs. The client sets this number before it
-  has all files of an update, so each export also checks the bundle index and each bundle that it
-  reads against the `SHA-256` hashes in `Content.ggpk`. The table layouts come from the
-  vendored JSON schemas in `crates/pob-data-gen/schemas/`, updated at sync time with
-  `task update:schema`.
+- **Item art from the game files**: `task export:game-files` reads the art of base items and uniques
+  from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
+  `manifest.json` keyed by base metadata path and unique name. The art of a PoE 1 map is only a
+  number or a symbol, so the export draws it on the map of the current version of the Atlas
+  (`item_art/map_art.rs`). `client_build` in `docs/upstream-pins.toml` records the client build of
+  each game (`CFBundleVersion` of the macOS app); the export fails when the installed client
+  differs. The client sets this number before it has all files of an update, so each export also
+  checks the bundle index and each bundle that it reads against the `SHA-256` hashes in
+  `Content.ggpk`. The table layouts come from the vendored JSON schemas in
+  `crates/pob-data-gen/schemas/`, updated at sync time with `task update:schema`.
   Images whose bundle the client has not downloaded yet are skipped and listed in the export
   summary (`not_downloaded`); game tables remain required.
 - **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel

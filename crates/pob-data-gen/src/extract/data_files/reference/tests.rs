@@ -2,10 +2,11 @@
 
 use pob_core::Game;
 
+use super::bench::{drop_same_items, without_numbers};
 use super::items::{Form, Placed, in_order};
 use super::kinds::{SCARABS, untraded_kind};
 use super::lines;
-use crate::reference::{ReferenceCategory, ReferenceEntry};
+use crate::reference::{ReferenceCategory, ReferenceEntry, ReferenceTable};
 
 fn placed(name: &str, kind: &str, order: Option<usize>) -> Placed {
     Placed {
@@ -16,6 +17,7 @@ fn placed(name: &str, kind: &str, order: Option<usize>) -> Placed {
             text: Vec::new(),
             facts: Vec::new(),
             tables: Vec::new(),
+            art: None,
         },
         category: ReferenceCategory::Fragments,
         order,
@@ -84,4 +86,38 @@ fn a_description_loses_its_marks_and_the_number_that_the_game_fills_in() {
             "Item drops after killing monsters"
         ]
     );
+}
+
+#[test]
+fn the_ranks_of_a_modifier_share_a_name_without_numbers() {
+    for (text, name) in [
+        ("+(15-25) to maximum Life", "+# to maximum Life"),
+        ("(1.5-2)% of Life", "#% of Life"),
+        (
+            "Adds 3 to 5 Damage\nSecond line",
+            "Adds # to # Damage, Second line",
+        ),
+        ("Level (high)", "Level (high)"),
+    ] {
+        assert_eq!(without_numbers(text), name);
+    }
+}
+
+#[test]
+fn a_bench_table_names_the_items_only_when_they_differ() {
+    let table = |items: [&str; 2]| ReferenceTable {
+        title: "Ranks".to_owned(),
+        columns: ["Modifier", "Item", "Cost"].map(str::to_owned).to_vec(),
+        rows: items
+            .iter()
+            .map(|item| ["Speed", *item, "1x Orb"].map(str::to_owned).to_vec())
+            .collect(),
+    };
+    let mut same = table(["Boots", "Boots"]);
+    drop_same_items(&mut same);
+    assert_eq!(same.columns, ["Modifier", "Cost"]);
+    assert_eq!(same.rows[1], ["Speed", "1x Orb"]);
+    let mut differ = table(["Boots", "Ring"]);
+    drop_same_items(&mut differ);
+    assert_eq!(differ.columns.len(), 3);
 }

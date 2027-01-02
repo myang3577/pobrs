@@ -45,6 +45,8 @@ pub fn entry_pages(game: Game, category: DatabaseCategory, entry: &DatabaseEntry
     let name = entry.name.as_str();
     match category {
         DatabaseCategory::Modifiers => Vec::new(),
+        // The name is a modifier or what a recipe does.
+        DatabaseCategory::Reference(category) if !category.has_items() => Vec::new(),
         DatabaseCategory::Gems => {
             let is_support = entry.kind() == Some("Support gem");
             let page = gem_page(game, name, is_support);

@@ -1,17 +1,22 @@
 //! Tests of the committed `data/reference-<game>.json` files.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use pob_data_gen::extract::pins::{game_pin, parse_pins};
-use pob_data_gen::reference::{ReferenceCategory, ReferenceData, ReferenceEntry};
+use pob_data_gen::reference::{
+    REFERENCE_ART_DIR, ReferenceArt, ReferenceCategory, ReferenceData, ReferenceEntry,
+};
 
 use super::{PINS_TOML, TestResult};
 
+fn data_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
 fn load(game: Game) -> Result<ReferenceData, String> {
-    let data_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    ReferenceData::load_from_dir(game, &data_dir)
+    ReferenceData::load_from_dir(game, &data_dir())
 }
 
 /// Checks that the entries have their own IDs, that the entries of a kind are next to each other,
@@ -119,5 +124,80 @@ fn a_modifier_of_a_time_lost_jewel_names_the_passive_skills_that_get_it() -> Tes
             "{modifier}"
         );
     }
+    Ok(())
+}
+
+/// Adds the files in `dir` and its folders to `files`.
+fn add_files(dir: &Path, files: &mut HashSet<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            add_files(&path, files)?;
+        } else {
+            files.insert(path);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn each_committed_picture_belongs_to_an_entry() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let assets = data_dir().join("assets").join(game.to_string());
+        let data = load(game)?;
+        let art = data.entries.values().flatten();
+        let named: HashSet<_> = art
+            .filter_map(|entry| match entry.art.as_ref()? {
+                ReferenceArt::File(path) => Some(assets.join(path)),
+                ReferenceArt::Item(_) => None,
+            })
+            .collect();
+        let mut files = HashSet::new();
+        let dir = assets.join(REFERENCE_ART_DIR);
+        if dir.is_dir() {
+            add_files(&dir, &mut files)?;
+        }
+        assert_eq!(named, files, "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn each_divination_card_has_its_picture_and_its_reward() -> TestResult {
+    let data = load(Game::Poe1)?;
+    for card in &data.entries[&ReferenceCategory::DivinationCards] {
+        assert!(matches!(card.art, Some(ReferenceArt::File(_))), "{card:?}");
+        assert!(!card.text.is_empty(), "{card:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_maps_with_a_tier_come_before_the_old_maps_with_a_name() -> TestResult {
+    let data = load(Game::Poe1)?;
+    let maps = &data.entries[&ReferenceCategory::Maps];
+    assert_eq!(maps[0].name, "Map (Tier 1)");
+    let last = maps.last().map(|map| map.kind.as_str());
+    assert_eq!(last, Some("Named Maps (legacy)"));
+    let names: HashSet<_> = maps.iter().map(|map| &map.name).collect();
+    assert_eq!(names.len(), maps.len(), "each map shows once");
+    Ok(())
+}
+
+#[test]
+fn a_crafting_option_has_a_row_for_each_rank_with_its_cost() -> TestResult {
+    let data = load(Game::Poe1)?;
+    let mut bench = data.entries[&ReferenceCategory::CraftingBench].iter();
+    let speed = bench.find(|entry| entry.name == "#% increased Movement Speed");
+    let speed = speed.ok_or("no movement speed")?;
+    assert_eq!(speed.kind, "Prefixes");
+    let rows = &speed.tables[0].rows;
+    assert!(rows.len() > 1, "{rows:?}");
+    let cost = speed.tables[0]
+        .columns
+        .iter()
+        .position(|name| name == "Cost");
+    let cost = cost.ok_or("no cost")?;
+    assert!(rows.iter().all(|row| row[cost].contains("x ")), "{rows:?}");
     Ok(())
 }

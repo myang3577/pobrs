@@ -31,7 +31,6 @@ pub use self::details::{
     PoolPart, SectionBody, Table, TextBlock, VariantChoice,
 };
 pub use self::filters::{Attribute, EntryFilter, filters};
-pub(crate) use self::item_entry::named_entry;
 pub use self::mechanics::timeless::ConqueredPassive;
 pub use self::odds::{AffixId, DEFAULT_ITEM_LEVEL, Odds, OddsChoices, OpenSlot, chance};
 pub use self::search::{MatchRank, Matches, matching};
@@ -68,6 +67,8 @@ pub enum EntryArt {
     },
     /// The art of a base item.
     Base(String),
+    /// The picture with this path in the assets of the game.
+    File(String),
     /// An icon of the passive tree.
     TreeIcon(String),
     /// An icon of the Atlas tree.

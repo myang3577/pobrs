@@ -8,6 +8,9 @@ use std::path::Path;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+/// The folder of the pictures of the entries under `assets/<game>/`.
+pub const REFERENCE_ART_DIR: &str = "reference";
+
 /// A kind of reference entry, which is a category of the Database page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -16,6 +19,14 @@ pub enum ReferenceCategory {
     Currency,
     /// The items that open or change an area, such as map fragments.
     Fragments,
+    /// Divination cards (`PoE` 1).
+    DivinationCards,
+    /// The items that open an area of the Atlas.
+    Maps,
+    /// The options of the crafting bench (`PoE` 1).
+    CraftingBench,
+    /// What the player gets for captured beasts (`PoE` 1).
+    BeastRecipes,
 }
 
 /// The reference data of a game.
@@ -51,6 +62,19 @@ pub struct ReferenceEntry {
     /// The tables below the description.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<ReferenceTable>,
+    /// The picture. `None` for a base item, which has its art.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<ReferenceArt>,
+}
+
+/// The picture of an entry that is not a base item, or that has a better picture.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReferenceArt {
+    /// The art of the base item with this ID.
+    Item(String),
+    /// The file with this path under `assets/<game>/`.
+    File(String),
 }
 
 /// A value of an entry.
@@ -59,7 +83,7 @@ pub struct ReferenceEntry {
 pub struct ReferenceFact {
     /// What the value is, for example `Stack size`.
     pub label: String,
-    /// The value, a number without separators.
+    /// The value. A number has no separators.
     pub value: String,
 }
 
@@ -73,6 +97,14 @@ pub struct ReferenceTable {
     pub columns: Vec<String>,
     /// The cells of each row, in the order of the columns.
     pub rows: Vec<Vec<String>>,
+}
+
+impl ReferenceCategory {
+    /// Whether the entries are items, and not things that a bench or a monster does.
+    #[must_use]
+    pub const fn has_items(self) -> bool {
+        !matches!(self, Self::CraftingBench | Self::BeastRecipes)
+    }
 }
 
 impl ReferenceData {

@@ -7,7 +7,8 @@ use rubigo::{Button, IconName, Theme};
 
 use super::details::EntryView;
 use super::{DatabaseEvent, DatabasePage};
-use crate::assets::row_icon::render_icon;
+use crate::assets::item_art::render_item_art_box;
+use crate::assets::row_icon::{RowIcon, render_icon};
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::keywords::{KeywordText, keyword_card};
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
@@ -15,6 +16,10 @@ use crate::widgets::tooltip_box;
 
 /// The width of a card of text.
 const TEXT_CARD_PX: f32 = 360.;
+/// The space between the border and the content of a card of text.
+const TEXT_CARD_PADDING_PX: f32 = 12.;
+/// The height of an illustration, which is as wide as the text.
+const ILLUSTRATION_PX: f32 = 242.;
 /// The size of the picture of a card of text.
 const ART_PX: f32 = 48.;
 
@@ -63,8 +68,15 @@ impl DatabasePage {
                 keyword_card(keyword, "database-keyword", cx).into_any_element()
             }
             EntryCard::Text(blocks) | EntryCard::Tattoo { blocks, .. } => {
-                let art = render_icon(&view.row.icon, ART_PX, window, cx);
-                render_text(view, blocks, art, cx)
+                let (illustration, art) = match &view.row.icon {
+                    RowIcon::Item(path) if view.category.has_illustrations() => {
+                        let width = TEXT_CARD_PADDING_PX.mul_add(-2., TEXT_CARD_PX);
+                        let size = (width, ILLUSTRATION_PX);
+                        (render_item_art_box(path, size, window, cx), None)
+                    }
+                    icon => (None, render_icon(icon, ART_PX, window, cx)),
+                };
+                render_text(view, blocks, illustration, art, cx)
             }
         }
     }
@@ -87,6 +99,7 @@ fn passive_card(view: &EntryView, node: &TreeNodeView) -> PassiveTooltip {
 fn render_text(
     view: &EntryView,
     blocks: &[TextBlock],
+    illustration: Option<AnyElement>,
     art: Option<AnyElement>,
     cx: &App,
 ) -> AnyElement {
@@ -135,10 +148,11 @@ fn render_text(
     tooltip_box(cx)
         .debug_selector(|| "database-text-card".to_owned())
         .w(px(TEXT_CARD_PX))
-        .p(px(12.))
+        .p(px(TEXT_CARD_PADDING_PX))
         .flex()
         .flex_col()
         .gap(px(8.))
+        .children(illustration)
         .child(title)
         .children(blocks)
         .into_any_element()

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::export_reference;
 use crate::extract::cli::parse_game;
 
-/// Dispatches `export-reference <poe1|poe2> <pins.toml> <install> <out.json>`.
+/// Dispatches `export-reference <poe1|poe2> <pins.toml> <install> <data dir>`.
 pub(in crate::extract) fn dispatch_reference_cli(
     args: &[String],
 ) -> Option<Result<(Value, Option<String>), String>> {

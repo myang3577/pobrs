@@ -121,7 +121,7 @@ fn an_item_without_an_entry_shows_a_notice(cx: &mut TestAppContext) {
     let Some((overlay, _window)) = with_shipped_data("overlay_entry_none", cx) else {
         return;
     };
-    open_item(&currency("Divine Orb"), &overlay, cx);
+    open_item(&currency("Orb of Nothing"), &overlay, cx);
     assert!(over_game(cx).is_none());
     assert!(card(cx).is_some());
 }
@@ -264,14 +264,16 @@ fn only_a_related_item_with_an_entry_is_a_link(cx: &mut TestAppContext) {
     let Some((overlay, _window)) = with_shipped_data("overlay_entry_related", cx) else {
         return;
     };
-    check(Game::Poe1, &currency("Orb of Chance"), &overlay, cx);
+    check(Game::Poe1, &currency("Orb of Fusing"), &overlay, cx);
     let mut card = price(cx);
-    assert!(card.debug_bounds(LINK).is_none());
+    assert!(card.debug_bounds(LINK).is_some());
     let link = |name: &str| -> &'static str {
-        Box::leak(format!("related-open: Orb of Chance: {name}").into_boxed_str())
+        Box::leak(format!("related-open: Ways to get six links: {name}").into_boxed_str())
     };
-    assert!(card.debug_bounds(link("Orb of Chance")).is_none());
-    click(link("Headhunter"), &mut card);
+    // A beast is not an item of the database.
+    assert!(card.debug_bounds(link("Craicic Sand Spitter")).is_none());
+    click(link("Omen of Connections"), &mut card);
     cx.run_until_parked();
-    assert_eq!(shown_entry(cx).as_deref(), Some("Headhunter, Leather Belt"));
+    let entry = shown_entry(cx).unwrap_or_default();
+    assert!(entry.starts_with("Metadata/Items/"), "{entry}");
 }

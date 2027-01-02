@@ -2,12 +2,12 @@
 
 use std::collections::HashSet;
 
+use pob_data_gen::reference::ReferenceCategory;
 use pob_fixtures::{DesktopFixture, workspace_data_dir};
 
 use super::*;
 use crate::Sessions;
 use crate::assets::AssetStore;
-use crate::database::named_entry;
 use crate::views::items::clipboard::game_item::GameItemRarity;
 
 fn sessions(folder: &DesktopFixture) -> Sessions {
@@ -30,6 +30,8 @@ fn entry(
 
 #[test]
 fn each_item_of_the_data_opens_an_entry_of_the_database() -> TestResult {
+    let folder = DesktopFixture::new("named_entries")?;
+    let sessions = sessions(&folder);
     for game in [Game::Poe1, Game::Poe2] {
         let database = Database::open(game)?;
         let keys: HashSet<(DatabaseCategory, &str)> = database
@@ -55,7 +57,7 @@ fn each_item_of_the_data_opens_an_entry_of_the_database() -> TestResult {
             .iter()
             .map(|(name, _)| (GameItemRarity::Other, *name));
         for (rarity, name) in uniques.chain(things) {
-            match named_entry(&data, rarity, name) {
+            match sessions.named_entry(&data, rarity, name) {
                 Some(id) => assert!(
                     keys.contains(&(id.category, id.key.as_str())),
                     "{game}: {id:?}"
@@ -158,14 +160,54 @@ fn an_item_opens_its_own_entry_or_the_one_of_its_base() -> TestResult {
 }
 
 #[test]
+fn currency_fragments_cards_and_maps_open_their_reference_entry() -> TestResult {
+    use ReferenceCategory::{Currency, DivinationCards, Fragments, Maps};
+    let folder = DesktopFixture::new("reference_item_entry")?;
+    let sessions = sessions(&folder);
+    for (game, item, category, key) in [
+        (
+            Game::Poe1,
+            ("Stackable Currency", "Currency", "Divine Orb"),
+            Currency,
+            "CurrencyModValues",
+        ),
+        (
+            Game::Poe1,
+            ("Map Fragments", "Normal", "Simulacrum"),
+            Fragments,
+            "CurrencyAfflictionFragment",
+        ),
+        (
+            Game::Poe1,
+            ("Divination Cards", "Divination Card", "The Doctor"),
+            DivinationCards,
+            "DivinationCardTheDoctor",
+        ),
+        (
+            Game::Poe1,
+            ("Maps", "Rare", "Doom Chambers\nMap (Tier 16)"),
+            Maps,
+            "MapKeyTier16",
+        ),
+        (
+            Game::Poe2,
+            ("Waystones", "Normal", "Waystone (Tier 15)"),
+            Maps,
+            "MapKeyTier15",
+        ),
+    ] {
+        let found = entry(&sessions, game, item)?.ok_or(format!("no entry: {item:?}"))?;
+        assert_eq!(found.0, DatabaseCategory::Reference(category), "{item:?}");
+        assert!(found.1.ends_with(key), "{item:?}: {}", found.1);
+    }
+    Ok(())
+}
+
+#[test]
 fn an_item_outside_the_database_has_no_entry() -> TestResult {
     let folder = DesktopFixture::new("item_without_entry")?;
     let sessions = sessions(&folder);
-    for item in [
-        ("Stackable Currency", "Currency", "Divine Orb"),
-        ("Map Fragments", "Normal", "Simulacrum"),
-    ] {
-        assert_eq!(entry(&sessions, Game::Poe1, item)?, None, "{item:?}");
-    }
+    let item = ("Quest Items", "Quest", "The Eye of Nowhere");
+    assert_eq!(entry(&sessions, Game::Poe1, item)?, None);
     Ok(())
 }

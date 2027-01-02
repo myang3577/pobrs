@@ -18,6 +18,7 @@ pub const fn section_icons(game: Game) -> &'static [(&'static str, &'static str)
     match game {
         Game::Poe1 => &[
             ("atlas", "Art/2DItems/Hideout/MapDevice.dds"),
+            ("crafting-bench", "Art/2DItems/Hideout/CraftingBench.dds"),
             ("monsters", "Art/2DArt/QuestIcons/Brutus.dds"),
         ],
         Game::Poe2 => &[
