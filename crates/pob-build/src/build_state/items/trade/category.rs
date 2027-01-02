@@ -114,9 +114,9 @@ fn poe1_weapon(item_type: &str) -> Category {
 /// The category of a weapon slot of `PoE` 2 with an item of `item_type`.
 fn poe2_weapon(item_type: &str) -> Option<Category> {
     match item_type {
-        "Targe" => Some(("armour.shield", "Targe")),
-        "Tower Shield" => Some(("armour.shield", "TowerShield")),
-        "Crest Shield" => Some(("armour.shield", "CrestShield")),
+        "Targe" => Some(("armour.targe", "Targe")),
+        "Tower Shield" => Some(("armour.towershield", "TowerShield")),
+        "Crest Shield" => Some(("armour.crestshield", "CrestShield")),
         "Focus" => Some(("armour.focus", "Focus")),
         "Buckler" => Some(("armour.buckler", "Buckler")),
         "Quiver" => Some(("armour.quiver", "Quiver")),
@@ -276,6 +276,17 @@ mod tests {
             of(Game::Poe2, None, None, TradeJewelType::Radius),
             Some(("jewel", "RadiusJewel"))
         );
+        for (shield, found) in [
+            ("Targe", ("armour.targe", "Targe")),
+            ("Tower Shield", ("armour.towershield", "TowerShield")),
+            ("Crest Shield", ("armour.crestshield", "CrestShield")),
+            ("Buckler", ("armour.buckler", "Buckler")),
+        ] {
+            assert_eq!(
+                of(Game::Poe2, Some("Weapon 2"), Some(shield), base),
+                Some(found)
+            );
+        }
         assert_eq!(of(Game::Poe2, Some("Charm 1"), None, base), None);
         assert_eq!(of(Game::Poe2, None, None, TradeJewelType::Abyss), None);
         assert_eq!(

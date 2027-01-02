@@ -163,14 +163,16 @@ pub fn query_page_url(realm: Realm, league: &str, query: &Value) -> String {
     search_page_url(realm, league, &encode_query(&query.to_string()))
 }
 
-/// The query that finds `listing` of the search with the API body `body`: its weighted sum, and
-/// its seller (the "Search for" button of upstream). The site shows the weights as whole
-/// numbers, so the range is one point wider on each side.
+/// The query that finds `listing` of the search with the API body `body` in `game`: its weighted
+/// sum, and its seller, its price, or both (the "Search for" button of upstream). The site shows
+/// the weights as whole numbers, so the range is one point wider on each side. A weighted search
+/// of `PoE` 2 with a seller is above the complexity limit of the site, so it has only the price.
 #[must_use]
-pub fn listing_page_query(body: &Value, listing: &TradeListing) -> Value {
+pub fn listing_page_query(game: Game, body: &Value, listing: &TradeListing) -> Value {
     let mut query = body.get("query").cloned().unwrap_or_else(|| json!({}));
     let tenths = |value: f64, round: fn(f64) -> f64| round(value * 10.0) / 10.0;
-    if query.pointer("/stats/0/type").and_then(Value::as_str) == Some("weight") {
+    let weighted = query.pointer("/stats/0/type").and_then(Value::as_str) == Some("weight");
+    if weighted {
         query["stats"][0]["value"] = json!({
             "min": tenths(listing.weight, f64::floor) - 1.0,
             "max": tenths(listing.weight, f64::round) + 1.0,
@@ -182,7 +184,15 @@ pub fn listing_page_query(body: &Value, listing: &TradeListing) -> Value {
         if !trade.is_object() {
             *trade = json!({ "filters": {} });
         }
-        trade["filters"]["account"] = json!({ "input": listing.seller });
+        if game == Game::Poe1 || !weighted {
+            trade["filters"]["account"] = json!({ "input": listing.seller });
+        }
+        if game == Game::Poe2
+            && let Some(price) = &listing.price
+        {
+            trade["filters"]["price"] =
+                json!({ "option": price.currency, "min": price.amount, "max": price.amount });
+        }
     }
     query
 }
@@ -244,7 +254,7 @@ pub(super) fn parse_search_url(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ListingNumbers;
+    use crate::{ListingNumbers, TradePrice};
 
     #[test]
     fn encodes_the_realm_and_the_league() {
@@ -275,28 +285,53 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn a_listing_page_finds_the_weighted_sum_and_the_seller() {
-        let body = json!({ "query": { "stats": [{ "type": "weight", "value": { "min": 10 }, "filters": [] }] }, "sort": {} });
-        let listing = TradeListing {
+    fn listing() -> TradeListing {
+        TradeListing {
             id: "a".to_owned(),
             item_text: String::new(),
             numbers: ListingNumbers::default(),
-            price: None,
+            price: Some(TradePrice {
+                amount: 5.0,
+                currency: "divine".to_owned(),
+                kind: "~b/o".to_owned(),
+            }),
             listed_at: None,
             whisper: None,
             seller: "seller#1234".to_owned(),
             weight: 172.36,
-        };
-        let query = listing_page_query(&body, &listing);
+        }
+    }
+
+    fn body_of(kind: &str) -> Value {
+        json!({ "query": { "stats": [{ "type": kind, "value": { "min": 10 }, "filters": [] }] }, "sort": {} })
+    }
+
+    #[test]
+    fn a_poe1_listing_page_finds_the_weighted_sum_and_the_seller() {
+        let query = listing_page_query(Game::Poe1, &body_of("weight"), &listing());
         assert_eq!(
             query["stats"][0]["value"],
             json!({ "min": 171.3, "max": 173.4 })
         );
         assert_eq!(
-            query["filters"]["trade_filters"]["filters"]["account"]["input"],
-            "seller#1234"
+            query["filters"]["trade_filters"]["filters"],
+            json!({ "account": { "input": "seller#1234" } })
         );
+    }
+
+    #[test]
+    fn a_poe2_listing_page_finds_the_price_and_the_seller_only_without_weights() {
+        let price = json!({ "option": "divine", "min": 5.0, "max": 5.0 });
+        for (kind, filters) in [
+            ("weight", json!({ "price": price })),
+            (
+                "count",
+                json!({ "price": price, "account": { "input": "seller#1234" } }),
+            ),
+        ] {
+            let query = listing_page_query(Game::Poe2, &body_of(kind), &listing());
+            assert_eq!(query["filters"]["trade_filters"]["filters"], filters);
+        }
     }
 
     #[test]
