@@ -28,6 +28,7 @@ use super::skills::cli::dispatch_skills_cli;
 use super::small::costs::extract_costs;
 use super::small::essence::extract_essence;
 use super::small::liquid_emotions::extract_liquid_emotions;
+use super::small::tiered_currency::extract_tiered_currency;
 use super::stat_descriptions::cli::merge_stat_descriptions;
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
@@ -200,8 +201,15 @@ fn merge_extracted_tables(
             data_path,
         )?;
     }
-    if game == Game::Poe1 {
-        merge_jewel_tables(pin, install, data_path)?;
+    match game {
+        Game::Poe1 => merge_jewel_tables(pin, install, data_path)?,
+        Game::Poe2 => {
+            if let Some(client_build) = pin.extracted_build(ExtractedTable::Bases) {
+                let install = GameInstall::vendored(PathBuf::from(install), client_build);
+                let currency = extract_tiered_currency(&install)?;
+                replace_json_table(data_path, "tiered_currency", &currency)?;
+            }
+        }
     }
     merge_poe2_data_file_tables(game, pin, install, data_path)?;
     let bundle = GameDataBundle::from_path(data_path)?;

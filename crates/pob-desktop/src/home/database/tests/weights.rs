@@ -2,12 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_data_gen::game_data::{SpawnWeightClass, SpawnWeights};
+use pob_data_gen::game_data::{SpawnWeightClass, SpawnWeights, TieredCurrencyDef};
 
 use super::*;
 
-/// Adds a ring whose modifier has an estimated weight, and a quiver with one whose weight is not
-/// known.
+/// Adds a ring whose modifier has an estimated weight, a quiver with one whose weight is not known,
+/// and a currency with a minimum modifier level.
 pub(super) fn add_to(data: &mut GameDataBundle) -> Result<(), serde_json::Error> {
     let mut classes = Vec::new();
     for (name, item_type, tag, unknown) in [
@@ -33,6 +33,13 @@ pub(super) fn add_to(data: &mut GameDataBundle) -> Result<(), serde_json::Error>
         patch: "1.0".to_owned(),
         classes,
     });
+    data.tiered_currency = vec![TieredCurrencyDef {
+        base_id: "Exalted3".to_owned(),
+        name: "Perfect Exalted Orb".to_owned(),
+        description: "Adds a modifier".to_owned(),
+        tier: 3,
+        min_modifier_level: 50,
+    }];
     Ok(())
 }
 
@@ -53,4 +60,26 @@ fn only_known_weights_give_odds(cx: &mut TestAppContext) {
         assert_eq!(shows("database-want-0-0"), has_odds, "{item_type}");
         assert_eq!(shows("database-odds"), has_odds, "{item_type}");
     }
+}
+
+#[gpui::test]
+fn the_currency_sets_the_minimum_modifier_level(cx: &mut TestAppContext) {
+    let Some(mut test) = open_overview("database_currency", cx) else {
+        return;
+    };
+    test.switch_game(Game::Poe2);
+    click(test.cx, "rail-item-database");
+    click(test.cx, "database-all-Modifiers");
+    test.search("Estimated RingAccuracy");
+    let choices = |test: &PageTest<'_>| {
+        test.page.read_with(test.cx, |page, _| {
+            let choices = &page.entry()?.odds.as_ref()?.choices;
+            Some((choices.min_modifier_level, choices.can_use_currency()))
+        })
+    };
+    assert_eq!(choices(&test), Some((0, true)));
+    click(test.cx, "database-currency-0");
+    assert_eq!(choices(&test), Some((50, true)));
+    click(test.cx, "database-currency-0");
+    assert_eq!(choices(&test), Some((0, true)));
 }
