@@ -9,7 +9,8 @@
     "[ ] Players deal 10% less Damage per Equipped Item | max 10 | slider 10 to 15",
     "[ ] Players' Minions deal 10% less Damage per Item Equipped by their Master | max 10 | slider 10 to 15",
     "[ ] Players who Die in area are sent to the Void",
-    "[ ] Players in Area are 100% Delirious | min 100 | slider 50 to 100"
+    "[ ] Players in Area are 100% Delirious | min 100 | slider 50 to 100",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Spectre Nexus (Valdo Map), Map, Rare",
   "query": {
@@ -29,6 +30,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

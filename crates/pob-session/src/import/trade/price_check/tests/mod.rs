@@ -153,7 +153,7 @@ fn mods_of_one_stat_add_up_and_costs_have_a_maximum() -> TestResult {
             "[x] 20% increased Attribute Requirements + 10% reduced Attribute Requirements | max 10 | slider 10 to 15",
             "[ ] Base: Ruby Ring | fact",
             "[ ] Item level | min 80 | fact",
-            "[ ] Corrupted | fact | Currency(\"Vaal Orb\")",
+            "[x] Corrupted | fact | Currency(\"Vaal Orb\")",
         ])
     );
     assert_eq!(check.unknown, ["Has a Strange Glow"]);

@@ -127,13 +127,12 @@ fn corrupted_magic_jewels_and_corrupted_or_mirrored_bases_keep_their_state() -> 
             "{game} {class}"
         );
 
-        // Uncorrupted magic jewels keep Not corrupted off.
         let uncorrupted = format!(
             "Item Class: {class}\nRarity: Magic\n{base}\n--------\nItem Level: 80\n--------\n\
              +12 to Intelligence"
         );
         let check = check_text(game, &uncorrupted)?;
-        assert!(!on(&check).contains(&"Not corrupted"), "{game} {class}");
+        assert!(on(&check).contains(&"Not corrupted"), "{game} {class}");
     }
 
     for game in [Game::Poe1, Game::Poe2] {

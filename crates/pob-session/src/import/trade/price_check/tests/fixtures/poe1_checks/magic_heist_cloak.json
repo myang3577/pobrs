@@ -3,13 +3,16 @@
     "[ ] 2% reduced raising of Alert Level | max 2 | slider 2 to 3",
     "[x] 10% increased Job speed | min 10 | slider 5 to 10",
     "[ ] Item level | min 73 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Torn Cloak (Torn Cloak), Gear, Magic",
   "query": {
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

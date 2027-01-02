@@ -10,7 +10,7 @@
     "[ ] +3 to Level of all Spell Skills | min 3 | slider 2 to 3",
     "[ ] Base: Gold Amulet | fact",
     "[ ] Item level | min 81 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[x] No quality | max 0 | fact",
     "[ ] Fractured | fact | Symbol(\"fractureditemsymbol\")"
   ],
@@ -19,6 +19,9 @@
     "filters": {
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }
