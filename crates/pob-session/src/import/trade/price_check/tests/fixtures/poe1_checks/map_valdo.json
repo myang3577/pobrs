@@ -2,13 +2,15 @@
   "filters": [
     "[x] Reward: Headhunter | fact",
     "[ ] Pack size | min 14 | slider 7 to 14",
+    "[ ] Atlas drops | min 112 | slider 56 to 112",
     "[ ] Monsters can only be Damaged while within 2 metres of a Player Players' modifiers to Light Radius also apply to this range | min 2 | slider 1 to 2",
     "[ ] Area contains Einhar, Exilehunter",
     "[ ] Area contains The Feared",
     "[ ] Players deal 10% less Damage per Equipped Item | max 10 | slider 10 to 15",
     "[ ] Players' Minions deal 10% less Damage per Item Equipped by their Master | max 10 | slider 10 to 15",
     "[ ] Players who Die in area are sent to the Void",
-    "[ ] Players in Area are 100% Delirious | min 100 | slider 50 to 100"
+    "[ ] Players in Area are 100% Delirious | min 100 | slider 50 to 100",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Spectre Nexus (Valdo Map), Map, Rare",
   "query": {
@@ -22,6 +24,16 @@
             "option": "Headhunter"
           },
           "map_uberblighted": {
+            "option": "false"
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "mirrored": {
             "option": "false"
           }
         }

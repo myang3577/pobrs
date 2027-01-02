@@ -3,8 +3,9 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-use pob_poe1::calc::{TimelessModRef, TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives};
+use pob_data_gen::game_data::{TimelessModRef, TimelessSeedNode, TimelessSmallPassives};
 
+use super::game::SeedScan;
 use super::totals::{MILITANT_FAITH, PROTECTED_DEVOTION_WEIGHT, TotalStat, total_stat};
 use super::types::TimelessModFilter;
 
@@ -23,7 +24,7 @@ pub(super) struct Wanted {
 }
 
 impl Wanted {
-    fn new(filter: &TimelessModFilter, jewel_type: u8, scan: &TimelessSeedScan<'_>) -> Self {
+    fn new(filter: &TimelessModFilter, jewel_type: u8, scan: &SeedScan<'_>) -> Self {
         Self {
             mod_id: filter.mod_id.clone(),
             weight: filter.weight,
@@ -72,7 +73,7 @@ pub(super) struct ProtectedNotables {
 pub(super) fn wanted_filters(
     filters: &[TimelessModFilter],
     jewel_type: u8,
-    scan: &TimelessSeedScan<'_>,
+    scan: &SeedScan<'_>,
     protection: &ProtectedNotables,
 ) -> Vec<Wanted> {
     let mut wanted: Vec<Wanted> = filters
@@ -143,7 +144,7 @@ impl Protection {
 /// Matches of one seed, or `None` when its score is not positive, a filter has a lower score than
 /// its least score, or the seed changes a protected passive.
 pub(super) fn score_seed<'a>(
-    scan: &TimelessSeedScan<'a>,
+    scan: &SeedScan<'a>,
     (wanted, protection): (&[Wanted], &Protection),
     seed: u32,
 ) -> Option<SeedScore<'a>> {

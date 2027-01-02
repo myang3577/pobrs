@@ -18,6 +18,7 @@ fn initialization_installs_the_theme(cx: &mut TestAppContext) {
         assert_eq!(theme.text.family.as_ref(), "Barlow");
         assert_eq!(theme.text.heading_family.as_ref(), "Barlow Semi Condensed");
         assert_eq!(theme.text.mono_family.as_ref(), "Geist Mono");
+        assert_eq!(theme.text.game_family.as_ref(), "Fontin SmallCaps");
         assert_eq!(theme.text.section_weight, FontWeight::SEMIBOLD);
         assert_eq!(theme.text.tab_weight, FontWeight::MEDIUM);
         assert_eq!(theme.text.tab_selected_weight, FontWeight::SEMIBOLD);

@@ -8,8 +8,8 @@ change nothing in the overlay before the owner chooses.
 
 | Tool               | Game  | Repository                  | Reviewed up to                             |
 | ------------------ | ----- | --------------------------- | ------------------------------------------ |
-| Awakened PoE Trade | PoE 1 | `SnosMe/awakened-poe-trade` | `3188208957422b21b69b12083a03edf3d1bac187` |
-| Exiled Exchange 2  | PoE 2 | `Kvan7/Exiled-Exchange-2`   | `d95f53e11b40f0071491389834b9b54ca11b6288` |
+| Awakened PoE Trade | PoE 1 | `SnosMe/awakened-poe-trade` | `038ff623408d164779df060ea067bf66323ef439` |
+| Exiled Exchange 2  | PoE 2 | `Kvan7/Exiled-Exchange-2`   | `5b794ed75dd9cc54e4bfa8b3a6db92120626818f` |
 
 Move a commit forward only after the owner decided on each item of the list. Until then, the next
 review must find the open items again.
@@ -24,6 +24,9 @@ The owner decided against these. Do not list them again:
 - Stash search, map check, and item search
 - Cheat sheets, timers, counters, notes, and item logs
 - Game languages other than English, and Linux
+- A filter for maps and waystones with 8 or more mods
+- A button or a key that opens the item in FilterBlade
+- A filter that leaves out the items that are corrupted twice
 
 Add each rejected item here, with the reason of the owner.
 

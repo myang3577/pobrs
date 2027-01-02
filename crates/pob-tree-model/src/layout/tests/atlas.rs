@@ -43,6 +43,7 @@ fn hit_beside(graph: &TreeGraph, id: u32, offset: f64) -> Result<Option<u32>, St
         skip_class_starts: false,
         locked: &none,
         allocated: &none,
+        center: None,
     };
     Ok(graph.node_at(&query).map(|node| node.id))
 }

@@ -407,6 +407,7 @@ impl RenderOnce for GemTooltipCard {
             .flex()
             .flex_col()
             .gap(px(3.))
+            .font_family(theme.text.game_family.clone())
             .text_size(theme.text.small)
             .line_height(gpui::relative(1.35))
             .when(self.framed, |el| {

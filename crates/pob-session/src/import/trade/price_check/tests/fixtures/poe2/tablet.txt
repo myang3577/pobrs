@@ -1,25 +1,21 @@
 Item Class: Tablet
 Rarity: Rare
-Planar Challenge
-Delirium Precursor Tablet
+Cosmic Incitement
+Overseer Tablet
 --------
-Item Level: 84
+Item Level: 81
 --------
 { Implicit Modifier }
-Adds a Mirror of Delirium to a Map
-17 uses remaining
+Empowers the Map Boss of a Map
+10 uses remaining
 --------
-{ Prefix Modifier "Breeding" }
-7(4-10)% increased Pack Size in Map
-{ Prefix Modifier "Teeming" }
-Map has 16(25-70)% increased Magic Monsters
-{ Suffix Modifier "of the Simulacrum" (Tier: 1) }
-6(10-30)% increased Stack size of Simulacrum Splinters found in Map
-{ Suffix Modifier "of Phobia" (Tier: 1) }
-Delirium Encounters in Map are 5(10-30)% more likely to spawn Unique Bosses
+{ Prefix Modifier "Challenger's" (Tier: 1) }
+Monsters have 14(10-15)% increased Effectiveness
+{ Prefix Modifier "Bountiful" (Tier: 1) }
+26(25-35)% increased Gold found in Map
+{ Suffix Modifier "of Compartments" (Tier: 1) }
+Map contains an additional Strongbox — Unscalable Value
+{ Suffix Modifier "of the Cartographer" (Tier: 1) }
+31(30-40)% increased Quantity of Waystones found in Map
 --------
 Can be used in a personal Map Device to add modifiers to a Map.
---------
-Corrupted
---------
-Note: ~b/o 1 exalted

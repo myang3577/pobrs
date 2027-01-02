@@ -10,7 +10,6 @@ use gpui::{
     Stateful, Window, prelude::*,
 };
 
-use pob_core::Game;
 use pob_session::{BuildSession, SessionError};
 
 use super::super::DesktopApp;
@@ -85,14 +84,11 @@ impl DesktopApp {
         if !self.tree_visible() || session.build().is_none() || !self.tree.read(cx).has_tree() {
             return root;
         }
-        let is_poe1 = session.active_game() == Game::Poe1;
         root.on_action(forward(TreeTab::toggle_node_power, cx))
             .on_action(forward(TreeTab::compare_trees, cx))
             .on_action(forward(TreeTab::manage_trees, cx))
             .on_action(forward(TreeTab::reset_tree, cx))
-            .when(is_poe1, |root| {
-                root.on_action(forward(TreeTab::find_timeless_jewel, cx))
-            })
+            .on_action(forward(TreeTab::find_timeless_jewel, cx))
     }
 
     fn toggle_atlas_panel(

@@ -13,6 +13,7 @@ mod jewel_radius_wordings;
 mod leech_wordings;
 mod passives;
 mod skills;
+mod timeless_jewel_wordings;
 mod unique_modifier_wordings;
 mod warcry_and_distance_wordings;
 

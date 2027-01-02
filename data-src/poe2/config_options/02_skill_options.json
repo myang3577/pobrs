@@ -1805,7 +1805,7 @@
       "has_apply": true,
       "hide_if_invalid": false,
       "implies": [],
-      "kind": "count",
+      "kind": "countAllowZero",
       "label": "Demonflame Stacks",
       "name": "demonFormStacks",
       "placeholder": 10,
@@ -1816,7 +1816,7 @@
           "values": ["Demon Form"]
         }
       ],
-      "zero_applies": false
+      "zero_applies": true
     },
     {
       "label": "Imminent Doom:",

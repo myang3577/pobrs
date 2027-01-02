@@ -132,6 +132,24 @@ fn skill_of_a_support_inherits_the_level_of_the_supported_skill() -> Result<(), 
 }
 
 #[test]
+fn skill_of_a_support_inherits_a_level_above_the_limit_of_the_supported_skill() -> Result<(), String>
+{
+    let mut first = leveled_spell("First", &[]);
+    first["levels"] = json!([first["levels"][0]]);
+    let skills = [
+        first,
+        support("Support", "Spell"),
+        leveled_spell("Granted", &["SkillGrantedBySupport"]),
+    ];
+    let defs = [gem(&["Support", "Granted"], true)];
+    let group = [("First", r#"level="2""#), ("Support", LEVEL_1)];
+    let out = eval_group(&skills, &defs, &group, 1)?;
+    // The supported skill has only level 1, where it deals 10 damage.
+    assert_eq!(hit_dps_factors(&out)?, [1.0, 3.0]);
+    Ok(())
+}
+
+#[test]
 fn support_that_grants_a_skill_grants_it_once_for_a_group() -> Result<(), String> {
     let skills = [
         spell("First", &[], &[]),

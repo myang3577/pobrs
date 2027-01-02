@@ -87,17 +87,6 @@ fn non_empty_lines(text: &str) -> Vec<&str> {
         .collect()
 }
 
-fn is_single_stat_mod(mod_opt: &TimelessModOption, jewel_type: u8) -> bool {
-    if mod_opt.id.starts_with("total_") {
-        return false;
-    }
-    if mod_opt.is_replacement {
-        (2..7).contains(&jewel_type)
-    } else {
-        jewel_type < 7
-    }
-}
-
 fn column_weight(token: Option<&str>) -> f64 {
     match token {
         Some("required") => 0.0,
@@ -115,15 +104,11 @@ pub(crate) fn valid_filter(filter: &TimelessModFilter) -> bool {
         && filter.min_weight >= 0.0
 }
 
-fn parse_filter_tokens(
-    tokens: &[&str],
-    mod_opt: &TimelessModOption,
-    jewel_type: u8,
-) -> (f64, f64, f64) {
+fn parse_filter_tokens(tokens: &[&str], mod_opt: &TimelessModOption) -> (f64, f64, f64) {
     let first = tokens.get(1).copied();
     let second = tokens.get(2).copied();
     let minimum = tokens.get(3).copied();
-    let weight = if is_single_stat_mod(mod_opt, jewel_type) {
+    let weight = if mod_opt.has_one_weight {
         first
             .and_then(lua_number)
             .or_else(|| second.and_then(lua_number))
@@ -169,7 +154,6 @@ fn upsert_filter(
 pub(crate) fn parse_search_list(
     text: &str,
     mods: &[TimelessModOption],
-    jewel_type: u8,
 ) -> (Vec<TimelessModFilter>, Vec<String>) {
     let by_id: FxHashMap<&str, &TimelessModOption> =
         mods.iter().map(|m| (m.id.as_str(), m)).collect();
@@ -189,7 +173,7 @@ pub(crate) fn parse_search_list(
             }
             continue;
         };
-        let weights = parse_filter_tokens(&tokens, mod_opt, jewel_type);
+        let weights = parse_filter_tokens(&tokens, mod_opt);
         upsert_filter(&mut filters, &mut positions, id, weights);
     }
     (filters, hidden)
@@ -338,6 +322,7 @@ mod tests {
             name: name.to_owned(),
             stat_lines: stats.iter().map(|s| (*s).to_owned()).collect(),
             is_replacement: replacement,
+            has_one_weight: true,
         }
     }
 
@@ -351,7 +336,7 @@ mod tests {
         ];
         let text =
             "karui_dd, 2.5, 0, required\r\nvaal_life 0x10, 1.5, 4\nunknown_id\nkarui_dd, 3, 0, 2";
-        let (filters, hidden) = parse_search_list(text, &mods, 2);
+        let (filters, hidden) = parse_search_list(text, &mods);
         assert_eq!(hidden, vec!["unknown_id"]);
         assert_eq!(filters.len(), 2);
         assert!((filters[0].weight - 3.0).abs() < 1e-9);

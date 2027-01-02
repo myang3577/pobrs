@@ -24,6 +24,7 @@ use pob_data_gen::game_data::FoulbornModDef;
 pub use self::gem_levels::{ColumnGroup, LevelTable};
 pub use self::gems::GemPreview;
 pub use self::minions::MinionStats;
+pub use self::modifiers::has_known_weights;
 pub use self::quality::AdditionalQuality;
 pub use self::variants::VariantChoice;
 use super::mechanics::affinities;
@@ -165,13 +166,15 @@ pub enum SectionBody {
     Affixes {
         /// The prefixes and the suffixes, and the modifiers that are neither.
         lists: Vec<AffixList>,
-        /// Whether the weights of the tiers are known. The `PoE` 2 client has only 0 and 1.
+        /// Whether the weights of the tiers are known. A tier with the weight 1 has no known one.
         has_weights: bool,
         /// The lowest and the highest weight of each tier whose weight depends on the skill of the
         /// cluster jewel, by the ID of the tier. The lowest is 0 when a skill excludes the tier.
         weight_ranges: BTreeMap<String, (u32, u32)>,
         /// The part of the random pool that the affixes are, when their odds are known.
         pool: Option<PoolPart>,
+        /// What the player needs to know about estimated weights.
+        note: Option<String>,
         /// The passive that an affix adds to the tree, by the ID of its first tier.
         passives: BTreeMap<String, EntryEffect>,
     },

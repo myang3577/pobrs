@@ -173,6 +173,7 @@ impl<'a> SlotItems<'a, '_> {
                     skills.push(ItemSkill {
                         skill,
                         level: default_attack_level(skill, self.doc.meta.level),
+                        quality: 0,
                         source: DEFAULT_ATTACK_SOURCE.to_owned(),
                         slot,
                         supports: true,

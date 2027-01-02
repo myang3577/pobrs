@@ -29,7 +29,9 @@ pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusLine;
 use radius::{RadiusJewels, socketed_radii};
 use timeless::over_limit_sockets;
-pub use timeless::timeless_conqueror;
+pub use timeless::{
+    TimelessJewelKind, TimelessSeedScan, TimelessSockets, timeless_conqueror, timeless_jewel_kinds,
+};
 
 use super::Poe2GameData;
 use super::buffs::scale_one;
@@ -112,6 +114,7 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
         (&item_sockets, original),
         time_lost_radius_inc,
     );
+    env.conquered_passives = jewels.replaced_passives(tree, data);
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
         let Some(node) = tree.node(*id) else {
             env.warnings
@@ -393,7 +396,8 @@ fn allocated_node<'a>(tree: &'a PassiveTreeData, name: &str) -> Option<&'a TreeN
     })
 }
 
-/// Adds the notables and keystones granted by items or modifiers.
+/// Adds the notables and keystones granted by items or modifiers. A conquered one gives what the
+/// timeless jewel makes of it.
 pub(super) fn apply_allocates(
     env: &mut Env,
     tree: &PassiveTreeData,
@@ -419,10 +423,12 @@ pub(super) fn apply_allocates(
             continue;
         }
         let source = format!("Tree:{name}");
-        if node.kind == NodeKind::Keystone {
+        let conquered = env.conquered_passives.remove(&node.id);
+        if node.kind == NodeKind::Keystone && conquered.is_none() {
             add_keystone_mods(env, node.id, &node.name, &source);
         }
-        add_node_lines(env, &node.stats, &source, 1.0);
+        let lines = conquered.as_ref().unwrap_or(&node.stats);
+        add_node_lines(env, lines, &source, 1.0);
     }
 }
 

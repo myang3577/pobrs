@@ -186,7 +186,7 @@ impl Set {
                 {
                     return Err(format!("{args} has no skill level {}", index + 1));
                 }
-                add_base_row(&mut level, &mut row, base_row, first_set.values)?;
+                add_base_row(&mut level, &mut row, base_row, first_set)?;
             }
             level.interpolation.clone_from(&row.interpolations);
             let mut removed = kept_removed_stats(&row, remove_stats)?;
@@ -342,9 +342,9 @@ impl Set {
 
 /// The first stat set of a skill, for a later stat set.
 #[derive(Clone, Copy)]
-struct FirstSet<'b> {
-    values: &'b SetValues,
-    use_set_attack_multi: bool,
+pub(super) struct FirstSet<'b> {
+    pub(super) values: &'b SetValues,
+    pub(super) use_set_attack_multi: bool,
 }
 
 /// Adds the level value of a float stat. A skill with more than five levels has resolved values;

@@ -4,10 +4,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_data_gen::tree::NodeKind;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{TimelessScanError, TimelessSeedScan, timeless_radius_nodes};
 
+use super::game::{JewelKind, SeedScan, Sockets};
 use super::score::{
     ProtectedNotables, Protection, SeedScore, Wanted, compare_scores, score_seed, wanted_filters,
 };
@@ -16,7 +15,7 @@ use super::types::{
     TimelessMatchedNode, TimelessModFilter, TimelessSeedMatch, TimelessSeedSearchRequest,
     TimelessSeedSearchResult,
 };
-use super::{MAX_RESULTS, jewel_kind, searchable_mods, validate_conqueror, validate_socket};
+use super::{MAX_RESULTS, searchable_mods};
 use crate::build_state::passive::{spec_and_tree, unallocated_within};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::{BuildError, BuildState, CancelToken, GameData};
@@ -46,7 +45,7 @@ impl BuildState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no `PoE` 1 build is imported, its game data is not loaded, it has no
+    /// Returns an error if no build is imported, its game data is not loaded, it has no
     /// passive spec, or the request is not valid: an unknown jewel type, socket, or conqueror, no
     /// filters, a repeated or unknown Legion passive id, a non-finite weight, or a negative
     /// minimum weight.
@@ -55,9 +54,11 @@ impl BuildState {
         request: &TimelessSeedSearchRequest,
     ) -> Result<TimelessSeedSearchSnapshot, BuildError> {
         let context = self.finder_context()?;
-        let kind = jewel_kind(request.jewel_type)?;
-        validate_socket(context.tree, request.socket_node_id)?;
-        validate_conqueror(kind, &request.conqueror)?;
+        let kind = context.jewel(
+            request.jewel_type,
+            &request.conqueror,
+            request.socket_node_id,
+        )?;
         if request.filters.is_empty()
             && request.fallback_filters.is_empty()
             && request.unweighted_desired_ids.is_empty()
@@ -71,7 +72,7 @@ impl BuildState {
         validate_node_filter(request, context.spec)?;
         let filters = FilterCheck {
             searchable: &searchable,
-            jewel: kind.name,
+            jewel: kind.name(),
         };
         filters.all(&request.filters)?;
         filters.all(&request.fallback_filters)?;
@@ -227,31 +228,23 @@ impl TimelessSeedSearchSnapshot {
         let request = &self.request;
         let (spec, tree) = spec_and_tree(&self.doc, &self.game_data)?;
         let only = self.scanned_nodes(spec)?;
-        let scan = TimelessSeedScan::new(
-            &self.game_data.data,
-            tree,
-            spec,
-            request.jewel_type,
+        let data = &self.game_data.data;
+        let scan = SeedScan::new(
+            JewelKind::find(self.doc.game, request.jewel_type)?,
+            (data, tree, spec),
             request.socket_node_id,
             only.as_ref(),
-        )
-        .map_err(|err| match err {
-            TimelessScanError::Table(message) => BuildError::GameData(message),
-            err => BuildError::InvalidInput(err.to_string()),
-        })?;
+        )?;
         let seeds = scan.seeds();
         let workers = available_workers(MAX_SEARCH_WORKERS);
         let protection = Protection::new(
             &request.protected_nodes,
             request.jewel_type == RECLAIMED_MALEVOLENCE,
         );
-        let allocated = timeless_radius_nodes(&self.game_data.data, tree, request.socket_node_id)
+        let allocated = Sockets::new(self.doc.game, data, tree)
+            .notables(request.socket_node_id)
             .into_iter()
             .filter(|id| spec.nodes.contains(id))
-            .filter(|&id| {
-                tree.node(id)
-                    .is_some_and(|node| node.kind == NodeKind::Notable)
-            })
             .count();
         let notables = ProtectedNotables {
             protected: request.protected_nodes.len(),
@@ -292,7 +285,7 @@ impl TimelessSeedSearchSnapshot {
 }
 
 fn seed_match(
-    scan: &TimelessSeedScan<'_>,
+    scan: &SeedScan<'_>,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     wanted: &[Wanted],

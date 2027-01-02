@@ -29,11 +29,8 @@ pub struct BreakdownTable {
     /// Cells of each row. An empty cell has no value.
     pub rows: Vec<Vec<String>>,
     /// Indexes of the rows of a slots table that an armor item with a positive base gives
-    /// (`PoE` 1 `gearOnly`).
+    /// (`gearOnly`).
     pub gear_rows: Vec<usize>,
-    /// Indexes of all rows of a slots table that an armor item gives regardless of base
-    /// (`PoE` 2 `gearOnly`).
-    pub gear_rows_all: Vec<usize>,
     /// Zero-based column indexes whose numeric cells right-align (`col.right`).
     pub right_columns: Vec<usize>,
     /// Optional equipment slot name per row for item-backed tooltips.
@@ -69,7 +66,6 @@ impl BreakdownTable {
             columns: columns.iter().map(|&column| column.to_owned()).collect(),
             rows: Vec::new(),
             gear_rows: Vec::new(),
-            gear_rows_all: Vec::new(),
             right_columns: Vec::new(),
             row_slots: Vec::new(),
         }

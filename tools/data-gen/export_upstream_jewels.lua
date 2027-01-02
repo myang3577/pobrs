@@ -32,6 +32,12 @@ local function sorted_keys(tbl)
 	return keys
 end
 
+-- The slots of the latest tree. The list of each older tree is the start of it.
+local function latest_jewel_slots()
+	dofile(src .. "/GameVersions.lua")
+	return dofile(src .. "/TreeData/" .. latestTreeVersion .. "/tree.lua").jewelSlots
+end
+
 local function export_legion()
 	local legion = dofile(src .. "/Data/TimelessJewelData/LegionPassives.lua")
 	local function encode_stat(key, stat)
@@ -59,9 +65,38 @@ local function export_legion()
 			table.concat(stats, ",")
 		)
 	end
+	local function encode_override(node)
+		return string.format('{"hash":%s,"passive":%s}', codec.num(node.hash), encode_node(node))
+	end
+	local function encode_conquest()
+		local inputs = {}
+		for node_id, input in pairs(legion.overrideHashInputs) do
+			inputs[#inputs + 1] = string.format(
+				'"%d":{"stat_count":%s,"stat2":%s,"stat3":%s,"stat5":%s}',
+				node_id,
+				codec.num(input[1]),
+				codec.num(input[2]),
+				codec.num(input[3]),
+				codec.num(input[4])
+			)
+		end
+		-- Upstream keeps the pools only in its lookup tables.
+		return string.format(
+			'{"pools":{},"overrides":%s,"override_inputs":{%s},"jewel_slots":%s}',
+			array(legion.overrides, encode_override),
+			table.concat(inputs, ","),
+			array(latest_jewel_slots(), codec.num)
+		)
+	end
+	local conquest = game == "poe2" and ',"conquest":' .. encode_conquest() or ""
 	write_file(
 		"legion",
-		string.format('{"nodes":%s,"additions":%s}', array(legion.nodes, encode_node), array(legion.additions, encode_node))
+		string.format(
+			'{"nodes":%s,"additions":%s%s}',
+			array(legion.nodes, encode_node),
+			array(legion.additions, encode_node),
+			conquest
+		)
 	)
 end
 

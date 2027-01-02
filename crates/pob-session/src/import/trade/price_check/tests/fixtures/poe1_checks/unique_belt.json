@@ -1,12 +1,13 @@
 {
   "filters": [
-    "[ ] +35 to maximum Life | min 35 | slider 18 to 35",
+    "[x] +35 to maximum Life | min 35 | slider 18 to 35",
     "[x] +49 to Strength | min 49 | slider 25 to 49",
     "[x] +52 to Dexterity | min 52 | slider 26 to 52",
     "[x] +58 to maximum Life | min 58 | slider 29 to 58",
     "[x] 25% increased Damage with Hits against Rare monsters | min 25 | slider 13 to 25",
     "[ ] When you Kill a Rare monster, you gain its Modifiers for 60 seconds",
-    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] No quality | max 0 | fact"
   ],
   "item": "Headhunter (Leather Belt), Unique, Unique",
   "query": {
@@ -19,6 +20,9 @@
           "foulborn_item": {
             "option": "false"
           },
+          "quality": {
+            "max": 0
+          },
           "vestigial": {
             "option": "false"
           }
@@ -29,6 +33,12 @@
     "stats": [
       {
         "filters": [
+          {
+            "id": "implicit.stat_3299347043",
+            "value": {
+              "min": 35
+            }
+          },
           {
             "id": "explicit.stat_4080418644",
             "value": {

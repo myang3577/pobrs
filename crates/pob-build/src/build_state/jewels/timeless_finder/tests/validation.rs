@@ -1,11 +1,7 @@
 //! Validation and error-path tests for the timeless jewel seed finder.
 
-use pob_core::Game;
-use serde_json::json;
-
-use super::tests::{BUILD, TestResult, filter, finder_state, request};
-use super::*;
-use crate::tests::data_with_tree;
+use super::super::*;
+use super::{BUILD, TestResult, filter, finder_state, request};
 
 #[test]
 fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
@@ -129,51 +125,5 @@ fn a_minimum_weight_must_be_finite_and_at_least_zero() -> TestResult {
         let search = request(vec![filter("karui_notable_strength", min_weight)], false);
         assert!(state.find_timeless_seeds(&search).is_err(), "{min_weight}");
     }
-    Ok(())
-}
-
-#[test]
-fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
-    let mut state = BuildState::new();
-    let game_data = data_with_tree(
-        Game::Poe2,
-        json!({
-            "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
-            "classes": [{"id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7,
-                         "base_int": 15, "start_node": 1, "ascendancies": []}],
-            "mastery_effects": {},
-            "groups": [{"id": 1, "x": 0.0, "y": 0.0, "orbits": [0], "nodes": [1]}],
-            "nodes": [{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
-                       "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
-                       "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0}],
-        }),
-    )?;
-    state.load_game_data(game_data);
-    state.import_build(
-        "<PathOfBuilding2><Build level=\"50\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"7\" treeVersion=\"0_5\" nodes=\"1\"/></Tree>\
-         <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
-         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>",
-    )?;
-    assert!(matches!(
-        state.timeless_finder_catalog(2),
-        Err(BuildError::InvalidInput(_))
-    ));
-    assert!(matches!(
-        state
-            .timeless_search_snapshot(&request(vec![filter("karui_notable_strength", 0.0)], false)),
-        Err(BuildError::InvalidInput(_))
-    ));
-    assert!(matches!(
-        state.apply_timeless_seed(&ApplyTimelessSeedRequest {
-            jewel_type: 2,
-            socket_node_id: 10,
-            seed: 10000,
-            conqueror: "Kaom".to_owned(),
-            socket_jewel: false,
-            devotion_variants: [1, 1],
-        }),
-        Err(BuildError::InvalidInput(_))
-    ));
     Ok(())
 }

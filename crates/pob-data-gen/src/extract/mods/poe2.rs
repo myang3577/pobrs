@@ -8,7 +8,7 @@ pub(super) const JEWEL: i32 = 11;
 const UNIQUE_JEWEL: i32 = 22;
 const VEILED: i32 = 28;
 const BLOODMARKED: i32 = 30;
-const INCURSION_LIMB: i32 = 37;
+const INCURSION_LIMB: i32 = 39;
 const ASSASSIN_COIN: i32 = 40;
 
 pub(super) fn pools(row: &ModRow) -> impl IntoIterator<Item = (&'static str, bool)> {

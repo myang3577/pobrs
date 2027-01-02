@@ -15,7 +15,7 @@
   },
   "lines": [
     "#% chance to [Ignite]",
-    "Attacks with this Weapon have a chance to [Ignite]",
+    "Attacks with this Weapon have a #% chance to [Ignite]",
     "Deals [Fire] damage over time",
     "[Hit|Hits] always [Ignite]",
     "[Ignite]",

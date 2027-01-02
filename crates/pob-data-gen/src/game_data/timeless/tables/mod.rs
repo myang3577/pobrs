@@ -18,7 +18,6 @@ mod game_tables;
 mod legion;
 mod legion_ids;
 mod local_ids;
-mod rng;
 mod tree;
 
 pub use alternates::{AlternateAddition, AlternatePassive, AlternateTables, StatRange};

@@ -10,9 +10,9 @@
     "[ ] Loads 2 additional bolts | min 2 | slider 1 to 2",
     "[ ] Base: Siege Crossbow | fact",
     "[ ] Item level | min 82 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")",
     "[ ] Quality | min 29 | fact | Currency(\"Blacksmith's Whetstone\")",
-    "[ ] Rune sockets | min 2 | fact | Currency(\"Artificer's Orb\")",
+    "[ ] Sockets | min 2 | fact | Currency(\"Artificer's Orb\")",
     "[ ] Fractured | fact | Symbol(\"fractureditemsymbol\")"
   ],
   "item": "Dragon Core (Siege Crossbow), Gear, Rare",
@@ -22,6 +22,16 @@
         "filters": {
           "dps": {
             "min": 1507
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "mirrored": {
+            "option": "false"
           }
         }
       },
@@ -40,6 +50,14 @@
       {
         "filters": [],
         "type": "and"
+      },
+      {
+        "filters": [
+          {
+            "id": "implicit.stat_3663551379"
+          }
+        ],
+        "type": "not"
       }
     ],
     "status": {

@@ -1,8 +1,8 @@
 //! `Total Strength`, `Total Dexterity`, and `Total Devotion`, and the Devotion that Militant Faith
 //! counts for protected notables (`searchSingleSocket` of `FindTimelessJewel`).
 
-use super::tests::{BUILD, TestResult, filter, finder_state, request};
-use super::*;
+use super::super::*;
+use super::{BUILD, TestResult, filter, finder_state, request};
 
 /// Seed, score, and number of matches of each result.
 fn scores(result: &TimelessSeedSearchResult) -> Vec<(u32, f64, usize)> {

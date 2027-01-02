@@ -65,9 +65,10 @@ impl Overlay {
     }
 
     /// Keeps the card `number` open after a click in it, wherever the cursor goes.
-    pub(super) fn click_card(&mut self, number: u64) {
+    pub(super) fn click_card(&mut self, number: u64, cx: &Context<Self>) {
         if let Some(card) = self.open_card_mut(number) {
             card.used = CardUse::Clicked;
         }
+        self.raise_preview(number, cx);
     }
 }

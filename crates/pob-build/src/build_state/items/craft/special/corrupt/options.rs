@@ -61,6 +61,7 @@ fn to_mod_option(affix: &ItemAffixDef) -> CorruptModOption {
     CorruptModOption {
         id: affix.id.clone(),
         group: affix_group_key(affix).to_owned(),
+        families: affix.families.clone(),
         affix_type: affix.affix_type,
         label: affix.lines.join("/"),
         lines: affix.lines.clone(),

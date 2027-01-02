@@ -24,7 +24,7 @@ local function project(mod)
 	end
 	return {
 		lines = lines, type = mod.type or json.null, affix = mod.affix, statOrder = mod.statOrder,
-		level = mod.level, group = mod.group,
+		level = mod.level, group = mod.group, families = mod.families or {},
 		weightKey = mod.weightKey or {}, weightVal = mod.weightVal or {},
 		weightMultiplierKey = mod.weightMultiplierKey or {}, weightMultiplierVal = mod.weightMultiplierVal or {},
 		tags = mod.tags or {}, modTags = mod.modTags or {},

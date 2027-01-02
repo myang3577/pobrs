@@ -4,7 +4,7 @@ use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
 use crate::common::builders::{DUAL_MACE_ITEMS, dual_mace_data, mod_json};
-use crate::common::{calcs_output, fire_dot_spell, gem_slot, global_mod_skill};
+use crate::common::{calcs_output, fire_dot_spell, gem_slot, global_mod_skill, physical_spell};
 
 pub(super) fn lines(out: &CalcOutput, name: &str) -> Result<Vec<String>, String> {
     out.breakdowns
@@ -136,5 +136,30 @@ fn disabled_damage_type_lists_the_disabling_flag_modifiers() -> Result<(), Strin
     assert_eq!(phys.lines, ["You can't deal Physical damage"]);
     assert_eq!(phys.mods.len(), 1);
     assert_eq!(phys.mods[0].mod_name, "DealNoPhysical");
+    Ok(())
+}
+
+/// Every application deals the same damage when critical hits do not count for ailments, so the
+/// DPS is the maximum (`CalcOffence.lua:5617`).
+#[test]
+fn the_maximum_ailment_dps_has_no_critical_hit_when_ailments_never_count_as_critical()
+-> Result<(), String> {
+    let mut spike = physical_spell("Spike", 100.0, 100.0);
+    spike["levels"][0]["crit_chance"] = json!(50.0);
+    let share = |line: &str| {
+        let config = format!(
+            r#"<CustomModifierBlock title="T" enabled="true">100% chance to inflict Bleeding on Hit
+{line}</CustomModifierBlock>"#
+        );
+        let group = gem_slot("Spike", false);
+        let out = calcs_output(&json!({ "skills": [spike] }), "", &group, &config)?;
+        lines(&out, "BleedDPS")?
+            .into_iter()
+            .find(|line| line.contains("% of Maximum"))
+            .ok_or("no share of the maximum".to_owned())
+    };
+    assert_ne!(share("")?, "100.00% of Maximum ailment DPS");
+    let never = "Ailments never count as being from Critical Hits";
+    assert_eq!(share(never)?, "100.00% of Maximum ailment DPS");
     Ok(())
 }
