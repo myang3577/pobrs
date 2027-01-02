@@ -377,9 +377,9 @@ flowchart TD
     by its base and other crossbows leave it out, because it cannot fire bolts. Non-blighted maps
     and waystones include their implicits and enchantments in **Stats**, unrevealed waystones keep
     their tier, non-Void Valdo maps leave out Void maps, and invitations search by type only.
-    Non-mirrored items leave out mirrored copies, unsplit `PoE` 1 bases and blueprints leave out
-    split copies, uncorrupted blueprints, logbooks, and contracts leave out corrupted copies as a
-    fact, and corrupted magic jewels and corrupted or mirrored bases keep their state.
+    Each item is compared with items of the same corruption, because it changes the price.
+    Non-mirrored items leave out mirrored copies, mirrored bases keep their state, and unsplit
+    `PoE` 1 bases and blueprints leave out split copies.
     A tablet is searched by its type, its uses, and its mods, because the type alone costs much less
     than a good tablet. A magic or rare item that can still change has a second search, **Base
     item** (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks
@@ -907,8 +907,11 @@ flowchart TD
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
     It also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers, blocks
-    others, and sets the item level, the open slot and up to two influences. The chance is
-    the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
+    others, and sets the item level, the open slot and up to two influences. In PoE 2 the player can
+    also select a Greater or Perfect orb (`modifiers/currency.rs`). Its minimum modifier level
+    (`tiered_currency` of the bundle, from the client table `TieredCurrency`) excludes lower tiers,
+    but never the best tier that the item level allows. The chance is the wanted weight of the
+    total weight of the pool. An elevated modifier has no weight, because
     only a craft gives it. In PoE 2 the page shows odds only when each modifier of the pool has an
     estimated weight. A cluster jewel has odds only for one enchantment, and another enchantment
     starts them again with the same item level and open slot.
@@ -1177,6 +1180,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
     `data-src/poe1/timeless/timeless_index.json`. It fails on a mismatch with `legion.json`. It
     swaps the table folder and the bundle together, so the tables and the index always come from
     the same run.
+  - PoE 2 has no tables. The app rolls each conquest from the seed and the socket, as the client
+    does (`pob-poe2/src/calc/tree/timeless/`). `legion.conquest` has the rows that the rolls read:
+    the spawn weights of the notables, the overrides of desecrated jewels, and the order of the
+    sockets in `PassiveJewelSlots`. The finder rolls all seeds of a socket for each search.
 - **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
   in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
   `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned

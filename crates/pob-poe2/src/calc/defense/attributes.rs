@@ -43,12 +43,26 @@ fn set_attribute_conditions(env: &mut Env) {
     }
 }
 
+/// Stats that modifiers scale with, like the attributes.
+const DEVOTION_AND_TRIBUTE: [&str; 2] = ["Devotion", "Tribute"];
+
+/// Sets Devotion and Tribute for the buffs, warcries, and charges, which come before the defenses
+/// (`CalcPerform.lua:694-696`).
+pub(in crate::calc) fn set_devotion_and_tribute(env: &mut Env) {
+    for stat in DEVOTION_AND_TRIBUTE {
+        let value = env.db.sum(ModType::Base, &[stat], &cfg());
+        env.db.state.set_stat(stat, value);
+    }
+}
+
 /// Sets the attributes and their bonuses.
 pub(super) fn attributes(
     env: &mut Env,
     out: &mut CalcOutput,
     mut breakdown: Option<&mut StatBreakdown>,
 ) {
+    // Upstream sums the attributes first, so `+2 to Strength per 25 Tribute` gives no Strength.
+    let early = DEVOTION_AND_TRIBUTE.map(|stat| env.db.state.stats.remove(stat));
     set_attribute_conditions(env);
     for stat in ["Str", "Dex", "Int"] {
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == stat) {
@@ -68,6 +82,11 @@ pub(super) fn attributes(
             + out.number("Dex").unwrap_or(0.0)
             + out.number("Int").unwrap_or(0.0),
     );
+    for (stat, early) in DEVOTION_AND_TRIBUTE.into_iter().zip(early) {
+        let value = early.unwrap_or_else(|| env.db.sum(ModType::Base, &[stat], &cfg()));
+        out.set(stat, value);
+        env.db.state.set_stat(stat, value);
+    }
     let bonuses = attribute_bonuses(env, out);
     env.db.add_list(&bonuses);
 }

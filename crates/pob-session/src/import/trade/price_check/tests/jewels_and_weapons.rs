@@ -14,7 +14,11 @@ fn jewels_abyss_jewels_and_grafts_keep_explicit_mods_with_totals() -> TestResult
     let check = check_text(Game::Poe1, poe1_jewel)?;
     assert_eq!(
         on(&check),
-        ["Total elemental resistance", "7% increased maximum Life"]
+        [
+            "Total elemental resistance",
+            "7% increased maximum Life",
+            "Not corrupted"
+        ]
     );
 
     let abyss = "Item Class: Abyss Jewels\nRarity: Rare\nGale Eye\nSearching Eye Jewel\n--------\n\
@@ -23,7 +27,11 @@ fn jewels_abyss_jewels_and_grafts_keep_explicit_mods_with_totals() -> TestResult
     let check = check_text(Game::Poe1, abyss)?;
     assert_eq!(
         on(&check),
-        ["Total life", "+12% to Global Critical Strike Multiplier"]
+        [
+            "Total life",
+            "+12% to Global Critical Strike Multiplier",
+            "Not corrupted"
+        ]
     );
 
     let graft = "Item Class: Grafts\nRarity: Rare\nGale Graft\nAegis Tulgraft\n--------\n\
@@ -35,6 +43,7 @@ fn jewels_abyss_jewels_and_grafts_keep_explicit_mods_with_totals() -> TestResult
         [
             "Total elemental resistance",
             "Skills used by this Graft have 20% increased Area of Effect",
+            "Not corrupted"
         ]
     );
 
@@ -48,7 +57,8 @@ fn jewels_abyss_jewels_and_grafts_keep_explicit_mods_with_totals() -> TestResult
             "Total intelligence",
             "15% increased maximum Energy Shield",
             "15% increased Spell Damage",
-            "No quality",
+            "Not corrupted",
+            "No quality"
         ]
     );
     Ok(())
@@ -76,6 +86,7 @@ fn poe1_caster_weapons_keep_explicit_mods_and_drop_total_dps() -> TestResult {
                 "+1 to Level of all Spell Skill Gems",
                 "78% increased Spell Damage",
                 "25% increased Cast Speed",
+                "Not corrupted"
             ],
             "{class}"
         );
@@ -94,7 +105,7 @@ fn poe1_caster_weapons_keep_explicit_mods_and_drop_total_dps() -> TestResult {
              Adds 60 to 120 Fire Damage\n25% increased Cast Speed"
         );
         let check = check_text(Game::Poe1, &attack)?;
-        assert_eq!(on(&check), ["Total DPS"], "{class}");
+        assert_eq!(on(&check), ["Total DPS", "Not corrupted"], "{class}");
     }
     Ok(())
 }
@@ -112,6 +123,7 @@ fn poe2_caster_and_minion_weapons_and_foci_keep_explicit_mods_with_totals() -> T
             "Spirit",
             "+4 to Level of all Minion Skills",
             "Allies in your Presence deal 40% increased Damage",
+            "Not corrupted"
         ]
     );
 
@@ -125,6 +137,7 @@ fn poe2_caster_and_minion_weapons_and_foci_keep_explicit_mods_with_totals() -> T
             "Energy shield",
             "+2 to Level of all Spell Skills",
             "75% increased Spell Damage",
+            "Not corrupted"
         ]
     );
 
@@ -138,6 +151,7 @@ fn poe2_caster_and_minion_weapons_and_foci_keep_explicit_mods_with_totals() -> T
             "Total intelligence",
             "+4 to Level of all Chaos Spell Skills",
             "95% increased Spell Damage",
+            "Not corrupted"
         ]
     );
 
@@ -146,7 +160,10 @@ fn poe2_caster_and_minion_weapons_and_foci_keep_explicit_mods_with_totals() -> T
                   Physical Damage: 30-55\nAttacks per Second: 1.50\n--------\nItem Level: 80\n\
                   --------\n+25 to Intelligence\n25% increased Cast Speed";
     let check = check_text(Game::Poe2, dagger)?;
-    assert_eq!(on(&check), ["Total DPS", "Total intelligence"]);
+    assert_eq!(
+        on(&check),
+        ["Total DPS", "Total intelligence", "Not corrupted"]
+    );
     Ok(())
 }
 
@@ -165,7 +182,11 @@ fn poe2_relics_search_by_base_and_leave_out_mods_in_base_search() -> TestResult 
             "sanctum.relic",
             "{class}"
         );
-        assert_eq!(on(&stats), ["12% increased maximum Honour"], "{class}");
+        assert_eq!(
+            on(&stats),
+            ["12% increased maximum Honour", "Not corrupted"],
+            "{class}"
+        );
 
         let base = check_with(Game::Poe2, &text, PriceCheck::of_base)?.ok_or("no base")?;
         assert_eq!(base.query()["type"], "Urn Relic", "{class}");
@@ -250,6 +271,7 @@ fn cluster_jewel_passive_bounds_jewel_socket_and_notables() -> TestResult {
             [
                 format!("Adds {passives} Passive Skills").as_str(),
                 "1 Added Passive Skill is Endbringer",
+                "Not corrupted"
             ],
             "{base} {passives}"
         );
@@ -276,6 +298,7 @@ fn cluster_jewel_passive_bounds_jewel_socket_and_notables() -> TestResult {
             "Adds 12 Passive Skills",
             "Added Small Passive Skills have 35% increased effect",
             "Added Small Passive Skills also grant: 5% increased Mana Regeneration Rate",
+            "Not corrupted"
         ]
     );
     // In Base item search, the constant jewel socket enchant also stays off.

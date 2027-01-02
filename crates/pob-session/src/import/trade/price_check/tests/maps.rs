@@ -103,11 +103,19 @@ fn a_tablet_is_searched_by_its_mods_and_its_uses() -> TestResult {
     let pack_size = "7% increased Pack Size in Map";
     let corrupted = format!("{PACK_SIZE}\n--------\nCorrupted");
     for (rarity, mods, expected) in [
-        ("Normal", "", &[USES][..]),
-        ("Magic", "Unidentified", &[USES]),
-        ("Magic", PACK_SIZE, &[USES, pack_size]),
-        ("Rare\nPlanar Challenge", PACK_SIZE, &[USES, pack_size]),
-        ("Rare\nPlanar Challenge", &corrupted, &[USES, pack_size]),
+        ("Normal", "", &[USES, "Not corrupted"][..]),
+        ("Magic", "Unidentified", &[USES, "Not corrupted"]),
+        ("Magic", PACK_SIZE, &[USES, pack_size, "Not corrupted"]),
+        (
+            "Rare\nPlanar Challenge",
+            PACK_SIZE,
+            &[USES, pack_size, "Not corrupted"],
+        ),
+        (
+            "Rare\nPlanar Challenge",
+            &corrupted,
+            &[USES, pack_size, "Corrupted"],
+        ),
     ] {
         let check = check_text(Game::Poe2, &tablet(rarity, mods))?;
         assert_eq!(on(&check), expected, "{rarity} {mods}");
@@ -122,7 +130,7 @@ fn a_simple_format_tablet_keeps_its_two_line_implicit_and_mods() -> TestResult {
                   10 uses remaining (implicit)\n--------\n\
                   Can be used in a personal Map Device to add modifiers to a Map.";
     let check = check_text(Game::Poe2, normal)?;
-    assert_eq!(on(&check), [USES]);
+    assert_eq!(on(&check), [USES, "Not corrupted"]);
     assert!(check.unknown.is_empty(), "{:?}", check.unknown);
 
     let magic = "Item Class: Tablet\nRarity: Magic\nBreeding Delirium Tablet of Phobia\n--------\n\
@@ -131,7 +139,10 @@ fn a_simple_format_tablet_keeps_its_two_line_implicit_and_mods() -> TestResult {
                  Can be used in a personal Map Device to add modifiers to a Map.";
     let check = check_text(Game::Poe2, magic)?;
     assert_eq!(check.base_type, "Delirium Tablet");
-    assert_eq!(on(&check), [USES, "7% increased Pack Size in Map"]);
+    assert_eq!(
+        on(&check),
+        [USES, "7% increased Pack Size in Map", "Not corrupted"]
+    );
     assert!(check.unknown.is_empty(), "{:?}", check.unknown);
     Ok(())
 }
@@ -179,7 +190,14 @@ fn map_and_waystone_implicits_enchants_veiled_tier_and_non_void_valdo() -> TestR
                     Item Level: 83\n--------\nMap is occupied by The Purifier (implicit)\n\
                     --------\n60% less effect of Curses on Monsters";
     let check = check_text(Game::Poe1, guardian)?;
-    assert_eq!(on(&check), ["Map tier", "Map is occupied by The Purifier"]);
+    assert_eq!(
+        on(&check),
+        [
+            "Map tier",
+            "Map is occupied by The Purifier",
+            "Not corrupted"
+        ]
+    );
 
     let delirious_map = "Item Class: Maps\nRarity: Rare\nDire Bluff\nMap (Tier 16)\n--------\n\
                          Item Level: 83\n--------\n\
@@ -188,7 +206,11 @@ fn map_and_waystone_implicits_enchants_veiled_tier_and_non_void_valdo() -> TestR
     let check = check_text(Game::Poe1, delirious_map)?;
     assert_eq!(
         on(&check),
-        ["Map tier", "Players in Area are 100% Delirious"]
+        [
+            "Map tier",
+            "Players in Area are 100% Delirious",
+            "Not corrupted"
+        ]
     );
     let base = check_with(Game::Poe1, delirious_map, PriceCheck::of_base)?.ok_or("no base")?;
     assert_eq!(on(&base), ["Map tier", "Not corrupted"]);
@@ -200,7 +222,11 @@ fn map_and_waystone_implicits_enchants_veiled_tier_and_non_void_valdo() -> TestR
     let check = check_text(Game::Poe2, delirious_waystone)?;
     assert_eq!(
         on(&check),
-        ["Waystone tier", "Players in Area are 60% Delirious"]
+        [
+            "Waystone tier",
+            "Players in Area are 60% Delirious",
+            "Not corrupted"
+        ]
     );
 
     let unrevealed_waystone = "Item Class: Waystones\nRarity: Rare\nDire Way\nWaystone (Tier 15)\n\
@@ -208,13 +234,16 @@ fn map_and_waystone_implicits_enchants_veiled_tier_and_non_void_valdo() -> TestR
                                { Prefix Modifier \"Chosen\" }\nDesecrated Prefix\n\
                                { Prefix Modifier \"Tough\" (Tier: 1) }\n20(20-25)% more Monster Life";
     let check = check_text(Game::Poe2, unrevealed_waystone)?;
-    assert_eq!(on(&check), ["Waystone tier", "Unrevealed mods"]);
+    assert_eq!(
+        on(&check),
+        ["Waystone tier", "Unrevealed mods", "Not corrupted"]
+    );
 
     let non_void_valdo = "Item Class: Maps\nRarity: Rare\nSpectre Nexus\nValdo Map\n--------\n\
                           Reward: Foil Headhunter\n--------\nItem Level: 100\n--------\n\
                           Area contains The Feared\n--------\nUnmodifiable";
     let found = check_text(Game::Poe1, non_void_valdo)?;
-    assert_eq!(on(&found), ["Reward: Headhunter"]);
+    assert_eq!(on(&found), ["Reward: Headhunter", "Not corrupted"]);
     assert_eq!(
         found.query()["stats"][1],
         json!({

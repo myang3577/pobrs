@@ -173,6 +173,7 @@ impl AtlasTreeCanvas {
             skip_class_starts: false,
             locked: &locked,
             allocated: &self.marks.allocated,
+            center: None,
         };
         graph.node_at(&query).map(|node| node.id)
     }

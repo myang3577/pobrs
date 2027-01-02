@@ -24,7 +24,7 @@ const RING: &str = "Rarity: RARE\nDoom Bite\nIron Ring\n10% chance to Ignite";
 const IGNITE_AT: usize = 15;
 
 /// A modifier that wraps in the card: its second line holds only the keyword `Ignite`.
-const WRAPPED: &str = "Attacks with this Weapon have a chance to Ignite";
+const WRAPPED: &str = "Attacks with this Weapon have a 25% chance to Ignite";
 const WRAPPED_SECOND_LINE: &str = "Ignite";
 /// The note line below `WRAPPED`, with `Ignite` at characters 6 to 12.
 const NOTE: &str = "Ruby: Ignite";

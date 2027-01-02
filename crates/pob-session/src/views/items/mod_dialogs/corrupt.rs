@@ -7,10 +7,12 @@ use std::hash::BuildHasher;
 
 use pob_build::{
     CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
-    CorruptSourceOptions, ItemCorruptOptions,
+    CorruptSourceOptions, ItemCorruptOptions, families_overlap,
 };
 use pob_core::Game;
 
+/// The source whose modifiers also exclude each other by family.
+const CORRUPTED: &str = "Corrupted";
 /// The source whose first 2 slots take upsides and whose other slots take downsides.
 pub const SCOURGE: &str = "Scourge";
 /// Slots of [`SCOURGE`] that take upsides.
@@ -73,7 +75,7 @@ fn peer_slots(source: &CorruptSourceOptions, index: usize) -> Vec<usize> {
 }
 
 /// The modifiers of `pool` that slot `index` offers: its chosen one, and each one whose group no
-/// other slot of its kind has chosen.
+/// other slot of its kind has chosen. Modifiers of [`CORRUPTED`] also exclude their families.
 #[must_use]
 pub fn slot_options<'a>(
     source: &CorruptSourceOptions,
@@ -81,18 +83,23 @@ pub fn slot_options<'a>(
     pool: &'a [CorruptModOption],
     selections: &[String],
 ) -> Vec<&'a CorruptModOption> {
-    let blocked: Vec<&str> = peer_slots(source, index)
+    let others: Vec<&CorruptModOption> = peer_slots(source, index)
         .into_iter()
         .filter_map(|peer| {
             let id = selections.get(peer)?;
-            pool.iter()
-                .find(|entry| entry.id == *id)
-                .map(|entry| entry.group.as_str())
+            pool.iter().find(|entry| entry.id == *id)
         })
         .collect();
     let current = selections.get(index).map_or("", String::as_str);
     pool.iter()
-        .filter(|entry| entry.id == current || !blocked.contains(&entry.group.as_str()))
+        .filter(|entry| {
+            entry.id == current
+                || !others.iter().any(|other| {
+                    entry.group == other.group
+                        || source.source == CORRUPTED
+                            && families_overlap(&entry.families, &other.families)
+                })
+        })
         .collect()
 }
 

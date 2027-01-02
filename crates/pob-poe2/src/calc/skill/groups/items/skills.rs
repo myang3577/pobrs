@@ -52,6 +52,8 @@ pub(in crate::calc::skill::groups) const WEAPON_SLOTS: [[&str; 2]; 3] = [
 pub(in crate::calc::skill::groups) struct ItemSkill<'a> {
     pub skill: &'a SkillDef,
     pub level: u32,
+    /// Quality of the item, which its skills have too.
+    pub quality: u32,
     /// Source of the socket group of the skill, `Item:<id>:<item name>` for an item.
     pub source: String,
     pub slot: &'a str,
@@ -334,6 +336,12 @@ pub(in crate::calc::skill::groups) fn item_grants<'a>(
         let grant: &CharacterSkillDisplayMod = equipment.display_for_name(name)?;
         data.skill_by_id(&grant.skill_id)
     };
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "The quality is a small integer that is not negative."
+    )]
+    let quality = item.quality.unwrap_or(0.0).max(0.0) as u32;
     skills_of_lines(&lines, data, display_skill)
         .into_iter()
         .map(|(skill, level, supports, original)| {
@@ -347,6 +355,7 @@ pub(in crate::calc::skill::groups) fn item_grants<'a>(
             ItemSkill {
                 skill,
                 level,
+                quality,
                 source,
                 slot,
                 supports,

@@ -18,7 +18,7 @@ use gpui::{
 use pob_core::Game;
 use pob_tree_model::geometry::Point;
 use pob_tree_model::hit_test::{HitQuery, node_at_slice};
-use pob_tree_model::overlay::WeaponSet;
+use pob_tree_model::overlay::{CenterAscendancy, WeaponSet};
 use pob_tree_model::path::locked::{is_unseen_path_hover, locked_nodes};
 use pob_tree_model::path::{Trace, is_tracing};
 
@@ -98,7 +98,7 @@ const fn is_modified(modifiers: Modifiers) -> bool {
 
 impl TreeTab {
     /// The view point of a window position.
-    fn local(&self, position: gpui::Point<Pixels>) -> Point {
+    pub(super) fn local(&self, position: gpui::Point<Pixels>) -> Point {
         view_point(self.pointer.origin, position)
     }
 
@@ -261,6 +261,7 @@ impl TreeTab {
         let sprites = tree.data.art.is_some();
         let unseen = is_unseen_path_hover(self.marks.hover, allocated);
         let locked = locked_nodes(graph, allocated, unseen);
+        let center = CenterAscendancy::of(graph, &tree.build.marks);
         let query = HitQuery {
             camera,
             point: at,
@@ -268,6 +269,7 @@ impl TreeTab {
             skip_class_starts: sprites && graph.game() == Game::Poe2,
             locked: &locked,
             allocated,
+            center: center.as_ref(),
         };
         graph
             .node_at(&query)

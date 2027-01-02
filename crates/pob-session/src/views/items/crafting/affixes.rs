@@ -2,9 +2,9 @@
 //! entries, labels, the tier and roll of the "Roll:" slider, and the sliders of the values that
 //! roll separately.
 
-use std::collections::HashSet;
-
-use pob_build::{AffixGroupOption, AffixSlotPatch, AffixSource, AffixType, ItemAffixSlot};
+use pob_build::{
+    AffixGroupOption, AffixSlotPatch, AffixSource, AffixType, ItemAffixSlot, families_overlap,
+};
 
 /// The steps of the "Roll:" slider.
 pub const ROLL_STEPS: f64 = 1000.0;
@@ -219,25 +219,43 @@ pub fn roll_patch(
     }
 }
 
-/// The group key of the affix of each slot.
+/// The group of the affix of each slot.
 #[must_use]
-pub fn slot_keys(slots: &[ItemAffixSlot], groups: &[AffixGroupOption]) -> Vec<Option<String>> {
+pub fn selected_groups<'a>(
+    slots: &[ItemAffixSlot],
+    groups: &'a [AffixGroupOption],
+) -> Vec<Option<&'a AffixGroupOption>> {
     slots
         .iter()
-        .map(|slot| {
-            let id = slot.affix_id.as_deref()?;
-            group_of_tier(groups, id).map(group_key)
-        })
+        .map(|slot| group_of_tier(groups, slot.affix_id.as_deref()?))
         .collect()
 }
 
-/// The group keys of the slots other than `index`.
+/// The groups of `groups` that slot `index` offers: its own one, and each one that is not in
+/// another slot and shares no family with the group of another slot. `selected` has the group of
+/// each slot.
 #[must_use]
-pub fn taken_keys(keys: &[Option<String>], index: usize) -> HashSet<String> {
-    keys.iter()
+pub fn offered_groups<'a>(
+    groups: &'a [AffixGroupOption],
+    selected: &[Option<&AffixGroupOption>],
+    index: usize,
+) -> Vec<&'a AffixGroupOption> {
+    let current = selected.get(index).copied().flatten();
+    let others: Vec<&AffixGroupOption> = selected
+        .iter()
         .enumerate()
         .filter(|(other, _)| *other != index)
-        .filter_map(|(_, key)| key.clone())
+        .filter_map(|(_, group)| *group)
+        .collect();
+    groups
+        .iter()
+        .filter(|group| {
+            Some(*group) == current
+                || !others.iter().any(|other| {
+                    group_key(group) == group_key(other)
+                        || families_overlap(&group.families, &other.families)
+                })
+        })
         .collect()
 }
 

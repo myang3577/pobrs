@@ -57,7 +57,7 @@ pub(crate) const CARD_TEXT: f32 = 13.;
 /// Minimum and maximum card widths.
 pub(crate) const MIN_WIDTH: f32 = 260.;
 /// The widest a column of the card grows.
-pub(crate) const MAX_WIDTH: f32 = 360.;
+pub(crate) const MAX_WIDTH: f32 = 420.;
 /// Size of a rune or catalyst icon, which fits in a text line of the card.
 const LINE_ICON_PX: f32 = 16.;
 /// Card background.
@@ -348,6 +348,7 @@ impl RenderOnce for ItemCardView {
             .min_w(px(MIN_WIDTH))
             .when(column_count == 1, |el| el.max_w(px(MAX_WIDTH)))
             .bg(rgb(CARD_BG))
+            .font_family(theme.text.game_family.clone())
             .text_size(px(CARD_TEXT))
             .line_height(gpui::relative(theme.text.line_height))
             .text_color(theme.colors.text)

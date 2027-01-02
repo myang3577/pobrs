@@ -52,15 +52,12 @@ fn on_block_and_suppress(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-fn nightguard_and_tribute(env: &Env, out: &mut CalcOutput) {
+fn nightguard(env: &Env, out: &mut CalcOutput) {
     let nightguard = sum(env, "Nightguard") * (1.0 + inc(env, "Nightguard") / 100.0);
     let reserved = sum(env, "ReservedNightguard").min(nightguard);
     out.set("Nightguard", nightguard);
     out.set("ReservedNightguard", reserved);
     out.set("UnreservedNightguard", nightguard - reserved);
-
-    out.set("Devotion", sum(env, "Devotion"));
-    out.set("Tribute", sum(env, "Tribute"));
 }
 
 fn passive_spec(env: &Env, out: &mut CalcOutput) {
@@ -443,7 +440,7 @@ fn resolve_attr_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str,
 /// Emits extra defensive, spec, charm/flask, requirement, warcry, and ailment cap stats.
 pub(super) fn emit_extra(env: &Env, out: &mut CalcOutput) {
     on_block_and_suppress(env, out);
-    nightguard_and_tribute(env, out);
+    nightguard(env, out);
     if env.is_minion {
         return;
     }

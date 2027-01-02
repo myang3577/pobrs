@@ -243,22 +243,49 @@ fn apply_allocates_deduplicates_tree_and_kalandra_ring() -> Result<(), String> {
 }
 
 #[test]
-fn kalandras_touch_without_valid_opposite_ring_ignores_own_mods() -> Result<(), String> {
+fn kalandras_touch_without_a_ring_to_reflect_keeps_its_own_mods() -> Result<(), String> {
     let bases = json!([plain_base("Iron Ring", "Ring")]);
     let items = "<Items activeItemSet=\"1\">\
         <Item id=\"1\">Rarity: UNIQUE\nKalandra's Touch\nIron Ring\nImplicits: 1\n+40 to Strength\nReflects opposite Ring</Item>\
         <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items>";
     let base_out = eval_build(&json!([]), &bases, "", "", "")?;
     let kt_out = eval_build(&json!([]), &bases, items, "", "")?;
-    assert_eq!(num(&kt_out, "Str")?, num(&base_out, "Str")?);
+    assert_eq!(num(&kt_out, "Str")?, num(&base_out, "Str")? + 40.0);
 
-    // Two Kalandra's Touch rings also apply no reflected mods.
+    // Two Kalandra's Touch rings do not reflect each other.
     let items_two = "<Items activeItemSet=\"1\">\
         <Item id=\"1\">Rarity: UNIQUE\nKalandra's Touch\nIron Ring\nImplicits: 1\n+40 to Strength\nReflects opposite Ring</Item>\
         <Item id=\"2\">Rarity: UNIQUE\nKalandra's Touch\nIron Ring\nImplicits: 1\n+25 to Strength\nReflects opposite Ring</Item>\
         <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/><Slot name=\"Ring 2\" itemId=\"2\"/></ItemSet></Items>";
     let two_out = eval_build(&json!([]), &bases, items_two, "", "")?;
-    assert_eq!(num(&two_out, "Str")?, num(&base_out, "Str")?);
+    assert_eq!(num(&two_out, "Str")?, num(&base_out, "Str")? + 65.0);
+    Ok(())
+}
+
+#[test]
+fn kalandras_touch_has_the_corruption_and_resistances_of_the_reflected_ring() -> Result<(), String>
+{
+    let bases = json!([
+        plain_base("Iron Ring", "Ring"),
+        plain_base("Test Belt", "Belt")
+    ]);
+    let gained = |line: &str, item_lines: &str| -> Result<f64, String> {
+        let items = format!(
+            "<Items activeItemSet=\"1\">\
+             <Item id=\"1\">Rarity: RARE\nBand\nIron Ring\nImplicits: 0\n+20% to Fire Resistance{item_lines}</Item>\
+             <Item id=\"2\">Rarity: UNIQUE\nKalandra's Touch\nIron Ring\nImplicits: 0\nReflects opposite Ring</Item>\
+             <Item id=\"3\">Rarity: RARE\nWaist\nTest Belt\nImplicits: 0\n{line}</Item>\
+             <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/><Slot name=\"Ring 2\" itemId=\"2\"/>\
+             <Slot name=\"Belt\" itemId=\"3\"/></ItemSet></Items>"
+        );
+        num(&eval_build(&json!([]), &bases, &items, "", "")?, "Str")
+    };
+    let none = gained("", "")?;
+    let resistance = "+5 to Strength per Equipped Item with a Fire Resistance Modifier";
+    assert_eq!(gained(resistance, "")?, none + 10.0);
+    let corrupted = "+5 to Strength for each Corrupted Item Equipped";
+    assert_eq!(gained(corrupted, "")?, none);
+    assert_eq!(gained(corrupted, "\nCorrupted")?, none + 10.0);
     Ok(())
 }
 

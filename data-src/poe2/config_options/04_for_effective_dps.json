@@ -38,7 +38,7 @@
       "name": "enemyDistance",
       "placeholder": 20,
       "show_all": "everywhere",
-      "tooltip": "10 units equals 1 metre\nPlayer and Minion Attacks incur an Accuracy penalty based on distance from the origin of the damage to the target,\nwith no penalty for targets within 2 metres and up to 90% less Accuracy for targets further than 12 metres away-",
+      "tooltip": "10 units equals 1 metre\nAccuracy is used to hit a target with an Attack, and is checked against the target's Evasion to determine that chance.\n\nPlayer Attacks incur an Accuracy penalty based on distance from the origin of the damage to the target, with no penalty for targets within 2 metres and up to 90% less Accuracy for targets further than 9 metres away.\nMinion Attacks incur the same penalty.",
       "visibility": [],
       "zero_applies": false
     },
@@ -4199,18 +4199,23 @@
       "effects": [
         {
           "amount": null,
-          "enemy": false,
+          "enemy": true,
           "modifier": {
             "flags": 0,
             "keyword_flags": 0,
-            "mod_type": "BASE",
-            "name": "CoveredInAshEffect",
-            "tags": [],
-            "value": 20
+            "mod_type": "FLAG",
+            "name": "Condition:CoveredInAsh",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
           },
           "replaces": false,
           "requires": null,
-          "source": "Covered in Ash"
+          "source": "Config"
         }
       ],
       "has_apply": true,
@@ -4220,7 +4225,7 @@
       "label": "Is the enemy covered in Ash?",
       "name": "conditionEnemyCoveredInAsh",
       "show_all": "everywhere",
-      "tooltip": "Covered in Ash applies the following to the enemy:\n\t20% increased Fire Damage taken\n\t20% less Movement Speed",
+      "tooltip": "Covered In Ash is a debuff which causes 100% increased Flammability magnitude inflicted on the target. Unless otherwise stated, this debuff lasts for 4 seconds.",
       "visibility": [],
       "zero_applies": false
     },

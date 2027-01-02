@@ -7,7 +7,7 @@ use pob_core::mod_db::EvalConfig;
 
 use super::{AilmentPass, AilmentSkill, application};
 use crate::calc::damage::TYPES;
-use crate::calc::offense::{DamagingAilmentOut, enemy_dot_parts};
+use crate::calc::offense::{DamagingAilmentOut, ailment_crit_chance, enemy_dot_parts};
 
 /// `colorCodes.CUSTOM`.
 const CUSTOM: &str = "^x5CF0BB";
@@ -74,7 +74,7 @@ pub(in crate::calc) fn damaging(
         ..app
     };
     let max_app = Application {
-        crit_chance: 100.0,
+        crit_chance: ailment_crit_chance(&skill.env.db, &pass.hand.cfg, 100.0),
         damage: (hit_max, crit_max),
         ..app
     };

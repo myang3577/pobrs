@@ -299,10 +299,14 @@ fn the_base_of_a_tablet_has_its_own_search(cx: &mut TestAppContext) {
     assert_eq!(searches.len(), 2);
     assert_eq!(count(&searches[1]), Some(1), "only the uses");
 
+    // Without the uses. Without the pack size, the search would be the one of the base.
     click("price-search-stats", &mut popup);
-    click("price-filter-1", &mut popup);
+    click("price-filter-0", &mut popup);
     click("price-search", &mut popup);
-    assert_eq!(site.searches().len(), 3, "the stats show again");
+    let searches = site.searches();
+    assert_eq!(searches.len(), 3, "the stats show again");
+    assert_eq!(count(&searches[2]), Some(1), "only the pack size");
+    assert_ne!(searched_stats(&searches[2]), searched_stats(&searches[1]));
 }
 
 #[gpui::test]

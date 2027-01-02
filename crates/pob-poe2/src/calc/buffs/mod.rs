@@ -208,8 +208,7 @@ fn level_bonus(
         };
         let (setup, bonus) = build_skill(env, &supported, data, constants, false);
         let bonus = bonus + setup.support_level_bonus;
-        let level = skill::gem_level(supported.skill, supported.gem, bonus);
-        return skill::inherited_level_offset(level, supported.gem, gem);
+        return skill::inherited_level_offset(bonus, supported.gem, gem);
     }
     let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(main.group_gems, data, main.skill, &mut types);
@@ -372,7 +371,9 @@ fn apply_skill_globals(
         data,
     };
     collector.curses.extend(source.curses(&setup.global_mods));
-    let global_mods = std::mem::take(&mut setup.global_mods);
+    let mut global_mods = std::mem::take(&mut setup.global_mods);
+    let extra = extra_auras::of_skill(env, skill_db, cfg, &global_mods);
+    global_mods.extend(extra);
     let warcry = warcry::WarcrySkill {
         db: skill_db,
         cfg,

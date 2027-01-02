@@ -189,6 +189,7 @@ fn splits_text() -> Text {
         family: "Barlow".into(),
         heading_family: "Barlow Semi Condensed".into(),
         mono_family: "Geist Mono".into(),
+        game_family: "Fontin SmallCaps".into(),
         // Digits have one width, so that numbers in a column line up.
         features: FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])),
         size: px(15.),

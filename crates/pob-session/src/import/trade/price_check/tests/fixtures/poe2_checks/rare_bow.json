@@ -9,7 +9,7 @@
     "[ ] 15% increased Light Radius | min 15 | slider 8 to 15",
     "[ ] Base: Rider Bow | fact",
     "[ ] Item level | min 80 | fact",
-    "[ ] Not corrupted | fact | Unused(\"Vaal Orb\")"
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Oblivion Strike (Rider Bow), Gear, Rare",
   "query": {
@@ -23,6 +23,9 @@
       },
       "misc_filters": {
         "filters": {
+          "corrupted": {
+            "option": "false"
+          },
           "mirrored": {
             "option": "false"
           }

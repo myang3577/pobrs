@@ -176,6 +176,8 @@ phrases! {
             .tag(multiplier("HazardsTriggeredPast8s").limit(c.num(1)).limit_total()),
         "per hazard triggered in the [lp]ast 8 seconds, up to (%d+)%%" => Scope::default()
             .tag(multiplier("HazardsTriggeredPast8s").limit(c.num(1)).limit_total()),
+        "per enemy you've frozen in the [lp]ast 8 seconds, up to (%d+)%%" => Scope::default()
+            .tag(multiplier("EnemyFrozenPast8s").limit(c.num(1)).limit_total()),
         "for each time you've blocked in the past 10 seconds" =>
             Scope::default().tag(multiplier("BlockedPast10Sec")),
         "per enemy killed by you or your totems recently" => Scope::default()

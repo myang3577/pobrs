@@ -150,6 +150,9 @@ fn core_tables() -> Result<Vec<SyntheticTable>, String> {
                 col("isDisabled", ColumnType::Bool, false),
                 col("Replace", ColumnType::ShortKey, false),
                 col("UIArt", ColumnType::Key, false),
+                col("FlavourRect", ColumnType::String, false),
+                col("FlavourColour", ColumnType::String, false),
+                col("Flavour", ColumnType::String, false),
             ],
             &[
                 vec![
@@ -160,6 +163,9 @@ fn core_tables() -> Result<Vec<SyntheticTable>, String> {
                     Value::Bool(false),
                     Value::Key(None),
                     Value::Key(None),
+                    Value::String("-50, -600, 1000, 500".to_owned()),
+                    Value::String("206,205,255".to_owned()),
+                    Value::String("Seek the storm.\r\nBe the storm.".to_owned()),
                 ],
                 vec![
                     Value::String("Shadow1".to_owned()),
@@ -169,6 +175,9 @@ fn core_tables() -> Result<Vec<SyntheticTable>, String> {
                     Value::Bool(false),
                     Value::Key(None),
                     Value::Key(None),
+                    Value::String(String::new()),
+                    Value::String(String::new()),
+                    Value::String(String::new()),
                 ],
             ],
         )?,

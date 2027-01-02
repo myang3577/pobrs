@@ -223,21 +223,14 @@ fn quality_icon(game: Game, item: &GameItem) -> Option<FactIcon> {
     }))
 }
 
-fn corrupted(on: bool) -> PriceFilter {
-    state("Corrupted", on, "corrupted", "true").with_icon(FactIcon::Currency(VAAL_ORB))
-}
-
-fn not_corrupted(on: bool) -> PriceFilter {
-    state("Not corrupted", on, "corrupted", "false").with_icon(FactIcon::Unused(VAAL_ORB))
-}
-
-/// The filter for an item with a price that depends on its corruption.
+/// The same corruption as `item` has, because it changes the price.
 fn corruption(item: &GameItem) -> PriceFilter {
-    if item.facts.has(GameItemState::Corrupted) {
-        corrupted(true)
+    let (text, option, icon) = if item.facts.has(GameItemState::Corrupted) {
+        ("Corrupted", "true", FactIcon::Currency(VAAL_ORB))
     } else {
-        not_corrupted(true)
-    }
+        ("Not corrupted", "false", FactIcon::Unused(VAAL_ORB))
+    };
+    state(text, true, "corrupted", option).with_icon(icon)
 }
 
 /// The facts that are the value of the item.
@@ -317,7 +310,7 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
     filters.extend(veiled(game, item));
     filters.extend(memory_strands(kind, item));
     filters.extend(unidentified(game, item));
-    filters.extend(corruption_filter(game, kind, item));
+    filters.push(corruption(item));
     if item
         .facts
         .quality
@@ -349,25 +342,6 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             }),
     );
     filters
-}
-
-fn corruption_filter(game: Game, kind: PriceItemKind, item: &GameItem) -> Option<PriceFilter> {
-    let is_magic_jewel = item.rarity == GameItemRarity::Magic
-        && matches!(category(game, item), Some("jewel" | "jewel.abyss"));
-    let is_rollable_area = matches!(
-        item.class.as_str(),
-        "Blueprints" | "Contracts" | "Expedition Logbooks"
-    );
-    match (kind, item.facts.has(GameItemState::Corrupted)) {
-        (PriceItemKind::Unique, _) => Some(corruption(item)),
-        (_, true) => Some(corrupted(kind == PriceItemKind::Base || is_magic_jewel)),
-        // A corrupted item has no use as a crafting base, and a corrupted heist or logbook cannot
-        // be rolled or split.
-        (PriceItemKind::Base | PriceItemKind::MapBase, false) => Some(not_corrupted(true)),
-        (PriceItemKind::Area, false) if is_rollable_area => Some(not_corrupted(true)),
-        (PriceItemKind::Gear, false) => Some(not_corrupted(false)),
-        _ => None,
-    }
 }
 
 /// Whether `item` has a `PoE` 1 conqueror, Shaper, or Elder influence.

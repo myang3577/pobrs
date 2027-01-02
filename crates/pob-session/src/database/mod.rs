@@ -17,6 +17,7 @@ mod tests;
 
 use pob_build::{BuildError, GemPick};
 use pob_core::Game;
+use pob_data_gen::game_data::TieredCurrencyDef;
 use serde::{Deserialize, Serialize};
 
 pub use self::details::{
@@ -236,6 +237,16 @@ impl BuildSession {
             return Ok(None);
         };
         details::details(self, &game_data, id, choice)
+    }
+
+    /// The currency of `game` whose new modifiers have a minimum level. `PoE` 1 has none.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable.
+    pub fn tiered_currency(&self, game: Game) -> Result<Vec<TieredCurrencyDef>, SessionError> {
+        let game_data = self.lock()?.game_data_shared(game);
+        Ok(game_data.map_or_else(Vec::new, |game_data| game_data.data.tiered_currency.clone()))
     }
 
     /// The tooltip and minions of `gem` at `level` and `quality` without a build.

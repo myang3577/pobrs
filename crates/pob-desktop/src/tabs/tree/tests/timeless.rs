@@ -232,40 +232,50 @@ fn socket_dropdown_renders_tree_preview_for_hovered_socket(cx: &mut TestAppConte
     assert!(result.is_ok(), "{result:?}");
 }
 
+/// Puts 25 seeds of `jewel_type` in the Finder and returns the URLs of two clicks on
+/// "Open Trade URL".
+fn trade_urls(
+    opened: &mut Opened<'_>,
+    jewel_type: u8,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let finder = open_finder(opened)?;
+    let results = (1..=25)
+        .map(|seed| TimelessSeedMatch {
+            seed: 10_000 + seed,
+            total_score: 1.0,
+            matched_count: 1,
+            matches: Vec::new(),
+        })
+        .collect();
+    finder.update(opened.cx, |f, cx| {
+        f.result = Some(TimelessSeedSearchResult {
+            jewel_type,
+            socket_node_id: 5,
+            seeds_scanned: 25,
+            total_matches: 25,
+            results,
+        });
+        cx.notify();
+    });
+    settle(opened.cx);
+    let mut urls = Vec::new();
+    for _ in 0..2 {
+        let button = opened
+            .cx
+            .debug_bounds("tf-trade-open")
+            .ok_or("the finder shows no Open Trade URL")?;
+        opened.cx.simulate_click(button.center(), Modifiers::none());
+        settle(opened.cx);
+        urls.push(opened.cx.opened_url().ok_or("no address opened")?);
+    }
+    Ok(urls)
+}
+
 #[gpui::test]
 fn open_trade_url_searches_the_seeds_of_the_results_in_batches(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let finder = open_finder(&mut opened)?;
-        let results = (1..=25)
-            .map(|seed| TimelessSeedMatch {
-                seed: 10_000 + seed,
-                total_score: 1.0,
-                matched_count: 1,
-                matches: Vec::new(),
-            })
-            .collect();
-        finder.update(opened.cx, |f, cx| {
-            f.result = Some(TimelessSeedSearchResult {
-                jewel_type: 2,
-                socket_node_id: 5,
-                seeds_scanned: 25,
-                total_matches: 25,
-                results,
-            });
-            cx.notify();
-        });
-        settle(opened.cx);
-        let mut urls = Vec::new();
-        for _ in 0..2 {
-            let button = opened
-                .cx
-                .debug_bounds("tf-trade-open")
-                .ok_or("the finder shows no Open Trade URL")?;
-            opened.cx.simulate_click(button.center(), Modifiers::none());
-            settle(opened.cx);
-            urls.push(opened.cx.opened_url().ok_or("no address opened")?);
-        }
+        let urls = trade_urls(&mut opened, 2)?;
         // Without the network, the league is Standard. The second click searches the next seeds.
         for url in &urls {
             assert!(
@@ -276,6 +286,34 @@ fn open_trade_url_searches_the_seeds_of_the_results_in_batches(cx: &mut TestAppC
         assert_ne!(urls[0], urls[1]);
         let copied = opened.cx.read_from_clipboard().and_then(|item| item.text());
         assert_eq!(copied.as_ref(), urls.last());
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn a_poe2_build_finds_the_jewels_of_its_game(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe2, cx)?;
+        let finder = open_finder(&mut opened)?;
+        let (names, error) = finder.read_with(opened.cx, |f, _| {
+            let types = f.catalog.iter().flat_map(|catalog| &catalog.jewel_types);
+            (
+                types.map(|jewel| jewel.name.clone()).collect::<Vec<_>>(),
+                f.catalog_error.clone(),
+            )
+        });
+        assert_eq!(error, None);
+        assert_eq!(names, ["Heroic Tragedy", "Undying Hate"]);
+        assert_eq!(finder.read_with(opened.cx, |f, _| f.jewel_type), 6);
+        let urls = trade_urls(&mut opened, 7)?;
+        for url in &urls {
+            assert!(
+                url.starts_with("https://www.pathofexile.com/trade2/search/poe2/Standard/"),
+                "{url}"
+            );
+        }
+        assert_ne!(urls[0], urls[1]);
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

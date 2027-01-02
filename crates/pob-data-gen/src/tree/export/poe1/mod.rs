@@ -202,6 +202,7 @@ fn convert_class(index: usize, class: Class, nodes: &[TreeNode]) -> Result<TreeC
                 internal_id: None,
                 node_ascendancy: None,
                 background: None,
+                flavour: None,
             })
             .collect(),
         background: None,

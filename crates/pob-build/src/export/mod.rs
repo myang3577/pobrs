@@ -146,7 +146,7 @@ pub(crate) fn build_to_xml(doc: &BuildDocument, display: Option<&DisplayData>) -
     };
     let sections = &doc.unmodeled;
     let mut root = Element::new(root)
-        .child(build_element(doc.game, &doc.meta))
+        .child(build_element(&doc.meta))
         .child(tree_element(doc).unmodeled_part(sections, "Tree"))
         .child(skills_element(doc).unmodeled_part(sections, "Skills"))
         .child(items_element(doc).unmodeled_part(sections, "Items"))
@@ -169,7 +169,7 @@ fn join_ids(ids: &[u32]) -> String {
     ids.join(",")
 }
 
-fn build_element(game: Game, meta: &BuildMeta) -> Element {
+fn build_element(meta: &BuildMeta) -> Element {
     Element::new("Build")
         .attr("level", meta.level)
         .attr_opt("targetVersion", meta.target_version.as_ref())
@@ -184,7 +184,7 @@ fn build_element(game: Game, meta: &BuildMeta) -> Element {
         .children(minion_types("Spectre", &meta.specters))
         .children(minion_types("BeastCompanion", &meta.beast_companions))
         .children(results_elements(&meta.results))
-        .child(timeless_element(game, &meta.timeless))
+        .child(timeless_element(&meta.timeless))
         .unmodeled(&meta.unmodeled)
 }
 

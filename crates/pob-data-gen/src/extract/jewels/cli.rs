@@ -101,13 +101,7 @@ pub(in crate::extract) fn check_jewel_table_parity(
             ExtractedTable::Legion => {
                 let upstream: LegionSource = read_json_file(upstream_path, label)?;
                 let extracted = extract_legion(game, &files, &schema)?;
-                check_legion_parity(
-                    game,
-                    (&extracted.nodes, &extracted.additions),
-                    (&upstream.nodes, &upstream.additions),
-                    ledger,
-                    repo,
-                )
+                check_legion_parity(game, &extracted, &upstream, ledger, repo)
             }
             other => Err(format!("no jewel data parity for {}", other.as_str())),
         }

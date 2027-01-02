@@ -3,7 +3,6 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use pob_core::Game;
 use pob_core::breakdown::{CalcBreakdown, gear_only};
 use pob_core::build_xml::calcs_subsection_id;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
@@ -109,7 +108,6 @@ pub(crate) struct CellBreakdown<'a> {
 
 /// The sections of one actor.
 pub(crate) struct CalcSections<'a> {
-    pub(super) game: Game,
     pub(super) actor: Actor<'a>,
     pub(super) player: Actor<'a>,
     pub(super) minion: Option<Actor<'a>>,
@@ -305,7 +303,7 @@ impl<'a> CalcSections<'a> {
             .and_then(|name| self.actor.breakdown(name));
         let breakdown = if entry.gear_only {
             breakdown
-                .map(|b| gear_only(b, self.game == Game::Poe1))
+                .map(gear_only)
                 .filter(|breakdown| !breakdown.is_empty())
                 .map(Cow::Owned)
         } else {

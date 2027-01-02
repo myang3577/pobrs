@@ -2,10 +2,15 @@
 //! their "Roll:" sliders.
 
 use pob_core::Game;
+use serde_json::json;
 
 use crate::build_state::items::craft::tests::affix::{load_affix_data, poe1_affixes, poe1_bases};
+use crate::build_state::items::craft::tests::sources::{affix, base};
 use crate::build_state::items::craft::tests::{TestResult, craft_build, raw};
-use crate::{AffixSlotPatch, BuildError, BuildState, ItemAffixSlot, item_craft_state_with_data};
+use crate::{
+    AffixSlotPatch, ApplyAffixRequest, BuildError, BuildState, ItemAffixSlot,
+    item_craft_state_with_data,
+};
 
 fn crafted_ring() -> Result<BuildState, Box<dyn std::error::Error>> {
     let mut state = craft_build(
@@ -131,5 +136,68 @@ fn a_slot_rejects_the_group_of_another_slot_and_other_items() -> TestResult {
     )?;
     load_affix_data(&mut plain, Game::Poe1, poe1_bases(), poe1_affixes())?;
     assert!(set(&mut plain, 0, Some("IncreasedLife1"), 0.5).is_err());
+    Ok(())
+}
+
+/// A crafted `PoE` 2 ring with `lines`, whose fire and cold affixes are of one family.
+fn family_ring(lines: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = craft_build(
+        Game::Poe2,
+        &format!(
+            "Rarity: RARE\nDoom Loop\nGold Ring\nCrafted: true\nItem Level: 84\nImplicits: 0\n{lines}"
+        ),
+    )?;
+    let resistance = |id, line, level: u16| {
+        affix(
+            id,
+            "explicit",
+            "suffix",
+            line,
+            &json!({"weight_keys": ["ring"], "weight_vals": [1], "level": level,
+                "group": line.rsplit(' ').nth(1), "families": ["Resistance"]}),
+        )
+    };
+    let affixes = json!([
+        resistance("Fire1", "+(5-9)% to Fire Resistance", 1),
+        resistance("Fire2", "+(10-14)% to Fire Resistance", 10),
+        resistance("Cold1", "+(5-9)% to Cold Resistance", 1),
+    ]);
+    let bases = json!([base("Gold Ring", "Ring", None, &["ring", "default"])]);
+    load_affix_data(&mut state, Game::Poe2, bases, affixes)?;
+    Ok(state)
+}
+
+#[test]
+fn a_slot_rejects_the_family_of_another_slot_but_keeps_its_own_affix() -> TestResult {
+    let mut state = family_ring("+7% to Fire Resistance")?;
+    assert!(set(&mut state, 4, Some("Cold1"), 0.5).is_err());
+    set(&mut state, 3, Some("Cold1"), 0.5)?;
+
+    // The text of an item can already have both affixes.
+    let mut state = family_ring("+7% to Fire Resistance\n+7% to Cold Resistance")?;
+    set(&mut state, 3, Some("Fire2"), 0.5)?;
+    assert_eq!(slots_of(&state, 3..5)?, ["Fire2", "Cold1"]);
+    Ok(())
+}
+
+fn slots_of(
+    state: &BuildState,
+    range: std::ops::Range<usize>,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(game_slots(state, Game::Poe2)?[range]
+        .iter()
+        .filter_map(|(id, _)| id.clone())
+        .collect())
+}
+
+#[test]
+fn an_added_modifier_can_be_of_the_family_of_an_affix() -> TestResult {
+    let mut state = family_ring("+7% to Fire Resistance")?;
+    let request = ApplyAffixRequest {
+        affix_id: "Cold1".to_owned(),
+        tag: None,
+    };
+    state.apply_item_affix(1, &request)?;
+    assert_eq!(slots_of(&state, 3..5)?, ["Fire1", "Cold1"]);
     Ok(())
 }

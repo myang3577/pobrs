@@ -147,7 +147,7 @@ upstream save differs and is not in the ledger.
 ## Current Status
 
 Scores of the 121-build corpus in `pobrs-parity` at
-`aa43cd6b04ae1205e3a38dbe1e932b8cfe3e1c0d`. The counts are output keys. "Client data" keys follow
+`5fd4677a72a16c1d166564a30f52501e28ceae0e`. The counts are output keys. "Client data" keys follow
 the game client and differ from upstream (see [Ledger](#ledger)). Run the following command to
 reproduce the scores:
 
@@ -158,9 +158,9 @@ pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parit
 | Corpus               | Builds |  Exact | In tolerance | Mismatched | Client data |
 | -------------------- | -----: | -----: | -----------: | ---------: | ----------: |
 | `poe1-synthetic`     |     17 | 10,872 |          136 |          0 |           0 |
-| `poe2-synthetic`     |     65 | 46,106 |        1,051 |          0 |          83 |
+| `poe2-synthetic`     |     65 | 46,129 |        1,050 |          0 |          61 |
 | `poe1` (real builds) |     19 | 13,479 |          327 |          0 |           0 |
-| `poe2` (real builds) |     20 | 15,640 |          313 |          0 |          37 |
+| `poe2` (real builds) |     20 | 15,659 |          311 |          0 |          20 |
 
 ## Effect Matrix
 
@@ -388,12 +388,12 @@ passes.
 | poe1 | `uniques` | 1,344 | 1,342 |    2 |            0 |         0 |
 | poe1 | All       | 9,167 | 9,126 |   20 |           21 |     4,409 |
 | poe2 | `bases`   | 2,601 | 2,601 |    0 |            0 |        38 |
-| poe2 | `config`  |   270 |   257 |    0 |           13 |       357 |
-| poe2 | `mods`    | 2,634 | 2,634 |    0 |            0 |     2,212 |
+| poe2 | `config`  |   272 |   259 |    0 |           13 |       357 |
+| poe2 | `mods`    | 2,666 | 2,666 |    0 |            0 |     2,202 |
 | poe2 | `skills`  | 1,624 | 1,622 |    2 |            0 |         7 |
-| poe2 | `tree`    |   293 |   281 |   12 |            0 |       198 |
+| poe2 | `tree`    |   294 |   282 |   12 |            0 |       197 |
 | poe2 | `uniques` |   494 |   494 |    0 |            0 |        13 |
-| poe2 | All       | 7,916 | 7,889 |   14 |           13 |     2,825 |
+| poe2 | All       | 7,951 | 7,924 |   14 |           13 |     2,814 |
 
 ## Variations
 
@@ -472,17 +472,17 @@ the engine does not emit.
 | poe1 | All        | 1,756 | 1,732 |    0 |           24 |
 | poe2 | `config`   |    35 |    30 |    1 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   395 |   354 |   41 |            0 |
+| poe2 | `granted`  |   397 |   356 |   41 |            0 |
 | poe2 | `items`    |   650 |   627 |    6 |           17 |
 | poe2 | `party`    |     6 |     6 |    0 |            0 |
 | poe2 | `skills`   |   620 |   580 |    3 |           37 |
-| poe2 | All        | 1,713 | 1,604 |   51 |           58 |
+| poe2 | All        | 1,715 | 1,606 |   51 |           58 |
 
 ### Ledger Entries
 
-`crates/pob-parity/ledger/` has 97 entries, each with a reason. 59 PoE 2 entries come from an
+`crates/pob-parity/ledger/` has 89 entries, each with a reason. 59 PoE 2 entries come from an
 upstream bug at the pinned commit or a first-calculation quirk of upstream. PoE 1 has none of them.
-The other 38 are [client data](#ledger-entries-of-client-data).
+The other 30 are [client data](#ledger-entries-of-client-data).
 
 | Upstream bug                                                                                                                                                                                                                                                                                           | Entries |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
@@ -496,7 +496,7 @@ The other 38 are [client data](#ledger-entries-of-client-data).
 
 ### Ledger Entries of Client Data
 
-22 PoE 1 entries and 16 PoE 2 entries follow the game client where its data differs from upstream.
+22 PoE 1 entries and 8 PoE 2 entries follow the game client where its data differs from upstream.
 The PoE 1 values are stats of `Metadata/Monsters/Monster.ot`, the template of all monsters and of the
 minions of the player:
 
@@ -507,8 +507,6 @@ minions of the player:
 | poe2 | `SkillGems.GemColour` of the Spell Totem meta gem                                                                                         |       6 |
 | poe2 | `ActiveSkills.SkillTotem` of Mortar Cannon                                                                                                |       1 |
 | poe2 | `GameConstants.TrapBaseLimit`, as one output key                                                                                          |       1 |
-| poe2 | `GameConstants` `BaseRageLossDelayMs` and `BaseRageLossPerMinute`, as four output keys                                                    |       4 |
-| poe2 | `stun_base_duration_override_ms` of `Metadata/Monsters/Monster.ot` for the stun duration of the enemy, as four output keys                |       4 |
 
 The two damage stats of the template do not apply to the ailments of the minions of the player:
 version 3.19.0 removed these penalties from minions, and the template keeps them for other monsters.
