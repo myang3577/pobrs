@@ -3,3 +3,4 @@
 pub(crate) mod radius;
 pub(crate) mod socketed;
 pub(crate) mod timeless;
+pub(crate) mod timeless_conquests;
