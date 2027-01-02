@@ -4,7 +4,8 @@ use pob_core::mod_db::ModTag;
 
 use crate::mod_parser::modifiers::{base, enemy, flag, inc, list, max, more};
 use crate::mod_parser::tags::{
-    TagFields, condition, enemy_condition, multiplier, on_actor, percent_stat, stat_at_least_stat,
+    TagFields, condition, enemy_condition, multiplier, on_actor, per_stat, percent_stat,
+    stat_at_least_stat,
 };
 
 special_lines! {
@@ -194,6 +195,11 @@ special_lines! {
         ],
         "charms applied to you have (%d+)%% increased effect" => [
             inc("CharmEffect", c.num(1)).with_tag(on_actor("player")),
+        ],
+        "charms applied to you have (%d+)%% increased effect per empty charm slot" => [
+            inc("CharmEffect", c.num(1))
+                .with_tag(on_actor("player"))
+                .with_tag(per_stat("EmptyCharms")),
         ],
     }
 }

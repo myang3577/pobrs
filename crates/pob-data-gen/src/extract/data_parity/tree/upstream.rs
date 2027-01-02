@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use crate::tree::{
-    AscendancyBackground, AttributeOption, NodeKind, NodeOverlay, NodeVariant, SwitchOption,
-    TreeAscendancy, TreeClass, TreeGroup, TreeImageNode, TreeNode, VariantRequirement,
+    AscendancyBackground, AscendancyFlavour, AttributeOption, NodeKind, NodeOverlay, NodeVariant,
+    SwitchOption, TreeAscendancy, TreeClass, TreeGroup, TreeImageNode, TreeNode,
+    VariantRequirement,
 };
 
 #[derive(Deserialize)]
@@ -74,6 +75,19 @@ struct UpstreamAscendancy {
     internal_id: Option<String>,
     replace: Option<String>,
     background: Option<UpstreamBackground>,
+    #[serde(rename = "flavourText")]
+    flavour_text: Option<String>,
+    #[serde(rename = "flavourTextColour")]
+    flavour_color: Option<[u8; 3]>,
+    #[serde(rename = "flavourTextRect")]
+    flavour_rect: Option<UpstreamFlavourRect>,
+}
+
+#[derive(Deserialize)]
+struct UpstreamFlavourRect {
+    x: i32,
+    y: i32,
+    width: u32,
 }
 
 #[derive(Deserialize)]
@@ -248,10 +262,22 @@ pub(super) fn convert_class(class: &UpstreamClass, start_node: Option<u32>) -> T
                 internal_id: asc.internal_id.clone(),
                 node_ascendancy: asc.replace.clone(),
                 background: asc.background.as_ref().map(to_bg),
+                flavour: convert_flavour(asc),
             })
             .collect(),
         background: class.background.as_ref().map(to_bg),
     }
+}
+
+fn convert_flavour(asc: &UpstreamAscendancy) -> Option<AscendancyFlavour> {
+    let rect = asc.flavour_rect.as_ref()?;
+    Some(AscendancyFlavour {
+        text: asc.flavour_text.clone()?,
+        color: asc.flavour_color?,
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+    })
 }
 
 pub(super) fn convert_group(

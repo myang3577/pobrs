@@ -320,3 +320,23 @@ fn distinct_shield_grants_keep_both_skills() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn skills_of_items_have_the_quality_of_the_item() -> Result<(), String> {
+    let data = data()?;
+    let qualities = |quality: &str| -> Result<Vec<Option<u32>>, String> {
+        let buckler = format!(
+            "Iron Buckler\n{quality}Implicits: 1\nGrants Skill: Parry\nInflict Corrupted Blood for \
+             5.55 seconds on Block, dealing 55.5% of your maximum Life as Physical damage per second"
+        );
+        let doc = build("", &buckler, "")?;
+        let doc = item_groups(&doc, &data).ok_or("expected equipment groups")?;
+        let groups = &doc.skill_sets[0].groups;
+        assert_eq!(ids(groups), ["BloodbarrierPlayer", "ParryPlayer"]);
+        Ok(groups.iter().map(|group| group.gems[0].quality).collect())
+    };
+    assert_eq!(qualities("")?, [Some(0), Some(0)]);
+    // The default attack of the shield has no quality.
+    assert_eq!(qualities("Quality: 18\n")?, [Some(18), Some(0)]);
+    Ok(())
+}

@@ -7,7 +7,8 @@
     "[ ] Guards deal 29% increased Damage | min 29 | slider 15 to 29",
     "[ ] Reinforcements have 17% increased Attack Speed | min 17 | slider 9 to 17",
     "[ ] Reinforcements have 16% increased Cast Speed | min 16 | slider 8 to 16",
-    "[ ] Reinforcements have 13% increased Movement Speed | min 13 | slider 7 to 13"
+    "[ ] Reinforcements have 13% increased Movement Speed | min 13 | slider 7 to 13",
+    "[x] Not corrupted | fact | Unused(\"Vaal Orb\")"
   ],
   "item": "Golem Oath (Contract: Mansion), Area, Rare",
   "query": {
@@ -23,6 +24,16 @@
         "filters": {
           "area_level": {
             "min": 83
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "mirrored": {
+            "option": "false"
           }
         }
       },

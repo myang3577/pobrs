@@ -6,6 +6,7 @@ mod affixes;
 mod craft_sources;
 mod melee_skills;
 mod planner_order;
+mod spawn_weights;
 #[cfg(test)]
 mod tests;
 
@@ -57,7 +58,8 @@ fn to_value(table: &impl serde::Serialize) -> Result<Value, String> {
     serde_json::to_value(table).map_err(|err| format!("failed to encode table: {err}"))
 }
 
-/// Writes `item_affixes`, `mod_scalability`, and the `PoE` 2 `planner_mod_order` into the bundle.
+/// Writes `item_affixes`, `mod_scalability`, and the `PoE` 2 `planner_mod_order` and
+/// `spawn_weights` into the bundle.
 fn merge_item_affixes(
     game: Game,
     data_src: &Path,
@@ -81,6 +83,9 @@ fn merge_item_affixes(
     if game == Game::Poe2 {
         let order = planner_mod_order(pool(&mods.pools, "ModItemExclusive")?)?;
         bundle.insert("planner_mod_order".to_owned(), order);
+        if let Some(weights) = spawn_weights::read(data_src)? {
+            bundle.insert("spawn_weights".to_owned(), to_value(&weights)?);
+        }
     }
     write_sorted(bundle_path, Value::Object(bundle))?;
     Ok(summary)
@@ -113,8 +118,8 @@ fn bundle_gems(bundle: &Map<String, Value>, path: &Path) -> Result<Vec<GemDef>, 
         .map_err(|err| format!("invalid gems in {}: {err}", path.display()))
 }
 
-/// Dispatches `merge-item-affixes` and `merge-melee-skills`. Returns `None` for any other
-/// command.
+/// Dispatches `merge-item-affixes`, `merge-melee-skills`, and `update-spawn-weights`. Returns
+/// `None` for any other command.
 #[must_use]
 pub fn dispatch_item_tables_cli(args: &[String]) -> Option<Result<Value, String>> {
     let path = Path::new;
@@ -131,6 +136,9 @@ pub fn dispatch_item_tables_cli(args: &[String]) -> Option<Result<Value, String>
         [cmd, extracted, bundle] if cmd == "merge-melee-skills" => {
             Some(merge_melee_skills(path(extracted), path(bundle)))
         }
+        [cmd, source, version, bundle, data_src] if cmd == "update-spawn-weights" => Some(
+            spawn_weights::update(path(source), version, path(bundle), path(data_src)),
+        ),
         _ => None,
     }
 }

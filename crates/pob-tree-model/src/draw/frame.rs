@@ -1,11 +1,10 @@
 //! The state of one drawing, derived once from the scene.
 
-use rustc_hash::FxHashSet;
-
 use crate::art::TreeArt;
 use crate::camera::Camera;
 use crate::geometry::{Point, Size, is_offscreen};
 use crate::layout::{GraphNode, TreeGraph};
+use crate::overlay::CenterAscendancy;
 use crate::path::locked::{is_unseen_path_hover, is_unseen_path_tint, locked_nodes};
 use crate::radii::NodeRadii;
 use crate::scene::{BuildMarks, NodeSet, TreeScene};
@@ -38,6 +37,7 @@ impl BasePointer {
 }
 
 /// What the passes of one drawing read: the scene and the state derived from it.
+#[derive(Clone)]
 pub(crate) struct Frame<'a> {
     pub(crate) graph: &'a TreeGraph,
     /// The art. `None` draws plain shapes.
@@ -64,6 +64,8 @@ pub(crate) struct Frame<'a> {
     pub(crate) ring_clock: f64,
     /// Whether the search matches and the power focus draw.
     pub(crate) marks: bool,
+    /// The only nodes that draw. `None` draws all nodes.
+    pub(crate) only: Option<NodeSet>,
 }
 
 impl<'a> Frame<'a> {
@@ -99,7 +101,18 @@ impl<'a> Frame<'a> {
             }),
             ring_clock: scene.ring_clock,
             marks: pointer,
+            only: None,
         }
+    }
+
+    /// The frame that draws the nodes of the ascendancy of the build in the center of the tree.
+    pub(crate) fn center(&self) -> Option<Self> {
+        let center = CenterAscendancy::of(self.graph, self.build)?;
+        Some(Self {
+            camera: self.camera.shifted(center.offset),
+            only: Some(center.nodes),
+            ..self.clone()
+        })
     }
 
     /// The view point of the tree point.
@@ -112,9 +125,14 @@ impl<'a> Frame<'a> {
         self.build.allocated.contains(&id)
     }
 
-    /// Whether the node shows: its unlock constraint is met.
+    /// Whether this frame draws the node and its marks.
+    pub(crate) fn has_node(&self, id: u32) -> bool {
+        self.only.as_ref().is_none_or(|only| only.contains(&id))
+    }
+
+    /// Whether the node shows: this frame draws it, and its unlock constraint is met.
     pub(crate) fn is_shown(&self, id: u32) -> bool {
-        !self.locked.contains(&id)
+        self.has_node(id) && !self.locked.contains(&id)
     }
 
     /// The ring radius of the node, in tree units.
@@ -122,21 +140,14 @@ impl<'a> Frame<'a> {
         self.graph.node_radius(&self.radii, node)
     }
 
-    /// The center and the ring radius of the node plus `gap`, in pixels, unless the ring is
-    /// off the view.
+    /// The center and the ring radius of the node plus `gap`, in pixels, unless the frame does
+    /// not draw the node or the ring is off the view.
     pub(crate) fn halo(&self, node: &GraphNode, gap: f64) -> Option<(Point, f64)> {
+        if !self.has_node(node.id) {
+            return None;
+        }
         let center = self.project(node.position);
         let radius = (self.node_radius(node) * self.camera.scale).max(MIN_DRAW_RADIUS) + gap;
         (!is_offscreen(center, radius, self.size)).then_some((center, radius))
-    }
-
-    /// The ascendancies that have an allocated node.
-    pub(crate) fn active_ascendancies(&self) -> FxHashSet<&'a str> {
-        let graph = self.graph;
-        self.build
-            .allocated
-            .iter()
-            .filter_map(|&id| graph.node(id)?.ascendancy_name.as_deref())
-            .collect()
     }
 }

@@ -196,8 +196,10 @@ impl<'a> NinjaItem<'a> {
                 rarity,
                 corrupted,
             }),
-            (GameItemRarity::Normal, _, Game::Poe1)
-                if links < PRICED_LINKS && !base_type.ends_with("Cluster Jewel") =>
+            (GameItemRarity::Normal, class, Game::Poe1)
+                if links < PRICED_LINKS
+                    && class != "Viscera"
+                    && !base_type.ends_with("Cluster Jewel") =>
             {
                 Some(Self::Base {
                     base_type,

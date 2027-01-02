@@ -388,15 +388,14 @@ fn apply_read_item(
     source_item: Option<&Item>,
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
-    resist_modifiers::count_item(env, &item);
-    let is_kalandra = item.name.contains("Kalandra's Touch");
+    let effective = source_item.unwrap_or(&item);
+    resist_modifiers::count_item(env, effective);
     let base = find_base(data, &item);
     let plain_slot = base_weapon_slot_name(slot);
-    item_counts::count_item(env, &item, base, plain_slot);
+    item_counts::count_item(env, (&item, effective), base, plain_slot);
     item_counts::count_augments(env, &item, plain_slot, &data.runes);
     env.gear.off_hand_item |= slot.starts_with("Weapon 2");
-    let filled_source = source_item.unwrap_or(&item);
-    let filled = filled_source
+    let filled = effective
         .runes
         .iter()
         .filter(|r| !r.is_empty() && *r != "None");
@@ -428,28 +427,14 @@ fn apply_read_item(
     };
     let mut locals = Locals::of_item(&item.name);
     let mut bonded_lines = Vec::new();
-    if is_kalandra {
-        if let Some(other) = source_item {
-            let other_base = find_base(data, other);
-            apply_item_lines(
-                env,
-                &ctx,
-                (data, other_base),
-                other,
-                &mut locals,
-                &mut bonded_lines,
-            );
-        }
-    } else {
-        apply_item_lines(
-            env,
-            &ctx,
-            (data, base),
-            &item,
-            &mut locals,
-            &mut bonded_lines,
-        );
-    }
+    apply_item_lines(
+        env,
+        &ctx,
+        (data, find_base(data, effective)),
+        effective,
+        &mut locals,
+        &mut bonded_lines,
+    );
     if !bonded_lines.is_empty() {
         return Some(DeferredBondedItem {
             slot: slot.to_owned(),

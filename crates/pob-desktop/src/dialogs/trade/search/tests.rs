@@ -1,7 +1,7 @@
 //! The chosen listing and the notes of a row of the trade search.
 
 use pob_build::trade::{TradeItemBase, TradeListingRating};
-use pob_trade::{ListingNumbers, Realm, TradeListing};
+use pob_trade::{ListedItem, ListingNumbers, Realm, TradeListing};
 use serde_json::Value;
 
 use super::Results;
@@ -11,6 +11,7 @@ fn rated(id: &str) -> (TradeListing, TradeListingRating) {
     let listing = TradeListing {
         id: id.to_owned(),
         item_text: String::new(),
+        item: ListedItem::default(),
         numbers: ListingNumbers::default(),
         price: None,
         listed_at: None,

@@ -458,13 +458,13 @@ special_lines! {
             armor_from_strength_requirements(c.num(1))
         },
         "iron grip" => [
-            inc("Damage", 1.0).with_flags(ModFlags::SPELL).with_tag(per_stat("Str").div(2.0)),
-            flag("NoStrBonusToLife"),
-        ],
-        "iron will" => [
             inc("Damage", 1.0)
                 .with_flags(ModFlags::PROJECTILE | ModFlags::ATTACK)
                 .with_tag(per_stat("Str").div(2.0)),
+            flag("NoStrBonusToLife"),
+        ],
+        "iron will" => [
+            inc("Damage", 1.0).with_flags(ModFlags::SPELL).with_tag(per_stat("Str").div(2.0)),
             flag("NoStrBonusToLife"),
         ],
         "(%a+) spells convert (%d+)%% of (%a+) damage to (%a+) damage" => [

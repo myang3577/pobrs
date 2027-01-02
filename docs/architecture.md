@@ -363,22 +363,47 @@ flowchart TD
     orb or symbol (`FactIcon`), its stats with their lowest and highest values, and the listings.
     The minimum of a stat starts at the value of the item, and a slider below the stat changes it:
     over all rolls of a unique item, else down to 50% of the value. A stat that is better when lower
-    has a maximum in place of the minimum. The duplicates of the Legacies of a Mageblood
-    (`PoE` 2) are one number, because each duplicate makes all Legacies of the belt stronger.
-    A magic or rare item that a player can still craft has a second search, **Base item**
-    (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks for the
-    same base with the item level, the influences, and the mods to keep: a fractured mod, the
-    implicits of a synthesised item, or else a mod of tier 1 or 2. A magic item with such a mod is
-    compared with magic items only, because a rare item with the mod has other mods too. **Stats**
-    shows first. A click on the other search starts it at once, and each one keeps the edits of its
-    filters.
+    has a maximum in place of the minimum. On a unique item with game data, any explicit mod that
+    varies between copies and any implicit that rolls or does not belong to the base starts on,
+    because those mods set the price; unique maps and tablets follow the same rules with their tier
+    or uses. On jewels, abyss jewels, grafts, and caster or minion weapons and foci without local
+    attack damage, explicit mods start on with totals (and `Total DPS` starts off), because one
+    total does not price them. A cluster jewel uses optimal passive bounds, leaves its constant
+    jewel socket off, and leaves minor mods off when it has notables. The duplicates of the Legacies
+    of a Mageblood (`PoE` 2) are one number, because each duplicate makes all Legacies of the belt
+    stronger. Jewellery without quality is compared only with items without quality, because a
+    catalyst raises the values that the trade site searches. A viscera is searched by its body part
+    and its mods, because its name is the same for each tier. A `PoE` 2 Trarthan Cannon is searched
+    by its base and other crossbows leave it out, because it cannot fire bolts. Non-blighted maps
+    and waystones include their implicits and enchantments in **Stats**, unrevealed waystones keep
+    their tier, non-Void Valdo maps leave out Void maps, and invitations search by type only.
+    Each item is compared with items of the same corruption, because it changes the price.
+    Non-mirrored items leave out mirrored copies, mirrored bases keep their state, and unsplit
+    `PoE` 1 bases and blueprints leave out split copies.
+    A tablet is searched by its type, its uses, and its mods, because the type alone costs much less
+    than a good tablet. A magic or rare item that can still change has a second search, **Base
+    item** (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks
+    for the same base with the item level, the influences, and the mods to keep: a fractured mod,
+    the implicits of a synthesised item, or else a mod of tier 1 or 2. A magic item with such a mod
+    is compared with magic items only, because a rare item with the mod has other mods too. The base
+    of a flask, a charm, a tincture, or a `PoE` 2 relic has no mods to keep, because its stats
+    search already has the base and the mods (`PoE` 2 relics keep their base because grid size
+    changes their price). The base of a map, a waystone, or a tablet is its type with the tier or
+    the uses. **Stats** shows first. A click on the other search starts it at once, and each one
+    keeps the edits of its filters.
     The button for the trade site is directly above the listings, beside the number of matches. The
     search button takes the place of that number after an edit. The parts below the name of the item
     scroll. The card searches the trade site at once, in the league of the settings or else in the
     current league, for instant buyouts only. The league list is at most an hour old, and a league
     that ended is not searched. An edit of a filter sends nothing until the user searches again. The
     search gets one page of ten listings. The listings of one seller with the same price are one row
-    with their number (`listings.rs`), so that one player does not look like a market. The same
+    with their number (`listings.rs`), so that one player does not look like a market. While the
+    mouse is on a listing row, its first item (`ListedItem`) shows in a separate click-through
+    preview window (`card/preview.rs`, `card/preview_view.rs`) beside the card on the side away
+    from the checked item, covering the related items panel when there is no room there and never
+    the listings. The preview highlights mods matched by active search filters, notes extra listings
+    from the same seller at that price, reuses one window across rows, and closes when the mouse
+    leaves the rows, on a new search or tab switch, or with the card. The same
     search uses its listings again for three minutes. When the trade site asks the app to wait, the
     card shows the time, and the search continues after it. A closed card cancels its search. For
     currency and other items that stack, the card shows the average price of the exchange in the
@@ -885,12 +910,15 @@ flowchart TD
     finds it by them. A base without such an item has no entry.
   - An entry of the modifiers is a group of bases with the same modifiers (`modifiers.rs`), for
     example the body armours of one attribute. A search finds it by the text of its modifiers.
-    In PoE 1 it also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers,
-    blocks others, and sets the item level, the open slot and up to two influences. The chance is
-    the wanted weight of the total weight of the pool. An elevated modifier has no weight, because
-    only a craft gives it. PoE 2 has no odds, because its data has no weights. A cluster jewel has
-    odds only for one enchantment, and another enchantment starts them again with the same item
-    level and open slot.
+    It also shows the odds (`odds.rs`): the player picks the wanted modifiers or tiers, blocks
+    others, and sets the item level, the open slot and up to two influences. In PoE 2 the player can
+    also select a Greater or Perfect orb (`modifiers/currency.rs`). Its minimum modifier level
+    (`tiered_currency` of the bundle, from the client table `TieredCurrency`) excludes lower tiers,
+    but never the best tier that the item level allows. The chance is the wanted weight of the
+    total weight of the pool. An elevated modifier has no weight, because
+    only a craft gives it. In PoE 2 the page shows odds only when each modifier of the pool has an
+    estimated weight. A cluster jewel has odds only for one enchantment, and another enchantment
+    starts them again with the same item level and open slot.
     The affinities (PoE 2) are modifiers too, with the type Affinity (`mechanics/affinities.rs`).
     Each shows the bonus of each number of equipped items, and the uniques that can grant it.
   - The PoE 1 modifiers that are not in the affix pools have their own sections
@@ -930,7 +958,10 @@ flowchart TD
     passives come from the art of the default tree.
   - PoE 1 modifiers show their spawn weights. A weight that depends on the enchantment of a cluster
     jewel shows as a range for "Any", from 0 when an enchantment excludes the modifier. The PoE 2
-    client has only 0 or 1 as weights, so the page shows none for PoE 2.
+    client has only 0 or 1 as weights. `spawn_weights` of the PoE 2 bundle has estimates from
+    Craft of Exile by item class (`data-src/spawn_weights_poe2.json`,
+    `task update:spawn-weights`). The page names their source and patch, and shows `?` for a
+    weight that is not known.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a

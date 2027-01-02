@@ -1,7 +1,5 @@
 //! The trade stats of the mods of an item.
 
-use std::collections::HashSet;
-
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -9,27 +7,27 @@ use super::super::matching::{StatIndex, StatMatch, pattern, stat_types};
 use super::PriceItemKind;
 use super::filter::{FilterTarget, PriceFilter};
 use super::lower_is_better::lower_is_better;
+use super::unique;
 use crate::views::items::clipboard::game_item::{
     GameItem, GameItemModKind, GameItemModLine, GameItemRarity, GameItemState,
 };
 
-/// The number of passives that a cluster jewel adds. The buyer chooses this number: neither a
-/// higher one nor a lower one is better.
+/// The number of passives that a cluster jewel adds.
 const CLUSTER_SIZE: &str = "adds # passive skills";
+/// The constant jewel socket enchantment of a medium or large cluster jewel.
+pub(super) const CLUSTER_JEWEL_SOCKET: &str = "# added passive skills are jewel sockets";
+/// The start of each notable explicit mod of a cluster jewel.
+pub(super) const CLUSTER_NOTABLE: &str = "# added passive skill is ";
 
 /// The start of the mods of a Mageblood of `PoE` 2. The belt has four, and can have the same one
 /// more than once. Each duplicate makes all of them stronger, so it does not matter which one it
 /// is.
 const LEGACY: &str = "legacy of ";
 
-/// The lines of a mod that the owner of the item can still choose: `PoE` 1 has the first two, and
-/// `PoE` 2 has the others.
-const VEILED: [&str; 4] = [
-    "Veiled Prefix",
-    "Veiled Suffix",
-    "Desecrated Prefix",
-    "Desecrated Suffix",
-];
+/// The lines of a mod that the owner of a `PoE` 1 item can still choose.
+const VEILED: [&str; 2] = ["Veiled Prefix", "Veiled Suffix"];
+/// The lines of a mod that the owner of a `PoE` 2 item can still reveal.
+const DESECRATED: [&str; 2] = ["Desecrated Prefix", "Desecrated Suffix"];
 
 /// The number of explicit mods of a rare item with room for one more.
 const ROOM_FOR_ONE: usize = 5;
@@ -41,10 +39,24 @@ const EMPTY_SUFFIX: &str = "pseudo.pseudo_number_of_empty_suffix_mods";
 const CRAFTED_PREFIX: &str = "pseudo.pseudo_number_of_crafted_prefix_mods";
 const CRAFTED_SUFFIX: &str = "pseudo.pseudo_number_of_crafted_suffix_mods";
 
+/// Whether `line` is a mod that the owner of the item can still choose.
+fn is_veiled_line(line: &str) -> bool {
+    VEILED.contains(&line) || DESECRATED.contains(&line)
+}
+
 /// Whether the owner of `item` can still choose one of its mods.
 pub(super) fn has_veiled(item: &GameItem) -> bool {
     let mut lines = item.mods.iter().flat_map(|found| &found.lines);
-    lines.any(|line| VEILED.contains(&line.text.as_str()))
+    lines.any(|line| is_veiled_line(&line.text))
+}
+
+/// The number of unrevealed mods of a `PoE` 2 item.
+pub(super) fn unrevealed_mods(item: &GameItem) -> u32 {
+    let lines = item.mods.iter().flat_map(|found| &found.lines);
+    let count = lines
+        .filter(|line| DESECRATED.contains(&line.text.as_str()))
+        .count();
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 /// Whether a player can still craft `item`.
@@ -151,16 +163,7 @@ impl ItemMods {
         index: &StatIndex,
         data: Option<&GameDataBundle>,
     ) -> Self {
-        let has_ranges = item
-            .mods
-            .iter()
-            .flat_map(|found| &found.lines)
-            .any(|line| line.rolls);
-        let rolls = if has_ranges {
-            HashSet::new()
-        } else {
-            rolls_of_unique(item, data)
-        };
+        let unique_fixed = unique::fixed_mods(item, data);
         let mut mods = Self::default();
         for found in &item.mods {
             let types = types_of(game, search, item, found.kind);
@@ -172,17 +175,21 @@ impl ItemMods {
                     Some((count, text, stat))
                 });
                 let Some((count, text, stat)) = run else {
-                    if !VEILED.contains(&first.text.as_str()) {
+                    if !is_veiled_line(&first.text) {
                         mods.unknown.push(first.text.clone());
                     }
                     lines = &lines[1..];
                     continue;
                 };
-                let can_roll = lines[..count]
-                    .iter()
-                    .any(|line| line.rolls || rolls.contains(&pattern(&line.text).0));
+                let slice = &lines[..count];
+                let can_roll = match &unique_fixed {
+                    Some(fixed) => {
+                        slice.iter().any(|line| line.rolls) || !fixed.is_fixed(found.kind, slice)
+                    }
+                    None => found.kind.is_explicit() && slice.iter().any(|line| line.rolls),
+                };
                 let range = (item.rarity == GameItemRarity::Unique)
-                    .then(|| range_of(&lines[..count], &stat, |text| index.find(types, text)))
+                    .then(|| range_of(slice, &stat, |text| index.find(types, text)))
                     .flatten();
                 mods.add(FoundMod {
                     kind: found.kind,
@@ -279,7 +286,7 @@ impl FoundMod {
         let target = FilterTarget::Stats { ids, invert };
         match value {
             Some(value) if pattern == CLUSTER_SIZE => {
-                PriceFilter::exactly(self.text, on, value, target)
+                cluster_size_filter(self.text, on, value, target)
             }
             Some(value) => {
                 let filter = PriceFilter::as_good_as(self.text, on, value, is_lower_better, target);
@@ -290,6 +297,30 @@ impl FoundMod {
             }
             None => PriceFilter::fixed(self.text, on, target),
         }
+    }
+}
+
+/// The bounds for `Adds # Passive Skills` on a cluster jewel. Fewer passives are better on small
+/// (2), medium (4 or 5, which cost the same points), and low-count large (8 or 9) jewels; more
+/// passives are better for small-passive scaling (3, 6, 10, 11, 12).
+fn cluster_size_filter(text: String, on: bool, value: f64, target: FilterTarget) -> PriceFilter {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a cluster jewel passive count is a small positive integer"
+    )]
+    let count = (value.fract() == 0.0 && value >= 0.0).then_some(value as u32);
+    let (min, max) = match count {
+        Some(4 | 5) => (None, Some(5.0)),
+        Some(2 | 8 | 9) => (None, Some(value)),
+        Some(3 | 6 | 10..=12) => (Some(value), None),
+        _ => (Some(value), Some(value)),
+    };
+    PriceFilter {
+        bound: super::PriceBound::Both,
+        min,
+        max,
+        ..PriceFilter::fixed(text, on, target)
     }
 }
 
@@ -319,41 +350,4 @@ fn range_of(
     };
     let (first, last) = (value_at(0)?, value_at(1)?);
     Some((first.min(last), first.max(last)))
-}
-
-/// The patterns of the lines of a unique item that have a range in the game data. The simple
-/// format of the game has no ranges.
-fn rolls_of_unique(item: &GameItem, data: Option<&GameDataBundle>) -> HashSet<String> {
-    let title = item.title.as_deref().unwrap_or_default();
-    let name = title.strip_prefix("Foulborn ").unwrap_or(title);
-    let uniques = data.map_or(&[][..], |data| data.uniques.as_slice());
-    uniques
-        .iter()
-        .filter(|unique| unique.name == name)
-        .flat_map(|unique| unique.raw.lines())
-        .filter_map(range_pattern)
-        .collect()
-}
-
-/// The pattern of a line of the game data such as `{tags:life}+(50-60) to maximum Life`. `None`
-/// without a range.
-fn range_pattern(line: &str) -> Option<String> {
-    let (_, mut rest) = line.rsplit_once('}').unwrap_or(("", line));
-    let mut text = String::new();
-    let mut has_range = false;
-    while let Some((before, after)) = rest.split_once('(') {
-        let range = after
-            .split_once(')')
-            .filter(|(range, _)| range.contains('-') && !range.contains(char::is_alphabetic));
-        text.push_str(before);
-        if let Some((_, after)) = range {
-            has_range = true;
-            text.push('1');
-            rest = after;
-        } else {
-            text.push('(');
-            rest = after;
-        }
-    }
-    has_range.then(|| pattern(&(text + rest)).0)
 }

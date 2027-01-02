@@ -3,11 +3,13 @@
 
 mod atlas;
 mod class_art;
+mod flavour;
 #[cfg(test)]
 mod tests;
 
 use pob_core::Game;
 
+pub use self::flavour::{FlavourText, flavour_texts};
 use super::frame::Frame;
 use super::items::{DrawItem, SpriteDraw};
 use crate::art::{Sprite, TreeArt};

@@ -6,11 +6,13 @@ use gpui::{
     Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
     VisualTestContext, point, px,
 };
+use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::TestOverlay;
 use super::price::{
-    BELT, RING, TestSite, answer, check_price, check_price_of, check_price_on, click, stats,
+    BELT, RING, TestSite, answer, check_price, check_price_in, check_price_of, check_price_on,
+    click, stats,
 };
 
 /// Clicks the checkbox of the first filter within one frame, so that a field loses the focus only
@@ -277,6 +279,34 @@ fn the_base_of_an_item_has_its_own_search(cx: &mut TestAppContext) {
     assert_eq!(searches.len(), 4);
     let edited = stats(&searches[3]);
     assert!(edited.contains("\"min\":50"), "{edited}");
+}
+
+#[gpui::test]
+fn the_base_of_a_tablet_has_its_own_search(cx: &mut TestAppContext) {
+    let tablet = "Item Class: Tablet\r\nRarity: Magic\r\nBreeding Delirium Tablet\r\n\
+        --------\r\nItem Level: 80\r\n--------\r\n{ Implicit Modifier }\r\n\
+        Adds a Mirror of Delirium to a Map\r\n10 uses remaining\r\n--------\r\n\
+        { Prefix Modifier \"Breeding\" }\r\n7(4-10)% increased Pack Size in Map";
+    let overlay = TestOverlay::start("price_tablet", cx);
+    let site = TestSite::with_answers(Vec::new());
+    let (site, mut popup) = check_price_in(Game::Poe2, site, tablet, &overlay, cx);
+    let searched_stats = |search: &Value| search["query"]["stats"][0]["filters"].clone();
+    let count = |search: &Value| searched_stats(search).as_array().map(Vec::len);
+    assert_eq!(count(&site.searches()[0]), Some(2));
+
+    click("price-search-base", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 2);
+    assert_eq!(count(&searches[1]), Some(1), "only the uses");
+
+    // Without the uses. Without the pack size, the search would be the one of the base.
+    click("price-search-stats", &mut popup);
+    click("price-filter-0", &mut popup);
+    click("price-search", &mut popup);
+    let searches = site.searches();
+    assert_eq!(searches.len(), 3, "the stats show again");
+    assert_eq!(count(&searches[2]), Some(1), "only the pack size");
+    assert_ne!(searched_stats(&searches[2]), searched_stats(&searches[1]));
 }
 
 #[gpui::test]

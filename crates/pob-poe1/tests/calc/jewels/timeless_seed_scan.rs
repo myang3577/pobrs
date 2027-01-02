@@ -468,6 +468,7 @@ fn abyss_zorath_scan_scopes_ascendancy_passives_to_active_ascendancy() -> TestRe
             internal_id: None,
             node_ascendancy: None,
             background: None,
+            flavour: None,
         },
         TreeAscendancy {
             id: "Berserker".to_owned(),
@@ -475,6 +476,7 @@ fn abyss_zorath_scan_scopes_ascendancy_passives_to_active_ascendancy() -> TestRe
             internal_id: None,
             node_ascendancy: None,
             background: None,
+            flavour: None,
         },
     ];
     for node in &mut tree.nodes {

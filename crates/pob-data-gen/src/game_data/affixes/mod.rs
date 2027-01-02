@@ -2,9 +2,11 @@
 
 mod crucible;
 mod enchantments;
+mod spawn_weights;
 mod vestigial;
 pub use crucible::{CrucibleCatalog, CrucibleMod};
 pub use enchantments::{EnchantmentCatalog, EnchantmentSourceDef};
+pub use spawn_weights::{SpawnWeightClass, SpawnWeights};
 pub use vestigial::VestigialModDef;
 
 use serde::{Deserialize, Serialize};
@@ -108,6 +110,10 @@ pub struct ItemAffixDef {
     pub level: u16,
     /// Mutual-exclusion modifier group, for example `Strength` or `IncreasedLife`.
     pub group: String,
+    /// Families of the modifier (`PoE` 2). An item has at most one modifier of a family, also when
+    /// the groups differ.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub families: Vec<String>,
     /// Semantic modifier tags, for example `resource`, `life`, `attribute`.
     pub mod_tags: Vec<String>,
     /// Upstream stat display order per modifier line (`statOrder`).
