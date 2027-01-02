@@ -308,6 +308,18 @@ fn each_category_about_a_league_or_a_collection_has_its_entries() -> TestResult 
             "Merchants",
             "Tujen, the Haggler",
         ),
+        (
+            Game::Poe1,
+            ReferenceCategory::Expedition,
+            "Remnant Rewards",
+            "#% increased Pack size",
+        ),
+        (
+            Game::Poe2,
+            ReferenceCategory::Expedition,
+            "Rune Recipes",
+            "Unique Bow",
+        ),
         (Game::Poe1, ReferenceCategory::Heist, "Jobs", "Lockpicking"),
         (
             Game::Poe1,
@@ -391,5 +403,54 @@ fn an_effect_that_counts_down_is_one_entry_with_its_highest_number() -> TestResu
         assert_eq!(blade.text.len(), 1, "{blade:?}");
         assert!(blade.text[0][0].starts_with("The next 1"), "{blade:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn each_text_about_a_league_is_complete() -> TestResult {
+    for (game, category) in [
+        (Game::Poe1, ReferenceCategory::Expedition),
+        (Game::Poe1, ReferenceCategory::Heist),
+        (Game::Poe1, ReferenceCategory::Sanctum),
+        (Game::Poe1, ReferenceCategory::TempleRooms),
+        (Game::Poe2, ReferenceCategory::Expedition),
+        (Game::Poe2, ReferenceCategory::TrialOfTheSekhemas),
+        (Game::Poe2, ReferenceCategory::TempleRooms),
+    ] {
+        for entry in &load(game)?.entries[&category] {
+            let lines = entry.text.iter().flatten().chain([&entry.name]);
+            for line in lines {
+                let is_clean = !line.contains(['[', '{', '}', '<']) && !line.contains("UNUSED");
+                assert!(is_clean, "{game} {category:?}: {line}");
+            }
+            let needs_text = entry.kind == "Rogue Equipment" || entry.kind.ends_with(" Rooms");
+            assert!(!needs_text || !entry.text.is_empty(), "{game}: {entry:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_temple_room_has_the_values_of_its_tier() -> TestResult {
+    let data = load(Game::Poe2)?;
+    let rooms = &data.entries[&ReferenceCategory::TempleRooms];
+    for (name, value) in [("Guardhouse", "8%"), ("Hall of War", "16%")] {
+        let room = rooms
+            .iter()
+            .find(|room| room.name == name)
+            .ok_or("no room")?;
+        assert!(room.text[0][0].starts_with(value), "{room:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_part_of_a_challenge_says_how_often_it_is_needed() -> TestResult {
+    let data = load(Game::Poe1)?;
+    let mut challenges = data.entries[&ReferenceCategory::Achievements].iter();
+    let towers = challenges.find(|entry| entry.name == "Spend Blight Resources");
+    let towers = towers.ok_or("no challenge")?;
+    assert_eq!(towers.tables[0].columns, ["Part", "Times"]);
+    assert_eq!(towers.tables[0].rows[0], ["Cold", "200000"]);
     Ok(())
 }

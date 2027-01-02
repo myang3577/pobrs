@@ -5,8 +5,8 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 
-use super::super::{is_unused, lines, merge_same_names, named};
-use super::League;
+use super::super::{add_new, is_unused, lines, named};
+use super::{League, Row};
 use crate::reference::{ReferenceArt, ReferenceEntry};
 
 impl League<'_> {
@@ -24,9 +24,14 @@ impl League<'_> {
             entries.push(ReferenceEntry {
                 text: vec![lines(&floor.str("Description")?)],
                 art: Some(ReferenceArt::File(floor.str("BossIcon")?)),
-                ..named(floor.str("Id")?, name, "Floors")
+                ..named(floor.str("Id")?, &name, "Floors")
             });
         }
+        entries.append(&mut self.effects()?);
+        Ok(entries)
+    }
+
+    fn effects(&self) -> Result<Vec<ReferenceEntry>, String> {
         // An effect that counts down has a row for each number. A row names the next one, or the
         // number is only at the end of the ID.
         let mut later = HashSet::new();
@@ -44,25 +49,38 @@ impl League<'_> {
             if is_unused(&name) || kind.is_empty() || later.contains(&effect.index()) {
                 continue;
             }
-            let text = [effect.str("BoonDesc")?, effect.str("CurseDesc")?];
             let id = effect.str("Id")?;
             let base_id = id.trim_end_matches(|character: char| character.is_ascii_digit());
             if !first.insert(base_id.to_owned()) {
                 continue;
             }
-            let values = effect.ints("StatValues")?;
-            let text = text.iter().map(|text| lines(&fill(text, &values)));
+            let text = effect_text(effect)?;
+            if text.is_empty() {
+                continue;
+            }
             let entry = ReferenceEntry {
-                text: text.filter(|lines| !lines.is_empty()).collect(),
+                text,
                 art: Some(ReferenceArt::File(effect.str("Icon")?)),
-                ..named(id, name, &kind)
+                ..named(id, &name, &kind)
             };
             effects.push((category.index(), entry));
         }
         effects.sort_by_key(|(category, _)| *category);
-        entries.extend(effects.into_iter().map(|(_, entry)| entry));
-        Ok(merge_same_names(entries))
+        Ok(effects.into_iter().map(|(_, entry)| entry).collect())
     }
+}
+
+/// What `effect` does as a boon and as an affliction. Most have only one of the two.
+fn effect_text(effect: Row<'_>) -> Result<Vec<Vec<String>>, String> {
+    let values = effect.ints("StatValues")?;
+    let mut text = Vec::new();
+    for column in ["BoonDesc", "CurseDesc"] {
+        let block = lines(&fill(&effect.str(column)?, &values));
+        if block.first().is_some_and(|line| !is_unused(line)) {
+            add_new(&mut text, block);
+        }
+    }
+    Ok(text)
 }
 
 /// The text of an effect with the values of its stats.

@@ -17,7 +17,7 @@ pub(super) fn hideouts(dat: &Dat) -> Result<Vec<ReferenceEntry>, String> {
         }
         entries.push(ReferenceEntry {
             art: Some(ReferenceArt::File(hideout.str("HideoutImage")?)),
-            ..named(area.str("Id")?, name, "Hideouts")
+            ..named(area.str("Id")?, &name, "Hideouts")
         });
     }
     entries.sort_by(|a, b| a.name.cmp(&b.name));

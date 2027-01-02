@@ -82980,270 +82980,444 @@
         "kind": "Merchants"
       },
       {
-        "id": "ExpeditionRelicDownsideHitsCannotBeEvaded",
-        "name": "Your Hits can't be Evaded",
+        "id": "ExpeditionRelicDownsideAvoidDamage",
+        "name": "Monsters have #% chance to Avoid All Damage from Hits",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Your Hits can't be Evaded"
+            "Monsters have 30% chance to Avoid All Damage from Hits"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideHitsCannotBeEvaded",
+        "name": "Monsters' Hits can't be Evaded",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Monsters' Hits can't be Evaded"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideAlwaysCrit",
+        "name": "Monsters' Hits are always Critical Hits",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Monsters' Hits are always Critical Hits"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideCannotBeCrit",
+        "name": "Hits against Monsters cannot be Critical Hits",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Hits against Monsters cannot be Critical Hits"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideCannotBeLeechedFrom",
+        "name": "Life cannot be Leeched from Monsters, Mana cannot be Leeched from Monsters",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Life cannot be Leeched from Monsters",
+            "Mana cannot be Leeched from Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideImmunePhysicalDamage",
+        "name": "Monsters are Immune to Physical Damage",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Monsters are Immune to Physical Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideImmuneColdDamage",
-        "name": "Immune to Cold Damage",
+        "name": "Monsters are Immune to Cold Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Immune to Cold Damage"
+            "Monsters are Immune to Cold Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideImmuneLightningDamage",
-        "name": "Immune to Lightning Damage",
+        "name": "Monsters are Immune to Lightning Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Immune to Lightning Damage"
+            "Monsters are Immune to Lightning Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideImmuneFireDamage",
-        "name": "Immune to Fire Damage",
+        "name": "Monsters are Immune to Fire Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Immune to Fire Damage"
+            "Monsters are Immune to Fire Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideImmuneChaosDamage",
-        "name": "Provides Immunity to Chaos Damage",
+        "name": "Monsters are Immune to Chaos Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Provides Immunity to Chaos Damage"
+            "Monsters are Immune to Chaos Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicModifierStatusAilmentThreshold",
-        "name": "#% increased Elemental Ailment Threshold",
+        "name": "Monsters have #% increased Elemental Ailment Threshold",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "100% increased Elemental Ailment Threshold"
+            "Monsters have 100% increased Elemental Ailment Threshold"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideElitesRandomCurseOnHit",
+        "name": "Runic Monsters apply a random Curse on Hit",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Runic Monsters apply a random Curse on Hit"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideImmuneToCurses",
+        "name": "Monsters are Hexproof",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Monsters are Hexproof"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideArmourBreak",
-        "name": "Break Armour equal to #% of Physical Damage dealt",
+        "name": "Monsters' Hits Break Armour equal to #% of Physical Damage dealt",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Break Armour equal to 200% of Physical Damage dealt"
+            "Monsters' Hits Break Armour equal to 200% of Physical Damage dealt"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicDownsideGrantNoFlaskCharges",
+        "name": "Monsters do not grant Flask Charges when Slain",
+        "kind": "Remnant Dangers",
+        "text": [
+          [
+            "Monsters do not grant Flask Charges when Slain"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideRegenerateLifeEveryFourSeconds",
-        "name": "Every # seconds, Regenerate #% of maximum Life over one second",
+        "name": "Every # seconds, Runic Monsters Regenerate #% of maximum Life over one second",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Every 4 seconds, Regenerate 15% of maximum Life over one second"
+            "Every 4 seconds, Runic Monsters Regenerate 15% of maximum Life over one second"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideDamageAttackCastMovementSpeedLowLife",
-        "name": "#% increased Attack Speed when on Low Life, #% increased Movement Speed when on Low Life, #% increased Cast Speed when on Low Life",
+        "name": "Monsters have #% increased Attack Speed while on Low Life, Monsters have #% increased Cast Speed while on Low Life, Monsters have #% increased Movement Speed while on Low Life",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "30% increased Attack Speed when on Low Life",
-            "25% increased Movement Speed when on Low Life",
-            "40% increased Cast Speed when on Low Life"
+            "Monsters have 30% increased Attack Speed while on Low Life",
+            "Monsters have 40% increased Cast Speed while on Low Life",
+            "Monsters have 25% increased Movement Speed while on Low Life"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideCriticalAgainstFullLife",
-        "name": "#% increased Critical Hit Chance against Enemies that are on Full Life",
+        "name": "Monsters have #% increased Critical Hit Chance against Enemies on Full Life",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "250% increased Critical Hit Chance against Enemies that are on Full Life"
+            "Monsters have 250% increased Critical Hit Chance against Enemies on Full Life"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideResistancesAndMaxResistances",
-        "name": "+#% to all maximum Resistances, +#% to All Resistances",
+        "name": "Monsters have +#% to all maximum Resistances, Monsters have +#% to all Resistances",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "+10% to all maximum Resistances",
-            "+30% to All Resistances"
+            "Monsters have +10% to all maximum Resistances",
+            "Monsters have +30% to all Resistances"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideBleedOnHitBleedDuration",
-        "name": "Attacks inflict Bleeding",
+        "name": "Monsters' Attack Hits inflict Bleeding",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Attacks inflict Bleeding"
+            "Monsters' Attack Hits inflict Bleeding"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideAllDamagePoisonsPoisonDuration",
-        "name": "All Damage from Hits Contributes to Poison Magnitude, Poison on Hit",
+        "name": "All Damage from Monsters' Hits Contributes to Poison Magnitude, Monsters Poison on Hit",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "All Damage from Hits Contributes to Poison Magnitude",
-            "Poison on Hit"
+            "All Damage from Monsters' Hits Contributes to Poison Magnitude",
+            "Monsters Poison on Hit"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideFirePenetration",
-        "name": "Damage Penetrates #% Fire Resistance",
+        "name": "Monsters Penetrate #% Fire Resistance",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Damage Penetrates 30% Fire Resistance"
+            "Monsters Penetrate 30% Fire Resistance"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideColdPenetration",
-        "name": "Damage Penetrates #% Cold Resistance",
+        "name": "Monsters Penetrate #% Cold Resistance",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Damage Penetrates 30% Cold Resistance"
+            "Monsters Penetrate 30% Cold Resistance"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideLightningPenetration",
-        "name": "Damage Penetrates #% Lightning Resistance",
+        "name": "Monsters Penetrate #% Lightning Resistance",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Damage Penetrates 30% Lightning Resistance"
+            "Monsters Penetrate 30% Lightning Resistance"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideChaosPenetration",
-        "name": "Damage Penetrates #% Chaos Resistance",
+        "name": "Monsters Penetrate #% Chaos Resistance",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Damage Penetrates 20% Chaos Resistance"
+            "Monsters Penetrate 20% Chaos Resistance"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideDamageAsFire",
-        "name": "Gain #% of Damage as Extra Fire Damage",
+        "name": "Monsters Gain #% of Damage as Extra Fire Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Gain 20% of Damage as Extra Fire Damage"
+            "Monsters Gain 20% of Damage as Extra Fire Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideDamageAsCold",
-        "name": "Gain #% of Damage as Extra Cold Damage",
+        "name": "Monsters Gain #% of Damage as Extra Cold Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Gain 20% of Damage as Extra Cold Damage"
+            "Monsters Gain 20% of Damage as Extra Cold Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideDamageAsLightning",
-        "name": "Gain #% of Damage as Extra Lightning Damage",
+        "name": "Monsters Gain #% of Damage as Extra Lightning Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Gain 20% of Damage as Extra Lightning Damage"
+            "Monsters Gain 20% of Damage as Extra Lightning Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideDamageAsChaos",
-        "name": "Gain #% of Damage as Extra Chaos Damage",
+        "name": "Monsters Gain #% of Damage as Extra Chaos Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "Gain 12% of Damage as Extra Chaos Damage"
+            "Monsters Gain 12% of Damage as Extra Chaos Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideElementalAilmentChance",
-        "name": "#% increased Flammability Magnitude, #% increased Freeze Buildup, #% increased chance to Shock",
+        "name": "Monsters have #% increased Freeze Buildup, Monsters have #% increased Flammability Magnitude, Monsters have #% increased chance to Shock",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "100% increased Flammability Magnitude",
-            "100% increased Freeze Buildup",
-            "100% increased chance to Shock"
+            "Monsters have 100% increased Freeze Buildup",
+            "Monsters have 100% increased Flammability Magnitude",
+            "Monsters have 100% increased chance to Shock"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideIncreasedSpeed",
-        "name": "#% increased Movement Speed, #% increased Attack Speed, #% increased Cast Speed",
+        "name": "Monsters have #% increased Movement Speed, Monsters have #% increased Attack Speed, Monsters have #% increased Cast Speed",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "15% increased Movement Speed",
-            "15% increased Attack Speed",
-            "25% increased Cast Speed"
+            "Monsters have 15% increased Movement Speed",
+            "Monsters have 15% increased Attack Speed",
+            "Monsters have 25% increased Cast Speed"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideIncreasedDamage",
-        "name": "#% increased Damage",
+        "name": "Monsters deal #% increased Damage",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "20% increased Damage"
+            "Monsters deal 20% increased Damage"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicDownsideIncreasedLife",
-        "name": "#% increased maximum Life",
+        "name": "Monsters have #% increased Maximum Life",
         "kind": "Remnant Dangers",
         "text": [
           [
-            "30% increased maximum Life"
+            "Monsters have 30% increased Maximum Life"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsidePackSize",
+        "name": "#% increased Pack size",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "20% increased Pack size"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideRareMonsterChance",
+        "name": "#% increased number of Rare Monsters",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "50% increased number of Rare Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideMagicMonsterChance",
+        "name": "#% increased number of Magic Monsters",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "50% increased number of Magic Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideMagicRareMonsterChanceGoblin",
+        "name": "#% increased number of Rare Monsters, #% increased number of Magic Monsters",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "50% increased number of Rare Monsters",
+            "50% increased number of Magic Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideItemQuantityMonster",
+        "name": "#% increased Quantity of Items Dropped by Monsters",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "20% increased Quantity of Items Dropped by Monsters"
           ]
         ]
       },
       {
         "id": "ExpeditionRelicUpsideItemQuantityChest",
-        "name": "#% increased Quantity of Items Found from Chests",
+        "name": "#% increased Quantity of Items Found in Excavated Chests",
         "kind": "Remnant Rewards",
         "text": [
           [
-            "20% increased Quantity of Items Found from Chests"
+            "20% increased Quantity of Items Found in Excavated Chests"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideItemRarityMonster",
+        "name": "#% increased Rarity of Items Dropped by Monsters",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "40% increased Rarity of Items Dropped by Monsters"
+          ],
+          [
+            "60% increased Rarity of Items Dropped by Monsters"
+          ],
+          [
+            "15% increased Rarity of Items Dropped by Monsters"
+          ],
+          [
+            "20% increased Rarity of Items Dropped by Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideItemRarityChest",
+        "name": "#% increased Rarity of Items Found in Excavated Chests",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "40% increased Rarity of Items Found in Excavated Chests"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideExperience",
+        "name": "Monsters grant #% increased Experience",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Monsters grant 100% increased Experience"
+          ],
+          [
+            "Monsters grant 200% increased Experience"
           ]
         ]
       },
@@ -83254,6 +83428,106 @@
         "text": [
           [
             "50% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideCorruptedDropChanceVaal",
+        "name": "Items dropped by Monsters have #% chance to be Corrupted",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Items dropped by Monsters have 10% chance to be Corrupted"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideElitesDuplicated",
+        "name": "Runic Monsters are Duplicated",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Runic Monsters are Duplicated"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideIncreasedArtifactsMonster",
+        "name": "#% increased Quantity of Artifacts dropped by Monsters",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "80% increased Quantity of Artifacts dropped by Monsters"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideIncreasedArtifactsChest",
+        "name": "#% increased Quantity of Artifacts found in Excavated Chests",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "100% increased Quantity of Artifacts found in Excavated Chests"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideMissingLife",
+        "name": "Monsters spawn with an additional #% of Life missing",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Monsters spawn with an additional 15% of Life missing"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsidePreventWeaponDrops",
+        "name": "Runic Monsters drop other Items instead of Weapons",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Runic Monsters drop other Items instead of Weapons"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsidePreventArmourDrops",
+        "name": "Runic Monsters drop other Items instead of Armour",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Runic Monsters drop other Items instead of Armour"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsidePreventJewelleryDrops",
+        "name": "Runic Monsters drop other Items instead of Jewellery",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Runic Monsters drop other Items instead of Jewellery"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicUpsideSpecialDevourerTail",
+        "name": "Monsters have #% increased Effectiveness",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Monsters have 20% increased Effectiveness"
+          ]
+        ]
+      },
+      {
+        "id": "ExpeditionRelicModifierBeastSkin",
+        "name": "Monsters have +#% chance to Coalesce Corruption",
+        "kind": "Remnant Rewards",
+        "text": [
+          [
+            "Monsters have +30% chance to Coalesce Corruption"
           ]
         ]
       },
@@ -84841,6 +85115,94 @@
         }
       },
       {
+        "id": "3SlotUniqueBodyArmour1",
+        "name": "Unique Body Armour",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Prismatic, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "3SlotUniqueBoots1",
+        "name": "Unique Boots",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Lightning, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "3SlotUniqueGloves1",
+        "name": "Unique Gloves",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Lightning, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "3SlotUniqueHelmet1",
+        "name": "Unique Helmet",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Tempest, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
         "id": "3SlotChaosOrb1",
         "name": "Chaos Orb",
         "kind": "Rune Recipes",
@@ -86078,6 +86440,314 @@
         }
       },
       {
+        "id": "4SlotUniqueBow1",
+        "name": "Unique Bow",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Vision, Wisdom, Momentum",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueCrossbow1",
+        "name": "Unique Crossbow",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Electrocuting, Wisdom, Momentum",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueFocus1",
+        "name": "Unique Focus",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Protective, Wisdom, Arcane",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueOneHandMace1",
+        "name": "Unique One Hand Mace",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Rage, Wisdom, Arcane",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueQuarterstaff1",
+        "name": "Unique Quarterstaff",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Rage, Wisdom, Adaptive",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueQuiver1",
+        "name": "Unique Quiver",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Protective, Wisdom, Rage",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueSceptre1",
+        "name": "Unique Sceptre",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Protective, Wisdom, Arcane",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueShield1",
+        "name": "Unique Shield",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Protective, Wisdom, Prismatic",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueSpear1",
+        "name": "Unique Spear",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Rage, Wisdom, Momentum",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueStaff1",
+        "name": "Unique Staff",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Arcane, Wisdom, Momentum",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueTalisman1",
+        "name": "Unique Talisman",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Rage, Wisdom, Bloodletting",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueTwoHandMace1",
+        "name": "Unique Two Hand Mace",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Rage, Wisdom, Tidal",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueWand1",
+        "name": "Unique Wand",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Arcane, Wisdom, Momentum",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueSword1",
+        "name": "Unique Sword",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Rage, Wisdom, Bloodletting",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
         "id": "4SlotWardingRuneofStability1",
         "name": "Warding Rune of Stability",
         "kind": "Rune Recipes",
@@ -86301,6 +86971,28 @@
         "art": {
           "item": "Metadata/Items/Currency/CurrencyVerisiumAlloy5"
         }
+      },
+      {
+        "id": "4SlotUniqueJewellery1",
+        "name": "Unique Jewellery",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Toxic, Moon, Wisdom, Cyclonic",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
       },
       {
         "id": "4SlotRuneofConsistency1",
@@ -87028,6 +87720,72 @@
         }
       },
       {
+        "id": "4SlotUniqueAmulet1",
+        "name": "Unique Amulet",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Cold, Fire, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueBelt1",
+        "name": "Unique Belt",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Bond, Ward, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "4SlotUniqueRing1",
+        "name": "Unique Ring",
+        "kind": "Rune Recipes",
+        "tables": [
+          {
+            "title": "Recipes",
+            "columns": [
+              "Runes",
+              "Rewards",
+              "Area level"
+            ],
+            "rows": [
+              [
+                "Celestial, Sky, Cold, Wisdom",
+                "1",
+                "Any"
+              ]
+            ]
+          }
+        ]
+      },
+      {
         "id": "4SlotGreaterRegalOrb1",
         "name": "Greater Regal Orb",
         "kind": "Rune Recipes",
@@ -87391,7 +88149,7 @@
       },
       {
         "id": "5SlotRareUnique1",
-        "name": "Rare [Rarity|Unique] Item",
+        "name": "Rare Unique Item",
         "kind": "Rune Recipes",
         "tables": [
           {
@@ -88943,7 +89701,7 @@
       },
       {
         "id": "9SlotExtremelyRareUnique1",
-        "name": "Very Rare [Rarity|Unique] item",
+        "name": "Very Rare Unique item",
         "kind": "Rune Recipes",
         "tables": [
           {
@@ -90232,19 +90990,6 @@
         }
       },
       {
-        "id": "BoonMonsterReducedSanctumDamage",
-        "name": "Wooden Effigy",
-        "kind": "Minor Boons",
-        "text": [
-          [
-            "UNUSED"
-          ]
-        ],
-        "art": {
-          "file": "reference/Sanctum/BoonCurseIcons/BoonWoodenEffigyIcon.webp"
-        }
-      },
-      {
         "id": "BoonMonsterReducedMaximumLife",
         "name": "Sanguine Vial",
         "kind": "Minor Boons",
@@ -90447,7 +91192,17 @@
         "text": [
           [
             "Monsters no longer drop Sacred Water"
-          ],
+          ]
+        ],
+        "art": {
+          "file": "reference/Sanctum/BoonCurseIcons/CurseDeathTollIcon.webp"
+        }
+      },
+      {
+        "id": "AfflictionLoseLifeAndEnergyShieldInXRooms8",
+        "name": "Death Toll",
+        "kind": "Major Afflictions",
+        "text": [
           [
             "Take 250 Physical Damage after completing 8 Rooms"
           ]
@@ -90823,17 +91578,12 @@
     ],
     "temple_rooms": [
       {
-        "id": "Incursion2RoomPerLevel0",
-        "name": "Path",
-        "kind": "Tier 1 Rooms"
-      },
-      {
         "id": "Incursion2RoomPerLevel1",
         "name": "Guardhouse",
         "kind": "Tier 1 Rooms",
         "text": [
           [
-            "10% increased number of Monster Packs"
+            "8% increased number of Monster Packs"
           ]
         ],
         "art": {
@@ -90846,7 +91596,7 @@
         "kind": "Tier 1 Rooms",
         "text": [
           [
-            "Rare Monsters have 8% increased Effectiveness"
+            "Rare Monsters have 10% increased Effectiveness"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -90865,7 +91615,7 @@
             "Contains Equipment"
           ],
           [
-            "Humanoid Monsters have 8% increased Effectiveness"
+            "Humanoid Monsters have 10% increased Effectiveness"
           ]
         ],
         "art": {
@@ -90881,7 +91631,7 @@
             "Contains the Forging Workbench which can be used to improve Quality of Equipment"
           ],
           [
-            "Chests have 8% more Item Rarity"
+            "Chests have 15% more Item Rarity"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -90900,7 +91650,7 @@
             "Provides Power to nearby rooms, increasing in distance with Room tier"
           ],
           [
-            "Construct Monsters have 8% increased Effectiveness"
+            "Construct Monsters have 10% increased Effectiveness"
           ]
         ],
         "art": {
@@ -90929,7 +91679,7 @@
         "kind": "Tier 1 Rooms",
         "text": [
           [
-            "Monsters grant 5% increased Experience"
+            "Monsters grant 10% increased Experience"
           ]
         ],
         "art": {
@@ -90942,7 +91692,7 @@
         "kind": "Tier 1 Rooms",
         "text": [
           [
-            "Unique Monsters have 5% increased Effectiveness"
+            "Unique Monsters have 10% increased Effectiveness"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -90958,7 +91708,7 @@
         "kind": "Tier 1 Rooms",
         "text": [
           [
-            "5% increased Rarity of Items Dropped by Monsters"
+            "10% increased Rarity of Items Dropped by Monsters"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91001,27 +91751,13 @@
         "text": [
           [
             "Contains a Corruption Altar which can be used to Corrupt items"
+          ],
+          [
+            "Rare Monsters have a 10% increased chance of Monster Modifiers"
           ]
         ],
         "art": {
           "file": "reference/Incursion2/RoomIcons/IconCorruption.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel55",
-        "name": "Sealed Vault",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains a variety of valuable Chests based on surrounding Rooms",
-            "Room Destabilises once the central Vault is opened"
-          ],
-          [
-            "5% increased Rarity of Items Dropped by Monsters"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconVault.webp"
         }
       },
       {
@@ -91033,7 +91769,7 @@
             "Contains a Unique Item"
           ],
           [
-            "8% increased amount of Rare Chests"
+            "15% increased amount of Rare Chests"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91044,249 +91780,13 @@
         }
       },
       {
-        "id": "Incursion2RoomPerLevel60",
-        "name": "Architect's Chamber",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Defeating the Architect allows use of Xipocado's Console which can be used to place various Restricted Rooms",
-            "Defeating the Architect also unlocks Medallions"
-          ],
-          [
-            "May drop Uromoti's Medallion, Puhuarte's Medallion or Zantipi's Medallion"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconArchitect.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel61",
-        "name": "Foyer",
-        "kind": "Tier 1 Rooms"
-      },
-      {
-        "id": "Incursion2RoomPerLevel62",
-        "name": "Kishara's Vault",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains Rare Treasury Chests containing Currency",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconRewardCurrency.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel63",
-        "name": "Vault of Reverence",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains a Historic Chest containing a random Lineage Support Gem",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconRewardGem.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel64",
-        "name": "Jiquani's Vault",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains a Rune Cache containing Runes",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconRewardSocketable.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel65",
-        "name": "Tablet Research Vault",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains the Corrupted Precursor Machine which allows the Corruption of a Tablet",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconRewardTablet.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel66",
-        "name": "Ancient Reliquary Vault",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains a Reliquary Display which holds a Unique item",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconRewardUnique.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel67",
-        "name": "Royal Access Chamber",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Completion unlocks access to Atziri's Chamber",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconAccessChamber.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel68",
-        "name": "Extraction Chamber",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Contains the Extraction Workbench which can be used to destroy an Equipment item, returning any Augments socketed in it",
-            "Room Destabilises once accessible"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconRewardExtract.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel69",
-        "name": "Sacrifice Room",
-        "kind": "Tier 1 Rooms",
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/SacrificeRoom.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel70",
-        "name": "Atziri's Chamber",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Complete the Royal Access Chamber to unlock"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconAtziri.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel75",
-        "name": "Terraforming Research: Water",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Room Destabilises once accessible"
-          ],
-          [
-            "Area also counts as a Water Area"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconBiomeWater.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel76",
-        "name": "Terraforming Research: Mountain",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Room Destabilises once accessible"
-          ],
-          [
-            "Area also counts as a Mountain Area"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconBiomeMountain.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel77",
-        "name": "Terraforming Research: Grass",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Room Destabilises once accessible"
-          ],
-          [
-            "Area also counts as a Grass Area"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconBiomeGrass.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel78",
-        "name": "Terraforming Research: Forest",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Room Destabilises once accessible"
-          ],
-          [
-            "Area also counts as a Forest Area"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconBiomeForest.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel79",
-        "name": "Terraforming Research: Swamp",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Room Destabilises once accessible"
-          ],
-          [
-            "Area also counts as a Swamp Area"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconBiomeSwamp.webp"
-        }
-      },
-      {
-        "id": "Incursion2RoomPerLevel80",
-        "name": "Terraforming Research: Desert",
-        "kind": "Tier 1 Rooms",
-        "text": [
-          [
-            "Room Destabilises once accessible"
-          ],
-          [
-            "Area also counts as a Desert Area"
-          ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/RoomIcons/IconBiomeDesert.webp"
-        }
-      },
-      {
         "id": "Incursion2RoomPerLevel2",
         "name": "Barracks",
         "kind": "Tier 2 Rooms",
         "text": [
           [
-            "10% increased number of Monster Packs"
+            "12% increased number of Monster Packs",
+            "Normal Monsters have 10% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91299,7 +91799,7 @@
         "kind": "Tier 2 Rooms",
         "text": [
           [
-            "Rare Monsters have 8% increased Effectiveness"
+            "Rare Monsters have 25% increased Effectiveness"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91318,7 +91818,7 @@
             "Contains Equipment"
           ],
           [
-            "Humanoid Monsters have 8% increased Effectiveness"
+            "Humanoid Monsters have 25% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91334,7 +91834,7 @@
             "Contains the Forging Mechanism which can be used to add an Augment socket to Equipment"
           ],
           [
-            "Chests have 8% more Item Rarity"
+            "Chests have 30% more Item Rarity"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91353,7 +91853,7 @@
             "Provides Power to nearby rooms, increasing in distance with Room tier"
           ],
           [
-            "Construct Monsters have 8% increased Effectiveness"
+            "Construct Monsters have 25% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91382,6 +91882,9 @@
         "kind": "Tier 2 Rooms",
         "text": [
           [
+            "25% increased number of Rare Monsters"
+          ],
+          [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
           ]
         ],
@@ -91395,7 +91898,7 @@
         "kind": "Tier 2 Rooms",
         "text": [
           [
-            "Monsters grant 5% increased Experience"
+            "Monsters grant 20% increased Experience"
           ]
         ],
         "art": {
@@ -91408,7 +91911,7 @@
         "kind": "Tier 2 Rooms",
         "text": [
           [
-            "Unique Monsters have 5% increased Effectiveness"
+            "Unique Monsters have 20% increased Effectiveness"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91422,6 +91925,11 @@
         "id": "Incursion2RoomPerLevel36",
         "name": "Steelflesh Quarters",
         "kind": "Tier 2 Rooms",
+        "text": [
+          [
+            "25% increased number of Magic Monsters"
+          ]
+        ],
         "art": {
           "file": "reference/Incursion2/RoomIcons/IconTranscendentBarracks.webp"
         }
@@ -91432,7 +91940,7 @@
         "kind": "Tier 2 Rooms",
         "text": [
           [
-            "5% increased Rarity of Items Dropped by Monsters"
+            "25% increased Rarity of Items Dropped by Monsters"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91478,6 +91986,9 @@
         "text": [
           [
             "Contains a Corruption Altar which can be used to Corrupt items"
+          ],
+          [
+            "Rare Monsters have a 25% increased chance of Monster Modifiers"
           ]
         ],
         "art": {
@@ -91493,7 +92004,7 @@
             "Contains a Unique Item"
           ],
           [
-            "8% increased amount of Rare Chests"
+            "30% increased amount of Rare Chests"
           ],
           [
             "May drop Quipolatl's Medallion or Uromoti's Medallion"
@@ -91509,7 +92020,8 @@
         "kind": "Tier 3 Rooms",
         "text": [
           [
-            "10% increased number of Monster Packs"
+            "16% increased number of Monster Packs",
+            "Normal Monsters have 15% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91522,7 +92034,7 @@
         "kind": "Tier 3 Rooms",
         "text": [
           [
-            "Rare Monsters have 8% increased Effectiveness"
+            "Rare Monsters have 35% increased Effectiveness"
           ],
           [
             "May drop Uromoti's Medallion or Zantipi's Medallion"
@@ -91541,7 +92053,7 @@
             "Contains Rare Equipment"
           ],
           [
-            "Humanoid Monsters have 8% increased Effectiveness"
+            "Humanoid Monsters have 35% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91557,7 +92069,7 @@
             "Contains the Masterwork Forge which can be used to increase the Quality of an Equipment item that already has 20% Quality"
           ],
           [
-            "Chests have 8% more Item Rarity"
+            "Chests have 45% more Item Rarity"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91576,7 +92088,8 @@
             "Provides Power to nearby rooms, increasing in distance with Room tier"
           ],
           [
-            "Construct Monsters have 8% increased Effectiveness"
+            "Construct Monsters have 35% increased Effectiveness",
+            "Area contains an additional Royal Colossus"
           ]
         ],
         "art": {
@@ -91592,6 +92105,9 @@
             "Room Tier can be increased by defeating other Spymasters"
           ],
           [
+            "Area contains an additional Unchained Beast"
+          ],
+          [
             "May drop Juatalotli's Medallion, Uromoti's Medallion or Puhuarte's Medallion"
           ]
         ],
@@ -91604,6 +92120,9 @@
         "name": "Elite Legion",
         "kind": "Tier 3 Rooms",
         "text": [
+          [
+            "35% increased number of Rare Monsters"
+          ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
           ]
@@ -91618,7 +92137,7 @@
         "kind": "Tier 3 Rooms",
         "text": [
           [
-            "Monsters grant 5% increased Experience"
+            "Monsters grant 30% increased Experience"
           ]
         ],
         "art": {
@@ -91634,7 +92153,7 @@
             "Contains the Transcension Device, allowing for Limb Modification"
           ],
           [
-            "Unique Monsters have 5% increased Effectiveness"
+            "Unique Monsters have 30% increased Effectiveness"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91648,6 +92167,11 @@
         "id": "Incursion2RoomPerLevel37",
         "name": "Collective Legion",
         "kind": "Tier 3 Rooms",
+        "text": [
+          [
+            "35% increased number of Magic Monsters"
+          ]
+        ],
         "art": {
           "file": "reference/Incursion2/RoomIcons/IconTranscendentBarracks.webp"
         }
@@ -91663,7 +92187,7 @@
           ],
           [
             "50% increased Gold found in this Area",
-            "60% increased Rarity of Items Dropped by Monsters"
+            "35% increased Rarity of Items Dropped by Monsters"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91683,6 +92207,9 @@
             "Room Destabilises once device is used"
           ],
           [
+            "Area contains an additional Quadrilla Sergeant"
+          ],
+          [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Puhuarte's Medallion"
           ]
         ],
@@ -91695,6 +92222,9 @@
         "name": "Stone Legion",
         "kind": "Tier 3 Rooms",
         "text": [
+          [
+            "Area contains an additional Royal Sentinel"
+          ],
           [
             "May drop Quipolatl's Medallion, Uromoti's Medallion or Puhuarte's Medallion"
           ]
@@ -91711,6 +92241,10 @@
           [
             "Contains a Corruption Altar which can be used to modify Corrupted Equipment or Jewels unpredictably",
             "Room Destabilises once device is used"
+          ],
+          [
+            "Area contains an additional Corrupted Abomination",
+            "Rare Monsters have a 35% increased chance of Monster Modifiers"
           ]
         ],
         "art": {
@@ -91728,7 +92262,8 @@
             "Room Destabilises once device is used"
           ],
           [
-            "8% increased amount of Rare Chests"
+            "45% increased amount of Rare Chests",
+            "Area contains an additional High Priest"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91744,7 +92279,8 @@
         "kind": "Tier 4 Rooms",
         "text": [
           [
-            "10% increased number of Monster Packs"
+            "20% increased number of Monster Packs",
+            "Normal Monsters have 18% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91757,7 +92293,7 @@
         "kind": "Tier 4 Rooms",
         "text": [
           [
-            "Rare Monsters have 8% increased Effectiveness"
+            "Rare Monsters have 40% increased Effectiveness"
           ],
           [
             "May drop Uromoti's Medallion or Zantipi's Medallion"
@@ -91776,7 +92312,7 @@
             "Contains Rare Equipment"
           ],
           [
-            "Humanoid Monsters have 8% increased Effectiveness"
+            "Humanoid Monsters have 40% increased Effectiveness"
           ]
         ],
         "art": {
@@ -91793,7 +92329,7 @@
             "Unique Boss drops additional Infusers"
           ],
           [
-            "Chests have 8% more Item Rarity"
+            "Chests have 50% more Item Rarity"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91812,7 +92348,8 @@
             "Provides Power to nearby rooms, increasing in distance with Room tier"
           ],
           [
-            "Construct Monsters have 8% increased Effectiveness"
+            "Construct Monsters have 40% increased Effectiveness",
+            "Area contains an additional Royal Colossus"
           ]
         ],
         "art": {
@@ -91824,6 +92361,9 @@
         "name": "Espionage Core",
         "kind": "Tier 4 Rooms",
         "text": [
+          [
+            "Area contains an additional Unchained Beast"
+          ],
           [
             "May drop Juatalotli's Medallion, Uromoti's Medallion or Puhuarte's Medallion"
           ]
@@ -91838,6 +92378,9 @@
         "kind": "Tier 4 Rooms",
         "text": [
           [
+            "40% increased number of Rare Monsters"
+          ],
+          [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
           ]
         ],
@@ -91851,7 +92394,7 @@
         "kind": "Tier 4 Rooms",
         "text": [
           [
-            "Monsters grant 5% increased Experience"
+            "Monsters grant 35% increased Experience"
           ]
         ],
         "art": {
@@ -91867,7 +92410,7 @@
             "Contains the Transcension Device, allowing for Limb Modification, which can be used twice"
           ],
           [
-            "Unique Monsters have 5% increased Effectiveness"
+            "Unique Monsters have 35% increased Effectiveness"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91881,6 +92424,11 @@
         "id": "Incursion2RoomPerLevel38",
         "name": "Chamber of the Perfected",
         "kind": "Tier 4 Rooms",
+        "text": [
+          [
+            "40% increased number of Magic Monsters"
+          ]
+        ],
         "art": {
           "file": "reference/Incursion2/RoomIcons/IconTranscendentBarracks.webp"
         }
@@ -91896,8 +92444,8 @@
             "Unique Boss drops additional Soul Cores"
           ],
           [
-            "50% increased Gold found in this Area",
-            "60% increased Rarity of Items Dropped by Monsters"
+            "60% increased Gold found in this Area",
+            "40% increased Rarity of Items Dropped by Monsters"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91917,6 +92465,9 @@
             "Room Destabilises once device is used"
           ],
           [
+            "Area contains an additional Quadrilla Sergeant"
+          ],
+          [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Puhuarte's Medallion"
           ]
         ],
@@ -91929,6 +92480,9 @@
         "name": "Precision of Science",
         "kind": "Tier 4 Rooms",
         "text": [
+          [
+            "Area contains an additional Royal Sentinel"
+          ],
           [
             "May drop Quipolatl's Medallion, Uromoti's Medallion or Puhuarte's Medallion"
           ]
@@ -91945,6 +92499,10 @@
           [
             "Contains a Corruption Altar which can be used to modify Corrupted Equipment or Jewels unpredictably",
             "Room Destabilises once device is used"
+          ],
+          [
+            "Area contains an additional Corrupted Abomination",
+            "Rare Monsters have a 40% increased chance of Monster Modifiers"
           ]
         ],
         "art": {
@@ -91962,7 +92520,8 @@
             "Room Destabilises once device is used"
           ],
           [
-            "8% increased amount of Rare Chests"
+            "50% increased amount of Rare Chests",
+            "Area contains an additional High Priest"
           ],
           [
             "May drop Juatalotli's Medallion, Hayoxi's Medallion, Uromoti's Medallion, Estazunti's Medallion or Zantipi's Medallion"
@@ -91970,6 +92529,247 @@
         ],
         "art": {
           "file": "reference/Incursion2/RoomIcons/IconSacrificialChamber.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel55",
+        "name": "Sealed Vault",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains a variety of valuable Chests based on surrounding Rooms",
+            "Room Destabilises once the central Vault is opened"
+          ],
+          [
+            "25% increased Rarity of Items Dropped by Monsters"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconVault.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel60",
+        "name": "Architect's Chamber",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Defeating the Architect allows use of Xipocado's Console which can be used to place various Restricted Rooms",
+            "Defeating the Architect also unlocks Medallions"
+          ],
+          [
+            "May drop Uromoti's Medallion, Puhuarte's Medallion or Zantipi's Medallion"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconArchitect.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel62",
+        "name": "Kishara's Vault",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains Rare Treasury Chests containing Currency",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconRewardCurrency.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel63",
+        "name": "Vault of Reverence",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains a Historic Chest containing a random Lineage Support Gem",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconRewardGem.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel64",
+        "name": "Jiquani's Vault",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains a Rune Cache containing Runes",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconRewardSocketable.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel65",
+        "name": "Tablet Research Vault",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains the Corrupted Precursor Machine which allows the Corruption of a Tablet",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconRewardTablet.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel66",
+        "name": "Ancient Reliquary Vault",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains a Reliquary Display which holds a Unique item",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconRewardUnique.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel67",
+        "name": "Royal Access Chamber",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Completion unlocks access to Atziri's Chamber",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconAccessChamber.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel68",
+        "name": "Extraction Chamber",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Contains the Extraction Workbench which can be used to destroy an Equipment item, returning any Augments socketed in it",
+            "Room Destabilises once accessible"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconRewardExtract.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel70",
+        "name": "Atziri's Chamber",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Complete the Royal Access Chamber to unlock"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconAtziri.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel75",
+        "name": "Terraforming Research: Water",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Room Destabilises once accessible"
+          ],
+          [
+            "Area also counts as a Water Area"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconBiomeWater.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel76",
+        "name": "Terraforming Research: Mountain",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Room Destabilises once accessible"
+          ],
+          [
+            "Area also counts as a Mountain Area"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconBiomeMountain.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel77",
+        "name": "Terraforming Research: Grass",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Room Destabilises once accessible"
+          ],
+          [
+            "Area also counts as a Grass Area"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconBiomeGrass.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel78",
+        "name": "Terraforming Research: Forest",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Room Destabilises once accessible"
+          ],
+          [
+            "Area also counts as a Forest Area"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconBiomeForest.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel79",
+        "name": "Terraforming Research: Swamp",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Room Destabilises once accessible"
+          ],
+          [
+            "Area also counts as a Swamp Area"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconBiomeSwamp.webp"
+        }
+      },
+      {
+        "id": "Incursion2RoomPerLevel80",
+        "name": "Terraforming Research: Desert",
+        "kind": "Other Rooms",
+        "text": [
+          [
+            "Room Destabilises once accessible"
+          ],
+          [
+            "Area also counts as a Desert Area"
+          ]
+        ],
+        "art": {
+          "file": "reference/Incursion2/RoomIcons/IconBiomeDesert.webp"
         }
       },
       {
@@ -92017,7 +92817,7 @@
         "kind": "Medallions",
         "text": [
           [
-            "Use to add Room: #"
+            "Use to add a Room"
           ]
         ],
         "art": {
@@ -92073,10 +92873,7 @@
           [
             "Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchDoubleCorrupt.webp"
-        }
+        ]
       },
       {
         "id": "Double Corrupt Gem",
@@ -92086,10 +92883,7 @@
           [
             "Modifies a Corrupted Skill Gem unpredictably or destroys it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchDoubleCorruptGem.webp"
-        }
+        ]
       },
       {
         "id": "Modify Soul Core",
@@ -92099,10 +92893,7 @@
           [
             "Modifies a Soul Core unpredictably, with a chance to destroy it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchModifySoulcore.webp"
-        }
+        ]
       },
       {
         "id": "Corrupt Tablet",
@@ -92112,10 +92903,7 @@
           [
             "Modifies a Tablet unpredictably"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchCorruptTablet.webp"
-        }
+        ]
       },
       {
         "id": "Mutate Unique",
@@ -92126,10 +92914,7 @@
             "Replaces up to 2 modifiers on a Corrupted Vaal Unique",
             "Replaces other Uniques with a Corrupted Unique of the same Item Class"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchMutateUnique.webp"
-        }
+        ]
       },
       {
         "id": "Weapon or Armour Quality Low",
@@ -92139,10 +92924,7 @@
           [
             "Greatly improves the quality of a Martial Weapon, Caster Weapon or Armour"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchQualityWeapon1.webp"
-        }
+        ]
       },
       {
         "id": "Weapon or Armour Quality Mid",
@@ -92152,10 +92934,7 @@
           [
             "Adds an Augment Socket to a Martial Weapon, wand, staff or Armour"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchQualityWeapon2.webp"
-        }
+        ]
       },
       {
         "id": "ArmourQualityHigh",
@@ -92178,10 +92957,7 @@
             "Improves the quality of a ring or amulet,",
             "exceeding maximum quality by up to 10% with a chance of Corrupting it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchQualityWeapon3.webp"
-        }
+        ]
       },
       {
         "id": "Weapon or Armour Quality High Multiple",
@@ -92191,10 +92967,7 @@
           [
             "Improves the quality of a Martial Weapon, Caster Weapon or Armour above 20% with a chance of Corrupting it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchQualityWeapon4.webp"
-        }
+        ]
       },
       {
         "id": "Extract All Socketables",
@@ -92204,10 +92977,7 @@
           [
             "Destroys an Equipment item, returning any Augments socketed in it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchExtract.webp"
-        }
+        ]
       },
       {
         "id": "Gem Quality Low",
@@ -92217,10 +92987,7 @@
           [
             "Sets a Skill Gem to have 3 Support Gem Sockets"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchQualityGem1.webp"
-        }
+        ]
       },
       {
         "id": "Gem Quality Mid",
@@ -92230,10 +92997,7 @@
           [
             "Greatly improves the quality of a Skill Gem"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchQualityGem2.webp"
-        }
+        ]
       },
       {
         "id": "Act3Corruption",
@@ -92243,10 +93007,7 @@
           [
             "Modifies an item unpredictably and Corrupts it"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchCampaignCorrupt.webp"
-        }
+        ]
       },
       {
         "id": "CampaignCraftExalt",
@@ -92256,10 +93017,7 @@
           [
             "Augments a Rare Equipment item with a new random modifier"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchExalted.webp"
-        }
+        ]
       },
       {
         "id": "CampaignCraftRegal",
@@ -92269,10 +93027,7 @@
           [
             "Upgrades a Magic Equipment item to a Rare item, adding 1 modifier"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchRegal.webp"
-        }
+        ]
       },
       {
         "id": "CampaignCraftAlchemy",
@@ -92282,10 +93037,7 @@
           [
             "Upgrades a Normal or Magic Equipment item to a Rare item with 4 random modifiers"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchAlchemy.webp"
-        }
+        ]
       },
       {
         "id": "CampaignCraftExaltPast",
@@ -92295,10 +93047,7 @@
           [
             "Augments a Rare item with a new random modifier"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchExalted.webp"
-        }
+        ]
       },
       {
         "id": "CampaignCraftRegalPast",
@@ -92308,10 +93057,7 @@
           [
             "Upgrades a Magic item to a Rare item, adding 1 modifier"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchRegal.webp"
-        }
+        ]
       },
       {
         "id": "CampaignCraftAlchemyPast",
@@ -92321,10 +93067,7 @@
           [
             "Upgrades a Normal or Magic item to a Rare item with 4 random modifiers"
           ]
-        ],
-        "art": {
-          "file": "reference/Incursion2/Benches/IncursionBenchAlchemy.webp"
-        }
+        ]
       }
     ],
     "hideouts": [
@@ -93883,17 +94626,21 @@
           {
             "title": "Parts",
             "columns": [
-              "Part"
+              "Part",
+              "Times"
             ],
             "rows": [
               [
-                "Karui"
+                "Karui",
+                "23"
               ],
               [
-                "Ezomyte"
+                "Ezomyte",
+                "23"
               ],
               [
-                "Sekhema"
+                "Sekhema",
+                "23"
               ]
             ]
           }
@@ -93983,26 +94730,33 @@
           {
             "title": "Parts",
             "columns": [
-              "Part"
+              "Part",
+              "Times"
             ],
             "rows": [
               [
-                "Complete Maps within a Rite of the Nameless"
+                "Complete Maps within a Rite of the Nameless",
+                "5"
               ],
               [
-                "Complete a Simulacrum"
+                "Complete a Simulacrum",
+                "1"
               ],
               [
-                "Complete a Hive Fortress"
+                "Complete a Hive Fortress",
+                "1"
               ],
               [
-                "Defeat an Abyssal Depths Boss"
+                "Defeat an Abyssal Depths Boss",
+                "1"
               ],
               [
-                "Complete a Grand Expedition"
+                "Complete a Grand Expedition",
+                "1"
               ],
               [
-                "Defeat Xipocado, Royal Architect in Atziri's Temple"
+                "Defeat Xipocado, Royal Architect in Atziri's Temple",
+                "1"
               ]
             ]
           }
@@ -94330,17 +95084,21 @@
           {
             "title": "Parts",
             "columns": [
-              "Part"
+              "Part",
+              "Times"
             ],
             "rows": [
               [
-                "Ritual"
+                "Ritual",
+                "36"
               ],
               [
-                "Delirium"
+                "Delirium",
+                "31"
               ],
               [
-                "Abyss"
+                "Abyss",
+                "35"
               ]
             ]
           }

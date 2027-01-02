@@ -35,7 +35,7 @@ impl League<'_> {
                 tables: table("Skills", &["Skill", "Description"], skills(build)?)
                     .into_iter()
                     .collect(),
-                ..named(build.str("Id")?, name, kind)
+                ..named(build.str("Id")?, &name, kind)
             });
             if let Some(entry) = entries.last_mut() {
                 entry.art = Some(ReferenceArt::File(icon));

@@ -1,8 +1,12 @@
 //! The rooms of the Temple of Atzoatl (`PoE` 1) and of the Vaal temple (`PoE` 2).
 
+use std::collections::HashSet;
+
 use super::super::{fact, is_unused, lines, merge_same_names, named};
-use super::League;
+use super::{League, Row, StatDescriptorTable};
 use crate::reference::{ReferenceArt, ReferenceEntry};
+
+const STATS: [&str; 6] = ["Stat1", "Stat2", "Stat3", "Stat4", "Stat5", "Stat6"];
 
 impl League<'_> {
     pub(super) fn temple_of_atzoatl(&self) -> Result<Vec<ReferenceEntry>, String> {
@@ -30,7 +34,7 @@ impl League<'_> {
                 text: text.filter(|lines| !lines.is_empty()).collect(),
                 facts: facts.collect(),
                 art: Some(ReferenceArt::File(room.str("UIIcon")?)),
-                ..named(room.str("Id")?, name, &tier_kind(tier))
+                ..named(room.str("Id")?, &name, &tier_kind(tier))
             };
             entries.push((tier, entry));
         }
@@ -38,48 +42,103 @@ impl League<'_> {
         Ok(entries.into_iter().map(|(_, entry)| entry).collect())
     }
 
-    pub(super) fn vaal_temple(&self) -> Result<Vec<ReferenceEntry>, String> {
+    pub(super) fn vaal_temple(
+        &self,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<Vec<ReferenceEntry>, String> {
+        let mut entries = self.vaal_rooms(descriptions)?;
+        for (table, kind, has_icon) in [
+            ("Incursion2Medallions", "Medallions", true),
+            // The picture of a device is the background of its window.
+            ("Incursion2Crafting", "Devices", false),
+        ] {
+            for row in self.dat.rows(table)? {
+                let (id, name) = (row.str("Id")?, row.str("Name")?);
+                if is_unused(&name) || id.ends_with("_DEPRECATED") {
+                    continue;
+                }
+                let text = row.str("Description")?.replace("Room: {0}", "a Room");
+                let icon = row.str("Icon_DDSFile")?;
+                entries.push(ReferenceEntry {
+                    text: vec![lines(&text)],
+                    art: has_icon.then_some(ReferenceArt::File(icon)),
+                    ..named(id, &name, kind)
+                });
+            }
+        }
+        Ok(merge_same_names(entries))
+    }
+
+    fn vaal_rooms(
+        &self,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<Vec<ReferenceEntry>, String> {
+        let mut with_tiers = HashSet::new();
+        for room in self.dat.rows("Incursion2RoomPerLevel")? {
+            if room.int("Level")? > 1 {
+                with_tiers.extend(
+                    room.link("Room", "Incursion2Rooms")?
+                        .map(|room| room.index()),
+                );
+            }
+        }
         let mut rooms = Vec::new();
         for room in self.dat.rows("Incursion2RoomPerLevel")? {
             let name = room.str("Name")?;
-            if is_unused(&name) {
+            let Some(family) = room.link("Room", "Incursion2Rooms")? else {
+                continue;
+            };
+            let text = self.room_text(room, descriptions)?;
+            if is_unused(&name) || family.flag("IsPathway")? || text.is_empty() {
                 continue;
             }
-            let mut text = vec![lines(&room.str("Description")?)];
-            if let Some(modifier) = room.link("Mod", "Mods")? {
-                text.push(self.mod_lines(modifier)?);
-            }
-            text.push(lines(&room.str("Description2")?));
-            text.retain(|lines| !lines.is_empty());
-            let level = room.int("Level")?;
+            let tier = if with_tiers.contains(&family.index()) {
+                room.int("Level")?
+            } else {
+                0
+            };
             let icon = room.str("Icon_DDSFile")?;
             let id = format!("Incursion2RoomPerLevel{}", room.index());
             let entry = ReferenceEntry {
                 text,
                 art: (!icon.is_empty()).then_some(ReferenceArt::File(icon)),
-                ..named(id, name, &tier_kind(level))
+                ..named(id, &name, &tier_kind(tier))
             };
-            rooms.push((level, entry));
+            rooms.push((tier, entry));
         }
-        rooms.sort_by_key(|(level, _)| *level);
-        let mut entries: Vec<_> = rooms.into_iter().map(|(_, entry)| entry).collect();
-        for (table, kind) in [
-            ("Incursion2Medallions", "Medallions"),
-            ("Incursion2Crafting", "Devices"),
-        ] {
-            for row in self.dat.rows(table)? {
-                let (id, name) = (row.str("Id")?, row.str("Name")?);
-                if !is_unused(&name) && !id.ends_with("_DEPRECATED") {
-                    let text = row.str("Description")?.replace("{0}", "#");
-                    entries.push(ReferenceEntry {
-                        text: vec![lines(&text)],
-                        art: Some(ReferenceArt::File(row.str("Icon_DDSFile")?)),
-                        ..named(id, name, kind)
-                    });
-                }
+        rooms.sort_by_key(|(tier, _)| (*tier == 0, *tier));
+        Ok(rooms.into_iter().map(|(_, entry)| entry).collect())
+    }
+
+    fn room_text(
+        &self,
+        room: Row<'_>,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<Vec<Vec<String>>, String> {
+        let mut text = vec![lines(&room.str("Description")?)];
+        if let Some(modifier) = room.link("Mod", "Mods")? {
+            text.push(self.room_lines(modifier, room, descriptions)?);
+        }
+        text.push(lines(&room.str("Description2")?));
+        text.retain(|lines| !lines.is_empty());
+        Ok(text)
+    }
+
+    /// The lines of `modifier` with the values of `room`.
+    fn room_lines(
+        &self,
+        modifier: Row<'_>,
+        room: Row<'_>,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<Vec<String>, String> {
+        let mut stats = Vec::new();
+        for (column, value) in STATS.into_iter().zip(room.ints("ModValues")?) {
+            if let Some(stat) = modifier.link(column, "Stats")? {
+                stats.push((stat.str("Id")?, value));
             }
         }
-        Ok(merge_same_names(entries))
+        let described = self.mods.extractor.describe_values(&stats, descriptions);
+        Ok(lines(&described.join("\n")))
     }
 }
 

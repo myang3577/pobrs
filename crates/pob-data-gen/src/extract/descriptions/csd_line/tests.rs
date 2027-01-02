@@ -119,3 +119,17 @@ fn matches_header_stat_and_lang_lines() {
     assert!(is_lang_header("\tlang \"French\""));
     assert!(!is_lang_header("\tlang \""));
 }
+
+#[test]
+fn the_mark_of_a_whole_line_goes_away() {
+    for (raw, expected) in [
+        (
+            "<enchanted>{{{0}% increased Pack size}}",
+            "{0}% increased Pack size",
+        ),
+        ("<enchanted>{{Grants {0}}}", "Grants {0}"),
+        ("<enchanted>{Grants Life}", "Grants Life"),
+    ] {
+        assert_eq!(describe_text(Game::Poe1, raw), expected);
+    }
+}

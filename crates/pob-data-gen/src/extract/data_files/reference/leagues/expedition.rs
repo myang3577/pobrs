@@ -2,19 +2,24 @@
 //! (`PoE` 2).
 
 use super::super::bench::without_numbers;
-use super::super::{fact, is_unused, join_names, merge_same_names, named, table};
-use super::League;
-use crate::extract::skills::dat::Row;
+use super::super::{fact, is_unused, join_names, lines, merge_same_names, named, table};
+use super::{League, Row, StatDescriptorTable};
 use crate::reference::{ReferenceArt, ReferenceEntry};
+
+/// The `GenerationType` of a modifier that makes the monsters stronger.
+const DANGER: i32 = 1;
 
 /// The columns of a recipe.
 const RECIPE: [&str; 3] = ["Runes", "Rewards", "Area level"];
 
 impl League<'_> {
-    pub(super) fn expedition(&self) -> Result<Vec<ReferenceEntry>, String> {
+    pub(super) fn expedition(
+        &self,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<Vec<ReferenceEntry>, String> {
         let mut entries = self.factions()?;
         entries.append(&mut self.merchants()?);
-        entries.append(&mut self.remnants()?);
+        entries.append(&mut self.remnants(descriptions)?);
         if self.game == pob_core::Game::Poe2 {
             entries.append(&mut self.rune_recipes()?);
         }
@@ -26,7 +31,7 @@ impl League<'_> {
         let entries = factions.map(|faction| {
             Ok(ReferenceEntry {
                 art: Some(ReferenceArt::File(faction.str("FactionIcon")?)),
-                ..named(faction.str("Id")?, faction.str("Name")?, "Factions")
+                ..named(faction.str("Id")?, &faction.str("Name")?, "Factions")
             })
         });
         entries.collect()
@@ -43,31 +48,31 @@ impl League<'_> {
             let facts = currency.map(|name| fact("Currency for new offers", &name));
             entries.push(ReferenceEntry {
                 facts: facts.into_iter().collect(),
-                ..named(merchant.str("Id")?, npc.str("Name")?, "Merchants")
+                ..named(merchant.str("Id")?, &npc.str("Name")?, "Merchants")
             });
         }
         Ok(entries)
     }
 
     /// What the remnants do. The rewards come after the dangers.
-    fn remnants(&self) -> Result<Vec<ReferenceEntry>, String> {
+    fn remnants(&self, descriptions: &StatDescriptorTable) -> Result<Vec<ReferenceEntry>, String> {
         let mut entries = Vec::new();
         for row in self.dat.rows("ExpeditionRelicMods")? {
             let Some(modifier) = row.link("Mod", "Mods")? else {
                 continue;
             };
-            let id = modifier.str("Id")?;
-            let kind = if id.contains("Upside") {
-                "Remnant Rewards"
-            } else {
+            let described = self.describe(modifier, descriptions)?;
+            let kind = if described.generation == DANGER {
                 "Remnant Dangers"
+            } else {
+                "Remnant Rewards"
             };
-            let text = self.mod_lines(modifier)?;
+            let text = lines(&described.lines.join("\n"));
             let name = without_numbers(&text.join("\n"));
             if !name.is_empty() {
                 entries.push(ReferenceEntry {
                     text: vec![text],
-                    ..named(id, name, kind)
+                    ..named(described.id, &name, kind)
                 });
             }
         }
@@ -83,7 +88,7 @@ impl League<'_> {
             let reward = recipe.link("Reward", "BaseItemTypes")?;
             let name = match reward {
                 Some(reward) => reward.str("Name")?,
-                None => recipe.str("Description")?,
+                None => lines(&recipe.str("Description")?).join(" "),
             };
             if is_unused(&name) {
                 continue;
@@ -97,7 +102,7 @@ impl League<'_> {
             let art = reward.map(|reward| reward.str("Id").map(ReferenceArt::Item));
             let entry = ReferenceEntry {
                 art: art.transpose()?,
-                ..named(recipe.str("Id")?, name, "Rune Recipes")
+                ..named(recipe.str("Id")?, &name, "Rune Recipes")
             };
             entries.push((entry, vec![row]));
         }

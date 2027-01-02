@@ -6,7 +6,7 @@ use pob_core::Game;
 
 use super::super::{is_unused, lines, named, table};
 use crate::extract::skills::dat::Dat;
-use crate::reference::ReferenceEntry;
+use crate::reference::{ReferenceEntry, ReferenceTable};
 
 const ACHIEVEMENTS: &str = "Achievements";
 const EVENTS: &str = "Events";
@@ -15,7 +15,6 @@ const EVENTS: &str = "Events";
 const FIRST_SETS: &[(i32, &str)] = &[
     (1, "Anarchy and Onslaught"),
     (3, "Domination and Nemesis"),
-    (4, "Guild Challenges"),
     (5, "Ambush and Invasion"),
     (6, "Rampage and Beyond"),
     (7, "Torment and Bloodlines"),
@@ -66,8 +65,8 @@ pub(super) fn achievements(game: Game, dat: &Dat) -> Result<Vec<ReferenceEntry>,
                 .into_iter()
                 .filter(|lines| !lines.is_empty())
                 .collect(),
-            tables: table("Parts", &["Part"], parts).into_iter().collect(),
-            ..named(id, name, kind)
+            tables: parts_table(parts).into_iter().collect(),
+            ..named(id, &name, kind)
         };
         entries.push(((place, -set), entry));
     }
@@ -79,15 +78,28 @@ fn parts(dat: &Dat) -> Result<HashMap<usize, Vec<Vec<String>>>, String> {
     let mut parts: HashMap<usize, Vec<Vec<String>>> = HashMap::new();
     for item in dat.rows("AchievementItems")? {
         let name = item.str("Name")?;
+        let times = item.int("CompletionsRequired")?.max(1);
         if let Some(whole) = item.link("AchievementsKey", "Achievements")?
             && !is_unused(&name)
         {
-            parts.entry(whole.index()).or_default().push(vec![name]);
+            let row = vec![name, times.to_string()];
+            parts.entry(whole.index()).or_default().push(row);
         }
     }
     // One part repeats the name of the achievement.
-    parts.retain(|_, parts| parts.len() > 1);
+    parts.retain(|_, rows| rows.len() > 1 || rows[0][1] != "1");
     Ok(parts)
+}
+
+/// The table of `parts`, with the times that each needs when one needs more than one.
+fn parts_table(mut parts: Vec<Vec<String>>) -> Option<ReferenceTable> {
+    if parts.iter().any(|row| row[1] != "1") {
+        return table("Parts", &["Part", "Times"], parts);
+    }
+    for row in &mut parts {
+        row.truncate(1);
+    }
+    table("Parts", &["Part"], parts)
 }
 
 /// The place of an achievement: first its group, then its set.
@@ -101,7 +113,18 @@ fn in_order(mut entries: Vec<(Place, ReferenceEntry)>) -> Vec<ReferenceEntry> {
         *place = (*place).min((*group, *set));
     }
     entries.sort_by_cached_key(|(_, entry)| (places.get(&entry.kind).copied(), entry.kind.clone()));
-    entries.into_iter().map(|(_, entry)| entry).collect()
+    let mut all: Vec<ReferenceEntry> = Vec::new();
+    for (_, entry) in entries {
+        // The events had the same challenges again.
+        let is_known = all.iter().any(|known| {
+            let is_same = known.name == entry.name && known.kind == entry.kind;
+            is_same && known.text == entry.text && known.tables == entry.tables
+        });
+        if !is_known {
+            all.push(entry);
+        }
+    }
+    all
 }
 
 /// The kind of the achievements of the set `set`, from the ID of its first one.

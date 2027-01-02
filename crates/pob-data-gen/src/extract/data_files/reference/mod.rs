@@ -93,10 +93,10 @@ fn fact(label: &str, value: &str) -> ReferenceFact {
 }
 
 /// An entry with only a name. The others fill in what they know.
-fn named(id: String, name: String, kind: &str) -> ReferenceEntry {
+fn named(id: String, name: &str, kind: &str) -> ReferenceEntry {
     ReferenceEntry {
         id,
-        name,
+        name: name.trim().to_owned(),
         kind: kind.to_owned(),
         text: Vec::new(),
         facts: Vec::new(),

@@ -1,18 +1,20 @@
 //! Heist (`PoE` 1): the rogues, their jobs and equipment, the contracts, and what to steal.
 
 use super::super::{fact, is_unused, join_names, lines, named, table};
-use super::League;
-use crate::extract::skills::dat::Row;
+use super::{League, Row, StatDescriptorTable};
 use crate::reference::{ReferenceArt, ReferenceEntry};
 
 impl League<'_> {
-    pub(super) fn heist(&self) -> Result<Vec<ReferenceEntry>, String> {
+    pub(super) fn heist(
+        &self,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<Vec<ReferenceEntry>, String> {
         let mut entries = self.rogues()?;
         entries.append(&mut self.jobs()?);
         entries.append(&mut self.contracts()?);
         entries.append(&mut self.blueprints()?);
         entries.append(&mut self.targets()?);
-        entries.append(&mut self.equipment()?);
+        entries.append(&mut self.equipment(descriptions)?);
         Ok(entries)
     }
 
@@ -43,7 +45,7 @@ impl League<'_> {
                     .into_iter()
                     .collect(),
                 art: Some(ReferenceArt::File(rogue.str("PortraitFile")?)),
-                ..named(format!("HeistNPCs{}", rogue.index()), name, "Rogues")
+                ..named(format!("HeistNPCs{}", rogue.index()), &name, "Rogues")
             });
         }
         Ok(entries)
@@ -66,7 +68,7 @@ impl League<'_> {
                     .into_iter()
                     .collect(),
                 art: Some(ReferenceArt::File(job.str("SkillIcon")?)),
-                ..named(job.str("Id")?, name, "Jobs")
+                ..named(job.str("Id")?, &name, "Jobs")
             });
         }
         Ok(entries)
@@ -79,7 +81,7 @@ impl League<'_> {
                 continue;
             };
             let area = contract.link("HeistAreasKey", "HeistAreas")?;
-            entries.extend(self.opens(item, area, "Contracts")?);
+            entries.extend(opens(item, area, "Contracts")?);
         }
         Ok(entries)
     }
@@ -88,33 +90,10 @@ impl League<'_> {
         let mut entries = Vec::new();
         for area in self.dat.rows("HeistAreas")? {
             if let Some(item) = area.link("Blueprint_BaseItemTypesKey", "BaseItemTypes")? {
-                entries.extend(self.opens(item, Some(area), "Blueprints")?);
+                entries.extend(opens(item, Some(area), "Blueprints")?);
             }
         }
         Ok(entries)
-    }
-
-    /// The entry of an item that opens `area`, with the jobs that the area can need.
-    fn opens(
-        &self,
-        item: Row<'_>,
-        area: Option<Row<'_>>,
-        kind: &str,
-    ) -> Result<Option<ReferenceEntry>, String> {
-        let Some(mut entry) = self.item(item, kind)? else {
-            return Ok(None);
-        };
-        if let Some(area) = area {
-            if let Some(place) = area.links("WorldAreasKeys", "WorldAreas")?.first() {
-                entry.facts.push(fact("Area", &place.str("Name")?));
-            }
-            let jobs = area.links("HeistJobsKeys", "HeistJobs")?.into_iter();
-            let jobs: Vec<_> = jobs
-                .map(|job| job.str("Name"))
-                .collect::<Result<_, String>>()?;
-            entry.facts.push(fact("Jobs", &join_names(&jobs)));
-        }
-        Ok(Some(entry))
     }
 
     /// The things that the clients of the contracts want.
@@ -125,8 +104,11 @@ impl League<'_> {
                 continue;
             };
             let client = target.str("Name")?;
-            entries.extend(self.item(item, "Targets")?.map(|entry| {
+            entries.extend(item_entry(item, "Targets")?.map(|entry| {
+                // A target without a text is a fight, and its picture is a placeholder.
+                let is_thing = !entry.text.is_empty();
                 ReferenceEntry {
+                    art: entry.art.filter(|_| is_thing),
                     facts: (!client.is_empty())
                         .then(|| fact("Client", &client))
                         .into_iter()
@@ -138,7 +120,7 @@ impl League<'_> {
         Ok(entries)
     }
 
-    fn equipment(&self) -> Result<Vec<ReferenceEntry>, String> {
+    fn equipment(&self, descriptions: &StatDescriptorTable) -> Result<Vec<ReferenceEntry>, String> {
         let mut entries = Vec::new();
         for row in self.dat.rows("HeistEquipment")? {
             let Some(item) = row.link("BaseItemTypesKey", "BaseItemTypes")? else {
@@ -149,10 +131,16 @@ impl League<'_> {
             let job = row.link("RequiredJob_HeistJobsKey", "HeistJobs")?;
             let job = job.map_or_else(|| Ok("Any job".to_owned()), |job| job.str("Name"))?;
             let level = row.int("RequiredLevel")?;
-            entries.extend(self.item(item, "Rogue Equipment")?.map(|entry| {
+            let mut text = Vec::new();
+            for modifier in item.links("ImplicitMods", "Mods")? {
+                let described = self.describe(modifier, descriptions)?;
+                text.push(lines(&described.lines.join("\n")));
+            }
+            entries.extend(item_entry(item, "Rogue Equipment")?.map(|entry| {
                 let class = class.map(|class| fact("Item class", &class));
                 let needs = (level > 0).then(|| fact("Requires", &format!("{job} level {level}")));
                 ReferenceEntry {
+                    text: text.into_iter().chain(entry.text).collect(),
                     facts: class.into_iter().chain(needs).collect(),
                     ..entry
                 }
@@ -160,26 +148,42 @@ impl League<'_> {
         }
         Ok(entries)
     }
+}
 
-    /// The entry of `item` with its implicit modifiers and its flavour text.
-    fn item(&self, item: Row<'_>, kind: &str) -> Result<Option<ReferenceEntry>, String> {
-        let name = item.str("Name")?;
-        if is_unused(&name) {
-            return Ok(None);
+/// The entry of an item that opens `area`, with the jobs that the area can need.
+fn opens(
+    item: Row<'_>,
+    area: Option<Row<'_>>,
+    kind: &str,
+) -> Result<Option<ReferenceEntry>, String> {
+    let Some(mut entry) = item_entry(item, kind)? else {
+        return Ok(None);
+    };
+    if let Some(area) = area {
+        if let Some(place) = area.links("WorldAreasKeys", "WorldAreas")?.first() {
+            entry.facts.push(fact("Area", &place.str("Name")?));
         }
-        let id = item.str("Id")?;
-        let mut text = Vec::new();
-        for modifier in item.links("ImplicitMods", "Mods")? {
-            text.push(self.mod_lines(modifier)?);
-        }
-        if let Some(flavour) = item.link("FlavourTextKey", "FlavourText")? {
-            text.push(lines(&flavour.str("Text")?));
-        }
-        text.retain(|lines| !lines.is_empty());
-        Ok(Some(ReferenceEntry {
-            text,
-            art: Some(ReferenceArt::Item(id.clone())),
-            ..named(id, name, kind)
-        }))
+        let jobs = area.links("HeistJobsKeys", "HeistJobs")?.into_iter();
+        let jobs: Vec<_> = jobs
+            .map(|job| job.str("Name"))
+            .collect::<Result<_, String>>()?;
+        entry.facts.push(fact("Jobs", &join_names(&jobs)));
     }
+    Ok(Some(entry))
+}
+
+/// The entry of `item` with its flavour text.
+fn item_entry(item: Row<'_>, kind: &str) -> Result<Option<ReferenceEntry>, String> {
+    let name = item.str("Name")?;
+    if is_unused(&name) {
+        return Ok(None);
+    }
+    let id = item.str("Id")?;
+    let flavour = item.link("FlavourTextKey", "FlavourText")?;
+    let flavour = flavour.map(|flavour| flavour.str("Text")).transpose()?;
+    Ok(Some(ReferenceEntry {
+        text: flavour.iter().map(|text| lines(text)).collect(),
+        art: Some(ReferenceArt::Item(id.clone())),
+        ..named(id, &name, kind)
+    }))
 }

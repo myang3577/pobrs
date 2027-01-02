@@ -9,8 +9,10 @@ mod temple;
 use pob_core::Game;
 
 use super::super::ModText;
-use super::{Entries, lines};
+use super::Entries;
 use crate::assets::game_files::{OpenInstall, read_table};
+use crate::extract::descriptions::csd::{StatDescriptorTable, csd_folder};
+use crate::extract::mods::pools::DescribedMod;
 use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::ReferenceCategory;
 
@@ -51,6 +53,8 @@ const POE2_TABLES: &[&str] = &[
     "Incursion2Crafting",
     "Incursion2Medallions",
     "Incursion2RoomPerLevel",
+    "Incursion2Rooms",
+    "Stats",
 ];
 
 /// The entries of each category about a league of `install`.
@@ -64,17 +68,28 @@ pub(super) fn extract(install: &OpenInstall, mods: &ModText) -> Result<Entries, 
     let tables = tables.map(|&name| Ok((name, read_table(install, name)?)));
     let dat = Dat::from_tables(tables.collect::<Result<_, String>>()?);
     let league = League { game, dat, mods };
-    let mut entries = Entries::from([(ReferenceCategory::Expedition, league.expedition()?)]);
+    let descriptions = |file: &str| {
+        let path = format!("{}{file}_stat_descriptions.csd", csd_folder(game));
+        StatDescriptorTable::load_files(&install.files, game, &[&path])
+    };
+    let expedition = league.expedition(&descriptions("expedition_relic")?)?;
+    let mut entries = Entries::from([(ReferenceCategory::Expedition, expedition)]);
     entries.extend(match game {
         Game::Poe1 => vec![
-            (ReferenceCategory::Heist, league.heist()?),
+            (
+                ReferenceCategory::Heist,
+                league.heist(&descriptions("heist_equipment")?)?,
+            ),
             (ReferenceCategory::Sanctum, league.sanctum()?),
             (ReferenceCategory::TempleRooms, league.temple_of_atzoatl()?),
             (ReferenceCategory::Mercenaries, league.mercenaries()?),
         ],
         Game::Poe2 => vec![
             (ReferenceCategory::TrialOfTheSekhemas, league.sanctum()?),
-            (ReferenceCategory::TempleRooms, league.vaal_temple()?),
+            (
+                ReferenceCategory::TempleRooms,
+                league.vaal_temple(&descriptions("map")?)?,
+            ),
         ],
     });
     Ok(entries)
@@ -88,9 +103,13 @@ struct League<'a> {
 }
 
 impl League<'_> {
-    /// The lines of the modifier `row`.
-    fn mod_lines(&self, row: Row<'_>) -> Result<Vec<String>, String> {
-        let described = self.mods.describe(self.game, row.index())?;
-        Ok(lines(&described.lines.join("\n")))
+    /// The modifier `row`. Each league has its own file of descriptions.
+    fn describe(
+        &self,
+        row: Row<'_>,
+        descriptions: &StatDescriptorTable,
+    ) -> Result<DescribedMod, String> {
+        let extractor = &self.mods.extractor;
+        extractor.describe_row(self.game, row.index(), descriptions)
     }
 }

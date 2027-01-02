@@ -39,6 +39,15 @@ pub fn gem_page(game: Game, name: &str, is_support: bool) -> String {
     }
 }
 
+/// The temple rooms with the name of a map or an area, which the page is about.
+const MAP_NAMES: [&str; 5] = [
+    "Armoury",
+    "Atlas of Worlds",
+    "Factory",
+    "The Ebony Barracks",
+    "Vault",
+];
+
 /// The names that the page about `entry` of `category` can have, the most exact one first. Empty
 /// for an entry without a page.
 #[must_use]
@@ -56,6 +65,11 @@ pub fn entry_pages(game: Game, category: DatabaseCategory, entry: &DatabaseEntry
             | ReferenceCategory::Mercenaries
             | ReferenceCategory::Achievements,
         ) => Vec::new(),
+        DatabaseCategory::Reference(ReferenceCategory::TempleRooms)
+            if MAP_NAMES.contains(&name) =>
+        {
+            Vec::new()
+        }
         DatabaseCategory::Reference(ReferenceCategory::Expedition)
             if entry.kind().is_some_and(|kind| kind.starts_with("Remnant")) =>
         {

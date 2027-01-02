@@ -356,11 +356,21 @@ fn split_poe2_escapes(text: &str) -> String {
 
 /// Text of a variant for describing modifiers (`Export/statdesc.lua`).
 pub(in crate::extract) fn describe_text(game: Game, raw: &str) -> String {
-    let text = escape_ggg_string(raw);
+    let text = escape_ggg_string(unwrap_whole_line(raw));
     match game {
         Game::Poe1 => text,
         Game::Poe2 => split_poe2_escapes(&text),
     }
+}
+
+/// The text in the mark of a whole line, such as `<enchanted>{{{0}% increased Pack size}}`. Only
+/// the descriptions of Expedition have it.
+fn unwrap_whole_line(raw: &str) -> &str {
+    let marked = raw
+        .strip_prefix('<')
+        .and_then(|rest| rest.split_once(">{{"));
+    let text = marked.and_then(|(_, rest)| rest.strip_suffix("}}"));
+    text.unwrap_or(raw)
 }
 
 /// Text of a variant in an exported stat description file (`Export/Scripts/statdesc.lua`).
