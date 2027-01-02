@@ -190,6 +190,18 @@ fn currency_fragments_cards_and_maps_open_their_reference_entry() -> TestResult 
             "MapKeyTier16",
         ),
         (
+            Game::Poe1,
+            ("Maps", "Normal", "Blighted Map (Tier 14)"),
+            Maps,
+            "MapKeyTier14",
+        ),
+        (
+            Game::Poe1,
+            ("Maps", "Unique", "Vaults of Atziri\nMap (Tier 3)"),
+            Maps,
+            "MapWorldsVaalPyramidUnique",
+        ),
+        (
             Game::Poe2,
             ("Waystones", "Normal", "Waystone (Tier 15)"),
             Maps,

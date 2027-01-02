@@ -84,6 +84,13 @@ fn fact(label: &str, value: &str) -> ReferenceFact {
     }
 }
 
+/// The names in one text. A name can have a comma itself, such as `Kalria, The Fallen`.
+fn join_names<T: AsRef<str>>(names: &[T]) -> String {
+    let names: Vec<_> = names.iter().map(AsRef::as_ref).collect();
+    let has_comma = names.iter().any(|name| name.contains(','));
+    names.join(if has_comma { "; " } else { ", " })
+}
+
 /// The lines of a client text, without the marks of links, colors, and icons. The game fills in
 /// `{0}`, for example the number of monsters of an incubator, which depends on the item level.
 fn lines(raw: &str) -> Vec<String> {

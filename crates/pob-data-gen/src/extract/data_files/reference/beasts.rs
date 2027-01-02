@@ -2,13 +2,14 @@
 
 use pob_game_files::{DatRow, DatTable};
 
-use super::lines;
+use super::{join_names, lines};
 use crate::assets::game_files::{OpenInstall, read_table};
 use crate::extract::tables::{col_int, col_key, col_key_list, col_str};
 use crate::reference::{ReferenceArt, ReferenceEntry};
 
-/// The value of `GameMode` for a recipe of the normal game, not of Ruthless.
-const NORMAL_MODE: i32 = 1;
+/// The value of `GameMode` for a recipe of Ruthless. The others are for the normal game or for
+/// both.
+const RUTHLESS_MODE: i32 = 2;
 
 /// The tables that name the beasts of a recipe.
 struct Beasts {
@@ -69,7 +70,7 @@ pub(super) fn recipes(install: &OpenInstall) -> Result<Vec<ReferenceEntry>, Stri
     let categories = read_table(install, "BestiaryRecipeCategories")?;
     let mut entries = Vec::new();
     for recipe in read_table(install, "BestiaryRecipes")?.rows() {
-        if col_int(recipe, "GameMode")? != NORMAL_MODE {
+        if col_int(recipe, "GameMode")? == RUTHLESS_MODE {
             continue;
         }
         let Some(category) = col_key(recipe, "Category")?.and_then(|key| categories.row(key))
@@ -93,7 +94,7 @@ fn entry(
         .filter_map(Result::transpose)
         .collect::<Result<_, _>>()?;
     let names: Vec<_> = components.iter().map(|(name, _)| name.as_str()).collect();
-    let mut text = vec![vec![names.join(", ")], lines(&col_str(recipe, "Notes")?)];
+    let mut text = vec![vec![join_names(&names)], lines(&col_str(recipe, "Notes")?)];
     text.retain(|lines| lines.iter().any(|line| !line.is_empty()));
     let icon = components.into_iter().map(|(_, icon)| icon);
     let icon = icon.into_iter().find(|icon| !icon.is_empty());

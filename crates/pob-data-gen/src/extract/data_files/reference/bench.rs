@@ -151,13 +151,15 @@ impl Bench<'_> {
 
     /// The item types that the option works on.
     fn items(&self, option: DatRow<'_>) -> Result<Vec<String>, String> {
-        let mut names = Vec::new();
+        let mut names: Vec<String> = Vec::new();
         for key in col_key_list(option, "ItemCategories")? {
             if let Some(category) = self.categories.row(key) {
-                names.push(item_label(&col_str(category, "Id")?));
+                let name = item_label(&col_str(category, "Id")?);
+                if !names.contains(&name) {
+                    names.push(name);
+                }
             }
         }
-        names.dedup();
         Ok(names)
     }
 

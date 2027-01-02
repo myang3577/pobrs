@@ -97,6 +97,9 @@ const POE2: Kinds = &[
 /// The kind of a divination card without trade.
 pub(super) const OTHER_CARDS: &str = "Other Divination Cards";
 
+/// The kind of the divination cards that the game has turned off.
+pub(super) const DISABLED_CARDS: &str = "Divination Cards (legacy)";
+
 /// The category and the kind of the item `id` of `game`, which the currency exchange does not have.
 /// `None` for an item that the page does not show.
 pub(super) fn untraded_kind(

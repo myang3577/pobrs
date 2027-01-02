@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_game_files::{DatRow, DatTable};
 
 use super::super::ModText;
-use super::kinds::{LEGACY, OTHER_CARDS, RELIQUARY_KEYS, VAULT_KEY, untraded_kind};
+use super::kinds::{DISABLED_CARDS, LEGACY, OTHER_CARDS, RELIQUARY_KEYS, VAULT_KEY, untraded_kind};
 use super::maps::{self, NAMED_MAPS, NamedMaps};
 use super::{Entries, fact, lines};
 use crate::assets::game_files::{OpenInstall, read_table};
@@ -223,10 +223,15 @@ impl Tables<'_> {
             return Ok(None);
         }
         let exchange = self.exchange.get(&base.index());
+        let text = self.text(base)?;
         let map = maps::kind(self.game, &id, &class);
         let (category, kind) = match exchange {
             _ if class == DIVINATION_CARD && self.game == Game::Poe1 => {
-                (ReferenceCategory::DivinationCards, card_kind(exchange))
+                let kind = match text.first() {
+                    Some(reward) if reward == &["Disabled"] => DISABLED_CARDS,
+                    _ => card_kind(exchange),
+                };
+                (ReferenceCategory::DivinationCards, kind)
             }
             _ if let Some(kind) = map => (ReferenceCategory::Maps, kind),
             _ if !CLASSES.contains(&class.as_str()) => return Ok(None),
@@ -242,7 +247,7 @@ impl Tables<'_> {
         };
         Ok(Some(Placed {
             entry: ReferenceEntry {
-                text: self.text(base)?,
+                text,
                 facts: self.facts(base, exchange)?,
                 tables: Vec::new(),
                 art: self

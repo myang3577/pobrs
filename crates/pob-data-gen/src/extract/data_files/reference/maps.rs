@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable};
 
-use super::{fact, lines};
+use super::{fact, join_names, lines};
 use crate::assets::game_files::{OpenInstall, read_table};
-use crate::extract::tables::{col_bool, col_int, col_key, col_key_list, col_str, index_by_key};
+use crate::extract::tables::{col_int, col_key, col_key_list, col_str, index_by_key};
 use crate::reference::{ReferenceArt, ReferenceEntry, ReferenceFact};
 
 const UNIQUE_MAPS: &str = "Unique Maps";
@@ -70,28 +70,43 @@ impl NamedMaps {
         let mut facts: Vec<_> = tier.into_iter().collect();
         let area = col_key(map, "Regular_WorldAreasKey")?.and_then(|key| self.areas.row(key));
         if let Some(area) = area {
-            facts.extend(area_facts(area, &self.monsters)?);
+            let shaped = col_int(map, "Shaped_AreaLevel")?;
+            let level = match shaped {
+                1.. => shaped,
+                _ => col_int(area, "AreaLevel")?,
+            };
+            if is_level_of_tier(level, col_int(map, "Tier")?) {
+                facts.push(area_level(level));
+            }
+            facts.extend(bosses(area, &self.monsters)?);
         }
         Ok(facts)
     }
 }
 
-/// The level and the bosses of `area`.
-fn area_facts(area: DatRow<'_>, monsters: &DatTable) -> Result<Vec<ReferenceFact>, String> {
-    let mut facts = vec![fact("Area level", &col_int(area, "AreaLevel")?.to_string())];
+fn area_level(level: i32) -> ReferenceFact {
+    fact("Area level", &level.to_string())
+}
+
+/// Whether a map of `tier` can have had the area level `level`. The game has given some old areas
+/// to other maps, with another level. A thing without a tier has any level.
+pub(super) fn is_level_of_tier(level: i32, tier: i32) -> bool {
+    tier <= 0 || matches!(level - tier, 66 | 67)
+}
+
+/// The bosses of `area`.
+fn bosses(area: DatRow<'_>, monsters: &DatTable) -> Result<Option<ReferenceFact>, String> {
     let mut bosses: Vec<String> = Vec::new();
     for boss in col_key_list(area, "Bosses")? {
         if let Some(boss) = monsters.row(boss) {
             let name = col_str(boss, "Name")?;
-            if !name.is_empty() && !bosses.contains(&name) {
+            // A boss without a name has a mark such as `<<>>`.
+            if !name.is_empty() && !name.starts_with('<') && !bosses.contains(&name) {
                 bosses.push(name);
             }
         }
     }
-    if !bosses.is_empty() {
-        facts.push(fact("Bosses", &bosses.join(", ")));
-    }
-    Ok(facts)
+    Ok((!bosses.is_empty()).then(|| fact("Bosses", &join_names(&bosses))))
 }
 
 /// The unique maps of `PoE` 1, which are not base items.
@@ -112,7 +127,7 @@ pub(super) fn unique_maps(install: &OpenInstall) -> Result<Vec<ReferenceEntry>, 
         };
         let name = col_str(map, "Name")?;
         let is_known = entries.iter().any(|entry| entry.name == name);
-        if name.is_empty() || is_known || col_bool(map, "IsDropDisabled")? {
+        if name.is_empty() || is_known {
             continue;
         }
         let text = col_key(map, "FlavourTextKey")?.and_then(|key| flavour.row(key));
@@ -122,7 +137,10 @@ pub(super) fn unique_maps(install: &OpenInstall) -> Result<Vec<ReferenceEntry>, 
             name,
             kind: UNIQUE_MAPS.to_owned(),
             text: text.iter().map(|text| lines(text)).collect(),
-            facts: area_facts(area, &monsters)?,
+            facts: [area_level(col_int(area, "AreaLevel")?)]
+                .into_iter()
+                .chain(bosses(area, &monsters)?)
+                .collect(),
             tables: Vec::new(),
             art: Some(ReferenceArt::File(col_str(identity, "DDSFile")?)),
         });

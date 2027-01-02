@@ -111,7 +111,7 @@ pub struct RelatedItem {
     pub rarity: GameItemRarity,
     /// The path of the art (under `assets/<game>/`). `None` when the item has no art.
     pub art: Option<String>,
-    /// Its entry in the database. `None` when it has none, as most keys and fragments.
+    /// Its entry in the database. `None` when the database does not have it.
     pub entry: Option<EntryId>,
     /// Whether it is the item of the price check.
     pub is_checked: bool,

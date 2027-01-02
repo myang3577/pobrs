@@ -27986,28 +27986,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardBrokenPromises",
-        "name": "Broken Promises",
-        "kind": "Rewarding Jewellery or Jewels",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Experience teaches us that the cold is not the same as the absence of warmth."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "2"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/BrokenPromises.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardBrotherhoodInExile",
         "name": "Brotherhood in Exile",
         "kind": "Rewarding Jewellery or Jewels",
@@ -31417,28 +31395,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardParasiticPassengers",
-        "name": "Parasitic Passengers",
-        "kind": "Rewarding Currency",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Feeding on death, they grew stronger and stronger, until they were ready to hatch..."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "8"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/ParasiticPassengers.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardRainOfChaos",
         "name": "Rain of Chaos",
         "kind": "Rewarding Currency",
@@ -31967,28 +31923,6 @@
         ],
         "art": {
           "file": "reference/Divination/Images/TheMasterArtisan.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheRabbitsFoot",
-        "name": "The Rabbit's Foot",
-        "kind": "Rewarding Currency",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "It is said anyone who bears this trinket is the luckiest exile in all of Wraeclast. The gods would disagree, and forever curse any whom give it away."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "8"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheRabbitsFoot.webp"
         }
       },
       {
@@ -33009,28 +32943,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheEmptiness",
-        "name": "The Emptiness",
-        "kind": "Rewarding Gems",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "He appeared before the Light Eater, and at once knew his soul was damned."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "6"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheEmptiness.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardTheEnlightened",
         "name": "The Enlightened",
         "kind": "Rewarding Gems",
@@ -33498,51 +33410,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardBuriedTreasure",
-        "name": "Buried Treasure",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "You can't seek riches without getting your hands dirty."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "3"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/BuriedTreasure.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardCameriasCut",
-        "name": "Cameria's Cut",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "\"There are two ways to pay, Gold and Blood. I'll take my share in both.\"",
-            "-Cameria the Coldblooded"
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "2"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/CameriasCut.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardEternalBonds",
         "name": "Eternal Bonds",
         "kind": "Rewarding Maps or Fragments",
@@ -33596,29 +33463,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardHerMask",
-        "name": "Her Mask",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "To her beauty you submit,",
-            "lest your neck the great Queen slit."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "4"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/HerMask.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardJustifiedAmbition",
         "name": "Justified Ambition",
         "kind": "Rewarding Maps or Fragments",
@@ -33643,28 +33487,6 @@
         ],
         "art": {
           "file": "reference/Divination/Images/JustifiedAmbition.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardLastHope",
-        "name": "Last Hope",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "As their civilisation crumbled, the Vaal looked to their queen. In her, they saw a way out. In them, she saw a burden she was happy to free herself from."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "3"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/LastHope.webp"
         }
       },
       {
@@ -33755,50 +33577,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardManWithBear",
-        "name": "Man With Bear",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "A stereotypical joke may lead to an unexpected bond."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "3"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/ManWithBear.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardMoreIsNeverEnough",
-        "name": "More is Never Enough",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Greed is a hunger that only grows as you feed it"
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "7"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/MoreIsNeverEnough.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardRainTempter",
         "name": "Rain Tempter",
         "kind": "Rewarding Maps or Fragments",
@@ -33823,30 +33601,6 @@
         ],
         "art": {
           "file": "reference/Divination/Images/RainTempter.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardSambodhisVow",
-        "name": "Sambodhi's Vow",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "He dispels dark realms",
-            "until mortal sufferings",
-            "yield to hopeful light."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "3"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/SambodhisVow.webp"
         }
       },
       {
@@ -33928,50 +33682,6 @@
         ],
         "art": {
           "file": "reference/Divination/Images/TheArenaChampion.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheCardSharp",
-        "name": "The Card Sharp",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "\"The house always wins... except when I do.\""
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "4"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheCardSharp.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheDeal",
-        "name": "The Deal",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "In the pursuit of wealth, as in that of power, anything goes."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "5"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheDeal.webp"
         }
       },
       {
@@ -34240,31 +33950,6 @@
         ],
         "art": {
           "file": "reference/Divination/Images/TheSideQuest.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheSillyBoy",
-        "name": "The Silly Boy",
-        "kind": "Rewarding Maps or Fragments",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "From silly pondering",
-            "comes legend,",
-            "and from legend,",
-            "horned fortune"
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "9"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheSillyBoy.webp"
         }
       },
       {
@@ -35171,28 +34856,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardMagnumOpus",
-        "name": "Magnum Opus",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Wraeclast will unite. This shall be my great work - the minds of the people made one."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "5"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/MagnumOpus.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardMatryoshka",
         "name": "Matryoshka",
         "kind": "Other Divination Cards",
@@ -35892,24 +35555,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheCartographer",
-        "name": "The Cartographer",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "My son, you lost your way before you arrived.",
-            "To never lose you again,",
-            "I make a path in my heart."
-          ]
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheMapmaker.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardTheDevastator",
         "name": "The Devastator",
         "kind": "Other Divination Cards",
@@ -35951,51 +35596,6 @@
         }
       },
       {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheValleyOfSteelBoxes",
-        "name": "The Valley of Steel Boxes",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "\"The most valuable treasures should be hidden in plain sight.\"",
-            "- Ina, Keeper of Goods"
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "9"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheValleyOfSteelBoxes.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheObscured",
-        "name": "The Obscured",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Our world, dangerous as it is, is far safer than what lies just beyond our sight."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "7"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheObscured.webp"
-        }
-      },
-      {
         "id": "Metadata/Items/DivinationCards/DivinationCardBlessingOfGod",
         "name": "Blessing of God",
         "kind": "Other Divination Cards",
@@ -36016,138 +35616,6 @@
         ],
         "art": {
           "file": "reference/Divination/Images/BlessingOfGod.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardThePuzzle",
-        "name": "The Puzzle",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "As countless fractures weaken the divide, nightmares seep through from the other side."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "5"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/ThePuzzle.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheMaster",
-        "name": "The Master",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "In a world filled with chaos, he could always seek comfort in the hands of his master."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "4"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheMaster.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheLanding",
-        "name": "The Landing",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Warriors of a distant land, you embark on a journey from which you may not return, but which we will be all the better for."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "5"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheLanding.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheBargain",
-        "name": "The Bargain",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "In the pursuit of power, as in that of wealth, anything goes."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "5"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheBargain.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheCheater",
-        "name": "The Cheater",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "Sometimes the best way to achieve greatness is to use a shortcut."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "3"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheCheater.webp"
-        }
-      },
-      {
-        "id": "Metadata/Items/DivinationCards/DivinationCardTheSustenance",
-        "name": "The Sustenance",
-        "kind": "Other Divination Cards",
-        "text": [
-          [
-            "Disabled"
-          ],
-          [
-            "She took all she had and turned it into something she was craving."
-          ]
-        ],
-        "facts": [
-          {
-            "label": "Stack size",
-            "value": "3"
-          }
-        ],
-        "art": {
-          "file": "reference/Divination/Images/TheSustenance.webp"
         }
       },
       {
@@ -36176,9 +35644,541 @@
         }
       },
       {
+        "id": "Metadata/Items/DivinationCards/DivinationCardBrokenPromises",
+        "name": "Broken Promises",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Experience teaches us that the cold is not the same as the absence of warmth."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "2"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/BrokenPromises.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardParasiticPassengers",
+        "name": "Parasitic Passengers",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Feeding on death, they grew stronger and stronger, until they were ready to hatch..."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "8"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/ParasiticPassengers.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheRabbitsFoot",
+        "name": "The Rabbit's Foot",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "It is said anyone who bears this trinket is the luckiest exile in all of Wraeclast. The gods would disagree, and forever curse any whom give it away."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "8"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheRabbitsFoot.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheEmptiness",
+        "name": "The Emptiness",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "He appeared before the Light Eater, and at once knew his soul was damned."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "6"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheEmptiness.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardBuriedTreasure",
+        "name": "Buried Treasure",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "You can't seek riches without getting your hands dirty."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "3"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/BuriedTreasure.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardCameriasCut",
+        "name": "Cameria's Cut",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "\"There are two ways to pay, Gold and Blood. I'll take my share in both.\"",
+            "-Cameria the Coldblooded"
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "2"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/CameriasCut.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardHerMask",
+        "name": "Her Mask",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "To her beauty you submit,",
+            "lest your neck the great Queen slit."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "4"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/HerMask.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardLastHope",
+        "name": "Last Hope",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "As their civilisation crumbled, the Vaal looked to their queen. In her, they saw a way out. In them, she saw a burden she was happy to free herself from."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "3"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/LastHope.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardManWithBear",
+        "name": "Man With Bear",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "A stereotypical joke may lead to an unexpected bond."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "3"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/ManWithBear.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardMoreIsNeverEnough",
+        "name": "More is Never Enough",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Greed is a hunger that only grows as you feed it"
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "7"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/MoreIsNeverEnough.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardSambodhisVow",
+        "name": "Sambodhi's Vow",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "He dispels dark realms",
+            "until mortal sufferings",
+            "yield to hopeful light."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "3"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/SambodhisVow.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheCardSharp",
+        "name": "The Card Sharp",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "\"The house always wins... except when I do.\""
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "4"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheCardSharp.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheDeal",
+        "name": "The Deal",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "In the pursuit of wealth, as in that of power, anything goes."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "5"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheDeal.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheSillyBoy",
+        "name": "The Silly Boy",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "From silly pondering",
+            "comes legend,",
+            "and from legend,",
+            "horned fortune"
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "9"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheSillyBoy.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardMagnumOpus",
+        "name": "Magnum Opus",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Wraeclast will unite. This shall be my great work - the minds of the people made one."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "5"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/MagnumOpus.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheCartographer",
+        "name": "The Cartographer",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "My son, you lost your way before you arrived.",
+            "To never lose you again,",
+            "I make a path in my heart."
+          ]
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheMapmaker.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheValleyOfSteelBoxes",
+        "name": "The Valley of Steel Boxes",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "\"The most valuable treasures should be hidden in plain sight.\"",
+            "- Ina, Keeper of Goods"
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "9"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheValleyOfSteelBoxes.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheObscured",
+        "name": "The Obscured",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Our world, dangerous as it is, is far safer than what lies just beyond our sight."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "7"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheObscured.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardThePuzzle",
+        "name": "The Puzzle",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "As countless fractures weaken the divide, nightmares seep through from the other side."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "5"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/ThePuzzle.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheMaster",
+        "name": "The Master",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "In a world filled with chaos, he could always seek comfort in the hands of his master."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "4"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheMaster.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheLanding",
+        "name": "The Landing",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Warriors of a distant land, you embark on a journey from which you may not return, but which we will be all the better for."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "5"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheLanding.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheBargain",
+        "name": "The Bargain",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "In the pursuit of power, as in that of wealth, anything goes."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "5"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheBargain.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheCheater",
+        "name": "The Cheater",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "Sometimes the best way to achieve greatness is to use a shortcut."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "3"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheCheater.webp"
+        }
+      },
+      {
+        "id": "Metadata/Items/DivinationCards/DivinationCardTheSustenance",
+        "name": "The Sustenance",
+        "kind": "Divination Cards (legacy)",
+        "text": [
+          [
+            "Disabled"
+          ],
+          [
+            "She took all she had and turned it into something she was craving."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Stack size",
+            "value": "3"
+          }
+        ],
+        "art": {
+          "file": "reference/Divination/Images/TheSustenance.webp"
+        }
+      },
+      {
         "id": "Metadata/Items/DivinationCards/DivinationCardSoulQuenched",
         "name": "Soul Quenched",
-        "kind": "Other Divination Cards",
+        "kind": "Divination Cards (legacy)",
         "text": [
           [
             "Disabled"
@@ -36349,7 +36349,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Merveil, the Reflection, Merveil, the Returned"
+            "value": "Merveil, the Reflection; Merveil, the Returned"
           }
         ],
         "art": {
@@ -36505,6 +36505,31 @@
         }
       },
       {
+        "id": "MapWorldsTropicalIslandUnique",
+        "name": "Untainted Paradise",
+        "kind": "Unique Maps",
+        "text": [
+          [
+            "For this beauty,",
+            "beauty without strength,",
+            "chokes out life."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Area level",
+            "value": "75"
+          },
+          {
+            "label": "Bosses",
+            "value": "Prime Ape, Colossal Spitter, The First Rhoa, Great Maw, Clutch Queen, Elder Devourer"
+          }
+        ],
+        "art": {
+          "file": "reference/Maps/UniqueMap2.webp"
+        }
+      },
+      {
         "id": "MapWorldsNecropolisUnique",
         "name": "Death and Taxes",
         "kind": "Unique Maps",
@@ -36623,11 +36648,31 @@
           },
           {
             "label": "Bosses",
-            "value": "Winterfang, Storm Eye, Solus, Pack Alpha"
+            "value": "Winterfang; Storm Eye; Solus, Pack Alpha"
           }
         ],
         "art": {
           "file": "reference/Maps/WolfMap.webp"
+        }
+      },
+      {
+        "id": "MapWorldsChateauUnique",
+        "name": "The Perandus Manor",
+        "kind": "Unique Maps",
+        "text": [
+          [
+            "Forget kings and emperors;",
+            "He who holds the coin holds all the power."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Area level",
+            "value": "71"
+          }
+        ],
+        "art": {
+          "file": "reference/Maps/PerandusManor.webp"
         }
       },
       {
@@ -36682,6 +36727,23 @@
         }
       },
       {
+        "id": "MapWorldsHarbingerLow",
+        "name": "The Beachhead",
+        "kind": "Unique Maps",
+        "text": [
+          []
+        ],
+        "facts": [
+          {
+            "label": "Area level",
+            "value": "72"
+          }
+        ],
+        "art": {
+          "file": "reference/Maps/HarbingerWhite.webp"
+        }
+      },
+      {
         "id": "MapWorldsMoonTempleUnique",
         "name": "The Twilight Temple",
         "kind": "Unique Maps",
@@ -36698,7 +36760,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Helial, the Day Unending, Selenia, the Endless Night"
+            "value": "Helial, the Day Unending; Selenia, the Endless Night"
           }
         ],
         "art": {
@@ -36876,6 +36938,47 @@
         }
       },
       {
+        "id": "MapWorldsHarbingerUber",
+        "name": "Infused Beachhead",
+        "kind": "Unique Maps",
+        "text": [
+          []
+        ],
+        "facts": [
+          {
+            "label": "Area level",
+            "value": "83"
+          }
+        ],
+        "art": {
+          "file": "reference/Maps/HarbingerUber.webp"
+        }
+      },
+      {
+        "id": "MapWorldsUltimatumBossArena",
+        "name": "The Tower of Ordeals",
+        "kind": "Unique Maps",
+        "text": [
+          [
+            "On the outskirts of Utzaal, at the Temple of Chaos,",
+            "the Trialmaster awaits your challenge."
+          ]
+        ],
+        "facts": [
+          {
+            "label": "Area level",
+            "value": "83"
+          },
+          {
+            "label": "Bosses",
+            "value": "The Trialmaster"
+          }
+        ],
+        "art": {
+          "file": "reference/Maps/TrialmasterMap.webp"
+        }
+      },
+      {
         "id": "Metadata/Items/Maps/MapWorldsAbomination",
         "name": "Abomination Map",
         "kind": "Named Maps (legacy)",
@@ -36928,7 +37031,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Rama, The Kinslayer, Kalria, The Fallen, Invari, The Bloodshaper, Lokan, The Deceiver, Marchak, The Betrayer, Berrots, The Breaker, Vessider, The Unrivaled, Morgrants, The Deafening"
+            "value": "Rama, The Kinslayer; Kalria, The Fallen; Invari, The Bloodshaper; Lokan, The Deceiver; Marchak, The Betrayer; Berrots, The Breaker; Vessider, The Unrivaled; Morgrants, The Deafening"
           }
         ]
       },
@@ -37365,7 +37468,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Gnar, Eater of Carrion, Stonebeak, Battle Fowl"
+            "value": "Gnar, Eater of Carrion; Stonebeak, Battle Fowl"
           }
         ]
       },
@@ -37455,10 +37558,6 @@
             "value": "16"
           },
           {
-            "label": "Area level",
-            "value": "80"
-          },
-          {
             "label": "Bosses",
             "value": "The Cardinal of Fear"
           }
@@ -37536,7 +37635,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Carius, the Unnatural, Pileah, Corpse Burner, Pileah, Burning Corpse"
+            "value": "Carius, the Unnatural; Pileah, Corpse Burner; Pileah, Burning Corpse"
           }
         ]
       },
@@ -37550,12 +37649,8 @@
             "value": "4"
           },
           {
-            "label": "Area level",
-            "value": "78"
-          },
-          {
             "label": "Bosses",
-            "value": "Ara, Sister of Light, Khor, Sister of Shadows"
+            "value": "Ara, Sister of Light; Khor, Sister of Shadows"
           }
         ]
       },
@@ -37669,7 +37764,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Bolt Brownfur, Earth Churner, Thena Moga, the Crimson Storm, Ion Darkshroud, the Hungering Blade"
+            "value": "Bolt Brownfur, Earth Churner; Thena Moga, the Crimson Storm; Ion Darkshroud, the Hungering Blade"
           }
         ]
       },
@@ -37702,10 +37797,6 @@
             "value": "16"
           },
           {
-            "label": "Area level",
-            "value": "80"
-          },
-          {
             "label": "Bosses",
             "value": "The Neglected Flame"
           }
@@ -37726,7 +37817,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Telvar, the Inebriated, Pirate Treasure"
+            "value": "Telvar, the Inebriated; Pirate Treasure"
           }
         ]
       },
@@ -37776,10 +37867,6 @@
           {
             "label": "Tier",
             "value": "4"
-          },
-          {
-            "label": "Area level",
-            "value": "79"
           },
           {
             "label": "Bosses",
@@ -37928,10 +38015,6 @@
           {
             "label": "Tier",
             "value": "11"
-          },
-          {
-            "label": "Area level",
-            "value": "75"
           },
           {
             "label": "Bosses",
@@ -38097,12 +38180,8 @@
             "value": "4"
           },
           {
-            "label": "Area level",
-            "value": "77"
-          },
-          {
             "label": "Bosses",
-            "value": "Skictis, Frostkeeper, Takatax Brittlethorn, Corruptor Eedaiak"
+            "value": "Skictis, Frostkeeper; Takatax Brittlethorn; Corruptor Eedaiak"
           }
         ]
       },
@@ -38178,10 +38257,6 @@
             "value": "1"
           },
           {
-            "label": "Area level",
-            "value": "82"
-          },
-          {
             "label": "Bosses",
             "value": "Ciergan, Shadow Alchemist"
           }
@@ -38195,10 +38270,6 @@
           {
             "label": "Tier",
             "value": "4"
-          },
-          {
-            "label": "Area level",
-            "value": "69"
           },
           {
             "label": "Bosses",
@@ -38311,10 +38382,6 @@
             "value": "4"
           },
           {
-            "label": "Area level",
-            "value": "78"
-          },
-          {
             "label": "Bosses",
             "value": "The Restless Shade"
           }
@@ -38370,10 +38437,6 @@
           {
             "label": "Area level",
             "value": "72"
-          },
-          {
-            "label": "Bosses",
-            "value": "<<>>"
           }
         ]
       },
@@ -38392,7 +38455,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Barthol, the Pure, Barthol, the Corruptor"
+            "value": "Barthol, the Pure; Barthol, the Corruptor"
           }
         ]
       },
@@ -38411,7 +38474,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Yorishi, Aurora-sage, Jeinei Yuushu, Otesha, the Giantslayer"
+            "value": "Yorishi, Aurora-sage; Jeinei Yuushu; Otesha, the Giantslayer"
           }
         ]
       },
@@ -38606,7 +38669,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Uruk Baleh, El'Abin, Bloodeater, Leli Goya, Daughter of Ash, Bin'aia, Crimson Rain"
+            "value": "Uruk Baleh; El'Abin, Bloodeater; Leli Goya, Daughter of Ash; Bin'aia, Crimson Rain"
           }
         ]
       },
@@ -39072,7 +39135,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Puruna, the Challenger, Poporo, the Highest Spire"
+            "value": "Puruna, the Challenger; Poporo, the Highest Spire"
           }
         ]
       },
@@ -39353,7 +39416,7 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
@@ -39372,11 +39435,11 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
-            "value": "Rama, The Kinslayer, Kalria, The Fallen, Invari, The Bloodshaper, Lokan, The Deceiver, Marchak, The Betrayer, Berrots, The Breaker, Vessider, The Unrivaled, Morgrants, The Deafening"
+            "value": "Rama, The Kinslayer; Kalria, The Fallen; Invari, The Bloodshaper; Lokan, The Deceiver; Marchak, The Betrayer; Berrots, The Breaker; Vessider, The Unrivaled; Morgrants, The Deafening"
           }
         ]
       },
@@ -39391,7 +39454,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -39410,7 +39473,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -39429,7 +39492,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -39448,7 +39511,7 @@
           },
           {
             "label": "Area level",
-            "value": "68"
+            "value": "73"
           },
           {
             "label": "Bosses",
@@ -39467,7 +39530,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -39486,7 +39549,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -39505,7 +39568,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -39524,7 +39587,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -39543,7 +39606,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -39562,7 +39625,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -39581,7 +39644,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -39600,7 +39663,7 @@
           },
           {
             "label": "Area level",
-            "value": "69"
+            "value": "74"
           },
           {
             "label": "Bosses",
@@ -39619,7 +39682,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -39638,7 +39701,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -39657,7 +39720,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -39676,11 +39739,11 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
-            "value": "Gnar, Eater of Carrion, Stonebeak, Battle Fowl"
+            "value": "Gnar, Eater of Carrion; Stonebeak, Battle Fowl"
           }
         ]
       },
@@ -39695,7 +39758,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -39714,7 +39777,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -39733,7 +39796,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -39752,7 +39815,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -39771,7 +39834,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -39790,7 +39853,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -39809,11 +39872,11 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
-            "value": "Telvar, the Inebriated, Pirate Treasure"
+            "value": "Telvar, the Inebriated; Pirate Treasure"
           }
         ]
       },
@@ -39828,7 +39891,7 @@
           },
           {
             "label": "Area level",
-            "value": "68"
+            "value": "73"
           },
           {
             "label": "Bosses",
@@ -39847,7 +39910,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -39866,7 +39929,7 @@
           },
           {
             "label": "Area level",
-            "value": "68"
+            "value": "73"
           },
           {
             "label": "Bosses",
@@ -39885,7 +39948,7 @@
           },
           {
             "label": "Area level",
-            "value": "69"
+            "value": "74"
           },
           {
             "label": "Bosses",
@@ -39904,7 +39967,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -39923,7 +39986,7 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
@@ -39942,7 +40005,7 @@
           },
           {
             "label": "Area level",
-            "value": "69"
+            "value": "74"
           },
           {
             "label": "Bosses",
@@ -39961,7 +40024,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -39980,7 +40043,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -39999,7 +40062,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40018,7 +40081,7 @@
           },
           {
             "label": "Area level",
-            "value": "69"
+            "value": "74"
           },
           {
             "label": "Bosses",
@@ -40037,7 +40100,7 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
@@ -40056,7 +40119,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -40075,7 +40138,7 @@
           },
           {
             "label": "Area level",
-            "value": "68"
+            "value": "73"
           },
           {
             "label": "Bosses",
@@ -40094,7 +40157,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -40113,7 +40176,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -40132,7 +40195,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -40151,7 +40214,7 @@
           },
           {
             "label": "Area level",
-            "value": "74"
+            "value": "79"
           },
           {
             "label": "Bosses",
@@ -40170,7 +40233,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -40189,7 +40252,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -40208,7 +40271,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -40227,7 +40290,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -40246,7 +40309,7 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
@@ -40265,7 +40328,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -40284,7 +40347,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -40303,7 +40366,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -40322,7 +40385,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -40341,7 +40404,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -40360,7 +40423,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40379,7 +40442,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40398,7 +40461,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -40417,7 +40480,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -40436,7 +40499,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40455,7 +40518,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -40474,7 +40537,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40493,7 +40556,7 @@
           },
           {
             "label": "Area level",
-            "value": "76"
+            "value": "81"
           },
           {
             "label": "Bosses",
@@ -40512,7 +40575,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40531,7 +40594,7 @@
           },
           {
             "label": "Area level",
-            "value": "72"
+            "value": "77"
           },
           {
             "label": "Bosses",
@@ -40550,7 +40613,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -40569,7 +40632,7 @@
           },
           {
             "label": "Area level",
-            "value": "75"
+            "value": "80"
           },
           {
             "label": "Bosses",
@@ -40588,7 +40651,7 @@
           },
           {
             "label": "Area level",
-            "value": "77"
+            "value": "82"
           },
           {
             "label": "Bosses",
@@ -40607,7 +40670,7 @@
           },
           {
             "label": "Area level",
-            "value": "70"
+            "value": "75"
           },
           {
             "label": "Bosses",
@@ -40626,7 +40689,7 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
@@ -40645,7 +40708,7 @@
           },
           {
             "label": "Area level",
-            "value": "71"
+            "value": "76"
           },
           {
             "label": "Bosses",
@@ -40664,7 +40727,7 @@
           },
           {
             "label": "Area level",
-            "value": "73"
+            "value": "78"
           },
           {
             "label": "Bosses",
@@ -40687,7 +40750,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Musky \"Two-Eyes\" Grenn, Susara, Siren of Pondium, Lussi \"Rotmother\" Roth"
+            "value": "Musky \"Two-Eyes\" Grenn; Susara, Siren of Pondium; Lussi \"Rotmother\" Roth"
           }
         ]
       },
@@ -40758,10 +40821,6 @@
             "value": "16"
           },
           {
-            "label": "Area level",
-            "value": "72"
-          },
-          {
             "label": "Bosses",
             "value": "Renkarr, The Kiln Keeper"
           }
@@ -40813,10 +40872,6 @@
           {
             "label": "Tier",
             "value": "15"
-          },
-          {
-            "label": "Area level",
-            "value": "76"
           },
           {
             "label": "Bosses",
@@ -40910,10 +40965,6 @@
             "value": "5"
           },
           {
-            "label": "Area level",
-            "value": "78"
-          },
-          {
             "label": "Bosses",
             "value": "Tahsin, Warmaker"
           }
@@ -40984,10 +41035,6 @@
           {
             "label": "Tier",
             "value": "16"
-          },
-          {
-            "label": "Area level",
-            "value": "80"
           },
           {
             "label": "Bosses",
@@ -41105,7 +41152,7 @@
           },
           {
             "label": "Bosses",
-            "value": "Merveil, the Reflection, Merveil, the Returned"
+            "value": "Merveil, the Reflection; Merveil, the Returned"
           }
         ]
       },
@@ -51933,7 +51980,7 @@
         "kind": "Other Options",
         "text": [
           [
-            "One Hand Melee, Two Hand Melee, One Hand Ranged, Two Hand Ranged, Body Armour, Gloves, Boots, Helmet, Shield, Ring, Amulet, Belt, Quiver, Flask, Jewel, Map, Tincture, Fishing Rod, Map, Other Map Items"
+            "One Hand Melee, Two Hand Melee, One Hand Ranged, Two Hand Ranged, Body Armour, Gloves, Boots, Helmet, Shield, Ring, Amulet, Belt, Quiver, Flask, Jewel, Map, Tincture, Fishing Rod, Other Map Items"
           ]
         ],
         "tables": [
@@ -51963,7 +52010,7 @@
         "kind": "Other Options",
         "text": [
           [
-            "One Hand Melee, Two Hand Melee, One Hand Ranged, Two Hand Ranged, Body Armour, Gloves, Boots, Helmet, Shield, Ring, Amulet, Belt, Quiver, Flask, Jewel, Map, Tincture, Fishing Rod, Map, Other Map Items"
+            "One Hand Melee, Two Hand Melee, One Hand Ranged, Two Hand Ranged, Body Armour, Gloves, Boots, Helmet, Shield, Ring, Amulet, Belt, Quiver, Flask, Jewel, Map, Tincture, Fishing Rod, Other Map Items"
           ]
         ],
         "tables": [
@@ -51993,7 +52040,7 @@
         "kind": "Other Options",
         "text": [
           [
-            "One Hand Melee, Two Hand Melee, One Hand Ranged, Two Hand Ranged, Body Armour, Gloves, Boots, Helmet, Shield, Ring, Amulet, Belt, Quiver, Flask, Jewel, Map, Tincture, Fishing Rod, Map, Other Map Items"
+            "One Hand Melee, Two Hand Melee, One Hand Ranged, Two Hand Ranged, Body Armour, Gloves, Boots, Helmet, Shield, Ring, Amulet, Belt, Quiver, Flask, Jewel, Map, Tincture, Fishing Rod, Other Map Items"
           ]
         ],
         "tables": [
@@ -52756,6 +52803,19 @@
         }
       },
       {
+        "id": "EinharMasterCraftMorrigan9",
+        "name": "Talisman",
+        "kind": "Create a Unique",
+        "text": [
+          [
+            "Black Mórrigan"
+          ]
+        ],
+        "art": {
+          "file": "reference/Bestiary/ItemIcons/GullGoliath.webp"
+        }
+      },
+      {
         "id": "EinharMasterCraft1",
         "name": "Four-Linked Helmet",
         "kind": "Create a Rare",
@@ -53407,7 +53467,7 @@
         "kind": "Craft an Aspect Skill onto an Item",
         "text": [
           [
-            "Farrul, First of the Plains, Black Mórrigan"
+            "Farrul, First of the Plains; Black Mórrigan"
           ]
         ],
         "art": {
@@ -53420,7 +53480,7 @@
         "kind": "Craft an Aspect Skill onto an Item",
         "text": [
           [
-            "Saqawal, First of the Sky, Black Mórrigan"
+            "Saqawal, First of the Sky; Black Mórrigan"
           ]
         ],
         "art": {
@@ -53433,7 +53493,7 @@
         "kind": "Craft an Aspect Skill onto an Item",
         "text": [
           [
-            "Fenumus, First of the Night, Black Mórrigan"
+            "Fenumus, First of the Night; Black Mórrigan"
           ]
         ],
         "art": {
@@ -53446,7 +53506,7 @@
         "kind": "Craft an Aspect Skill onto an Item",
         "text": [
           [
-            "Craiceann, First of the Deep, Black Mórrigan"
+            "Craiceann, First of the Deep; Black Mórrigan"
           ]
         ],
         "art": {

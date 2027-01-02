@@ -39,7 +39,10 @@ impl Sessions {
         }
         let name = item.wiki_page();
         Ok(match item.rarity {
-            GameItemRarity::Unique => unique(data, name, &item.base_type),
+            GameItemRarity::Unique => match unique(data, name, &item.base_type) {
+                Some(entry) => Some(entry),
+                None => self.reference_entry(game, name)?,
+            },
             GameItemRarity::Gem => gem(data, &item.base_type).or_else(|| gem(data, name)),
             _ => match thing(data, name, &item.text) {
                 Some(entry) => Some(entry),
@@ -55,21 +58,26 @@ impl Sessions {
         rarity: GameItemRarity,
         name: &str,
     ) -> Option<EntryId> {
-        match rarity {
+        let entry = match rarity {
             GameItemRarity::Unique => unique(data, name, ""),
-            GameItemRarity::Gem => gem(data, name),
-            _ => thing(data, name, "").or_else(|| {
-                // Without the reference data, the name is only no link.
-                self.reference_entry(data.game, name).ok().flatten()
-            }),
-        }
+            GameItemRarity::Gem => return gem(data, name),
+            _ => thing(data, name, ""),
+        };
+        // Without the reference data, the name is only no link.
+        entry.or_else(|| self.reference_entry(data.game, name).ok().flatten())
     }
 
-    /// The currency, the fragment, the divination card or the map `name`.
+    /// The currency, the fragment, the divination card or the map `name`. A blighted map has the
+    /// entry of its tier.
     fn reference_entry(&self, game: Game, name: &str) -> Result<Option<EntryId>, SessionError> {
         let dir = self.assets().data_dir(game);
         let data = self.game_data().reference(game, dir.as_deref())?;
-        Ok(item_of(&data, name))
+        let blighted = ["Blighted ", "Blight-ravaged "]
+            .iter()
+            .find_map(|prefix| name.strip_prefix(prefix));
+        let names = [Some(name), blighted];
+        let mut names = names.into_iter().flatten();
+        Ok(names.find_map(|name| item_of(&data, name)))
     }
 }
 
