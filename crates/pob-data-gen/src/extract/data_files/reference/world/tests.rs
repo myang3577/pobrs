@@ -31,6 +31,22 @@ fn an_area_has_the_kind_of_its_place_in_the_game() {
 }
 
 #[test]
+fn an_area_has_a_level_only_when_it_is_the_same_for_each_player() {
+    for (game, id, level, expected) in [
+        (Game::Poe1, "1_1_2", 2, true),
+        (Game::Poe1, "2_11_atlas", 0, false),
+        (Game::Poe1, "1_Labyrinth_C_end", 33, false),
+        (Game::Poe1, "MapWorldsBeach", 68, true),
+        (Game::Poe2, "G3_2", 34, true),
+        (Game::Poe2, "MapAugury", 65, false),
+        (Game::Poe2, "Abyss_Depths1", 79, true),
+    ] {
+        let kind = areas::kind(game, id).unwrap_or_default();
+        assert_eq!(areas::has_level(game, id, &kind, level), expected, "{id}");
+    }
+}
+
+#[test]
 fn a_quest_has_the_act_of_the_campaign_or_another_kind() {
     for (game, act, quest_type, kind) in [
         (Game::Poe1, 10, "Normal", "Act 10"),

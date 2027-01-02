@@ -247,3 +247,54 @@ fn each_category_about_the_world_has_its_entries() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn the_monsters_of_an_area_name_it_and_no_test_monster_is_in_the_data() -> TestResult {
+    for (game, area) in [
+        (Game::Poe1, "Chayula's Domain"),
+        (Game::Poe2, "Lost Catacombs"),
+    ] {
+        let data = load(game)?;
+        let areas = &data.entries[&ReferenceCategory::Areas];
+        let area = areas
+            .iter()
+            .find(|entry| entry.name == area)
+            .ok_or("no area")?;
+        assert!(
+            area.tables.iter().any(|table| table.title == "Monsters"),
+            "{area:?}"
+        );
+        let areas: HashSet<_> = areas.iter().map(|area| (&area.name, &area.kind)).collect();
+        for monster in &data.entries[&ReferenceCategory::Monsters] {
+            assert!(!monster.id.contains("/Dummy/"), "{monster:?}");
+            let places = monster
+                .tables
+                .iter()
+                .filter(|table| table.title != "Versions");
+            for row in places.flat_map(|table| &table.rows) {
+                let is_known = row[0] == "All maps" || areas.contains(&(&row[0], &row[1]));
+                assert!(is_known, "{}: {row:?}", monster.name);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_reward_of_a_quest_has_one_rarity() -> TestResult {
+    let data = load(Game::Poe1)?;
+    let quests = &data.entries[&ReferenceCategory::Quests];
+    let feast = quests.iter().find(|quest| quest.name == "The King's Feast");
+    let feast = feast.ok_or("no quest")?;
+    let rewards = feast.tables.iter().filter(|table| table.title == "Rewards");
+    let rewards: Vec<_> = rewards.flat_map(|table| &table.rows).collect();
+    assert!(
+        rewards.iter().any(|row| row[0].starts_with("Rare ")),
+        "{rewards:?}"
+    );
+    assert!(
+        rewards.iter().all(|row| !row[0].starts_with("Magic ")),
+        "{rewards:?}"
+    );
+    Ok(())
+}

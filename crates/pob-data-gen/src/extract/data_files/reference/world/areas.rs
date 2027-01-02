@@ -12,6 +12,7 @@ use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::{ReferenceEntry, ReferenceFact, ReferenceTable};
 
 pub(super) const MAPS: &str = "Maps";
+const LABYRINTH: &str = "The Labyrinth";
 const OTHER: &str = "Other Areas";
 const EVENTS: &str = "Events and PvP";
 
@@ -61,7 +62,7 @@ pub(super) fn kind(game: Game, id: &str) -> Option<String> {
         return None;
     }
     if id.contains("Labyrinth") {
-        return Some("The Labyrinth".to_owned());
+        return Some(LABYRINTH.to_owned());
     }
     if id.contains("SideArea") {
         return Some("Vaal Side Areas".to_owned());
@@ -128,7 +129,7 @@ pub(super) fn areas(
             area.int("AreaLevel")?
         };
         let entry = ReferenceEntry {
-            facts: facts(area, act(game, &id).is_some())?,
+            facts: facts(area, has_level(game, &id, &kind, area.int("AreaLevel")?))?,
             tables: monsters.of_area(&kind, &name).into_iter().collect(),
             name,
             text,
@@ -187,11 +188,20 @@ fn area_mods(game: Game, mods: &ModText, area: Row<'_>) -> Result<Option<Vec<Str
     Ok((!all.is_empty()).then_some(all))
 }
 
-fn facts(area: Row<'_>, is_campaign: bool) -> Result<Vec<ReferenceFact>, String> {
+/// Whether `level` is the level of the area for each player. Where the level depends on the item
+/// that opens the area or on the difficulty, the game has a placeholder.
+pub(super) fn has_level(game: Game, id: &str, kind: &str, level: i32) -> bool {
+    let placeholders = match game {
+        Game::Poe1 => 0..=10,
+        Game::Poe2 => 65..=65,
+    };
+    level > 0 && kind != LABYRINTH && (act(game, id).is_some() || !placeholders.contains(&level))
+}
+
+fn facts(area: Row<'_>, has_level: bool) -> Result<Vec<ReferenceFact>, String> {
     let mut facts = Vec::new();
-    let level = area.int("AreaLevel")?;
-    // An area whose level depends on the player has a low one here.
-    if level > 10 || is_campaign {
+    if has_level {
+        let level = area.int("AreaLevel")?;
         facts.push(fact("Area level", &level.to_string()));
     }
     if area.flag("IsTown")? {

@@ -300,11 +300,16 @@ pub(super) fn details(
         DatabaseCategory::Tattoos => cards::tattoo(game_data, key)?,
         DatabaseCategory::Pantheon => cards::god(game_data, key),
         DatabaseCategory::Monsters => {
-            if let Some(spectre) = cards::monster(session, game_data, key)? {
-                return Ok(Some(spectre));
-            }
             let data = session.reference_data(game_data.game)?;
-            reference::reference(&data, ReferenceCategory::Monsters, key)
+            let Some((name, mut spectre)) = cards::monster(session, game_data, key)? else {
+                return Ok(reference::reference(
+                    &data,
+                    ReferenceCategory::Monsters,
+                    key,
+                ));
+            };
+            spectre.sections.extend(reference::boss(&data, &name));
+            Some(spectre)
         }
     })
 }

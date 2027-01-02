@@ -1,6 +1,6 @@
 //! The monsters. Monsters with the same name are one entry, with a table of their versions.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use pob_core::Game;
 
@@ -16,15 +16,48 @@ const ELEMENTS: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
 const HELPER_TAG: &str = "is_daemon";
 /// The kind of a boss without a type.
 const OTHER: &str = "Other";
-/// The names of copies of a player and of things that no player sees.
-const HELPERS: [&str; 5] = ["Invisible", "Daemon", "Double", "Clone", "TESTORATOR"];
+/// The names of copies of a player, and of things and tests that no player sees.
+const HELPERS: [&str; 24] = [
+    "Blood Trail Daemon",
+    "ChaosEssenceVine",
+    "Chest",
+    "Clone",
+    "Daemon",
+    "Disabled Spectre",
+    "Double",
+    "Invisible",
+    "Invisible Fire",
+    "LeapLeapLeap",
+    "N/A",
+    "RENAME ME",
+    "ROCK OUT",
+    "TEST",
+    "TESTORATOR",
+    "THIS IS A BUG",
+    "Test Trap",
+    "Testling",
+    "Totem",
+    "Turret",
+    "Wall",
+    "WhirlingBlade",
+    "placeholder boss",
+    "Wasp",
+];
+/// The folders of test monsters, and of things that only carry an effect.
+const HELPER_FOLDERS: [&str; 4] = ["/Dummy/", "/Avatar/", "/InvisibleFire/", "/InvisibleAura/"];
 /// The names of the skills that say nothing.
-const PLAIN_SKILLS: [&str; 5] = [
+const PLAIN_SKILLS: [&str; 11] = [
     "Default Attack",
     "Basic Attack",
     "Face Last Target",
     "Table Charge",
     "???",
+    "FigureHead Incinerate",
+    "Inca Boss Freezing Pulse",
+    "Izaro Warp",
+    "Kill",
+    "Talisman Degen",
+    "WIP",
 ];
 
 /// The labels of the stats of a monster.
@@ -43,18 +76,29 @@ struct Monster {
     versions: Vec<[String; STATS.len()]>,
     skills: Vec<String>,
     /// The areas with the monster as a boss.
-    boss_of: Vec<String>,
+    boss_of: Vec<Place>,
     /// The areas with a pack of the monster.
-    found_in: Vec<String>,
+    found_in: Vec<Place>,
 }
+
+/// The name and the kind of an area.
+type Place = (String, String);
 
 impl Monsters {
     pub(super) fn load(game: Game, dat: &Dat, spawns: &SpawnIndex) -> Result<Self, String> {
-        let boss_areas = boss_areas(game, dat)?;
+        let places = places(game, dat)?;
+        let boss_areas = boss_areas(dat, &places)?;
+        // Another row of a boss, such as the one of a later phase, can have no area.
+        let varieties = dat.rows("MonsterVarieties")?.into_iter();
+        let bosses = varieties.filter(|row| boss_areas.contains_key(&row.index()));
+        let bosses = bosses
+            .map(|row| row.str("Name"))
+            .collect::<Result<HashSet<_>, _>>()?;
         let mut monsters: BTreeMap<String, Monster> = BTreeMap::new();
         for row in dat.rows("MonsterVarieties")? {
-            let name = row.str("Name")?.trim().to_owned();
-            let is_boss = boss_areas.contains_key(&row.index());
+            let full_name = row.str("Name")?;
+            let is_boss = bosses.contains(&full_name);
+            let name = full_name.trim().to_owned();
             let kind = monster_kind(game, row)?;
             let Some(kind) = kind.or_else(|| is_boss.then(|| OTHER.to_owned())) else {
                 continue;
@@ -65,7 +109,13 @@ impl Monsters {
             if is_unused(&name) || HELPERS.contains(&name.as_str()) || is_helper(row)? {
                 continue;
             }
-            let found_in = || spawns.locations(game, &name);
+            let found_in = || {
+                let ids = spawns.area_ids(&full_name).into_iter();
+                let mut found_in: Vec<_> = ids.filter_map(|id| places.get(id)).cloned().collect();
+                found_in.sort();
+                found_in.dedup();
+                found_in
+            };
             let id = row.str("Id")?;
             let monster = monsters.entry(name.clone()).or_insert_with(|| Monster {
                 found_in: found_in(),
@@ -88,12 +138,7 @@ impl Monsters {
 
     /// The table of the monsters in the packs of the area `name` of `kind`.
     pub(super) fn of_area(&self, kind: &str, name: &str) -> Option<ReferenceTable> {
-        // The locations name the act of an area, and which one is a map.
-        let place = match kind {
-            MAPS => format!("{name} (Map)"),
-            _ if kind.starts_with("Act ") => format!("{name} ({kind})"),
-            _ => name.to_owned(),
-        };
+        let place = (name.to_owned(), kind.to_owned());
         let here = self.monsters.iter();
         let here = here.filter(|(_, monster)| monster.found_in.contains(&place));
         let rows: Vec<_> = here
@@ -132,8 +177,11 @@ impl Monster {
             if !areas.is_empty() {
                 tables.push(ReferenceTable {
                     title: title.to_owned(),
-                    columns: vec!["Area".to_owned()],
-                    rows: areas.into_iter().map(|area| vec![place(area)]).collect(),
+                    columns: ["Area", "Kind"].map(str::to_owned).to_vec(),
+                    rows: areas
+                        .into_iter()
+                        .map(|(area, kind)| vec![area, kind])
+                        .collect(),
                 });
             }
         }
@@ -149,24 +197,36 @@ impl Monster {
     }
 }
 
-/// The name of a place, under the title of the table.
-fn place(name: String) -> String {
-    match name.strip_prefix("Found in ") {
-        Some(place) => place.to_owned(),
-        None => name,
+/// The place of each area that a player can visit, by its ID.
+fn places(game: Game, dat: &Dat) -> Result<HashMap<String, Place>, String> {
+    let mut places = HashMap::new();
+    for area in dat.rows("WorldAreas")? {
+        let (id, name) = (area.str("Id")?, area.str("Name")?);
+        let Some(kind) = area_kind(game, &id).filter(|_| !is_unused(&name)) else {
+            continue;
+        };
+        // The packs of this town are those of all maps.
+        let place = if game == Game::Poe2 && name == "The Ziggurat Refuge" {
+            ("All maps".to_owned(), MAPS.to_owned())
+        } else {
+            (name, kind)
+        };
+        let _ = places.insert(id, place);
     }
+    Ok(places)
 }
 
-/// The names of the areas of each boss, by its row.
-fn boss_areas(game: Game, dat: &Dat) -> Result<HashMap<usize, Vec<String>>, String> {
-    let mut areas: HashMap<usize, Vec<String>> = HashMap::new();
+/// The areas of each boss, by its row.
+fn boss_areas(
+    dat: &Dat,
+    places: &HashMap<String, Place>,
+) -> Result<HashMap<usize, Vec<Place>>, String> {
+    let mut areas: HashMap<usize, Vec<Place>> = HashMap::new();
     for area in dat.rows("WorldAreas")? {
-        let name = area.str("Name")?;
-        if is_unused(&name) || area_kind(game, &area.str("Id")?).is_none() {
-            continue;
-        }
-        for boss in area.links("Bosses", "MonsterVarieties")? {
-            add_new(areas.entry(boss.index()).or_default(), name.clone());
+        if let Some(place) = places.get(&area.str("Id")?) {
+            for boss in area.links("Bosses", "MonsterVarieties")? {
+                add_new(areas.entry(boss.index()).or_default(), place.clone());
+            }
         }
     }
     Ok(areas)
@@ -186,8 +246,11 @@ fn monster_kind(game: Game, row: Row<'_>) -> Result<Option<String>, String> {
 fn is_helper(row: Row<'_>) -> Result<bool, String> {
     let monster_type = row.link("Type", "MonsterTypes")?;
     let is_minion = monster_type.map_or(Ok(false), |kind| kind.flag("IsPlayerMinion"))?;
+    let id = row.str("Id")?;
     let tags = row.link_ids("Tags", "Tags")?;
-    Ok(is_minion || tags.iter().any(|tag| tag == HELPER_TAG))
+    Ok(is_minion
+        || HELPER_FOLDERS.iter().any(|folder| id.contains(folder))
+        || tags.iter().any(|tag| tag == HELPER_TAG))
 }
 
 /// The names of the skills of a monster that players know.

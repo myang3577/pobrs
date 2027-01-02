@@ -113,3 +113,20 @@ fn each_monster_shows_once() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_spectre_that_is_also_a_boss_shows_where() -> TestResult {
+    for (game, name) in [(Game::Poe1, "Captain Arteri"), (Game::Poe2, "The Devourer")] {
+        let database = Database::open(game)?;
+        let monsters = database.entries(DatabaseCategory::Monsters);
+        let spectre = EntryFilter::Kind("Spectre".to_owned());
+        let boss = monsters.iter().find(|entry| entry.name == name);
+        let boss = boss.ok_or_else(|| format!("no {name}"))?;
+        assert!(boss.filters.contains(&spectre));
+        let details = database.details(DatabaseCategory::Monsters, name)?;
+        for title in ["As a Spectre", "Boss of", "As a boss"] {
+            assert!(section(&details, title).is_some(), "{title}: {details:?}");
+        }
+    }
+    Ok(())
+}

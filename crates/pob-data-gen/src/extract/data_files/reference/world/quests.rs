@@ -9,16 +9,30 @@ use super::{add_new, is_unused};
 use crate::extract::skills::dat::{Dat, Row};
 use crate::reference::{ReferenceArt, ReferenceEntry, ReferenceTable};
 
+/// Hints of a fight, settings, lists of reward books, and the notes of a quest in the next act.
+const INTERNAL: [&str; 9] = [
+    "LocalQuest",
+    "ConfirmStagedSubmittedHideout",
+    "EndgameArbiterOfDivinityUseTowersQuest",
+    "EndgameBreachAtlasSkillBooks",
+    "EndgameTimeBossStandInHourglass",
+    "EndgameUniqueMaps",
+    "RitualGroupLeague",
+    "a2q8a3",
+    "a10q3a11",
+];
+
 /// The quests, in the order of the campaign.
 pub(super) fn quests(game: Game, dat: &Dat) -> Result<Vec<ReferenceEntry>, String> {
     let mut steps = steps(dat)?;
     let mut rewards = rewards(game, dat)?;
     let mut entries: Vec<(usize, ReferenceEntry)> = Vec::new();
     for quest in dat.rows("Quest")? {
-        let name = quest.str("Name")?;
+        let (id, name) = (quest.str("Id")?, quest.str("Name")?);
+        let is_internal = INTERNAL.iter().any(|part| id.contains(part));
         let tables = [steps.remove(&quest.index()), rewards.remove(&quest.index())];
         let tables: Vec<_> = tables.into_iter().flatten().collect();
-        if is_unused(&name) || tables.is_empty() {
+        if is_internal || is_unused(&name) || tables.is_empty() {
             continue;
         }
         let quest_type = quest.link("Type", "QuestType")?;
@@ -29,7 +43,7 @@ pub(super) fn quests(game: Game, dat: &Dat) -> Result<Vec<ReferenceEntry>, Strin
         entries.push((
             place,
             ReferenceEntry {
-                id: quest.str("Id")?,
+                id,
                 name,
                 kind,
                 text: Vec::new(),
@@ -61,7 +75,8 @@ pub(super) fn kind(game: Game, act: i32, quest_type: &str) -> (usize, String) {
     }
 }
 
-/// The steps of each quest, from the first one to the last one.
+/// The steps of each quest, in the order of the game. A player can do some of them in another
+/// order, or can skip them.
 fn steps(dat: &Dat) -> Result<HashMap<usize, ReferenceTable>, String> {
     let mut states: HashMap<usize, Vec<(i32, [String; 2])>> = HashMap::new();
     for state in dat.rows("QuestStates")? {
@@ -93,7 +108,7 @@ fn steps(dat: &Dat) -> Result<HashMap<usize, ReferenceTable>, String> {
 /// a reward, or a number.
 pub(super) fn fill(text: &str) -> String {
     let mut text = text.to_owned();
-    for word in ["with", "for", "gain", "gained"] {
+    for word in ["with", "for", "gain", "gained", "received"] {
         text = text.replace(&format!("{word} {{0}}"), &format!("{word} a reward"));
     }
     for index in 0..4 {
@@ -115,6 +130,9 @@ pub(super) fn step_rows(states: impl Iterator<Item = [String; 2]>) -> Vec<Vec<St
     rows
 }
 
+/// The `GameMode` of a reward that only Ruthless has.
+const RUTHLESS: i32 = 2;
+
 /// A reward and the classes that can choose it, all classes when empty.
 type Reward = (String, Vec<String>);
 
@@ -127,12 +145,11 @@ fn rewards(game: Game, dat: &Dat) -> Result<HashMap<usize, ReferenceTable>, Stri
         };
         let rewards = rewards.entry(quest).or_default();
         let known = rewards.iter_mut().find(|(known, _)| *known == item);
-        let Some((_, known)) = known else {
-            rewards.push((item, classes));
-            continue;
-        };
-        for class in classes {
-            add_new(known, class);
+        match known {
+            // The reward is for all classes.
+            Some((_, known)) if known.is_empty() || classes.is_empty() => known.clear(),
+            Some((_, known)) => classes.into_iter().for_each(|class| add_new(known, class)),
+            None => rewards.push((item, classes)),
         }
     }
     let tables = rewards.into_iter();
@@ -143,6 +160,10 @@ fn rewards(game: Game, dat: &Dat) -> Result<HashMap<usize, ReferenceTable>, Stri
 
 /// The quest of the reward in `row`, and the reward.
 fn quest_reward(game: Game, row: Row<'_>) -> Result<Option<(usize, Reward)>, String> {
+    // `Ruthless` has its own rewards.
+    if game == Game::Poe1 && row.int("GameMode")? == RUTHLESS {
+        return Ok(None);
+    }
     let Some(offer) = row.link("Id", "QuestRewardOffers")? else {
         return Ok(None);
     };

@@ -82,9 +82,9 @@ fn is_unused(name: &str) -> bool {
             .any(|mark| name.contains(mark))
 }
 
-/// Adds `name` to `names` when it is new.
-fn add_new(names: &mut Vec<String>, name: String) {
-    if !names.contains(&name) {
-        names.push(name);
+/// Adds `item` to `items` when it is new.
+fn add_new<T: PartialEq>(items: &mut Vec<T>, item: T) {
+    if !items.contains(&item) {
+        items.push(item);
     }
 }

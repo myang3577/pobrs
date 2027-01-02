@@ -67,7 +67,8 @@ pub fn entry_pages(game: Game, category: DatabaseCategory, entry: &DatabaseEntry
 }
 
 /// The entry that the page `page` is about. Several entries can have the same name: the page is
-/// about the mechanic or the passive, not about a tattoo of it or a small passive that gives it.
+/// about the mechanic, the passive, or the monster, not about a tattoo, a small passive, or a
+/// quest.
 pub fn page_entry<'a>(
     game: Game,
     page: &str,
@@ -78,7 +79,11 @@ pub fn page_entry<'a>(
         DatabaseCategory::Passives | DatabaseCategory::Atlas => {
             (entry.kind() != Some(SMALL_PASSIVE)).then_some(1)
         }
-        DatabaseCategory::Tattoos => Some(3),
+        // A quest or an area can have the name of its boss.
+        DatabaseCategory::Tattoos
+        | DatabaseCategory::Reference(ReferenceCategory::Areas | ReferenceCategory::Quests) => {
+            Some(3)
+        }
         _ => Some(2),
     };
     let found = entries.filter_map(|(category, entry)| {

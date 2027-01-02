@@ -21,8 +21,19 @@ const POE1_EXCLUDED_LOCATIONS: [&str; 6] = [
 pub(in crate::extract) struct SpawnIndex {
     /// Monster display name -> pack IDs that spawn it.
     packs_by_monster_name: HashMap<String, Vec<String>>,
-    /// Pack ID -> display names from `MonsterPacks.WorldAreas` and map native packs.
-    areas_by_pack_id: HashMap<String, Vec<String>>,
+    /// Pack ID -> areas from `MonsterPacks.WorldAreas` and map native packs.
+    areas_by_pack_id: AreasByPack,
+}
+
+type AreasByPack = HashMap<String, Vec<SpawnArea>>;
+
+/// An area with a pack.
+#[derive(Clone)]
+struct SpawnArea {
+    /// `WorldAreas.Id`.
+    id: String,
+    /// The display name, with the act or `(Map)`.
+    name: String,
 }
 
 impl SpawnIndex {
@@ -44,17 +55,8 @@ impl SpawnIndex {
 
     /// Returns the sorted spawn locations for a monster variety display name.
     pub(in crate::extract) fn locations(&self, game: Game, monster_name: &str) -> Vec<String> {
-        let mut unique = BTreeSet::new();
-        for pack_id in self
-            .packs_by_monster_name
-            .get(monster_name)
-            .into_iter()
-            .flatten()
-        {
-            for area in self.areas_by_pack_id.get(pack_id).into_iter().flatten() {
-                unique.insert(area.as_str());
-            }
-        }
+        let areas = self.areas(monster_name);
+        let unique: BTreeSet<_> = areas.map(|area| area.name.as_str()).collect();
         match game {
             Game::Poe1 => unique
                 .into_iter()
@@ -72,6 +74,20 @@ impl SpawnIndex {
                 })
                 .collect(),
         }
+    }
+
+    /// Returns the sorted `WorldAreas.Id` of each area with a monster variety display name.
+    pub(in crate::extract) fn area_ids(&self, monster_name: &str) -> BTreeSet<&str> {
+        let areas = self.areas(monster_name);
+        areas.map(|area| area.id.as_str()).collect()
+    }
+
+    fn areas(&self, monster_name: &str) -> impl Iterator<Item = &SpawnArea> {
+        let packs = self.packs_by_monster_name.get(monster_name);
+        let packs = packs.into_iter().flatten();
+        packs
+            .filter_map(|pack_id| self.areas_by_pack_id.get(pack_id))
+            .flatten()
     }
 }
 
@@ -127,8 +143,8 @@ fn collect_pack_world_areas(
     game: Game,
     dat: &Dat,
     seen_pack_ids: &HashSet<String>,
-) -> Result<HashMap<String, Vec<String>>, String> {
-    let mut areas_by_pack_id: HashMap<String, Vec<String>> = HashMap::new();
+) -> Result<AreasByPack, String> {
+    let mut areas_by_pack_id = AreasByPack::new();
     for pack_id in seen_pack_ids {
         let Some(pack) = dat.row_by_str("MonsterPacks", "Id", pack_id)? else {
             continue;
@@ -139,8 +155,9 @@ fn collect_pack_world_areas(
             let Some(area) = dat.row_by_str("WorldAreas", "Id", &area_ref.str("Id")?)? else {
                 continue;
             };
-            if let Some(display) = format_pack_world_area(game, area)? {
-                entry.push(display);
+            if let Some(name) = format_pack_world_area(game, area)? {
+                let id = area.str("Id")?;
+                entry.push(SpawnArea { id, name });
             }
         }
     }
@@ -208,7 +225,7 @@ fn sanctum_floor(area_id: &str) -> Option<&str> {
     (digits_len > 0).then_some(&rest[..digits_len])
 }
 
-fn format_map_area(game: Game, dat: &Dat, area_ref: Row<'_>) -> Result<Option<String>, String> {
+fn format_map_area(game: Game, dat: &Dat, area_ref: Row<'_>) -> Result<Option<SpawnArea>, String> {
     let Some(area) = dat.row_by_str("WorldAreas", "Id", &area_ref.str("Id")?)? else {
         return Ok(None);
     };
@@ -224,13 +241,13 @@ fn format_map_area(game: Game, dat: &Dat, area_ref: Row<'_>) -> Result<Option<St
     } else {
         name
     };
-    Ok(Some(display))
+    Ok(Some(SpawnArea {
+        id: area.str("Id")?,
+        name: display,
+    }))
 }
 
-fn add_poe1_map_areas(
-    dat: &Dat,
-    areas_by_pack_id: &mut HashMap<String, Vec<String>>,
-) -> Result<(), String> {
+fn add_poe1_map_areas(dat: &Dat, areas_by_pack_id: &mut AreasByPack) -> Result<(), String> {
     for map_row in dat.rows("Maps")? {
         let native_packs = map_row.links("MonsterPacksKey", "MonsterPacks")?;
         if native_packs.is_empty() {
@@ -257,10 +274,7 @@ fn add_poe1_map_areas(
     Ok(())
 }
 
-fn add_poe2_map_areas(
-    dat: &Dat,
-    areas_by_pack_id: &mut HashMap<String, Vec<String>>,
-) -> Result<(), String> {
+fn add_poe2_map_areas(dat: &Dat, areas_by_pack_id: &mut AreasByPack) -> Result<(), String> {
     for map_row in dat.rows("EndGameMaps")? {
         let native_packs = map_row.links("NativePacks", "MonsterPacks")?;
         if native_packs.is_empty() {
