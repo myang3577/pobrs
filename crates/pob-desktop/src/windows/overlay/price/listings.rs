@@ -1,15 +1,18 @@
 //! The table of the listings. The listings of one seller with the same price are one row, so that
 //! one player with many items does not look like many sellers.
 
-use gpui::{App, Context, Div, ParentElement, Styled, Window, div, prelude::*, px};
+use std::rc::Rc;
+
+use gpui::{App, Bounds, Context, Div, ParentElement, Pixels, Styled, Window, div, prelude::*, px};
 use jiff::Timestamp;
 use pob_session::import::trade::price_check::PriceItemKind;
-use pob_trade::{ListingNumbers, TradeListing, TradePrice};
+use pob_trade::{ListedItem, ListingNumbers, TradeListing, TradePrice};
 use rubigo::Theme;
 
 use super::search::Found;
 use super::view::{CELL_SIDE, PriceSize, ROW_HEIGHT, muted, section};
 use super::{PricePopup, text};
+use crate::windows::overlay::card::ListingPreview;
 
 /// The widths of a number and of the age of a listing.
 const NUMBER_WIDTH: f32 = 64.;
@@ -121,14 +124,52 @@ fn offers(listings: &[TradeListing]) -> Vec<Offer<'_>> {
     offers
 }
 
-/// The table with `rows` in the place of the listings that did not come yet.
-pub(super) fn loading_table(rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
-    table(&[], rows, cx)
+/// Whether `item` has enough details to show in the preview window.
+fn has_preview(item: &ListedItem) -> bool {
+    !item.base.is_empty() || item.name.is_some() || !item.mods.is_empty()
 }
 
-/// The table of the prices, with `rows` below its titles. `columns` are between the price and the
+/// The preview data for the offer row `index` of `found`, at `row_y` pixels from the top of the
+/// card. Returns `None` when the row does not exist or its first listing has no item details.
+pub(super) fn preview_of(
+    found: &Found,
+    index: usize,
+    row_y: Pixels,
+    searches_for: impl Fn(&str) -> bool,
+) -> Option<ListingPreview> {
+    let offers = offers(&found.listings);
+    let offer = offers.get(index)?;
+    let item = &offer.first.item;
+    if !has_preview(item) {
+        return None;
+    }
+    let searched = item
+        .mods
+        .iter()
+        .map(|mod_line| mod_line.stat.as_deref().is_some_and(&searches_for))
+        .collect();
+    Some(ListingPreview {
+        item: item.clone(),
+        searched,
+        more: offer.more.len(),
+        row_y,
+    })
+}
+
+/// The table with `rows` in the place of the listings that did not come yet.
+pub(super) fn loading_table(rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
+    let stripe = Theme::get(cx).colors.background;
+    let body = div().children(
+        rows.into_iter()
+            .enumerate()
+            .map(|(index, row)| row.when(index % 2 == 1, |row| row.bg(stripe))),
+    );
+    table(&[], body, cx)
+}
+
+/// The table of the prices, with `body` below its titles. `columns` are between the price and the
 /// age.
-fn table(columns: &[Column], rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
+fn table(columns: &[Column], body: Div, cx: &App) -> Div {
     let theme = Theme::get(cx);
     let titles = div()
         .flex()
@@ -149,12 +190,7 @@ fn table(columns: &[Column], rows: impl IntoIterator<Item = Div>, cx: &App) -> D
                 .w(px(AGE_WIDTH))
                 .text_right(),
         );
-    let stripe = theme.colors.background;
-    let rows = rows.into_iter().enumerate();
-    section()
-        .pt(px(0.))
-        .child(titles)
-        .children(rows.map(|(index, row)| row.when(index % 2 == 1, |row| row.bg(stripe))))
+    section().pt(px(0.)).child(titles).child(body)
 }
 
 /// The number of listings in a row, next to its price.
@@ -177,7 +213,12 @@ impl PricePopup {
             .filter(|column| offers.iter().any(|offer| offer.number(**column).is_some()))
             .copied()
             .collect();
-        let rows: Vec<Div> = offers
+        let theme = Theme::get(cx);
+        let stripe = theme.colors.background;
+        let hover_bg = theme.controls.list_row.bg.hover;
+        let hovered_listing = self.listing_hover.hovered;
+        let row_base = self.listing_hover.generation.wrapping_mul(64);
+        let rows: Vec<_> = offers
             .iter()
             .enumerate()
             .map(|(index, offer)| {
@@ -197,12 +238,20 @@ impl PricePopup {
                 });
                 let numbers: Vec<Div> = numbers.collect();
                 let price = self.price(price, PriceSize::Row, window, cx);
+                let is_hovered = hovered_listing == Some(index);
                 div()
+                    .id(("price-listing", row_base.wrapping_add(index)))
                     .debug_selector(move || format!("price-listing-{index}"))
                     .flex()
                     .items_center()
                     .px(px(CELL_SIDE))
                     .h(px(ROW_HEIGHT))
+                    .when(is_hovered, |row| row.bg(hover_bg))
+                    .when(!is_hovered && index % 2 == 1, |row| row.bg(stripe))
+                    .hover(move |row| row.bg(hover_bg))
+                    .on_hover(cx.listener(move |popup, hovered: &bool, _, cx| {
+                        popup.hover_listing(index, *hovered, cx);
+                    }))
                     .child(price.flex_1().min_w_0().children(badge))
                     .children(numbers)
                     .child(
@@ -213,7 +262,15 @@ impl PricePopup {
                     )
             })
             .collect();
-        table(&columns, rows, cx)
+        let tops = Rc::clone(&self.listing_hover.row_tops);
+        let body = div()
+            .on_children_prepainted(move |children, _, _| {
+                let mut tops = tops.borrow_mut();
+                tops.clear();
+                tops.extend(children.iter().map(Bounds::top));
+            })
+            .children(rows);
+        table(&columns, body, cx)
     }
 }
 
@@ -335,5 +392,57 @@ mod tests {
             listing("", 12.0, 3, level(84)),
         ];
         assert_eq!(offers(&listings).len(), 2);
+    }
+
+    #[test]
+    fn preview_marks_searched_stats_and_counts_extra_listings() {
+        use gpui::px;
+        use pob_trade::{ListedMod, ListedModKind};
+
+        use super::super::search::Found;
+        use super::preview_of;
+
+        let mut first = listing("a", 12.0, 3, level(84));
+        first.item = ListedItem {
+            base: "Ruby Ring".to_owned(),
+            mods: vec![
+                ListedMod {
+                    kind: ListedModKind::Explicit,
+                    text: "+70 to maximum Life".to_owned(),
+                    stat: Some("explicit.stat_life".to_owned()),
+                    ..ListedMod::default()
+                },
+                ListedMod {
+                    kind: ListedModKind::Explicit,
+                    text: "+40% to Cold Resistance".to_owned(),
+                    stat: Some("explicit.stat_cold".to_owned()),
+                    ..ListedMod::default()
+                },
+                ListedMod {
+                    kind: ListedModKind::Crafted,
+                    text: "+20 to Dexterity".to_owned(),
+                    stat: None,
+                    ..ListedMod::default()
+                },
+            ],
+            ..ListedItem::default()
+        };
+        let found = Found {
+            total: 4,
+            listings: vec![
+                first,
+                listing("a", 12.0, 4, level(84)),
+                listing("a", 12.0, 5, level(84)),
+                listing("b", 15.0, 3, level(84)),
+            ]
+            .into(),
+            has_filters: true,
+        };
+        let preview = preview_of(&found, 0, px(320.), |stat| stat == "explicit.stat_life");
+        let preview = preview.unwrap_or_else(|| unreachable!("row 0 has an item"));
+        assert_eq!(preview.searched, [true, false, false]);
+        assert_eq!(preview.more, 2);
+        assert_eq!(preview.row_y, px(320.));
+        assert!(preview_of(&found, 1, px(344.), |_| true).is_none());
     }
 }
