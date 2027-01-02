@@ -8,9 +8,11 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_trade::{Realm, cheapest_search_body, query_page_url};
 use serde_json::{Map, Value, json};
 
+use super::super::matching::StatIndex;
 use super::super::similar::{range_value, stat_groups};
+use super::category::{CANNON_IMPLICIT, is_trarthan_cannon, uses_base_in_stats};
 use super::filter::{FilterKey, FilterTarget};
-use super::{PriceCheck, PriceFilter, PriceItemKind, category, is_searched_by_base};
+use super::{PriceCheck, PriceFilter, PriceItemKind, category};
 use crate::views::items::clipboard::game_item::{GameItem, GameItemRarity, GameItemState};
 
 /// The ends of the ID of a transfigured gem, and what the trade site calls each one.
@@ -23,6 +25,8 @@ pub(super) struct ItemSearch {
     base_type: Option<Value>,
     /// The filters that the user does not see.
     fixed: Vec<(FilterKey, &'static str)>,
+    /// The trade stats that matching items must not have (`type: "not"`).
+    excluded_stats: Vec<String>,
 }
 
 impl ItemSearch {
@@ -31,6 +35,7 @@ impl ItemSearch {
         game: Game,
         kind: PriceItemKind,
         item: &GameItem,
+        index: &StatIndex,
         data: Option<&GameDataBundle>,
     ) -> Self {
         let mut search = Self {
@@ -40,7 +45,6 @@ impl ItemSearch {
         if kind == PriceItemKind::Beast {
             return search;
         }
-        let category = category(game, item);
         if item.rarity == GameItemRarity::Unique {
             match &item.title {
                 Some(title) => search.set_unique(game, item, title),
@@ -50,21 +54,47 @@ impl ItemSearch {
         } else if !matches!(item.rarity, GameItemRarity::Gem | GameItemRarity::Other)
             && kind != PriceItemKind::Named
         {
-            if kind != PriceItemKind::Viscera {
-                search.fix("type_filters", "rarity", rarity(game, kind, item));
-            }
-            search.leave_out_worse_bases(kind, item);
-            if let Some(category) = category {
-                search.fix("type_filters", "category", category);
-                if kind != PriceItemKind::Base && !is_searched_by_base(category) {
-                    search.base_type = None;
-                }
-            }
+            search.set_non_unique(game, kind, item, index);
         }
         if game == Game::Poe1 {
             search.fix_variant(kind, item);
         }
         search
+    }
+
+    fn set_non_unique(
+        &mut self,
+        game: Game,
+        kind: PriceItemKind,
+        item: &GameItem,
+        index: &StatIndex,
+    ) {
+        if kind != PriceItemKind::Viscera {
+            self.fix("type_filters", "rarity", rarity(game, kind, item));
+        }
+        self.leave_out_worse_bases(kind, item);
+        let category = category(game, item);
+        if let Some(category) = category {
+            self.fix("type_filters", "category", category);
+            if kind != PriceItemKind::Base && !uses_base_in_stats(game, item, category) {
+                self.base_type = None;
+            }
+        }
+        if game == Game::Poe2
+            && kind == PriceItemKind::Gear
+            && category == Some("weapon.crossbow")
+            && !is_trarthan_cannon(game, item)
+        {
+            self.exclude_stat(index, &["implicit"], CANNON_IMPLICIT);
+        }
+    }
+
+    fn exclude_stat(&mut self, index: &StatIndex, types: &[&str], line: &str) {
+        if let Some(stat) = index.find(types, line)
+            && let Some(id) = stat.ids.into_iter().next()
+        {
+            self.excluded_stats.push(id);
+        }
     }
 
     /// Leaves out the items that are a worse crafting base than `item`: a mirrored item cannot
@@ -255,6 +285,15 @@ impl PriceCheck {
         let on = || self.filters.iter().filter(|filter| filter.on);
         let mut stats = stat_groups(on().filter_map(PriceFilter::stat_filters));
         stats.extend(on().filter_map(PriceFilter::duplicates_group));
+        if !self.search.excluded_stats.is_empty() {
+            let filters: Vec<Value> = self
+                .search
+                .excluded_stats
+                .iter()
+                .map(|id| json!({ "id": id }))
+                .collect();
+            stats.push(json!({ "type": "not", "filters": filters }));
+        }
         let mut query = json!({
             "status": { "option": TradeStatus::Securable.id() },
             "stats": stats,

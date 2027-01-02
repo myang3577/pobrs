@@ -5,6 +5,7 @@ use pob_core::Game;
 
 use super::super::matching::StatIndex;
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
+use super::mods::FoundMod;
 use crate::views::items::clipboard::game_item::{GameItem, GameItemState};
 
 /// The trade site compares weapons and armour as if they have at least this quality.
@@ -13,15 +14,19 @@ const SITE_QUALITY: u32 = 20;
 /// The property that only a weapon has.
 const ATTACK_SPEED: &str = "Attacks per Second";
 
-/// The mods that the DPS, the attack speed, and the critical hit chance of a weapon already have
-/// in them.
-const WEAPON_MODS: [&str; 10] = [
+/// The mods that raise the attack damage of a weapon itself.
+const WEAPON_DAMAGE_MODS: [&str; 6] = [
     "adds # to # physical damage",
     "adds # to # fire damage",
     "adds # to # cold damage",
     "adds # to # lightning damage",
     "adds # to # chaos damage",
     "#% increased physical damage",
+];
+
+/// The other mods that the DPS, the attack speed, and the critical hit chance of a weapon already
+/// have in them.
+const WEAPON_OTHER_MODS: [&str; 4] = [
     "#% increased attack speed",
     "#% increased critical strike chance",
     "#% increased critical hit chance",
@@ -106,10 +111,17 @@ pub(super) fn map_stat_texts() -> impl Iterator<Item = String> {
 /// The mods of all tables.
 #[cfg(test)]
 pub(super) fn local_mods() -> impl Iterator<Item = &'static str> {
-    WEAPON_MODS
+    WEAPON_DAMAGE_MODS
         .into_iter()
+        .chain(WEAPON_OTHER_MODS)
         .chain(ARMOUR_MODS)
         .chain(SPIRIT_MODS)
+}
+
+/// Whether `mods` has a mod that raises the attack damage of a weapon itself.
+pub(super) fn has_attack_damage_mod(mods: &[FoundMod]) -> bool {
+    mods.iter()
+        .any(|found| WEAPON_DAMAGE_MODS.contains(&found.stat.pattern.as_str()))
 }
 
 /// The patterns of the mods that the properties of `item` already have in them.
@@ -117,7 +129,8 @@ pub(super) fn mods_in_properties(item: &GameItem) -> Vec<&'static str> {
     let has = |label: &str| item.property(label).is_some();
     let mut mods = Vec::new();
     if has(ATTACK_SPEED) {
-        mods.extend(WEAPON_MODS);
+        mods.extend(WEAPON_DAMAGE_MODS);
+        mods.extend(WEAPON_OTHER_MODS);
     }
     if DEFENCES.iter().any(|(label, ..)| has(label)) {
         mods.extend(ARMOUR_MODS);
@@ -129,9 +142,14 @@ pub(super) fn mods_in_properties(item: &GameItem) -> Vec<&'static str> {
 }
 
 /// The filters for the DPS or the defences of `item`. `selected` tells whether pobrs selects the
-/// main ones.
-pub(super) fn property_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilter> {
-    let mut filters = weapon_filters(game, item, selected);
+/// main defences and spirit, and `select_dps` tells whether it selects `Total DPS`.
+pub(super) fn property_filters(
+    game: Game,
+    item: &GameItem,
+    selected: bool,
+    select_dps: bool,
+) -> Vec<PriceFilter> {
+    let mut filters = weapon_filters(game, item, selected, select_dps);
     let group = match game {
         Game::Poe1 => "armour_filters",
         Game::Poe2 => "equipment_filters",
@@ -155,7 +173,12 @@ pub(super) fn property_filters(game: Game, item: &GameItem, selected: bool) -> V
     filters
 }
 
-fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilter> {
+fn weapon_filters(
+    game: Game,
+    item: &GameItem,
+    selected: bool,
+    select_dps: bool,
+) -> Vec<PriceFilter> {
     let group = match game {
         Game::Poe1 => "weapon_filters",
         Game::Poe2 => "equipment_filters",
@@ -179,7 +202,7 @@ fn weapon_filters(game: Game, item: &GameItem, selected: bool) -> Vec<PriceFilte
     let mut push = |text: &str, on: bool, value: f64, key: &'static str| {
         filters.push(as_good_as(text, on, value, FilterKey(group, key)));
     };
-    push("Total DPS", selected, total, "dps");
+    push("Total DPS", select_dps, total, "dps");
     for (text, value, key) in [
         ("Physical DPS", physical, "pdps"),
         ("Elemental DPS", elemental, "edps"),

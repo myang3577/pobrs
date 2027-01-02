@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use super::category::{category, is_searched_by_base};
+use super::category::{category, uses_base_in_stats};
 use super::filter::{FilterKey, FilterTarget, PriceFilter};
 use super::icon::{FactIcon, VAAL_ORB};
 use super::{PriceItemKind, mods};
@@ -352,7 +352,7 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
 /// The base of an item that the search finds by its category. A player who wants to craft needs the
 /// same base.
 fn base(game: Game, item: &GameItem) -> Option<PriceFilter> {
-    category(game, item).filter(|category| !is_searched_by_base(category))?;
+    category(game, item).filter(|category| !uses_base_in_stats(game, item, category))?;
     let target = FilterTarget::BaseType(item.base_type.clone());
     Some(PriceFilter::fixed(
         format!("Base: {}", item.base_type),

@@ -7,6 +7,7 @@ mod crafting_base;
 mod directions;
 mod gear;
 mod item_facts;
+mod jewels_and_weapons;
 mod known;
 mod maps;
 mod searched_stats;

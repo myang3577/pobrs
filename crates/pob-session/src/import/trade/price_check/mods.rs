@@ -12,9 +12,12 @@ use crate::views::items::clipboard::game_item::{
     GameItem, GameItemModKind, GameItemModLine, GameItemRarity, GameItemState,
 };
 
-/// The number of passives that a cluster jewel adds. The buyer chooses this number: neither a
-/// higher one nor a lower one is better.
+/// The number of passives that a cluster jewel adds.
 const CLUSTER_SIZE: &str = "adds # passive skills";
+/// The constant jewel socket enchantment of a medium or large cluster jewel.
+pub(super) const CLUSTER_JEWEL_SOCKET: &str = "# added passive skills are jewel sockets";
+/// The start of each notable explicit mod of a cluster jewel.
+pub(super) const CLUSTER_NOTABLE: &str = "# added passive skill is ";
 
 /// The start of the mods of a Mageblood of `PoE` 2. The belt has four, and can have the same one
 /// more than once. Each duplicate makes all of them stronger, so it does not matter which one it
@@ -283,7 +286,7 @@ impl FoundMod {
         let target = FilterTarget::Stats { ids, invert };
         match value {
             Some(value) if pattern == CLUSTER_SIZE => {
-                PriceFilter::exactly(self.text, on, value, target)
+                cluster_size_filter(self.text, on, value, target)
             }
             Some(value) => {
                 let filter = PriceFilter::as_good_as(self.text, on, value, is_lower_better, target);
@@ -294,6 +297,30 @@ impl FoundMod {
             }
             None => PriceFilter::fixed(self.text, on, target),
         }
+    }
+}
+
+/// The bounds for `Adds # Passive Skills` on a cluster jewel. Fewer passives are better on small
+/// (2), medium (4 or 5, which cost the same points), and low-count large (8 or 9) jewels; more
+/// passives are better for small-passive scaling (3, 6, 10, 11, 12).
+fn cluster_size_filter(text: String, on: bool, value: f64, target: FilterTarget) -> PriceFilter {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a cluster jewel passive count is a small positive integer"
+    )]
+    let count = (value.fract() == 0.0 && value >= 0.0).then_some(value as u32);
+    let (min, max) = match count {
+        Some(4 | 5) => (None, Some(5.0)),
+        Some(2 | 8 | 9) => (None, Some(value)),
+        Some(3 | 6 | 10..=12) => (Some(value), None),
+        _ => (Some(value), Some(value)),
+    };
+    PriceFilter {
+        bound: super::PriceBound::Both,
+        min,
+        max,
+        ..PriceFilter::fixed(text, on, target)
     }
 }
 
