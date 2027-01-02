@@ -384,7 +384,13 @@ flowchart TD
     current league, for instant buyouts only. The league list is at most an hour old, and a league
     that ended is not searched. An edit of a filter sends nothing until the user searches again. The
     search gets one page of ten listings. The listings of one seller with the same price are one row
-    with their number (`listings.rs`), so that one player does not look like a market. The same
+    with their number (`listings.rs`), so that one player does not look like a market. While the
+    mouse is on a listing row, its first item (`ListedItem`) shows in a separate click-through
+    preview window (`card/preview.rs`, `card/preview_view.rs`) beside the card on the side away
+    from the checked item, covering the related items panel when there is no room there and never
+    the listings. The preview highlights mods matched by active search filters, notes extra listings
+    from the same seller at that price, reuses one window across rows, and closes when the mouse
+    leaves the rows, on a new search or tab switch, or with the card. The same
     search uses its listings again for three minutes. When the trade site asks the app to wait, the
     card shows the time, and the search continues after it. A closed card cancels its search. For
     currency and other items that stack, the card shows the average price of the exchange in the

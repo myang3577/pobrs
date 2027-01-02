@@ -40,8 +40,10 @@ pub(crate) use self::diffs::diff_badges;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub(crate) use self::header_art::HeaderArt;
+pub(crate) use self::lines::{EFFECTIVE_TEXT, requirements_line_from};
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::{CardExtras, LineIcons, ModLineControls};
+pub(crate) use self::sections::{FLAG_COLOR, VALUE, kind_color, line, value_color};
 pub(crate) use self::wide::WideItemCard;
 use crate::assets::item_art::{ItemArtAsset, render_item_art_card, render_item_art_thumb};
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
@@ -51,15 +53,15 @@ use crate::widgets::passive_tooltip::columns::{
 };
 
 /// Card text size (`13px`).
-const CARD_TEXT: f32 = 13.;
+pub(crate) const CARD_TEXT: f32 = 13.;
 /// Minimum and maximum card widths.
-const MIN_WIDTH: f32 = 260.;
+pub(crate) const MIN_WIDTH: f32 = 260.;
 /// The widest a column of the card grows.
 pub(crate) const MAX_WIDTH: f32 = 360.;
 /// Size of a rune or catalyst icon, which fits in a text line of the card.
 const LINE_ICON_PX: f32 = 16.;
 /// Card background.
-const CARD_BG: u32 = 0x0e_0e_10;
+pub(crate) const CARD_BG: u32 = 0x0e_0e_10;
 
 /// Turns the modifier line at an index of the item text off, or on when it is off.
 pub type LineToggle = Rc<dyn Fn(usize, &mut Window, &mut App)>;
@@ -268,7 +270,7 @@ impl ItemCardView {
 }
 
 /// A block of the card: padded, centered lines.
-fn block(art: bool, color: Hsla) -> Div {
+pub(crate) fn block(art: bool, color: Hsla) -> Div {
     let el = div().flex().flex_col().py(px(5.6)).gap(px(0.));
     if art {
         el.px(px(12.))
