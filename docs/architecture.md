@@ -365,6 +365,13 @@ flowchart TD
     over all rolls of a unique item, else down to 50% of the value. A stat that is better when lower
     has a maximum in place of the minimum. The duplicates of the Legacies of a Mageblood
     (`PoE` 2) are one number, because each duplicate makes all Legacies of the belt stronger.
+    A magic or rare item that a player can still craft has a second search, **Base item**
+    (`Sessions::base_price_check`), as in Awakened PoE Trade and Exiled Exchange 2. It looks for the
+    same base with the item level, the influences, and the mods to keep: a fractured mod, the
+    implicits of a synthesised item, or else a mod of tier 1 or 2. A magic item with such a mod is
+    compared with magic items only, because a rare item with the mod has other mods too. **Stats**
+    shows first. A click on the other search starts it at once, and each one keeps the edits of its
+    filters.
     The button for the trade site is directly above the listings, beside the number of matches. The
     search button takes the place of that number after an edit. The parts below the name of the item
     scroll. The card searches the trade site at once, in the league of the settings or else in the

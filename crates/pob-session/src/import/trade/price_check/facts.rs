@@ -309,7 +309,10 @@ pub(super) fn last_filters(game: Game, kind: PriceItemKind, item: &GameItem) -> 
             .iter()
             .filter(|(known, ..)| item.facts.has(*known))
             .map(|(known, text, key)| {
-                state(text, false, key, "true").with_icon(FactIcon::of_state(game, *known))
+                // They stay on a base, and a base without them costs less.
+                let stays = matches!(known, GameItemState::Fractured | GameItemState::Synthesised);
+                let on = kind == PriceItemKind::Base && stays;
+                state(text, on, key, "true").with_icon(FactIcon::of_state(game, *known))
             }),
     );
     filters
@@ -325,6 +328,19 @@ fn base(game: Game, item: &GameItem) -> Option<PriceFilter> {
         false,
         target,
     ))
+}
+
+/// The filter for a magic item as a crafting base. `keeps_mod` tells that the search has one of
+/// its mods: a rare item with the same mod has other mods that the player does not want. Without
+/// such a mod, an Orb of Scouring makes each `PoE` 1 item the same base. `PoE` 2 has no such orb.
+/// The Adorned improves only magic jewels.
+pub(super) fn magic(game: Game, item: &GameItem, keeps_mod: bool) -> Option<PriceFilter> {
+    let is_magic =
+        item.rarity == GameItemRarity::Magic && !item.facts.has(GameItemState::Unidentified);
+    let is_jewel = matches!(category(game, item), Some("jewel" | "jewel.abyss"));
+    let target = FilterTarget::Choice(FilterKey(TYPE, "rarity"), "magic".into());
+    let on = game == Game::Poe2 || is_jewel || keeps_mod;
+    is_magic.then(|| PriceFilter::fixed("Magic", on, target).fact())
 }
 
 /// The item level of one of the Agnerod staves: it sets the tier of the Vinktar Square.

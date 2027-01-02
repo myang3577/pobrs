@@ -47,15 +47,36 @@ const RESULT_AGE: Duration = Duration::from_mins(3);
 /// without a click of the user, and the trade site permits only a number of searches in six hours.
 const RELATED_RESULT_AGE: Duration = Duration::from_mins(30);
 
+/// A search for an item, with the filters as the user set them.
+#[derive(Clone)]
+struct ItemCheck {
+    check: PriceCheck,
+    /// The paths of the icons of the filters.
+    fact_icons: Vec<Option<SharedString>>,
+}
+
+impl ItemCheck {
+    fn new(sessions: &Sessions, check: PriceCheck) -> Self {
+        let filters = check.filters.iter();
+        let fact_icons = filters.map(|filter| {
+            let path = sessions.fact_icon_art(check.game, filter.icon?)?;
+            Some(asset_path(check.game, &path).into())
+        });
+        let fact_icons = fact_icons.collect();
+        Self { check, fact_icons }
+    }
+}
+
 /// An item with its price check, before the search.
 #[derive(Clone)]
 pub(super) struct PricedItem {
     sessions: Sessions,
     ninja: Arc<PoeNinjaPrices>,
     item: GameItem,
-    check: PriceCheck,
-    /// The paths of the icons of the filters.
-    fact_icons: Vec<Option<SharedString>>,
+    /// The search that shows.
+    shown: ItemCheck,
+    /// The other search of an item that has two: one for its stats, and one for its base.
+    other: Option<ItemCheck>,
     /// The entry of the item in the Database.
     entry: Option<EntryId>,
     /// The data of pobrs does not have the item.
@@ -135,7 +156,19 @@ impl PricedItem {
 
     /// The game of the item.
     pub(super) const fn game(&self) -> Game {
-        self.check.game
+        self.shown.check.game
+    }
+
+    /// Whether the search for the base shows, and not the one for the stats.
+    fn shows_base(&self) -> bool {
+        self.shown.check.kind == PriceItemKind::Base
+    }
+
+    /// Shows the other search, when the item has one.
+    fn swap_search(&mut self) {
+        if let Some(other) = &mut self.other {
+            std::mem::swap(&mut self.shown, other);
+        }
     }
 
     /// The entry of the item in the Database.
@@ -156,18 +189,15 @@ impl PricedItem {
         let entry = sessions.item_entry(game, &item).ok().flatten();
         let is_new = sessions.lacks_game_item(game, &item);
         let related = sessions.related_items(game, &item);
-        let filters = check.filters.iter();
-        let fact_icons = filters.map(|filter| {
-            let path = sessions.fact_icon_art(game, filter.icon?)?;
-            Some(asset_path(game, &path).into())
-        });
-        let fact_icons = fact_icons.collect();
+        let base = sessions.base_price_check(game, &item).ok()?;
+        let shown = ItemCheck::new(&sessions, check);
+        let other = base.map(|base| ItemCheck::new(&sessions, base));
         Some(Self {
             sessions,
             ninja,
             item,
-            check,
-            fact_icons,
+            shown,
+            other,
             entry,
             is_new,
             uniques,
@@ -213,19 +243,16 @@ impl Overlay {
 impl PricePopup {
     /// The price check of `item`, which searches at once.
     pub(super) fn new(item: PricedItem, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let game = item.check.game;
+        let game = item.game();
         let icon = item.sessions.game_item_art(game, &item.item);
         let mut subscriptions = vec![cx.observe_global::<TradeSite>(|popup, cx| {
             if popup.waits_for_league {
                 popup.search(cx);
             }
         })];
-        let filters = item.check.filters.iter().enumerate();
-        let fields = filters
-            .map(|(index, filter)| FilterFields::new(index, filter, &mut subscriptions, window, cx))
-            .collect();
+        let fields = Self::filter_fields(&item, window, cx);
         let item_is_searched = item.uniques.is_empty();
-        let on_exchange = item_is_searched && item.check.kind == PriceItemKind::Named;
+        let on_exchange = item_is_searched && item.shown.check.kind == PriceItemKind::Named;
         let on_ninja = NinjaItem::of(game, &item.item).is_some();
         let related = RelatedPanel::new(&item).map(|panel| cx.new(|_| panel));
         subscriptions.extend(related.as_ref().map(|related| {
@@ -259,6 +286,32 @@ impl PricePopup {
         popup
     }
 
+    /// The controls of each filter of the search that shows.
+    fn filter_fields(
+        item: &PricedItem,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<FilterFields> {
+        let filters = item.shown.check.filters.iter().enumerate();
+        filters
+            .map(|(index, filter)| FilterFields::new(index, filter, window, cx))
+            .collect()
+    }
+
+    /// Shows the search for the base of the item, or the one for its stats, and starts it. Each
+    /// search keeps the changes of the user.
+    fn show_base(&mut self, shows_base: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.item.shows_base() == shows_base {
+            return;
+        }
+        self.read_fields(cx);
+        self.item.swap_search();
+        self.fields = Self::filter_fields(&self.item, window, cx);
+        // The listings of the search before would replace the new ones.
+        self.task = None;
+        self.search(cx);
+    }
+
     /// The item, with the values that the user typed in the filters.
     pub(super) fn edited_item(&mut self, cx: &mut Context<Self>) -> PricedItem {
         self.read_fields(cx);
@@ -271,12 +324,12 @@ impl PricePopup {
     }
 
     const fn realm(&self) -> Realm {
-        Realm::of_game(self.item.check.game)[0]
+        Realm::of_game(self.item.shown.check.game)[0]
     }
 
     /// Turns the filter `index` on or off. A new value also turns it on.
     fn set_filter(&mut self, index: usize, on: bool, cx: &mut Context<Self>) {
-        self.item.check.filters[index].on = on;
+        self.item.shown.check.filters[index].on = on;
         self.changed = true;
         cx.notify();
     }
@@ -286,7 +339,7 @@ impl PricePopup {
     /// none stays off.
     fn switch_filter(&mut self, index: usize, on: bool, cx: &mut Context<Self>) {
         self.read_fields(cx);
-        let on = on && self.item.check.filters[index].has_effect();
+        let on = on && self.item.shown.check.filters[index].has_effect();
         self.set_filter(index, on, cx);
     }
 
@@ -302,7 +355,7 @@ impl PricePopup {
     /// The league of the settings, else the current league. `None` while the list of the leagues
     /// loads.
     fn find_league(&self, cx: &mut App) -> Option<Result<String, SearchFailure>> {
-        let game = self.item.check.game;
+        let game = self.item.shown.check.game;
         let settings = self.item.sessions.overlay();
         let chosen = settings.league(game).map(str::to_owned);
         match price_league(game, chosen, cx) {
@@ -338,7 +391,7 @@ impl PricePopup {
             }
         };
         self.league = Some(league.clone());
-        let Some(client) = TradeSite::client(self.item.check.game, cx) else {
+        let Some(client) = TradeSite::client(self.item.shown.check.game, cx) else {
             self.fail(SearchFailure::Offline, cx);
             return;
         };
@@ -419,7 +472,7 @@ impl PricePopup {
             return;
         }
         self.ninja = Some(Ninja::Loading);
-        let game = self.item.check.game;
+        let game = self.item.shown.check.game;
         let PricedItem {
             sessions,
             ninja,
@@ -457,8 +510,8 @@ impl PricePopup {
             client,
             realm: self.realm(),
             league,
-            body: self.item.check.body(),
-            has_filters: self.item.check.filters.iter().any(|filter| filter.on),
+            body: self.item.shown.check.body(),
+            has_filters: self.item.shown.check.filters.iter().any(|filter| filter.on),
         };
         if let Some(found) = search.recent(RESULT_AGE, cx) {
             self.listings = Some(Listings::Found(found));
@@ -498,7 +551,7 @@ impl PricePopup {
         if self.read_fields(cx)
             && let Some(league) = &self.league
         {
-            cx.open_url(&self.item.check.page_url(league));
+            cx.open_url(&self.item.shown.check.page_url(league));
         }
     }
 }

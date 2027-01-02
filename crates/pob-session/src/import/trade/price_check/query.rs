@@ -51,6 +51,7 @@ impl ItemSearch {
             && kind != PriceItemKind::Named
         {
             search.fix("type_filters", "rarity", rarity(game, kind, item));
+            search.leave_out_worse_bases(kind, item);
             if let Some(category) = category {
                 search.fix("type_filters", "category", category);
                 if kind != PriceItemKind::Base && !is_searched_by_base(category) {
@@ -62,6 +63,20 @@ impl ItemSearch {
             search.fix_variant(kind, item);
         }
         search
+    }
+
+    /// Leaves out the items that are a worse crafting base than `item`: a mirrored item cannot
+    /// change, and a base with a bad fractured mod costs less than a base without one.
+    fn leave_out_worse_bases(&mut self, kind: PriceItemKind, item: &GameItem) {
+        let has_known_mods =
+            item.rarity != GameItemRarity::Normal && !item.facts.has(GameItemState::Unidentified);
+        if kind != PriceItemKind::Base || !has_known_mods {
+            return;
+        }
+        self.fix("misc_filters", "mirrored", "false");
+        if !item.facts.has(GameItemState::Fractured) {
+            self.fix("misc_filters", "fractured_item", "false");
+        }
     }
 
     /// Leaves out the gems and the maps of `PoE` 1 that have the type of `item` but are different.

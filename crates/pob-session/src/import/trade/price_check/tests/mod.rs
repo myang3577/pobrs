@@ -3,6 +3,7 @@
 
 mod area;
 mod beast;
+mod crafting_base;
 mod directions;
 mod gear;
 mod known;
@@ -14,6 +15,7 @@ use std::path::PathBuf;
 
 use pob_build::trade::TradeData;
 use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, shipped_bundle, workspace_data_dir};
 use serde_json::{Value, json};
 
@@ -37,15 +39,19 @@ fn check(game: Game, name: &str) -> Result<PriceCheck, Box<dyn std::error::Error
 }
 
 fn check_text(game: Game, text: &str) -> Result<PriceCheck, Box<dyn std::error::Error>> {
+    check_with(game, text, PriceCheck::new)
+}
+
+/// The result of `check`, a constructor of [`PriceCheck`], for the item `text`.
+fn check_with<T>(
+    game: Game,
+    text: &str,
+    check: impl FnOnce(Game, &GameItem, &StatIndex, Option<&GameDataBundle>) -> T,
+) -> Result<T, Box<dyn std::error::Error>> {
     let data = shipped_bundle(game)?;
     let trade = TradeData::load_from_dir(game, &workspace_data_dir())?;
     let item = GameItem::read(text, Some(data)).ok_or("not an item")?;
-    Ok(PriceCheck::new(
-        game,
-        &item,
-        &StatIndex::new(&trade),
-        Some(data),
-    ))
+    Ok(check(game, &item, &StatIndex::new(&trade), Some(data)))
 }
 
 /// A price check as the popup shows it, and its query.

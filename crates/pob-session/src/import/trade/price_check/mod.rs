@@ -22,16 +22,19 @@ use pob_build::BuildError;
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 
-use self::category::{category, is_searched_by_base};
+use self::category::{category, is_crafted_from_base, is_searched_by_base};
 pub use self::filter::{PriceBound, PriceFilter, PriceSlider};
 pub use self::icon::FactIcon;
-use self::mods::ItemMods;
+use self::mods::{FoundMod, ItemMods};
 use self::query::ItemSearch;
 use super::matching::StatIndex;
 use crate::views::items::clipboard::game_item::{
     GameItem, GameItemModKind, GameItemRarity, GameItemState,
 };
 use crate::{SessionError, Sessions};
+
+/// The worst tier of a mod that makes a crafting base cost more.
+const LAST_GOOD_TIER: u32 = 2;
 
 /// The kind of an item for the price check. It selects the rules of the first filters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +46,7 @@ pub enum PriceItemKind {
     /// A gem: its name, level, quality, and corruption.
     Gem,
     /// A normal item, or an unidentified item that is not unique: its base, item level, and
-    /// influence.
+    /// influence. Also a magic or rare item as a crafting base, with the mods to keep.
     Base,
     /// A map, a waystone, or a tablet: its type and tier.
     Map,
@@ -108,10 +111,35 @@ impl PriceCheck {
         index: &StatIndex,
         data: Option<&GameDataBundle>,
     ) -> Self {
-        let kind = PriceItemKind::of(game, item);
+        Self::of_kind(PriceItemKind::of(game, item), game, item, index, data)
+    }
+
+    /// The price check of `item` as a crafting base: the same base with the mods to keep. `None`
+    /// for an item that a player does not craft, and for an item without mods, which
+    /// [`Self::new`] already finds by its base.
+    #[must_use]
+    pub(super) fn of_base(
+        game: Game,
+        item: &GameItem,
+        index: &StatIndex,
+        data: Option<&GameDataBundle>,
+    ) -> Option<Self> {
+        let is_base = PriceItemKind::of(game, item) == PriceItemKind::Gear
+            && category(game, item).is_some_and(is_crafted_from_base)
+            && mods::can_craft(item);
+        is_base.then(|| Self::of_kind(PriceItemKind::Base, game, item, index, data))
+    }
+
+    fn of_kind(
+        kind: PriceItemKind,
+        game: Game,
+        item: &GameItem,
+        index: &StatIndex,
+        data: Option<&GameDataBundle>,
+    ) -> Self {
         let title = item.title.as_ref();
         let name = title.filter(|_| kind != PriceItemKind::Beast);
-        let mods = ItemMods::find(game, item, index, data);
+        let mods = ItemMods::find(game, kind, item, index, data);
         let (filters, unknown) = first_filters(game, kind, item, mods, index);
         Self {
             game,
@@ -123,6 +151,31 @@ impl PriceCheck {
             unknown,
             search: ItemSearch::new(game, kind, item, data),
         }
+    }
+}
+
+/// Whether a player who buys `item` as a crafting base pays for its mod `found`.
+fn is_worth_keeping(game: Game, item: &GameItem, found: &FoundMod) -> bool {
+    let is_cluster = category(game, item) == Some("jewel.cluster");
+    match found.kind {
+        GameItemModKind::Fractured => true,
+        // The enchantments of a cluster jewel tell what the jewel is.
+        GameItemModKind::Enchant => is_cluster,
+        GameItemModKind::Implicit => item.facts.has(GameItemState::Synthesised),
+        GameItemModKind::Explicit => {
+            // A craft of a rare `PoE` 1 item, or of an item with a fractured mod or synthesis
+            // implicits, starts with new mods.
+            let can_keep = item.rarity == GameItemRarity::Magic || game == Game::Poe2;
+            can_keep
+                && !is_cluster
+                && !item.facts.has(GameItemState::Fractured)
+                && !item.facts.has(GameItemState::Synthesised)
+                && found.tier.is_some_and(|tier| tier <= LAST_GOOD_TIER)
+        }
+        GameItemModKind::Crafted
+        | GameItemModKind::Desecrated
+        | GameItemModKind::Rune
+        | GameItemModKind::Scourge => false,
     }
 }
 
@@ -162,15 +215,18 @@ fn first_filters(
     // Without a total, such as for a jewel or a wand, the mods themselves are the value.
     let has_no_total = !filters.iter().any(|filter| filter.on);
     let duplicates = mods.duplicate_legacies();
+    let mut keeps_mod = false;
     filters.extend(mods.known.into_iter().map(|found| {
         let on = match (kind, found.kind) {
             (PriceItemKind::Unique, kind) if kind.is_explicit() => found.rolls,
             (PriceItemKind::Gear, kind) if kind.is_explicit() => has_no_total,
-            (PriceItemKind::Gear | PriceItemKind::Base, GameItemModKind::Enchant) => is_cluster,
+            (PriceItemKind::Gear, GameItemModKind::Enchant) => is_cluster,
+            (PriceItemKind::Base, _) => is_worth_keeping(game, item, &found),
             // It tells the targets of a blueprint.
             (PriceItemKind::Area, GameItemModKind::Enchant) => true,
             _ => false,
         };
+        keeps_mod |= on && found.kind == GameItemModKind::Explicit;
         found.into_filter(on)
     }));
     filters.extend(duplicates);
@@ -180,7 +236,9 @@ fn first_filters(
     if kind == PriceItemKind::Gear {
         filters.extend(mods::room_for_mod(game, item));
     }
-    if mods::has_veiled(item) {
+    if kind == PriceItemKind::Base {
+        filters.extend(facts::magic(game, item, keeps_mod));
+    } else if mods::has_veiled(item) {
         // A buyer pays for the mod to choose, and not for the mods that the item has.
         for filter in &mut filters {
             filter.on = false;
@@ -199,11 +257,38 @@ impl Sessions {
     ///
     /// Returns an error if the game data is not loaded or its trade data cannot be read.
     pub fn price_check(&self, game: Game, item: &GameItem) -> Result<PriceCheck, SessionError> {
+        self.check_with(game, |index, data| {
+            PriceCheck::new(game, item, index, Some(data))
+        })
+    }
+
+    /// The price check of `item` of `game` as a crafting base. `None` for an item that a player
+    /// does not craft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the game data is not loaded or its trade data cannot be read.
+    pub fn base_price_check(
+        &self,
+        game: Game,
+        item: &GameItem,
+    ) -> Result<Option<PriceCheck>, SessionError> {
+        self.check_with(game, |index, data| {
+            PriceCheck::of_base(game, item, index, Some(data))
+        })
+    }
+
+    /// The result of `check` with the trade stats and the data of `game`.
+    fn check_with<T>(
+        &self,
+        game: Game,
+        check: impl FnOnce(&StatIndex, &GameDataBundle) -> T,
+    ) -> Result<T, SessionError> {
         let game_data = self.game_data();
         let index = game_data.trade_stats(game, self.assets().data_dir(game).as_deref())?;
         let games = game_data.games();
         let data = games.iter().find(|data| data.game == game);
         let data = data.ok_or(BuildError::GameDataNotLoaded(game))?;
-        Ok(PriceCheck::new(game, item, &index, Some(&data.data)))
+        Ok(check(&index, &data.data))
     }
 }

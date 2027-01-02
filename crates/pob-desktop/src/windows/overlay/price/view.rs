@@ -212,12 +212,12 @@ impl PricePopup {
             .text_size(theme.text.size)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(color)
-            .child(popup.check.name.clone());
+            .child(popup.shown.check.name.clone());
         let name = match popup.entry.clone() {
             Some(entry) => {
-                let open = OpenEntry(popup.check.game, entry);
+                let open = OpenEntry(popup.game(), entry);
                 let id = "price-open-entry".to_owned();
-                entry_link(name.self_start(), id, &popup.check.name, cx)
+                entry_link(name.self_start(), id, &popup.shown.check.name, cx)
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(open.clone())))
                     .into_any_element()
             }
@@ -290,9 +290,9 @@ impl PricePopup {
         cx: &mut App,
     ) -> Div {
         let PricedItem {
-            sessions, check, ..
+            sessions, shown, ..
         } = &self.item;
-        self::price(sessions, check.game, price, size, window, cx)
+        self::price(sessions, shown.check.game, price, size, window, cx)
     }
 
     /// The prices of the exchange for one item and for the stack.

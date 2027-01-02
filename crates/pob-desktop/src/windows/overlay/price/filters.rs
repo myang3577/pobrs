@@ -2,7 +2,7 @@
 
 use gpui::{App, Context, Div, Entity, Role, Toggled, Window, div, prelude::*, px};
 use pob_session::import::trade::price_check::{FactIcon, PriceFilter};
-use rubigo::{Checkbox, FocusableRow, NumberField, Theme};
+use rubigo::{Checkbox, FocusableRow, NumberField, Tab, Tabs, Theme};
 
 use super::view::{section, warning};
 use super::{PricePopup, text};
@@ -48,10 +48,10 @@ impl PricePopup {
 
     /// A fact of the item, such as its item level. A click on the name turns its filter on or off.
     fn fact(&self, index: usize, window: &Window, cx: &mut Context<Self>) -> Div {
-        let filter = &self.item.check.filters[index];
+        let filter = &self.item.shown.check.filters[index];
         let is_unused = matches!(filter.icon, Some(FactIcon::Unused(_)));
         // The box keeps its place while the art loads, so that the buttons do not move.
-        let icon = self.item.fact_icons[index].as_ref().map(|path| {
+        let icon = self.item.shown.fact_icons[index].as_ref().map(|path| {
             div()
                 .debug_selector(move || format!("price-fact-icon-{index}"))
                 .flex_none()
@@ -97,7 +97,7 @@ impl PricePopup {
 
     /// A stat of the item with the slider of its value, and a line below it.
     fn stat(&self, index: usize, cx: &Context<Self>) -> Div {
-        let filter = &self.item.check.filters[index];
+        let filter = &self.item.shown.check.filters[index];
         let theme = Theme::get(cx);
         let check = Checkbox::new(("price-filter", index), filter.text.clone(), filter.on)
             .text_size(theme.text.small)
@@ -141,13 +141,33 @@ impl PricePopup {
 
     /// The mod lines that the search leaves out.
     fn unknown(&self, cx: &App) -> Option<Div> {
-        let (title, text) = text::unknown_mods(&self.item.check.unknown)?;
+        let (title, text) = text::unknown_mods(&self.item.shown.check.unknown)?;
         let warning = warning(title, text, cx).mt(px(8.));
         Some(warning.debug_selector(|| "price-unknown".to_owned()))
     }
 
+    /// The choice between the search for the stats of the item and the one for its base.
+    fn searches(&self, cx: &Context<Self>) -> Option<Tabs> {
+        self.item.other.as_ref()?;
+        let text_size = Theme::get(cx).text.small;
+        let tab = |id: &'static str, label: &'static str, is_base: bool| {
+            Tab::new(id, label)
+                .text_size(text_size)
+                .selected(self.item.shows_base() == is_base)
+                .on_click(cx.listener(move |popup, _, window, cx| {
+                    popup.show_base(is_base, window, cx);
+                }))
+        };
+        let tabs = Tabs::new("price-searches")
+            .flex_none()
+            .mb(px(8.))
+            .child(tab("price-search-stats", "Stats", false))
+            .child(tab("price-search-base", "Base item", true));
+        Some(tabs)
+    }
+
     pub(super) fn filters(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let filters = &self.item.check.filters;
+        let filters = &self.item.shown.check.filters;
         let (facts, stats): (Vec<usize>, Vec<usize>) =
             (0..filters.len()).partition(|index| filters[*index].is_fact);
         let facts = (!facts.is_empty()).then(|| {
@@ -159,6 +179,7 @@ impl PricePopup {
                 .children(facts.into_iter().map(|index| self.fact(index, window, cx)))
         });
         section()
+            .children(self.searches(cx))
             .children(facts)
             .children(stats.into_iter().map(|index| self.stat(index, cx)))
             .children(self.unknown(cx))

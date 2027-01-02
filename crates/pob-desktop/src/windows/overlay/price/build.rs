@@ -43,12 +43,12 @@ impl PricePopup {
                 let PricedItem {
                     sessions,
                     item,
-                    check,
+                    shown,
                     ..
                 } = priced.clone();
                 let cancel = token.clone();
                 let effect = cx.background_spawn(async move {
-                    crash::guard(|| sessions.compare_game_item(check.game, &item, &cancel))
+                    crash::guard(|| sessions.compare_game_item(shown.check.game, &item, &cancel))
                 });
                 let effect = effect.await;
                 let shown = popup.update(cx, |popup, cx| {
