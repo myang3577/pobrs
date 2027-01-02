@@ -41,7 +41,7 @@ pub use config_options::{
 pub use item_tables::dispatch_item_tables_cli;
 pub use items::{
     ArmorStats, BaseItemDef, CatalystDef, FlaskStats, ItemTypeDef, PlannerModOrder, SHIELD_TYPES,
-    TinctureStats, WeaponStats, WeaponTypeDef,
+    TieredCurrencyDef, TinctureStats, WeaponStats, WeaponTypeDef,
 };
 use items::{BaseNames, check_catalysts, check_weapon_types, index_bases};
 use jewels::check_jewel_radii;
@@ -126,6 +126,9 @@ struct RawGameDataBundle {
     weapon_types: BTreeMap<String, WeaponTypeDef>,
     item_types: BTreeMap<String, ItemTypeDef>,
     catalysts: Vec<CatalystDef>,
+    /// Only `PoE` 2 has currency with a minimum modifier level.
+    #[serde(default)]
+    tiered_currency: Vec<TieredCurrencyDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Viscera items.
@@ -229,6 +232,9 @@ pub struct GameDataBundle {
     pub item_types: BTreeMap<String, ItemTypeDef>,
     /// Catalysts of jewellery, as upstream lists them.
     pub catalysts: Vec<CatalystDef>,
+    /// Currency whose new modifiers have a minimum level, in client order. Only `PoE` 2 has it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tiered_currency: Vec<TieredCurrencyDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -450,6 +456,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             weapon_types: raw.weapon_types,
             item_types: raw.item_types,
             catalysts: raw.catalysts,
+            tiered_currency: raw.tiered_currency,
             uniques: raw.uniques,
             rares: raw.rares,
             viscera: raw.viscera,
