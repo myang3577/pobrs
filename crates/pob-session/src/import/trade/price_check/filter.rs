@@ -42,6 +42,9 @@ pub struct PriceFilter {
     pub slider: Option<PriceSlider>,
     /// What the filter sets in the query.
     pub(super) target: FilterTarget,
+    /// Trade stat keys without their type prefix (such as `stat_3299347043`) covered by a pseudo
+    /// total.
+    pub(super) covered: Vec<String>,
 }
 
 /// The values of the slider of a filter.
@@ -247,6 +250,29 @@ impl PriceFilter {
         }
     }
 
+    /// The filter with the trade stat keys (without their type prefix) that its total covers.
+    pub(super) fn covering(self, covered: Vec<String>) -> Self {
+        Self { covered, ..self }
+    }
+
+    /// Whether this filter searches for the trade stat `stat` (such as `explicit.stat_3299347043`),
+    /// either directly or through the covered stats of a total.
+    pub(super) fn matches_stat(&self, game: pob_core::Game, stat: &str) -> bool {
+        let suffix = stat_key(stat);
+        if self.covered.iter().any(|covered| covered == suffix) {
+            return true;
+        }
+        match &self.target {
+            FilterTarget::Stats { ids, .. } | FilterTarget::Duplicates { ids, .. } => {
+                ids.iter().any(|id| matches_stat_id(game, id, stat))
+            }
+            FilterTarget::StatValue { id, .. } => matches_stat_id(game, id, stat),
+            FilterTarget::Property(_) | FilterTarget::Choice(..) | FilterTarget::BaseType(_) => {
+                false
+            }
+        }
+    }
+
     /// A filter without a value.
     pub(super) fn fixed(text: impl Into<String>, on: bool, target: FilterTarget) -> Self {
         Self {
@@ -260,8 +286,52 @@ impl PriceFilter {
             max: None,
             slider: None,
             target,
+            covered: Vec::new(),
         }
     }
+}
+
+/// The stat key after the first `.` and before any `|` option suffix.
+fn stat_key(stat: &str) -> &str {
+    let key = stat.split_once('.').map_or(stat, |(_, key)| key);
+    key.split_once('|').map_or(key, |(key, _)| key)
+}
+
+/// Whether a search for `filter_id` matches a listed mod with trade stat `stat`.
+fn matches_stat_id(game: pob_core::Game, filter_id: &str, stat: &str) -> bool {
+    if filter_id == stat {
+        return true;
+    }
+    let (Some((filter_kind, filter_key)), Some((stat_kind, stat_key))) =
+        (filter_id.split_once('.'), stat.split_once('.'))
+    else {
+        return false;
+    };
+    let filter_key = if stat_key.contains('|') {
+        filter_key
+    } else {
+        filter_key
+            .split_once('|')
+            .map_or(filter_key, |(key, _)| key)
+    };
+    if filter_key != stat_key {
+        return false;
+    }
+    if filter_kind == stat_kind {
+        return true;
+    }
+    // On the trade site, an explicit stat filter also matches fractured and mutated mods, and in
+    // `PoE` 2 also crafted and desecrated mods.
+    filter_kind == "explicit"
+        && match game {
+            pob_core::Game::Poe1 => matches!(stat_kind, "fractured" | "mutated"),
+            pob_core::Game::Poe2 => {
+                matches!(
+                    stat_kind,
+                    "fractured" | "crafted" | "desecrated" | "mutated"
+                )
+            }
+        }
 }
 
 /// `value`, rounded down so that it fits in its field: a small number keeps two decimals, a number

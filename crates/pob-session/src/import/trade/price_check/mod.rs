@@ -157,8 +157,14 @@ impl PriceCheck {
     /// `explicit.stat_3299347043`, by itself or in a total.
     #[must_use]
     pub fn searches_for(&self, stat: &str) -> bool {
-        let _ = stat;
-        false
+        let stat = stat.strip_prefix("stat.").unwrap_or(stat);
+        if stat.is_empty() {
+            return false;
+        }
+        self.filters
+            .iter()
+            .filter(|filter| filter.on && filter.has_effect())
+            .any(|filter| filter.matches_stat(self.game, stat))
     }
 }
 
@@ -206,7 +212,7 @@ fn first_filters(
             let mut filters = properties::property_filters(game, item, true);
             let in_properties = properties::mods_in_properties(item);
             mods.remove(&in_properties);
-            filters.extend(totals::take_totals(game, &mut mods.known));
+            filters.extend(totals::take_totals(game, &mut mods.known, index));
             filters
         }
         PriceItemKind::Map => properties::map_filters(game, item),
