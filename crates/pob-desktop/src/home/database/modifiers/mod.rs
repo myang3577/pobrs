@@ -1,6 +1,7 @@
 //! The modifiers of a base item and of a type of item: the prefixes beside the suffixes, with their
 //! tiers and their odds.
 
+mod currency;
 mod odds;
 mod passives;
 mod special;
@@ -22,6 +23,7 @@ use pob_session::database::{
 };
 use rubigo::{Button, FocusableRow, IconName, Theme};
 
+pub(super) use self::currency::CurrencyChoice;
 pub(super) use self::odds::OddsView;
 use self::odds::chance_text;
 use self::passives::{passive_link, passive_stats};
@@ -360,7 +362,7 @@ impl<'a> Rows<'a> {
         // The best tier that can roll says more than the best one of all.
         let best = self.odds.and_then(|odds| {
             let mut tiers = group.tiers.iter();
-            tiers.find(|tier| odds.choices.allows(tier))
+            tiers.find(|tier| odds.choices.allows(group, tier))
         });
         let label = best.map_or_else(
             || group.display_label.clone(),
@@ -444,7 +446,7 @@ impl<'a> Rows<'a> {
             let text = div().children(tier.lines.clone()).children(name);
             let can_roll = self
                 .odds
-                .filter(|odds| odds.choices.allows(tier) && !odds.choices.is_blocked(id));
+                .filter(|odds| odds.choices.allows(group, tier) && !odds.choices.is_blocked(id));
             let chance = self.odds.map(|odds| match can_roll {
                 Some(_) => odds.chance(group, tier.weight),
                 None => "–".to_owned(),
