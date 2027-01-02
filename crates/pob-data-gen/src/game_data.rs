@@ -64,7 +64,7 @@ pub use timeless::{
     AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef,
     LegionSource, LegionStat, LegionTarget, TIMELESS_ADDITIONS, TimelessConquerorDef,
     TimelessIndex, TimelessJewelTypeDef, TimelessKeystoneDef, TimelessLuts, TimelessNodeIndex,
-    ZORATH, legion_seed_range,
+    TinyMt32, ZORATH, legion_seed_range,
 };
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 #[cfg(feature = "game-files")]

@@ -5,6 +5,7 @@ mod abyss;
 mod legion;
 mod lut;
 mod passives;
+mod rng;
 // The generator and its commands run in the export only, like the other readers of the game
 // files.
 #[cfg(feature = "game-files")]
@@ -26,6 +27,7 @@ pub use self::abyss::{AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADD
 pub use self::legion::{LegionLut, legion_seed_range};
 pub use self::lut::TimelessLuts;
 pub use self::passives::{LegionTarget, TimelessConquerorDef};
+pub use self::rng::TinyMt32;
 
 /// A row of the client table `AlternateTreeVersions`: a kind of timeless jewel.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
