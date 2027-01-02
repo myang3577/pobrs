@@ -102,7 +102,7 @@ fn buttons() -> Div {
 }
 
 impl DatabasePage {
-    /// The search over the whole width, then the types of entries or the results.
+    /// The types of entries, or the results of the search.
     pub(super) fn render_overview(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let body = if self.is_searching() {
             self.render_results(window, cx)
